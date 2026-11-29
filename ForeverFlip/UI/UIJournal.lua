@@ -177,7 +177,7 @@ function UI.lotHistory(lot)
             label = L(e.source == "disenchant" and "Made by disenchanting" or "Made by crafting")
         elseif e.kind == "buy" then
             label = L(e.source == "buyer_invoice" and "Purchase confirmed by mail" or e.bid and "Bid won" or "Buyout")
-                .. " · "
+                .. " • "
                 .. L(
                     e.mode == "vendor" and "intended for vendor"
                         or e.mode == "flip" and lot.strategy == "median" and "intended for a market reset"
@@ -188,7 +188,7 @@ function UI.lotHistory(lot)
                 )
         end
         local detail = string.format(
-            "%s · %s · %d × · %s%s",
+            "%s • %s • %d × • %s%s",
             e.at and date("%d.%m %H:%M", e.at) or "?",
             label,
             e.qty or 0,
@@ -196,9 +196,9 @@ function UI.lotHistory(lot)
             U.money(e.amount or 0)
         )
         if e.kind == "post" and e.deposit then
-            detail = detail .. " · " .. string.format(L("deposit %s (held)"), U.money(e.deposit))
+            detail = detail .. " • " .. string.format(L("deposit %s (held)"), U.money(e.deposit))
         elseif e.kind == "return" and e.accounted then
-            detail = detail .. " · " .. L("loss already recorded")
+            detail = detail .. " • " .. L("loss already recorded")
         end
         lines[#lines + 1] = detail
     end
@@ -276,7 +276,7 @@ function UI.refreshJournal()
     local s = F.Trade.summary(7)
     UI.journalSummary:SetText(
         string.format(
-            L("Last 7 days: spent %s · received %s · profit of closed sales %s\nIn stock (bought, not sold yet): %s"),
+            L("Last 7 days: spent %s • received %s • profit of closed sales %s\nIn stock (bought, not sold yet): %s"),
             U.money(s.spent),
             U.money(s.earned),
             U.money(s.profit),

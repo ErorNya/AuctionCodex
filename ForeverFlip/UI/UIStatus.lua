@@ -38,7 +38,7 @@ local BATCH_SCOPES = {
 -- does not wrap and is cut at its end.
 function UI.updateNote()
     local latest = F.Raw.update()
-    return latest and ("|cff40ff40" .. string.format(L("Update %s available"), tostring(latest.version)) .. "|r · ")
+    return latest and ("|cff40ff40" .. string.format(L("Update %s available"), tostring(latest.version)) .. "|r • ")
         or ""
 end
 
@@ -134,7 +134,7 @@ function UI.refreshStatus()
         local line =
             string.format(L("Checking %s: %d/%d"), L(BATCH_SCOPES[batch.scope] or batch.scope), batchDone, batchTotal)
         if F.Deals.batchPaused() then
-            line = line .. " · " .. L("paused while you sell or use the game's own page")
+            line = line .. " • " .. L("paused while you sell or use the game's own page")
         end
         UI.status:SetText(line)
         UI.progress:SetValue(batchTotal > 0 and batchDone / batchTotal or 0)
@@ -174,11 +174,11 @@ function UI.refreshStatus()
     elseif F.Sniper.paused() then
         UI.status:SetText(L(F.Sniper.paused()))
     elseif F.Sniper.active() and F.Sniper.rounds > 0 then
-        UI.status:SetText(string.format(L("Deals: %d · checked: %d"), all, checked))
+        UI.status:SetText(string.format(L("Deals: %d • checked: %d"), all, checked))
     elseif F.Scan.last and F.db.settings.sniper and hot > 0 then
         UI.status:SetText(
             string.format(
-                L("Deals: %d · checked: %d · sniper watches %d items, %d checks"),
+                L("Deals: %d • checked: %d • sniper watches %d items, %d checks"),
                 all,
                 checked,
                 hot,
@@ -191,7 +191,7 @@ function UI.refreshStatus()
         UI.status:SetText(
             UI.updateNote()
                 .. string.format(
-                    L("Deals: %d · checked: %d · from the scan %s"),
+                    L("Deals: %d • checked: %d • from the scan %s"),
                     all,
                     checked,
                     UI.age(F.Scan.last.at)
@@ -318,7 +318,7 @@ function UI.sniperSummary()
     end
     return "\n\n"
         .. string.format(
-            L("Sniper: %d rounds\nRead %d · found %d\nChecks: %d"),
+            L("Sniper: %d rounds\nRead %d • found %d\nChecks: %d"),
             F.Sniper.rounds,
             F.Sniper.items,
             F.Sniper.found,
@@ -630,7 +630,7 @@ function UI.showHistory(key, link)
         #days == 0 and L("No history yet: the item has not been seen in a full scan.")
             or string.format(
                 L(
-                    "Yellow: usual price · blue: cheapest · green: units sold per day.\nUsual %s · sells at %s · ~%s a day · top of the chart %s"
+                    "Yellow: usual price • blue: cheapest • green: units sold per day.\nUsual %s • sells at %s • ~%s a day • top of the chart %s"
                 ),
                 h.scan and h.scan.market and U.money(h.scan.market) or "-",
                 sale and U.money(sale) or "-",

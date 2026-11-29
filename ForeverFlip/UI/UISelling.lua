@@ -1304,7 +1304,7 @@ local function optionLines(plan, o)
         end
         return {
             head .. "  " .. string.format(
-                L("expected %s  ·  %s chance all sell in the %s left"),
+                L("expected %s  •  %s chance all sell in the %s left"),
                 value,
                 percent(o.p),
                 UI.duration(a.timeLeft or 0)
@@ -1328,7 +1328,7 @@ local function optionLines(plan, o)
         end
         return {
             head .. "  " .. string.format(
-                L("expected %s  ·  %s chance to sell  ·  %s a rival answers first"),
+                L("expected %s  •  %s chance to sell  •  %s a rival answers first"),
                 value,
                 percent(o.p),
                 percent(o.answered)
@@ -1360,7 +1360,7 @@ local function optionLines(plan, o)
         end
         return {
             head .. "  " .. string.format(
-                L("expected %s with yours  ·  %s on the bought units once sold"),
+                L("expected %s with yours  •  %s on the bought units once sold"),
                 value,
                 UI.signed(F.Market.net(price, o.units) - o.cost)
             ) .. advised,
@@ -1377,7 +1377,7 @@ local function optionLines(plan, o)
         return {
             head
                 .. "  "
-                .. string.format(L("expected %s  ·  %s chance all sell in a day"), value, percent(o.p))
+                .. string.format(L("expected %s  •  %s chance all sell in a day"), value, percent(o.p))
                 .. advised,
             detail(
                 string.format(
@@ -1402,7 +1402,7 @@ local function situationLines(plan)
     local a = plan.auction
     local lines = {
         string.format(
-            L("%s %d at %s, %s left  ·  %d cheaper units ahead, the cheapest at %s"),
+            L("%s %d at %s, %s left  •  %d cheaper units ahead, the cheapest at %s"),
             gold("Your auction"),
             a.qty or 1,
             U.money(a.price or 0),
@@ -1418,7 +1418,7 @@ local function situationLines(plan)
             plan.rate,
             plan.sold or 0,
             math.floor(plan.hours or 0),
-            plan.thin and ("  ·  " .. L("few seen, chances kept wide")) or ""
+            plan.thin and ("  •  " .. L("few seen, chances kept wide")) or ""
         )
     else
         lines[#lines + 1] = gold("Sales") .. " " .. L("none measured yet: two full scans measure them")
@@ -1550,7 +1550,7 @@ function UI.refreshUndercuts()
                 .. "|r"
         end
     elseif #plans > 0 then
-        lines[1] = string.format(L("|cffffd100Undercut:|r %d of your auctions  ·  acting pays on %d"), #plans, act)
+        lines[1] = string.format(L("|cffffd100Undercut:|r %d of your auctions  •  acting pays on %d"), #plans, act)
         lines[2] = L("Click a row: every way out is priced (wait, undercut, buy out, raise, a merchant),")
         lines[3] = L("the best is advised, and you choose. Answer next takes the advised step for you.")
     else
@@ -1708,7 +1708,7 @@ function UI.refreshAuctions()
         local cost = F.AH.cancelCost(selected.auctionID)
         lines[#lines + 1] = string.format(L("Cancel cost besides the deposit: %s."), U.money(cost or 0))
     end
-    UI.auctionText:SetText(table.concat(lines, "  ·  "))
+    UI.auctionText:SetText(table.concat(lines, "  •  "))
     UI.searchOwned:SetEnabled(searchable and not F.Deals.pending(selected.key) or false)
     UI.cancelAuction:SetEnabled(selected ~= nil and not selected.sold and F.Trade.wayReady())
     UI.checkOwned:SetEnabled(#owned > 0 and queue == 0)

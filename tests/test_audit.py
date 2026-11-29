@@ -512,7 +512,7 @@ class MerchantScrollTests(unittest.TestCase):
         assert(view.buyTitle:GetText():find('4%-7 / 7'), 'scrolled to the end: ' .. view.buyTitle:GetText())''')
 
     def test_a_price_line_too_wide_for_the_row_drops_its_labels(self):
-        # Vendor 36s 40c · AH 46s 00c ran onto a second line, over the next offer.
+        # Vendor 36s 40c • AH 46s 00c ran onto a second line, over the next offer.
         run(BASE + '''measureText = true
         local h = F.Data.market(F.db, F.Engine.scope()).history
         addItem(601, 'Fine Light Crossbow', 5, 'commodity')
@@ -530,10 +530,10 @@ class MerchantScrollTests(unittest.TestCase):
 
 
     def test_the_deals_total_ends_before_sell_at_and_shows_whole_on_hover(self):
-        # "Deals: 5 · all: cost ..., profit ..., expected 33s" ran under Sell at and its box.
+        # "Deals: 5 • all: cost ..., profit ..., expected 33s" ran under Sell at and its box.
         run(BASE + '''measureText = true
         local fs = UI.pageText
-        fs:SetText('Deals: 5  ·  all: cost 6g 18s, profit 1g 83s, expected 33s')
+        fs:SetText('Deals: 5  •  all: cost 6g 18s, profit 1g 83s, expected 33s')
         fs.GetLeft = function() return 100 end
         UI.dealCheckLabel:Show(); UI.runStop:Hide(); UI.runButton:Hide()
         UI.dealCheckLabel.GetLeft = function() return 400 end

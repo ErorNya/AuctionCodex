@@ -99,7 +99,7 @@ function UI.refreshStats()
     local sum = F.Trade.summary(7)
     UI.statsText:SetText(
         string.format(
-            L("7 days: profit of closed sales %s · in stock %s · stale items (3+ days without a sale): %d"),
+            L("7 days: profit of closed sales %s • in stock %s • stale items (3+ days without a sale): %d"),
             U.money(sum.profit),
             U.money(sum.held),
             stale
@@ -763,8 +763,8 @@ function UI.refreshStrategies(days)
         end
     end
     UI.marketText:SetText(
-        string.format(L("Still in unsold units: %s  ·  deposits lost: %s"), U.money(held), U.money(lost))
-            .. (n > 0 and string.format(L("  ·  a lot sells out in about %s"), UI.duration(daysSum / n * 86400)) or "")
+        string.format(L("Still in unsold units: %s  •  deposits lost: %s"), U.money(held), U.money(lost))
+            .. (n > 0 and string.format(L("  •  a lot sells out in about %s"), UI.duration(daysSum / n * 86400)) or "")
     )
 end
 

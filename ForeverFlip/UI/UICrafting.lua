@@ -295,7 +295,7 @@ function UI.craftPlanLines(s)
         return {}
     end
     local lines = {
-        gold("Plan") .. " " .. string.format(L("%d crafts"), plan.crafts) .. "  ·  " .. L("limit") .. ": " .. L(
+        gold("Plan") .. " " .. string.format(L("%d crafts"), plan.crafts) .. "  •  " .. L("limit") .. ": " .. L(
             PLAN_LIMIT[plan.limit] or plan.limit
         ),
     }

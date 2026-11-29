@@ -388,7 +388,7 @@ class PricesShownTests(unittest.TestCase):
 
     def test_the_ukrainian_separator_is_no_pipe(self):
         run(BASE + r'''F.Locale.apply('uk')
-        assert(not F.Locale.text('·'):find('|', 1, true), F.Locale.text('·'))''')
+        assert(not F.Locale.text('•'):find('|', 1, true), F.Locale.text('•'))''')
 
 
 class DealsRepaintTests(unittest.TestCase):

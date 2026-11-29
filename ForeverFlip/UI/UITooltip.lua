@@ -589,7 +589,7 @@ local function sourceText(s)
         return s.seen and string.format(L("no daily prices yet, seen %s"), UI.age(s.seen)) or L("no data")
     end
     return string.format(
-        L("median %s · mean %s · %d d · seen %s"),
+        L("median %s • mean %s • %d d • seen %s"),
         U.money(s.median),
         U.money(s.mean),
         s.n,
@@ -613,7 +613,7 @@ function UI.referenceRows(ref)
     if c then
         local right = U.money(c.price)
         if c.units then
-            right = right .. " · " .. string.format(L("%d listed"), c.units)
+            right = right .. " • " .. string.format(L("%d listed"), c.units)
         end
         add(string.format(L("Cheapest in your last scan (%s)"), UI.age(c.at)), right, 0.85, 0.85, 0.85)
         if c.vsMedian then
@@ -627,7 +627,7 @@ function UI.referenceRows(ref)
     for _, t in ipairs(ref.trends) do
         parts[#parts + 1] = string.format(L("%d d %s (%d)"), t.span, t.change and refPercent(t.change) or "-", t.n or 0)
     end
-    add(L("Trend (days with a price)"), table.concat(parts, " · "))
+    add(L("Trend (days with a price)"), table.concat(parts, " • "))
     if ref.disagree then
         add(
             string.format(L("Your scans and the community differ by %d%%: the median is uncertain"), UI.pct(ref.gap)),
@@ -1005,7 +1005,7 @@ local function tooltipLines(tooltip, data)
         local c = ref.community
         line(
             "Community data",
-            (c.n or 0) > 0 and string.format(L("median %s · %d d"), U.money(c.median), c.n) or L("no data")
+            (c.n or 0) > 0 and string.format(L("median %s • %d d"), U.money(c.median), c.n) or L("no data")
         )
         local all = ref.combined
         if (all.n or 0) > 0 then

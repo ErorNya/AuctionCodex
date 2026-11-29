@@ -486,7 +486,7 @@ function UI.merchant(open)
             else
                 row.text:SetTextColor(1, 1, 1)
             end
-            local dot = " " .. UI.C.dim .. L("·") .. "|r "
+            local dot = " " .. UI.C.dim .. L("•") .. "|r "
             fitLine(
                 row.prices,
                 UI.C.soft
