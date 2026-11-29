@@ -203,6 +203,17 @@ class HeaderTests(unittest.TestCase):
         issecretvalue = function(v) return v == GameTooltip.itemLink end''')
         self.assertNotIn('FOREVER FLIP', text)
 
+    def test_a_secret_numeric_tooltip_measure_is_unavailable(self):
+        run('''local UI, U = ForeverFlip.UI, ForeverFlip.Util
+        UI.tipMeter = { SetText = function() end, GetStringWidth = function() return 137 end }
+        issecretvalue = function(value) return value == 137 end
+        assert(UI.tipTextWidth('sample') == nil)
+        assert(U.finite(0) and U.finite(-1))
+        assert(not U.finite(nil) and not U.finite(0/0))
+        assert(not U.finite(math.huge) and not U.finite(-math.huge))
+        issecretvalue = nil
+        assert(UI.tipTextWidth('sample') == 137)''')
+
 
 if __name__ == '__main__':
     unittest.main()

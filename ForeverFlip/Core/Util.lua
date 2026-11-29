@@ -116,7 +116,7 @@ function U.inOrder(list, rank, keyOf)
 end
 
 function U.finite(n)
-    return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+    return type(n) == "number" and not U.secret(n) and n == n and n ~= math.huge and n ~= -math.huge
 end
 
 function U.clamp(n, lo, hi)
