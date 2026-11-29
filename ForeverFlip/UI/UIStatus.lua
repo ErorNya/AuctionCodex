@@ -121,11 +121,11 @@ function UI.refreshStatus()
     )
     local quickItems, quickFound, quickLeft = Sn.quickProgress()
     if quickLeft then
-        UI.status:SetText(string.format(L("Quick scan: %d found · checking, %d left"), quickFound, quickLeft))
+        UI.status:SetText(string.format(L("Quick scan: %d found • checking, %d left"), quickFound, quickLeft))
         UI.progress:SetValue(0)
         return
     elseif quickItems then
-        UI.status:SetText(string.format(L("Quick scan: %d items read · %d found"), quickItems, quickFound))
+        UI.status:SetText(string.format(L("Quick scan: %d items read • %d found"), quickItems, quickFound))
         UI.progress:SetValue(0)
         return
     end
