@@ -7,6 +7,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Updated Pillow to 13.0.0 in the Windows Sync helper that loads the tray icon.
+
 ## [3.3.0] - 2026-11-18
 
 ### Added
