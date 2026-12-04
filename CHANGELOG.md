@@ -7,6 +7,16 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Item tooltips in a dungeon no longer raise a "secret number value" error.** In an instance the
+  game can hand addons tooltip values as secret values (the Sell Price of the tooltip data or the
+  widths of the tooltip's lines, for example), and clicking, linking or hovering an item there
+  raised `Util.lua:119: attempt to compare local 'n' (a secret number value ...)`. A secret number
+  now counts as no number (`Util.finite`), and the tooltip leaves a secret line count, text, width
+  or font out of its measure. When the Sell Price is secret, Vendor price shows one item instead of
+  the whole stack.
+
 ## [3.3.0] - 2026-11-18
 
 ### Added

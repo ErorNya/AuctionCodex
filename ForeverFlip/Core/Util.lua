@@ -115,8 +115,10 @@ function U.inOrder(list, rank, keyOf)
     return out
 end
 
+-- A secret number (a value the game keeps from addons, as some tooltip values in an instance on
+-- WoW Forever) cannot even be compared: it is no number the addon can use.
 function U.finite(n)
-    return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+    return type(n) == "number" and not U.secret(n) and n == n and n ~= math.huge and n ~= -math.huge
 end
 
 function U.clamp(n, lo, hi)

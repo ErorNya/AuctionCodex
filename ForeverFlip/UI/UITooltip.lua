@@ -190,7 +190,9 @@ local function shownWidth(tooltip)
     local name = tooltip.GetName and tooltip:GetName()
     local count = tooltip.NumLines and tooltip:NumLines()
     local widest = 0
-    if type(name) ~= "string" or type(count) ~= "number" then
+    -- In an instance the game may keep the line count, a line's text or its width secret: what
+    -- cannot be read is left out of the measure, never compared.
+    if type(name) ~= "string" or not U.finite(count) then
         return widest
     end
     for i = 1, count do
@@ -201,10 +203,13 @@ local function shownWidth(tooltip)
         -- the screen. The same for any line wider than a tooltip ever is.
         local wraps = left and left.CanWordWrap and left:CanWordWrap()
         if left and left:IsShown() and not wraps then
-            w = tonumber(left:GetStringWidth()) or 0
+            local lw = left:GetStringWidth()
+            w = U.finite(lw) and lw or 0
         end
-        if not wraps and right and right:IsShown() and (right:GetText() or "") ~= "" then
-            w = w + UI.TIP_PAIR_GAP + (tonumber(right:GetStringWidth()) or 0)
+        local rightText = right and right:GetText()
+        if not wraps and right and right:IsShown() and not F.Compat.secret(rightText) and (rightText or "") ~= "" then
+            local rw = right:GetStringWidth()
+            w = w + UI.TIP_PAIR_GAP + (U.finite(rw) and rw or 0)
         end
         if w <= UI.TIP_WIDTH_MAX then
             widest = math.max(widest, w)
@@ -267,6 +272,10 @@ local function useFontOf(tooltip)
     if not ok or type(font) ~= "string" or type(size) ~= "number" then
         return
     end
+    -- In an instance the font of the game's lines may be secret: the meter keeps the font it has.
+    if F.Compat.secret(font) or F.Compat.secret(size) or F.Compat.secret(flags) then
+        return
+    end
     UI.tipTextWidth("") -- the meter exists
     local id = font .. ":" .. size .. ":" .. tostring(flags or "")
     if UI.tipFont ~= id and pcall(UI.tipMeter.SetFont, UI.tipMeter, font, size, flags) then
@@ -276,7 +285,7 @@ end
 -- The drawn width of the tooltip's last line, or nil.
 local function lastWidth(tooltip)
     local n = tooltip.NumLines and tooltip:NumLines()
-    local line = type(n) == "number" and lineOf(tooltip, n)
+    local line = U.finite(n) and lineOf(tooltip, n)
     local w = line and line.GetStringWidth and line:GetStringWidth()
     return U.finite(w) and w or nil
 end
@@ -705,7 +714,14 @@ local function stackOf(data, id)
     end
     local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice or SELL_PRICE_LINE
     for _, l in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
-        if type(l) == "table" and l.type == kind and U.finite(l.price) and l.price > 0 then
+        -- In an instance the Sell Price line's price may be secret: the stack then counts as one item.
+        if
+            type(l) == "table"
+            and not F.Compat.secret(l.type)
+            and l.type == kind
+            and U.finite(l.price)
+            and l.price > 0
+        then
             local unit = F.AH.clientVendorPrice(id) or select(11, U.itemInfo(id))
             if U.finite(unit) and unit > 0 then
                 return math.max(1, math.floor(l.price / unit + 0.5))
