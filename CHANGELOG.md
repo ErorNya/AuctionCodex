@@ -7,6 +7,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If the hidden price channel takes chat slot 1 on login or reload, ForeverFlip moves it
+  behind the other channels and keeps their order and colors. Queued prices follow the
+  channel if its number changes.
+
 ## [3.3.0] - 2026-11-18
 
 ### Added

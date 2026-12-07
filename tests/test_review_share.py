@@ -174,6 +174,99 @@ class ReceivingTests(unittest.TestCase):
 
 
 class ChannelTests(unittest.TestCase):
+    ORDER = SHARE + """
+    local slots, swaps = {}, 0
+    ChatTypeInfo = {}
+    function GetChannelName(name)
+        for id, channel in pairs(slots) do if channel == name then return id end end
+        return 0
+    end
+    function GetChannelList()
+        local list = {}
+        for id = 1, 10 do
+            if slots[id] then
+                list[#list+1] = id
+                list[#list+1] = slots[id]
+                list[#list+1] = false
+            end
+        end
+        return unpack(list)
+    end
+    function C_ChatInfo.SwapChatChannelsByChannelIndex(a, b)
+        assert(slots[a] == Sh.CHANNEL, 'only move the price channel')
+        slots[a], slots[b] = slots[b], slots[a]
+        swaps = swaps + 1
+    end
+    F.db.settings.shareChannel = true
+    """
+
+    def test_restored_price_channel_yields_slot_one_once(self):
+        run(self.ORDER + """
+        slots = {Sh.CHANNEL, 'Общий', 'Trade', 'Defense', 'Local'}
+        for i, name in ipairs(slots) do ChatTypeInfo['CHANNEL'..i] = {name=name} end
+        fire('PLAYER_ENTERING_WORLD', false, true)
+        run(12)
+        assert(table.concat(slots, ',') == 'Общий,Trade,Defense,Local,ForeverFlipPrices')
+        for i, name in ipairs(slots) do assert(ChatTypeInfo['CHANNEL'..i].name == name) end
+        slots[1], slots[5] = slots[5], slots[1]
+        fire('CHAT_MSG_CHANNEL_NOTICE', 'YOU_JOINED', nil, nil, 'General')
+        run(5)
+        assert(swaps == 4 and slots[1] == Sh.CHANNEL, 'leave later manual changes alone')
+        """)
+
+    def test_late_channels_and_queued_messages_follow_the_live_number(self):
+        run(self.ORDER + """
+        function JoinTemporaryChannel(name) slots[1] = name end
+        assert(Sh.join())
+        run(5)
+        slots[2], slots[4] = 'General', 'Trade'
+        fire('CHAT_MSG_CHANNEL_NOTICE', 'YOU_JOINED', nil, nil, 'General')
+        run(4)
+        assert(slots[1] == 'General' and slots[2] == 'Trade' and not slots[3] and slots[4] == Sh.CHANNEL)
+        assert(Sh.control('Q', 'test', 0))
+        slots[4], slots[2] = slots[2], slots[4]
+        run(2)
+        assert(sentMessages[#sentMessages][4] == 2, 'never send queued prices to the old number')
+        local n = #sentMessages
+        assert(Sh.control('Q', 'test', 0))
+        slots[2] = nil
+        run(2)
+        assert(#sentMessages == n, 'drop stale channel traffic after leaving')
+        """)
+
+    def test_disabling_sharing_before_the_delayed_check_leaves_channels_alone(self):
+        run(self.ORDER + """
+        slots = {Sh.CHANNEL, 'General'}
+        assert(Sh.join())
+        F.db.settings.shareChannel = false
+        Sh.leave()
+        run(5)
+        assert(swaps == 0)
+        """)
+
+    def test_existing_nonfirst_position_and_unsupported_swaps_are_safe(self):
+        run(self.ORDER + """
+        slots = {'General', Sh.CHANNEL, 'Trade'}
+        assert(Sh.join())
+        run(5)
+        assert(swaps == 0 and slots[2] == Sh.CHANNEL)
+        """)
+        run(self.ORDER + """
+        slots = {Sh.CHANNEL, 'General', 'Trade'}
+        C_ChatInfo.SwapChatChannelsByChannelIndex = nil
+        assert(Sh.join())
+        run(5)
+        assert(swaps == 0 and Sh.channelID() == 1)
+        """)
+        run(self.ORDER + """
+        slots = {Sh.CHANNEL, 'General', 'Trade'}
+        C_ChatInfo.SwapChatChannelsByChannelIndex = function() end
+        ChatTypeInfo.CHANNEL1 = {name='prices'}
+        assert(Sh.join())
+        run(5)
+        assert(ChatTypeInfo.CHANNEL1.name == 'prices' and Sh.channelID() == 1)
+        """)
+
     def test_announcements_from_the_future_are_not_believed(self):
         # V17-f
         run(SHARE + '''joined(); fullScan(); run(1)

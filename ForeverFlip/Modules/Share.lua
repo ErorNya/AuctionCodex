@@ -632,7 +632,15 @@ local function stepOutbox(now)
     end
     local m = table.remove(S.outbox, 1)
     S.nextSend = now + S.PACE
-    local how = outcome(pcall(C_ChatInfo.SendAddonMessage, S.PREFIX, m.text, m.channel, m.target))
+    -- Channel numbers can change between queuing a scan and sending any of its parts.
+    local target = m.target
+    if m.channel == "CHANNEL" then
+        target = S.channelID()
+    end
+    local how = "failed"
+    if m.channel ~= "CHANNEL" or target then
+        how = outcome(pcall(C_ChatInfo.SendAddonMessage, S.PREFIX, m.text, m.channel, target))
+    end
     local transfer = m.transfer
     if how == "wait" then
         table.insert(S.outbox, 1, m) -- first again once the allowance is back
@@ -812,7 +820,45 @@ function S.channelID()
         return nil
     end
     local id = GetChannelName(S.CHANNEL)
-    return id and id > 0 and id or nil
+    return not F.Util.secret(id) and id and id > 0 and id or nil
+end
+
+local checkOrder
+local function yieldFirstSlot()
+    if not checkOrder then
+        return
+    end
+    local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
+    local current = S.channelID()
+    if not current then
+        return -- the join can complete asynchronously
+    end
+    checkOrder = false
+    if current ~= 1 or not swap or not GetChannelList then
+        return
+    end
+    -- The client can restore the hidden channel before the zone channels on reload.
+    -- Rotate occupied slots once, leaving gaps and the other channels' order intact.
+    local channels = { GetChannelList() }
+    if #channels < 6 then
+        checkOrder = true -- wait for a second channel to join
+        return
+    end
+    for i = 4, #channels, 3 do
+        local nextID = channels[i]
+        if F.Util.secret(nextID) or type(nextID) ~= "number" or nextID <= current then
+            return
+        end
+        if not pcall(swap, current, nextID) or S.channelID() ~= nextID then
+            return
+        end
+        -- Keep colors with their channels, as Blizzard's chat settings do on drag.
+        if ChatTypeInfo then
+            local a, b = "CHANNEL" .. current, "CHANNEL" .. nextID
+            ChatTypeInfo[a], ChatTypeInfo[b] = ChatTypeInfo[b], ChatTypeInfo[a]
+        end
+        current = nextID
+    end
 end
 
 local function ownChannel(...)
@@ -866,6 +912,11 @@ function S.join()
     S.hide()
     S.joined = true
     S.later(3, function()
+        if not S.joined then
+            return
+        end
+        checkOrder = true
+        yieldFirstSlot()
         S.ask()
     end)
     return true
@@ -876,10 +927,14 @@ function S.leave()
         pcall(LeaveChannelByName, S.CHANNEL)
     end
     S.joined = false
+    checkOrder = false
 end
 
 -- CHAT_MSG_CHANNEL_NOTICE: the game re-adds a joined channel to the chat windows.
-function S.onChannelNotice(_, _, _, name)
+function S.onChannelNotice(notice, _, _, name)
+    if checkOrder and not F.Util.secret(notice) and notice == "YOU_JOINED" then
+        S.later(1, yieldFirstSlot, "channelOrder")
+    end
     if not F.Util.secret(name) and type(name) == "string" and ownChannel(name) then
         S.hide()
     end
