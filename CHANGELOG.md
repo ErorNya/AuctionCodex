@@ -7,6 +7,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [3.5.0-beta.1] - 2026-12-09
+
 Players see this beta as **0x35b** (ForeverFlip Sync: **0xACb**). Underneath it is 3.5.0-beta.1, so
 the updaters still compare it as a version.
 
@@ -2275,7 +2277,8 @@ First public release.
 - English and Ukrainian interface.
 - Slash commands `/ff`, `/ff diag`, `/ff rescan`, `/ff lang`.
 
-[Unreleased]: ../../compare/v3.4.0...HEAD
+[Unreleased]: ../../compare/v3.5.0-beta.1...HEAD
+[3.5.0-beta.1]: ../../compare/v3.4.0...v3.5.0-beta.1
 [3.4.0]: ../../compare/v3.3.0...v3.4.0
 [3.3.0]: ../../compare/13eb83b453...v3.3.0
 [3.2.0]: ../../compare/49e522cffe...13eb83b453

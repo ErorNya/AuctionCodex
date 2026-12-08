@@ -14,7 +14,7 @@
 ## Category-zhCN: 拍卖
 ## Category-zhTW: 拍賣
 ## IconTexture: Interface\AddOns\ForeverFlip\Media\Logo
-## Version: 3.4.0
+## Version: 3.5.0-beta.1
 ## AddonCompartmentFunc: ForeverFlip_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: ForeverFlip_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: ForeverFlip_OnCompartmentLeave
