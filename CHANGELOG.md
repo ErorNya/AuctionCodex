@@ -7,6 +7,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-08
+
 Players see this version as **0x34** (ForeverFlip Sync: **0xAB**). Underneath it is 3.4.0, so an
 installed 3.3.0 still recognises it as an update.
 
@@ -2147,7 +2149,8 @@ First public release.
 - English and Ukrainian interface.
 - Slash commands `/ff`, `/ff diag`, `/ff rescan`, `/ff lang`.
 
-[Unreleased]: ../../compare/v3.3.0...HEAD
+[Unreleased]: ../../compare/v3.4.0...HEAD
+[3.4.0]: ../../compare/v3.3.0...v3.4.0
 [3.3.0]: ../../compare/v3.2.0...v3.3.0
 [3.2.0]: ../../compare/v3.1.0...v3.2.0
 [3.1.0]: ../../compare/v3.0.0...v3.1.0

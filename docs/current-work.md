@@ -1,8 +1,8 @@
 # Current development status
 
 Updated: 8 December 2026. The latest published stable release is
-[ForeverFlip 3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0).
-The TOC and `Core/Util.lua` both declare `3.3.0`, and so does the Sync helper's `VERSION`
+[ForeverFlip 3.4.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
+The TOC and `Core/Util.lua` both declare `3.4.0`, and so does the Sync helper's `VERSION`
 (a release writes all three). Players see 3.4.0 as **0x34**, Sync as **0xAB**.
 
 ## Current priorities

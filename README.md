@@ -143,7 +143,7 @@
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
-> **Current stable release: [3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0)** (8 December 2026),
+> **Current stable release: [3.4.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
 > shown as **0x34** in game; ForeverFlip Sync is **0xAB**.
 > The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
 > ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
