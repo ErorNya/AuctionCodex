@@ -1429,6 +1429,20 @@ function UI.createShop(p)
         end)
     end)
     UI.shopAdd:SetPoint("LEFT", UI.shopQty, "RIGHT", 10, 0)
+    -- The item of the box on the ignore list, without waiting for a deal of it (no price needed).
+    UI.shopIgnore = button(bar, "Ignore item", 100, function()
+        F.Engine.notify("looking")
+        F.Shopping.find(UI.shopItem:GetText(), function(key, name, message)
+            if not key then
+                F.Engine.notify(message)
+                return
+            end
+            F.Shopping.block(key, name)
+            UI.shopItem:SetText("")
+            F.Engine.notify("saved")
+        end)
+    end)
+    UI.shopIgnore:SetPoint("LEFT", UI.shopItem, "RIGHT", 10, 0)
     UI.shopRemove = button(bar, "Remove", 100, function()
         if UI.shopSelected then
             if F.Shopping.saved(UI.shopSelected) then
@@ -1509,7 +1523,7 @@ function UI.refreshShop()
     end
     UI.shopText:SetText(
         L(
-            "Ignored items (Ignore item on a deal) are listed here too: they never become deals. Select one and press Remove to stop ignoring it."
+            "Ignored items (Ignore item here or on a deal) are listed here too: they never become deals. Select one and press Remove to stop ignoring it."
         )
     )
     UI.shopRemove:SetEnabled(UI.shopSelected ~= nil)

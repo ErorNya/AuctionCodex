@@ -53,6 +53,22 @@ class RealmlessTests(unittest.TestCase):
         self.assertEqual((scope, realm, count), ('EU Normal-Alliance', 'EU Normal', 1))
         self.assertEqual(ffscan.compute_seal(scan), seal, 'the renamed scan can still be shared')
 
+    def test_a_scan_refused_for_its_empty_name_is_shared_after_the_move(self):
+        """Issue 3: 3.3.0 kept scans of "-Horde", which Sync refused as a bad auction house name."""
+        scope, at, seal, realm = run(REALMLESS + """
+        local rows = '1,1,100,0,0,3,0,c,'
+        local old = F.Raw.chain(F.Raw.chain(0, rows), '-Horde|500|1')
+        ForeverFlipRaw = { scans = { { scope = '-Horde', realm = '', at = 500, count = 1, seal = old, rows = rows } } }
+        assert(E.rehome() == true)
+        local s = ForeverFlipRaw.scans[1]
+        return s.scope, s.at, s.seal, s.realm""")
+        scan = ffscan.RawScan(scope=scope, at=at, realm=realm, faction='Horde', addon='3.4.0',
+                              rows=ffscan.parse_rows('1,1,100,0,0,3,0,c,'))
+        scan.seal = seal
+        self.assertEqual(scope, 'EU Normal-Horde')
+        self.assertEqual(ffscan.compute_seal(scan), seal)
+        self.assertNotEqual(ffscan.check(scan, 600), 'bad auction house name')
+
     def test_a_realm_with_a_name_is_left_alone(self):
         run("""local F = ForeverFlip
         F.db.markets['?-Alliance'] = { history = {} }

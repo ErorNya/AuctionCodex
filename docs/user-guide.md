@@ -264,6 +264,8 @@ The **Shopping list** page holds items you want to buy and the most you pay for 
 - **What you buy:** items bought from the shopping list are for your own use. They are kept out of
   Post next bought.
 
+**Ignore item** next to the Item field puts that item on the ignore list at once.
+
 The table shows each entry's price, quantity, the cheapest price seen today and its status
 (**watching** or **for sale now**). **Ignored items** are listed on the same page. Select a row and
 click **Remove** to delete an entry or to stop ignoring an item.

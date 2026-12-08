@@ -37,6 +37,11 @@ class LookupTests(unittest.TestCase):
         UI.shopItem:SetText('Rugged Leather');UI.shopMax:SetText('3s');UI.shopAdd:Click()
         Sh.step();browseAnswer();assert(Sh.entry('c:8170') and Sh.entry('c:8170').max==300)''')
 
+    def test_an_item_can_be_ignored_by_name(self):
+        run(SHOP + '''local UI=F.UI;UI.show('shop')
+        UI.shopItem:SetText('Rugged Leather');UI.shopIgnore:Click()
+        Sh.step();browseAnswer();assert(Sh.blocked('c:8170') and not Sh.entry('c:8170'))''')
+
     def test_shift_click_fills_the_item_box(self):
         run(SETUP + '''enableHooks();ChatFrameUtil={InsertLink=function() return false end}
         local F=ForeverFlip;local UI=F.UI;UI.frame=nil;local p=CreateFrame('Frame');UI.createShop(p)

@@ -7,6 +7,11 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Ignore an item without a deal of it**: type or Shift-click it on the Shopping list and click
+  **Ignore item** (asked for by whirlfire).
+
 ## [3.4.0] - 2026-12-08
 
 Players see this version as **0x34** (ForeverFlip Sync: **0xAB**). Underneath it is 3.4.0, so an
