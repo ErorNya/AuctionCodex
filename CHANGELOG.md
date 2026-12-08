@@ -12,6 +12,13 @@ All notable changes are listed here. The format follows
 - **Ignore an item without a deal of it**: type or Shift-click it on the Shopping list and click
   **Ignore item** (asked for by whirlfire).
 
+### Development
+
+- **Only what is used is kept.** The testing guide describes the current release instead of the
+  cards of 2.3.0-beta.1; the old formula reference, audit, proposal and 3.1.0 matrix documents, the
+  tester workbook with its tool, 40 Sync pictures nothing showed with their unread colour file, and 57 translations
+  no text asked for are gone (all of it stays in Git history).
+
 ## [3.4.0] - 2026-12-08
 
 Players see this version as **0x34** (ForeverFlip Sync: **0xAB**). Underneath it is 3.4.0, so an

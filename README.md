@@ -201,13 +201,13 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 |---|---|
 | [User guide](docs/user-guide.md) | Every page, button, status, setting and message |
 | [How it works](docs/how-it-works.md) | Scans, the sniper, sales tracking, deal maths, limits and safety rules |
+| [Sales model](docs/analytics-model.md) | What **Sure** and **Est./day** are made of |
 | [Architecture](docs/architecture.md) | Modules, load order, events and data flow |
 | [Saved data](docs/saved-data.md) | Layout of the `ForeverFlipData` SavedVariables file |
 | [Community scans](docs/community.md) | The ForeverFlip Sync helper and the community data repository |
 | [Promotion](docs/promotion.md) | Addon-site uploads, release posts, the shot list and the public numbers |
 | [API](docs/api.md) | `ForeverFlipAPI` for other addons |
-| [Testing](docs/testing.md) | Ukrainian manual checks for the current release, the archived 2.3.0-beta.1 cards and their [Excel worksheet](docs/tester-checklist.uk.xlsx), and the automated tests |
-| [3.1.0 validation](docs/release-3.1.0-validation.md) | Release-specific regression and in-game verification matrix |
+| [Testing](docs/testing.md) | The in-game checks and the automated tests (Ukrainian) |
 
 ## ❓ Questions and answers
 

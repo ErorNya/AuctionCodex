@@ -475,32 +475,18 @@ def version_key(version: str) -> tuple:
 _V = r"(\d+\.\d+\.\d+(?:-beta\.\d+)?)"
 _TAG = r"\]\(https://github\.com/ErorNya/ForeverFlip/releases/tag/v" + _V + r"\)"
 DOC_FIELDS = {
-    # The current stable release: a stable release writes it, a beta leaves it alone.
-    "stable": {
-        "README.md": [r"Current stable release: \[" + _V + _TAG],
-        "docs/testing.md": [r"## Поточна версія: " + _V + "$", r"\[ForeverFlip " + _V + _TAG],
-        "docs/current-work.md": [r"\[ForeverFlip " + _V + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
-    },
-    # The version the testers' cards were written for. Their steps change with it, so it is written
-    # by hand, and a beta (whose notes send testers to the cards) is not released without it.
-    "checklist": {
-        "docs/testing.md": [
-            r"призначені для \*\*ForeverFlip і ForeverFlip Sync " + _V + r"\*\*",
-            r"Архів `ForeverFlip-" + _V + r"\.zip`",
-            r"Установіть " + _V + r" \(START-1\)",
-            r"У чаті видно версію " + _V + r"\.",
-            r"У рядку Addon видно " + _V + r"\.",
-            r"Версії аддона / помічника: " + _V + " / " + _V,
-        ],
-    },
+    # Where the guides name the current stable release: a stable release writes it, a beta leaves it.
+    "README.md": [r"Current stable release: \[" + _V + _TAG],
+    "docs/testing.md": [r"## Поточна версія: " + _V + "$", r"\[ForeverFlip " + _V + _TAG],
+    "docs/current-work.md": [r"\[ForeverFlip " + _V + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
 }
 
 
-def doc_versions(kind: str, root: pathlib.Path | None = None) -> dict:
+def doc_versions(root: pathlib.Path | None = None) -> dict:
     """{"file: 'words'": [every version its matches name]}; an empty list is a field that is gone."""
     root = root or ROOT
     found = {}
-    for name, patterns in DOC_FIELDS[kind].items():
+    for name, patterns in DOC_FIELDS.items():
         text = (root / name).read_text(encoding="utf-8")
         for pattern in patterns:
             label = pattern.split("(")[0].replace("\\", "").strip()  # the words before the version
@@ -509,10 +495,11 @@ def doc_versions(kind: str, root: pathlib.Path | None = None) -> dict:
 
 
 def doc_problems(version: str, root: pathlib.Path | None = None) -> list[str]:
-    """The version fields that do not name `version`: the stable release's for a stable version, the
-    testers' cards' for a beta."""
+    """The guides' fields that do not name the stable `version`; a beta is not named in them."""
     problems = []
-    for field, versions in doc_versions("checklist" if "-" in version else "stable", root).items():
+    if "-" in version:
+        return problems
+    for field, versions in doc_versions(root).items():
         if not versions:
             problems.append(f"{field}: the field is missing")
         elif set(versions) != {version}:
@@ -525,7 +512,7 @@ def set_doc_versions(version: str, root: pathlib.Path | None = None) -> None:
     if "-" in version:
         return
     root = root or ROOT
-    for name, patterns in DOC_FIELDS["stable"].items():
+    for name, patterns in DOC_FIELDS.items():
         path = root / name
         text = path.read_text(encoding="utf-8")
         for pattern in patterns:
@@ -661,15 +648,8 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if not unreleased(changelog):
         problems.append("CHANGELOG.md has nothing under ## [Unreleased]: write the notes first")
     if not problems:
-        # A beta's notes send testers to the cards, so their version is updated by hand first. A
-        # stable release writes its own fields; one it cannot find (reworded) would keep the old one.
-        found = doc_problems(version)
-        if "-" not in version:
-            found = [p for p in found if p.endswith("the field is missing")]
-        problems.extend("the guides: " + p for p in found)
-        if "-" in version and found:
-            problems.append("update the cards of docs/testing.md for the beta, then "
-                            "python tools/make_tester_workbook.py")
+        # A release writes the guides' fields; one it cannot find (reworded) would keep the old one.
+        problems.extend("the guides: " + p for p in doc_problems(version) if p.endswith("the field is missing"))
     if not problems and ahead_of_us():
         problems.append("GitHub has commits this copy lacks: pull first")
     if problems:
@@ -723,9 +703,6 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
         say("release stopped: the version was not written; check the TOC, Core/Util.lua, "
             "sync/foreverflip_sync.py, README.md and docs/testing.md")
         return 1
-    workbook = ROOT / "tools" / "make_tester_workbook.py"
-    if workbook.exists():  # the testers' workbook follows the cards; a test checks it
-        subprocess.run([sys.executable, str(workbook)], cwd=ROOT, capture_output=True, text=True)
 
     build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist"],
                            cwd=ROOT, capture_output=True, text=True)

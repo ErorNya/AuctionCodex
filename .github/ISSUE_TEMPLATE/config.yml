@@ -10,8 +10,8 @@ contact_links:
     url: https://github.com/ErorNya/ForeverFlip/discussions/categories/show-and-tell
     about: What ForeverFlip earned on your server, a screenshot of By strategy, a tip for others.
   - name: Beta testing
-    url: https://github.com/ErorNya/ForeverFlip/blob/main/docs/release-3.1.0-validation.md
-    about: What to check in a beta and how to report it.
+    url: https://github.com/ErorNya/ForeverFlip/blob/main/docs/testing.md
+    about: What to check in game and how to report it.
   - name: Security problem
     url: https://github.com/ErorNya/ForeverFlip/security/advisories/new
     about: Report it privately, not in a public issue.

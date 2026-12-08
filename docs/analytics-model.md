@@ -1,4 +1,4 @@
-# Sales model: Sure, Est./day, and how they are rebuilt (T32)
+# Sales model: Sure, Est./day, and how they are rebuilt
 
 What the two numbers a resale rests on are made of, which biases were proven in them, what was
 changed, and how the derived statistics are rebuilt from raw scans. Implementation:

@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Testing a beta? The [Beta testing](https://github.com/ErorNya/ForeverFlip/blob/main/docs/testing.md#beta-testing) table tells what to check.
+        Thanks for reporting! Testing a beta? The [in-game checks](https://github.com/ErorNya/ForeverFlip/blob/main/docs/testing.md#in-game-checklist) list what to try.
   - type: input
     id: version
     attributes:
       label: ForeverFlip version
       description: Type `/ff` in game.
-      placeholder: 3.1.0
+      placeholder: 0x34 (3.4.0)
     validations:
       required: true
   - type: dropdown

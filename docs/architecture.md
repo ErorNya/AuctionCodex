@@ -17,13 +17,21 @@ ForeverFlip/            the addon, exactly as it is installed in Interface/AddOn
 tests/                  automated tests (Python + lupa running Lua 5.1)
   mock.lua              simulated WoW client and WoW Forever auction house
   test_*.py             test suites
-tools/build.py          checks and packages a release archive into dist/ (with LICENSE, README, CHANGELOG)
-tools/release_notes.py  the release notes of one version, from CHANGELOG.md (used by CI)
-tools/devflow.py        local flow: checks before a commit, install into the game and push after it
+tools/                  developer tools (Python)
+  devflow.py            checks before a commit, install into the game and push after it, releases
+  build.py              checks and packages a release archive into dist/ (with LICENSE, README, CHANGELOG)
+  build_sync_helper.py  builds ForeverFlipSync.exe
+  release_notes.py      the release notes of one version, from CHANGELOG.md (used by CI)
+  catalog_stage.py      prepares the zip for CurseForge, Wago and WoWInterface (used by CI)
+  promo.py              release post drafts and download numbers
+  savedata.py           copies and restores the game's saved data
+  backtest.py           replays the buying strategies on saved full scans
+  calibrate.py          compares the sales estimates with TradeSkillMaster's region data
+  make_icon.py          draws ForeverFlip/Media/Logo.tga
+  probe_official.py     tries Blizzard's web API for official auction data
 .githooks/              the git hooks that call tools/devflow.py (git config core.hooksPath .githooks)
 sync/                   ForeverFlip Sync helper and the community data aggregator (Python)
                         (single_instance.py: one running copy; smooth.py: anti-aliased drawing)
-tools/probe_official.py tries Blizzard's web API for official auction data
 docs/                   documentation
 .github/                CI, release workflow, issue and PR templates, README images (assets/)
 ```
@@ -224,7 +232,7 @@ flight or queued and no candidate is waiting.
    | Bid candidates | 100 |
    | Gold records | 60 days |
    | Bids | 2 days |
-   | Raw full scans | 8; uploaded older scans removed |
+   | Raw full scans | 3; uploaded older scans removed |
    | Item-key versions | 14 days without the item |
    | Rivals (Advisor) | 30 days without seeing the seller |
    | Time at the auction house (Advisor) | 30 days |

@@ -77,8 +77,7 @@ off turns it off. A packaged helper that was moved or updated points the entry a
 ### Updating the helper
 
 The helper is built from the same tag as the addon and carries the same version: a release writes
-it into `sync/foreverflip_sync.py`, and the build stops when it differs from the TOC. Up to 3.1.0
-it kept `2.1.0-beta.2`, whatever release it came with.
+it into `sync/foreverflip_sync.py`, and the build stops when it differs from the TOC.
 
 
 Download **ForeverFlipSync.exe** from the
@@ -268,7 +267,7 @@ layers make a changed scan useless instead.
 | `sync/foreverflip_sync.py` | Transfer engine, retry state and command-line entrypoint |
 | `sync/game_location.py` | Forever-specific validation and bounded installation discovery |
 | `sync/sync_gui.py` | Desktop window and background worker |
-| `sync/assets/` | The window's images (ForeverFlip Sync asset kit, 1x to 4x), app icon and design tokens |
+| `sync/assets/` | The window's images (1x to 4x) and the app icon |
 | `tools/build_sync_helper.py` | Windows executable packaging and frozen-runtime verification |
 | `sync/aggregate.py` | The aggregator, run by the data repository's workflow on every upload issue and every 30 minutes |
 | `sync/addon_update.py` | Addon updates from the GitHub releases: version order, beta channel, checks, install with backup |

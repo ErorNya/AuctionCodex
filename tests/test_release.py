@@ -154,19 +154,15 @@ class ReleaseCommandTests(unittest.TestCase):
             readme = root / 'README.md'
             readme.write_text(readme.read_text(encoding='utf-8') + '\nFixed in 9.9.0: the sorting.\n',
                               encoding='utf-8')
-            fields = sum(len(p) for p in flow.DOC_FIELDS['stable'].values())
+            fields = sum(len(p) for p in flow.DOC_FIELDS.values())
             self.assertEqual(len(flow.doc_problems('9.9.0', root)), fields, 'a mention is not a field')
-            cards = flow.doc_versions('checklist', root)
             flow.set_doc_versions('9.9.0', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [])
             self.assertIn('[9.9.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v9.9.0)',
                           readme.read_text(encoding='utf-8'))
-            self.assertEqual(flow.doc_versions('checklist', root), cards, 'the cards keep their version')
             flow.set_doc_versions('10.0.0-beta.1', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [], 'a beta writes nothing')
-            beta = flow.doc_problems('10.0.0-beta.1', root)
-            self.assertEqual(len(beta), sum(len(p) for p in flow.DOC_FIELDS['checklist'].values()),
-                             'a beta waits for the cards to name it')
+            self.assertEqual(flow.doc_problems('10.0.0-beta.1', root), [], 'the guides name no beta')
             readme.write_text('Current release: 9.9.0\n', encoding='utf-8')
             self.assertEqual(flow.doc_problems('9.9.0', root),
                              ["README.md: 'Current stable release: [': the field is missing"])

@@ -100,12 +100,9 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
 ## Releasing
 
-1. Write the notes under `## [Unreleased]` in `CHANGELOG.md`. For release-specific testing, update the relevant manual checklist and its cards, then rebuild
-   the tester workbook with `python tools/make_tester_workbook.py` (a test fails if it is out of sync).
-   The existing `docs/testing.md` cards describe a historical beta: update their actual test steps
-   before declaring them verified for a newer version.
-2. Go through the [current release checks](docs/release-3.1.0-validation.md), or create
-   a new version-specific checklist for a subsequent release.
+1. Write the notes under `## [Unreleased]` in `CHANGELOG.md`, and add to the
+   [in-game checks](docs/testing.md#in-game-checklist) what is new.
+2. Go through those checks in the game.
 3. Run the release command with the new version:
 
    ```bash

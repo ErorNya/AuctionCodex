@@ -53,9 +53,9 @@ the Retail one only.
 ## With every release
 
 ```powershell
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.4.0 --channel reddit
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.4.0 --channel discord
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.4.0 --channel telegram
+python tools\promo.py post --version 3.4.0 --channel reddit
+python tools\promo.py post --version 3.4.0 --channel discord
+python tools\promo.py post --version 3.4.0 --channel telegram
 ```
 
 The drafts come from the changelog's bold headlines; read and edit before posting by hand. The
@@ -106,7 +106,7 @@ they are.
 ## Measuring
 
 ```powershell
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py metrics
+python tools\promo.py metrics
 ```
 
 Downloads per release (GitHub) and, per auction house, how many players' scans the community
