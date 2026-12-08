@@ -518,6 +518,7 @@ T.uk = {
     ["Select an item. Its current listings are read to suggest a price."] = "Виберіть предмет. Аддон прочитає поточні лоти й підкаже ціну.",
     ["Bought as a vendor deal: sell it to any vendor (button at the merchant)."] = "Куплено для продажу торговцю: продайте будь-якому торговцю (кнопка біля торговця).",
     ["Cheapest other seller: %s each. Suggested: %s."] = "Найдешевший інший продавець: %s за шт. Рекомендовано: %s.",
+    ["%d listed from %s sell within the hour and set no price. Next seller: %s each. Suggested: %s."] = "%d виставлених від %s продадуться за годину й не визначають ціну. Наступний продавець: %s за шт. Рекомендовано: %s.",
     ["Nobody else sells it now. Suggested: the usual asking price."] = "Зараз ніхто інший не продає. Рекомендовано: звичайна ціна.",
     ["Reading current listings..."] = "Читаю поточні лоти...",
     ["Press Check price to read the current listings."] = "Натисніть «Перевірити ціну», щоб прочитати поточні лоти.",

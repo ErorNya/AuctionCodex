@@ -1013,7 +1013,7 @@ function UI.refreshSell()
     -- One sum for the page, the tooltip and the Best column (F.Trade.quote, through way()); read
     -- first, it also takes the prices of a full scan up to 5 minutes old.
     way(item)
-    local price, floor, cheapest, why = F.Trade.suggest(item)
+    local price, floor, cheapest, why, passed, lowest = F.Trade.suggest(item)
     -- Best and why come first: the reason for the route is what the footer is read for. The
     -- routes follow the price lines (UI.bestLines).
     local w = way(item)
@@ -1086,6 +1086,16 @@ function UI.refreshSell()
                     )
                     .. "|r"
             end
+        elseif cheapest and (passed or 0) > 0 then
+            lines[#lines + 1] = gold("Price")
+                .. " "
+                .. string.format(
+                    L("%d listed from %s sell within the hour and set no price. Next seller: %s each. Suggested: %s."),
+                    passed,
+                    U.money(lowest),
+                    U.money(cheapest),
+                    U.money(math.max(price, floor or 0))
+                )
         else
             lines[#lines + 1] = gold("Price")
                 .. " "

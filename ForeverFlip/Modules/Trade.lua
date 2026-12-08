@@ -933,11 +933,40 @@ function T.scanPrice(key)
     return { rows = rows, at = last.at, scan = true }
 end
 
--- The cheapest unit of a check up to 5 minutes old (Check price, Check all), nil without one.
+-- The others' price that counts for an item (Market.priceLevel; commodities only: gear and single
+-- items are bought one version at a time), and the units listed below it.
+function T.priceLevel(key, rows)
+    if not (rows and rows[1]) then
+        return nil, 0
+    end
+    if key:sub(1, 2) ~= "c:" then
+        return rows[1].unit, 0
+    end
+    local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    return M.priceLevel(h, rows, F.Deals.trust(key, clock()))
+end
+
+-- The same of the last full scan's lots, when they are of today; nil without them.
+local function scanLevel(key, h)
+    if not (h and h.lotsAt and math.floor(h.lotsAt / 86400) == math.floor(clock() / 86400)) then
+        return nil
+    end
+    local seq, rows = M.unpackLots(h.lots), {}
+    for i = 1, #seq, 3 do
+        rows[#rows + 1] = { unit = seq[i], qty = seq[i + 1] }
+    end
+    table.sort(rows, function(a, b)
+        return a.unit < b.unit
+    end)
+    return (T.priceLevel(key, rows))
+end
+
+-- The cheapest price that counts of a check up to 5 minutes old (Check price, Check all), nil
+-- without one.
 function T.freshCheapest(key)
     local check = key and T.prices[key]
-    if check and clock() - check.at <= 300 and check.rows[1] then
-        return check.rows[1].unit
+    if check and clock() - check.at <= 300 then
+        return (T.priceLevel(key, check.rows))
     end
 end
 
@@ -1270,7 +1299,7 @@ function T.suggest(item)
     local usual, h = usualOf(item.key)
     local normal = rule.normal or usual
     local cap = T.postLimit(normal, rule)
-    local cheapest = check.rows[1] and check.rows[1].unit
+    local cheapest, passed = T.priceLevel(item.key, check.rows)
     -- One rule with the Resale exit and the tooltip (Market.postPrice); the player's normal price
     -- stands over what sales reached, and stock bought by a Deals strategy sells as it planned.
     local strategy = not rule.normal and T.heldStrategy(item.key)
@@ -1310,7 +1339,9 @@ function T.suggest(item)
     if price and price < (item.kind == "commodity" and 1 or 100) then
         price = item.kind == "commodity" and 1 or 100
     end
-    return price, floor, cheapest, why
+    -- passed: units cheaper than `cheapest` that sell before they matter; the fifth and sixth
+    -- results say so on the Sell page.
+    return price, floor, cheapest, why, passed, check.rows[1] and check.rows[1].unit
 end
 
 -- One price for an item, the same on every page (the tooltip, the Sell page, its Best column):
@@ -1351,6 +1382,10 @@ function T.quote(key, id)
                 and today.min > 0
                 and today.min
             or nil
+        if low then
+            local level = scanLevel(key, h)
+            low = level and math.max(low, level) or low
+        end
         local strategy = not rule.normal and T.heldStrategy(key)
         local estimate, how
         if strategy == "median" then
@@ -2795,7 +2830,7 @@ function T.ownedStatus(a)
         end
         return nil
     end
-    local cheapest = check.rows[1] and check.rows[1].unit
+    local cheapest = T.priceLevel(a.key, check.rows)
     if not cheapest then
         -- asOf: answered from the full scan of that moment, not a search (Deals.startBatch, T10).
         return "alone", nil, check.asOf

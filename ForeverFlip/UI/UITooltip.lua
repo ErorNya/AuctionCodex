@@ -900,6 +900,12 @@ local function tooltipLines(tooltip, data)
     -- One recommendation, with its reason. A resale on Deals sets the auction price: once its lots
     -- are bought, its exit is what the Sell page will suggest (both Market.postPrice).
     local flip = deal and (deal.mode == "flip" and deal or deal.alt and deal.alt.mode == "flip" and deal.alt) or nil
+    -- Stock already in the bags is priced as the Sell page posts it: the deal's price holds only
+    -- once its lots are bought, which its own line says.
+    local ok, bags = pcall(F.Trade.bagCount, key)
+    if ok and (tonumber(bags) or 0) > 0 then
+        flip = nil
+    end
     local chainAdvice, why = advice, nil
     if flip and U.finite(flip.exit) then
         local at = F.Market.advice(id, key, h, flip.exit)

@@ -968,6 +968,35 @@ function M.saleCap(h)
     return cap
 end
 
+-- The price level of other sellers a new lot has to beat. Buyers take the cheapest first, so units
+-- that sell within M.QUICK_HOURS are gone before they matter: undercutting one cheap unit of an
+-- item that sells hundreds a day sold the whole stock for it, while Deals advised buying that unit
+-- and asking the next price. `rows`: others' lots { unit, qty }, cheapest first. Returns the level,
+-- and the units listed below it (0: the cheapest lot counts).
+M.QUICK_HOURS = 1
+function M.priceLevel(h, rows, trust)
+    if not (rows and rows[1]) then
+        return nil, 0
+    end
+    local ahead, level = 0, rows[1].unit
+    for i = 1, #rows - 1 do
+        ahead = ahead + (rows[i].qty or 1)
+        local higher = rows[i + 1].unit
+        local d = M.lotDemand(h, higher)
+        if not d or d.pairs < 2 or ahead > d.perDay * (trust or 1) / 24 * M.QUICK_HOURS then
+            break
+        end
+        level = higher
+    end
+    local below = 0
+    for _, r in ipairs(rows) do
+        if r.unit < level then
+            below = below + (r.qty or 1)
+        end
+    end
+    return level, below
+end
+
 -- The one price to sell at, the same on every page (the tooltip's recommendation, the Sell page,
 -- the Resale exit), and why:
 --   "undercut"  one step under the cheapest lot others leave on sale (o.cheapest), unless it asks

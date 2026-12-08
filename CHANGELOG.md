@@ -25,6 +25,11 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **One cheap unit no longer prices your whole stock.** With one elixir listed at 1s 88c and the next
+  at 2s 72c, selling hundreds a day, the Sell page undercut the single unit (down to your
+  break-even) while the tooltip and Deals said to ask 2s 71c. Units that sell within the hour now set
+  no price, on the Sell page, the tooltip and the undercut list alike, and the tooltip of an item in
+  your bags recommends the price the Sell page posts at.
 - **Deals that all vanished at their check.** Equipment prices saved under another client language
   (a scan on an English client) match nothing on this one, yet the quick scan made finds of them:
   65 of the 72 checks of one Check all. They are now left out.

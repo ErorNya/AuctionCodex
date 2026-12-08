@@ -492,6 +492,9 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
 `Trade.lua`.
 
 - **Price suggestion** (`T.suggest`), from an exact search that stays fresh for 5 minutes:
+  - **the price that counts** (`Market.priceLevel`, commodities): listings that sell within an hour
+    at the next price are passed over, here, in undercut detection and wherever a fresh check
+    values the item; "cheapest" below means this price;
   - **undercut:** one legal step below the cheapest listing of another seller, or `undercutPercent`
     below it (never less than one step);
   - **normal price:** the rule's `normal`, else the usual price. It is used when nobody else sells,
