@@ -223,7 +223,7 @@ function C.profits(countUnlearned)
             end
             local row = { id = id, name = r.name, out = r.out, n = r.n, missing = missing, reagents = r.r }
             if not missing then
-                local price, h = usual(history, r.out)
+                local price, h = F.Deals.sellPriceOf(F.AH.keyFor(r.out), history)
                 local vendor = F.AH.vendorPrice(r.out)
                 local auction, perDay, deposit
                 local key = F.AH.keyFor(r.out)

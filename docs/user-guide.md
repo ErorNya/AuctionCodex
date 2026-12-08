@@ -123,6 +123,10 @@ Candidates are checked before the next page is asked for, and the sniper pauses 
 or run a manual check. An unchanged lowest price is not checked again for two minutes. Searches
 other addons make in the auction house feed the sniper too, without slowing the game.
 
+A quick scan lists its finds at once. For equipment with several versions ("of the Bear") the
+lowest price may be any of them, so only what a merchant pays is listed at once; a resale appears
+after the exact check has seen which version is on sale.
+
 To leave weapons and armor out of the sniper and the quick scan, switch on **Sniper ignores
 equipment** under Settings, Automation. Equipment on your shopping list is still watched.
 

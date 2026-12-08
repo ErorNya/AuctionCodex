@@ -818,14 +818,8 @@ function UI.refreshSell()
         if sures[item.key] == nil then
             local q = way(item).quote
             local post = q and not q.guess and q.post
-            local sure = post and post > 0 and item.count > 0 and F.Deals.sureAt(item.key, post, item.count)
-            if not U.finite(sure) then
-                local other = F.Deals.siblingEstimate(item.key, math.max(1, item.count or 1))
-                if other and U.finite(other.sure) then
-                    sure = other.sure
-                    approxSure[item.key] = true
-                end
-            end
+            local sure, approx = F.Deals.sureOf(item.key, post, math.max(1, item.count or 1))
+            approxSure[item.key] = approx
             sures[item.key] = U.finite(sure) and sure or false
         end
         return sures[item.key] or nil, approxSure[item.key] or false

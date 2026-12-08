@@ -263,7 +263,7 @@ local function usualOf(history, id)
     if not history[key] and history[U.key("item", id)] then
         key = U.key("item", id)
     end
-    return (F.Deals.priceOf(key, history))
+    return (F.Deals.sellPriceOf(key, history))
 end
 
 -- The usual price of a disenchanting material, an essence at most what its other form allows.

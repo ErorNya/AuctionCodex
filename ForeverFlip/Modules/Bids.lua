@@ -31,9 +31,8 @@ end
 function B.value(key, id, history)
     local vendor = F.AH.vendorPrice(id)
     local value = vendor or 0
-    local h = history[key]
-    local market = h and F.Market.usual(h)
-    if U.finite(market) and market > 0 then
+    local market, h = F.Deals.sellPriceOf(key, history)
+    if h and U.finite(market) and market > 0 then
         local s = F.Market.saleability(h, market, F.Engine.clock())
         if s.known and s.perDay >= 0.5 then
             local item = U.parseKey(key)
@@ -53,19 +52,7 @@ function B.sure(c, now)
     if U.finite(vendor) and vendor > 0 and vendor * count >= (c.value or 0) then
         return 1, false
     end
-    local h = F.Data.market(F.db, F.Engine.scope()).history[c.key]
-    local market = h and F.Market.usual(h)
-    if U.finite(market) and market > 0 then
-        local sure = F.Deals.sureAt(c.key, market, count, now)
-        if U.finite(sure) then
-            return sure, false
-        end
-    end
-    local other = F.Deals.siblingEstimate(c.key, count, now)
-    if other and U.finite(other.sure) then
-        return other.sure, true
-    end
-    return nil, false
+    return F.Deals.sureOf(c.key, (F.Deals.sellPriceOf(c.key)), count, now)
 end
 
 -- Full scan row with a bid ending soon: time band 0 = under 30 minutes, 1 = up to 2 hours (only

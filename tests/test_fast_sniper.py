@@ -92,7 +92,7 @@ class FastSniperTests(unittest.TestCase):
         local d = D.get('c:10')
         assert(d and d.verified and not d.quick, 'its check replaced the unchecked row')''')
 
-    def test_quick_scan_lists_one_row_for_all_endings_of_one_gear_item(self):
+    def test_quick_scan_lists_no_resale_for_an_unknown_ending(self):
         lua = runtime()
         lua.execute('''addItem(80,'Giant Club',1,'gear')''' + FAST + '''
         local F = ForeverFlip
@@ -104,7 +104,7 @@ class FastSniperTests(unittest.TestCase):
         Sn.read({{id=80,minPrice=50000,qty=1}})
         local rows = 0
         for _, d in ipairs(D.list) do if d.id == 80 then rows = rows + 1 end end
-        assert(rows == 1, 'one browse row, one Deals row, not ' .. rows)
+        assert(rows == 0, 'the price may be any ending: no row before a check, not ' .. rows)
         assert(Sn.found == found + 1, 'counted once')
         for _, key in ipairs(endings) do assert(Sn.judged[key], 'every ending still checked: ' .. key) end''')
 

@@ -14,6 +14,12 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **One item, one set of figures.** A quick scan listed resales of equipment from a price that
+  could belong to any version of it, under one version's asking price (Sells at 99g, while hovering
+  the same row said 2g 89s for other versions). It now lists only what a merchant pays at once; a
+  resale appears when the check has seen which version is on sale. A row's tooltip describes that
+  row's version, Est./day and Sure fall back to other versions the same way on every page, and
+  bids, merchant goods, crafting and disenchanting count no sale above what buyers really paid.
 - **"Sell to a vendor" for items no merchant buys.** The item data prices some of them (Blinding
   Powder at 1s 25c), and the tooltip and deals went on advising to buy them for a merchant. The
   refusal is now learned from your own right-click on the merchant's "doesn't want that item" as

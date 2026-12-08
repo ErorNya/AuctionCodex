@@ -666,6 +666,42 @@ function D.communityRate(h, price)
     return rate > 0 and rate or nil
 end
 
+-- Gear with no sales figure of its own: the item's other endings, else gear of about `price`.
+function D.otherEstimate(key, price, qty, now)
+    local other = D.siblingEstimate(key, qty, now)
+    local item = not other and U.parseKey(key)
+    if item and item.kind == "gear" and U.finite(price) and price > 0 then
+        other = D.peerEstimate(price, math.max(1, qty or 1), now)
+    end
+    return other
+end
+
+-- Sure of `qty` units at `price` as every page shows it: the item's own (D.sureAt), else the
+-- approximation of D.otherEstimate. Returns sure, approx.
+function D.sureOf(key, price, qty, now)
+    local sure = U.finite(price) and price > 0 and D.sureAt(key, price, qty, now) or nil
+    if U.finite(sure) then
+        return sure, false
+    end
+    local other = D.otherEstimate(key, price, qty, now)
+    if other and U.finite(other.sure) then
+        return other.sure, true
+    end
+    return nil, false
+end
+
+-- Est./day as every page shows it: D.saleability, else D.otherEstimate (`sibling`: its count).
+function D.rateOf(key, h, price, now, qty)
+    local e = D.saleability(key, h, price, now, qty)
+    if not e.known then
+        local other = D.otherEstimate(key, price, qty or 1, now)
+        if other then
+            e.known, e.perDay, e.sibling, e.peers = true, other.perDay, other.n, other.peers
+        end
+    end
+    return e
+end
+
 -- T32: how good the sales sample of an item is at `price` (Market.quality).
 -- The usual price of an item (Market.usual of its history) and the history: the one reader of
 -- Trade's floors and the pages. `history` defaults to the scope's.
@@ -681,6 +717,18 @@ function D.priceOf(key, history)
     local usual, h = D.usualOf(key, history)
     local live = key and F.Trade.freshCheapest(key)
     return live or usual, h
+end
+
+-- What one unit sells for, wherever a page counts money coming in (bids, merchant goods, craft
+-- products, disenchanting materials): D.priceOf, never above what buyers paid (Market.saleCap),
+-- as the tooltip's recommendation and Selling do.
+function D.sellPriceOf(key, history)
+    local price, h = D.priceOf(key, history)
+    local cap = F.Market.saleCap(h)
+    if price and cap and cap < price then
+        price = cap
+    end
+    return price, h
 end
 
 function D.qualityAt(key, price, now)
@@ -786,7 +834,7 @@ end
 -- unit the browse vouches for. It is marked `quick` (Status: from quick scan) until its exact check
 -- replaces or removes it; buying checks it first like any deal of a scan. A deal checked a moment
 -- ago is kept.
-local function foundDeal(key, price, now)
+local function foundDeal(key, price, now, anyEnding)
     local old = D.get(key)
     if old and old.verified and now - old.verified < D.FRESH then
         return nil
@@ -808,6 +856,15 @@ local function foundDeal(key, price, now)
     if not ok or not deal then
         return nil
     end
+    if anyEnding then
+        -- The browse priced the item, not this ending: only a merchant pays every ending alike.
+        deal = deal.mode == "vendor" and deal or deal.alt and deal.alt.mode == "vendor" and deal.alt or nil
+        if not deal then
+            return nil
+        end
+        deal.alt, deal.median, deal.anyEnding = nil, nil, true
+        deal.key, deal.kind, deal.id, deal.link = key, item.kind, item.id, nil
+    end
     deal.quick, deal.found = true, now
     if deal.alt then
         deal.alt.quick, deal.alt.found = true, now
@@ -820,10 +877,11 @@ end
 
 -- Returns the key listed, or nil. `keys`: one key, or the keys of every ending of one piece of gear
 -- the browse priced together. The browse gives one lowest price an item, whatever its ending: listed
--- under each ending, one cheap Giant Club made 13 identical rows (seen in game). One row then, the
--- ending whose deal pays least (the lot may be any of them), and an unchecked find of another
--- ending of the item leaves the list.
-function D.addFound(keys, price, now)
+-- under each ending, one cheap Giant Club made 13 identical rows (seen in game). One row then, and
+-- an unchecked find of another ending of the item leaves the list. With `anyEnding` the price may
+-- be any ending's, so no resale is listed: one ending's dear asking price read as "Sells at" 99g
+-- for boots whose other versions go for 3g. The exact check lists it under the ending it finds.
+function D.addFound(keys, price, now, anyEnding)
     if not D.scope or D.scope ~= F.Engine.scope() then
         return nil
     end
@@ -833,7 +891,7 @@ function D.addFound(keys, price, now)
     end
     local best
     for _, key in ipairs(keys) do
-        local deal = foundDeal(key, price, now)
+        local deal = foundDeal(key, price, now, anyEnding)
         if deal and (not best or (deal.profit or 0) < (best.profit or 0)) then
             best = deal
         end
@@ -841,7 +899,7 @@ function D.addFound(keys, price, now)
     if not best then
         return nil
     end
-    if #keys > 1 then
+    if #keys > 1 or anyEnding then
         for i = #D.list, 1, -1 do
             local d = D.list[i]
             if d.quick and not d.verified and d.id == best.id and d.key ~= best.key then

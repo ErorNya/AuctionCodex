@@ -752,13 +752,22 @@ local function tooltipLines(tooltip, data)
     end
     local id = tonumber(link:match("item:(%d+)"))
     local key = id and F.AH.keyFor(id, link)
+    local row = UI.rowTip
+    if
+        row
+        and row.id == id
+        and tooltip == GameTooltip
+        and (not tooltip.GetOwner or tooltip:GetOwner() == row.owner)
+    then
+        key = row.key
+    end
     if not key then
         return
     end
     -- The game draws an item's tooltip again several times a second while it is shown (three
     -- times in one frame, then every 0.25 s, in the trace): the lines worked out for the same item
     -- are written again until the data changes (F.Engine.version) or UI.TIP_KEEP passes.
-    local cacheKey = table.concat({ link, tostring(UI.tooltipCount), F.Engine.scope(), F.Engine.version }, "|")
+    local cacheKey = table.concat({ link, key, tostring(UI.tooltipCount), F.Engine.scope(), F.Engine.version }, "|")
     local moment = GetTime and GetTime() or F.Engine.clock()
     local kept = UI.tipCache
     if kept and kept.key == cacheKey and moment - kept.at < UI.TIP_KEEP and moment >= kept.at then
@@ -962,12 +971,15 @@ local function tooltipLines(tooltip, data)
         line("Your last scan", U.finite(market.scannedAt) and UI.age(market.scannedAt) or L("none yet"))
         local at = chainAdvice and chainAdvice.net and chainAdvice.post or usual
         if at then
-            local s = F.Deals.saleability(key, h, at, now)
+            local s = F.Deals.rateOf(key, h, at, now, sellQty)
             -- T32: the sample behind Est./day and Sure; below the thresholds the reason, not a number.
             local q = F.Market.quality(h, at, now)
             -- The same number as the Deals column (UI.perDayText); "~" and the reason while it rests
             -- on too few scans.
-            if s.known then
+            if s.sibling then
+                local from = s.peers and L("%d gear items of about this price") or L("%d other versions")
+                line("Estimated sales / day", "~" .. UI.perDayText(s.perDay), string.format(from, s.sibling))
+            elseif s.known then
                 line("Estimated sales / day", UI.perDayText(s.perDay, q))
                 if not q.reliable then
                     tipLine(tooltip, " ", grey(UI.qualityReason(q)))
@@ -981,15 +993,12 @@ local function tooltipLines(tooltip, data)
                 e and string.format(L("%d (%d units)"), e.buys, math.floor(e.units + 0.5)) or L("none seen")
             )
             -- The one Sure of the item: the units to sell (Deals.sellQty) at the recommended price.
-            local sure = F.Deals.sureAt(key, at, sellQty, now)
-            line(
-                "Sure",
-                string.format(
-                    L("Sells at %s - %s"),
-                    U.money(at),
-                    sure and (L("Sure") .. " " .. UI.sureText(sure)) or L("Sure unknown")
-                )
-            )
+            local sure, approx = F.Deals.sureOf(key, at, sellQty, now)
+            local text = L("Sure unknown")
+            if sure then
+                text = L("Sure") .. " " .. (approx and ("~" .. UI.pct(sure) .. "%") or UI.sureText(sure))
+            end
+            line("Sure", string.format(L("Sells at %s - %s"), U.money(at), text))
         end
 
         section("References")

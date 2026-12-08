@@ -300,8 +300,19 @@ local function judgeGear(keys, id, price, history)
         return
     end
     S.found = S.found + 1
-    local listed = S.quick ~= nil and F.Deals.addFound(hits, price, F.Engine.clock())
-    if listed then
+    if S.quick == nil then
+        return
+    end
+    -- The price is this exact item's only when the one key known is the item without an ending.
+    local base = U.itemInfo(id)
+    local item = #keys == 1 and U.parseKey(keys[1])
+    local anyEnding = not (item and base and item.name == string.lower(base))
+    local listed = F.Deals.addFound(hits, price, F.Engine.clock(), anyEnding)
+    if anyEnding then
+        for _, key in ipairs(hits) do
+            enqueue(key, 1) -- checked first: only the check says what the lot is
+        end
+    elseif listed then
         enqueue(listed, 1)
     end
 end

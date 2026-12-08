@@ -531,15 +531,7 @@ local function saleEstimate(d, history, now)
     if d.mode ~= "flip" then
         return { known = false }
     end
-    local e = F.Deals.saleability(d.key, history[d.key], d.exit, now, F.Deals.sellQty(d))
-    if not e.known then
-        -- No figure of its own: the item's other endings (gear), marked as an approximation.
-        local other = F.Deals.siblingEstimate(d.key, F.Deals.sellQty(d), now)
-        if other then
-            e.known, e.perDay, e.sibling = true, other.perDay, other.n
-        end
-    end
-    return e
+    return F.Deals.rateOf(d.key, history[d.key], d.exit, now, F.Deals.sellQty(d))
 end
 
 -- The deal's Sure, or the one of the item's other endings when it has none (approx = true).
@@ -548,8 +540,7 @@ function UI.dealSure(d, now)
     if U.finite(sure) or not d or (d.mode ~= "flip" and d.mode ~= "median") then
         return sure, false
     end
-    local other = F.Deals.siblingEstimate(d.key, F.Deals.sellQty(d), now)
-    return other and other.sure, other ~= nil and U.finite(other.sure)
+    return F.Deals.sureOf(d.key, d.exit, F.Deals.sellQty(d), now)
 end
 
 -- Sure as the pages show it: an approximation from other endings greyed, with "~".
@@ -1607,8 +1598,7 @@ end
 -- One unit of a bid at the item's usual price (the price box's start), or its worth.
 local function bidUnitPrice(c)
     local item = U.parseKey(c.key)
-    local h = F.Data.market(F.db, F.Engine.scope()).history[c.key]
-    local usual = h and F.Market.usual(h)
+    local usual = F.Deals.sellPriceOf(c.key)
     if U.finite(usual) and usual > 0 then
         return U.stepDown(usual, item and item.kind)
     end

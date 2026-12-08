@@ -927,6 +927,11 @@ local function showTooltip(owner, key, link, count)
     end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     UI.tooltipCount = count
+    -- A row without a link is shown by the item's ID, which names no ending: its tooltip priced
+    -- "other versions" beside a row priced for one of them. The tooltip keeps the row's key.
+    local row = U.parseKey(key)
+    local deal = row and F.Deals.get(key)
+    UI.rowTip = row and not (deal and deal.anyEnding) and { owner = owner, id = row.id, key = key } or nil
     local ok, err = pcall(function()
         if link then
             GameTooltip:SetHyperlink(link)
@@ -943,6 +948,8 @@ local function showTooltip(owner, key, link, count)
     end
     GameTooltip:Show()
 end
+
+UI.showTooltip = showTooltip
 
 -- Room on the right of a table for its scrollbar, as in the game's own lists (26 px).
 local SCROLL_WIDTH = 22
