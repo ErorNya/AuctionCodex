@@ -3,6 +3,18 @@
 How ForeverFlip reaches players: where it is listed, what is posted with each release, and how
 to tell whether it works. The addon sends nothing anywhere; every number here is public.
 
+## Community link
+
+Use the permanent invitation https://discord.gg/4GCQkCXE2S on GitHub, CurseForge, Wago and WoWInterface.
+
+**EN**
+
+[Join the ForeverFlip Discord](https://discord.gg/4GCQkCXE2S) for help, auction strategies, shared scans and beta feedback.
+
+**UA**
+
+[Приєднуйся до Discord ForeverFlip](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
+
 ## Addon sites (one-time setup, by the maintainer)
 
 Every tagged release uploads to CurseForge, Wago and WoWInterface once the site is set up
