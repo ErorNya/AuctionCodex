@@ -12,6 +12,11 @@ All notable changes are listed here. The format follows
 - **Ignore an item without a deal of it**: type or Shift-click it on the Shopping list and click
   **Ignore item** (asked for by whirlfire).
 
+### Changed
+
+- **Login and `/reload` no longer freeze for the shared scans.** Reading and merging them took about
+  3 seconds in one go; it now takes a few milliseconds of each frame and about a third less in all.
+
 ### Fixed
 
 - **Deals that all vanished at their check.** Equipment prices saved under another client language

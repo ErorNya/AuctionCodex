@@ -278,7 +278,10 @@ end
 -- shared in game. Returns the number of scans merged. R.community keeps, per auction house, how many
 -- scans came, how many were merged and how many were the player's own, with the data repository's
 -- status, so the Share tab can tell "downloaded" from "published" and say why there is no price.
-function R.importCommunity()
+-- At login it runs a slice a frame (R.startImport): all at once it froze the game for three seconds
+-- at every login and /reload, nearly all of it reading the scans' text.
+-- `over()`: the frame's time is spent; `rest()`: go on next frame. Without them it runs through.
+local function import(over, rest)
     local data = ForeverFlipShared
     if type(data) ~= "table" or type(data.scans) ~= "table" or not F.db or not F.db.settings.shareReceive then
         return 0
@@ -294,8 +297,26 @@ function R.importCommunity()
         return scopes[scope]
     end
     local series = {} -- scope -> { { at, units = { key = n } } }, for the community's sales
+    local function merge(snap, from, how)
+        local ctx, why = F.Share.mergeBegin(snap, from, how)
+        if not ctx then
+            return nil, why
+        end
+        R.merging = ctx -- a logout here forgets this scan again (R.stopImport)
+        while not F.Share.mergeSome(ctx, over) do
+            rest()
+        end
+        R.merging = nil
+        return F.Share.mergeEnd(ctx)
+    end
     for _, text in ipairs(data.scans) do
-        local snap = F.Share.decode(text)
+        local reading = F.Share.decodeBegin(text)
+        if reading then
+            while not F.Share.decodeSome(reading, over) do
+                rest()
+            end
+        end
+        local snap = reading and reading.snap
         local info = snap and house(tostring(snap.scope))
         if info then
             info.scans = info.scans + 1
@@ -315,11 +336,11 @@ function R.importCommunity()
             -- The player's own scan: merged as the player's prices when the history does not hold
             -- it (after Reset all data, on another computer), skipped when it does (Share.hold).
             -- Never a community price.
-            if F.Share.merge(snap, "own", "own") then
+            if merge(snap, "own", "own") then
                 info.restored = (info.restored or 0) + 1
             end
         elseif snap then
-            local ok, why = F.Share.merge(snap, "community", "community")
+            local ok, why = merge(snap, "community", "community")
             if ok then
                 merged = merged + 1
                 info.merged = info.merged + 1
@@ -355,6 +376,56 @@ function R.importCommunity()
     end
     R.community = { generated = data.generated, scans = #data.scans, merged = merged, scopes = scopes }
     return merged
+end
+
+function R.importCommunity()
+    return import()
+end
+
+R.BUDGET = 4 -- milliseconds of a frame the import takes
+R.RECORDS = 400 -- records a frame without the profiler
+
+function R.startImport()
+    local count, start, ms = 0, nil, 0
+    local function over()
+        count = count + 1
+        if debugprofilestop then
+            return count % 16 == 0 and debugprofilestop() - start >= ms
+        end
+        return count >= R.RECORDS
+    end
+    local job = coroutine.create(function()
+        import(over, coroutine.yield)
+    end)
+    R.job = {
+        resume = function()
+            count, start, ms = 0, debugprofilestop and debugprofilestop(), F.Engine.workSlice(R.BUDGET, 3)
+            local ok, err = coroutine.resume(job)
+            if not ok or coroutine.status(job) == "dead" then
+                R.job, R.merging = nil, nil
+                F.Engine.changed()
+            end
+            if not ok then
+                error(err, 0)
+            end
+        end,
+    }
+end
+
+-- Every frame while the import runs.
+function R.step()
+    if R.job then
+        R.job.resume()
+    end
+end
+
+-- Logout in the middle: the scan half merged is not held as merged, so the next login takes it.
+function R.stopImport()
+    local ctx = R.merging
+    if ctx and F.db and F.db.sharedSeen then
+        F.db.sharedSeen[ctx.snap.scope .. "@" .. ctx.snap.at] = nil
+    end
+    R.job, R.merging = nil, nil
 end
 
 -- The community's sales of each item (h.community = { s, h }): units listed fewer in a scan than in

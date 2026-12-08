@@ -569,7 +569,7 @@ function E.handle(event, ...)
             F.Mail.hook()
             F.Merchant.hook()
             F.Share.register()
-            F.Raw.importCommunity()
+            F.Raw.startImport()
             F.Raw.announceUpdate()
             F.Raw.prune()
             F.Bids.prune()
@@ -728,6 +728,7 @@ function E.handle(event, ...)
         -- Left at every logout and reload: a channel the client remembers comes back before the
         -- game's own and takes slot 1.
         F.Share.leave()
+        F.Raw.stopImport()
         if F.resetPending then
             -- The player asked for a clean start (F.resetAll): only the settings are written.
             ForeverFlipData, ForeverFlipRaw = F.Data.reset(F.db), nil
@@ -917,6 +918,7 @@ function E.update(elapsed)
     part("Trade.step", F.Trade.step)
     part("Mail.step", F.Mail.step, now)
     part("Share.step", F.Share.step, now)
+    part("Raw.step", F.Raw.step)
     part("Analytics.step", F.Analytics.step)
     part("Advisor.tick", F.Advisor.tick, elapsed)
     if E.recipesDue and now >= E.recipesDue then

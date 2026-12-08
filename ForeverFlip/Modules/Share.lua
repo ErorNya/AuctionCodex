@@ -199,7 +199,21 @@ function S.decodeBegin(text)
     end
     -- Line breaks a chat or editor may add are dropped; item names keep their spaces. The game's
     -- edit box may give a pasted "|" back doubled; a scan's text never holds two in a row.
-    text = text:gsub("[\r\n]", ""):gsub("||", "|"):gsub("^%s+", ""):gsub("%s+$", "")
+    -- Each only when there is something to drop, and the end trimmed from the end: "%s+$" is tried at
+    -- every space of a megabyte of item names (a tenth of a second a scan).
+    if text:find("[\r\n]") then
+        text = text:gsub("[\r\n]", "")
+    end
+    if text:find("||", 1, true) then
+        text = text:gsub("||", "|")
+    end
+    local first, last = text:find("%S"), #text
+    while last > 0 and text:find("^%s", last) do
+        last = last - 1
+    end
+    if first and (first > 1 or last < #text) then
+        text = text:sub(first, last)
+    end
     local version, scope, at, body = text:match("^FF(%d+)|([^|]+)|(%w+)|(.*)$")
     version = tonumber(version)
     if version ~= 1 and version ~= 2 and version ~= 3 then
