@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Discord community · EN / UA
+    url: https://discord.gg/4GCQkCXE2S
+    about: Get help, discuss strategies and share beta feedback. Допомога, стратегії та бета-тестування.
   - name: Question or help
     url: https://github.com/ErorNya/ForeverFlip/discussions/categories/q-a
     about: Ask how something works or why a deal looks the way it does.
