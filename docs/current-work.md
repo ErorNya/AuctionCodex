@@ -34,8 +34,9 @@ chat lines about own auctions; and the work from the Goldwright audit).
   names they send on import. The game client was 1.60.1.71309 on 8 December 2026.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it
   after changes to scans, keys or saved data.
-- Official prices: run `python tools/probe_official.py` with a develop.battle.net client, then
-  build the converter from what it saves (third parties report hourly Forever auction data).
+- Official prices: a collector outside this repository (`C:\AllProjects\FF\collector`) writes
+  Blizzard's hourly data into a `ForeverFlip_Official` addon on the maintainer's PC only. Check in
+  game: the prices, the "Blizzard" labels, and Between houses (it needs 12 hours of sales).
 - Verify Retail 12.x capability-dependent features in a live client before claiming
   comprehensive compatibility.
 - Reproduce or resolve the earlier report of `That action is currently restricted`
