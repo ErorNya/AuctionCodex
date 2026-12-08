@@ -25,3 +25,5 @@ Thumbs.db
 .claude/
 .codex/
 .vscode/
+CLAUDE.md
+.luarc.json

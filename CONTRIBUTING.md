@@ -59,9 +59,8 @@ Nothing else is published automatically: a release needs a tag (see [Releasing](
 the hooks never push. `FF_NO_PUSH=1` or `FF_NO_INSTALL=1` skip a step for one commit. A push that
 fails (no network) is retried at the next commit, or with `python tools/devflow.py push`.
 
-Assistant and editor hooks are optional local settings, not tracked repository files. See
-[`CLAUDE.md`](CLAUDE.md) for portable contribution guidance. A clean checkout does not install
-assistant hooks or publish commits on your behalf.
+Assistant and editor settings are local, not tracked repository files. A clean checkout does not
+install assistant hooks or publish commits on your behalf.
 
 Read [docs/architecture.md](docs/architecture.md) before larger changes.
 
