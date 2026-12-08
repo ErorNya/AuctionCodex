@@ -25,6 +25,7 @@ tools/                  developer tools (Python)
   catalog_stage.py      prepares the zip for CurseForge, Wago and WoWInterface (used by CI)
   promo.py              release post drafts and download numbers
   savedata.py           copies and restores the game's saved data
+  check_savedata.py     holds your real saved data to rules and time budgets (reads only)
   backtest.py           replays the buying strategies on saved full scans
   calibrate.py          compares the sales estimates with TradeSkillMaster's region data
   make_icon.py          draws ForeverFlip/Media/Logo.tga

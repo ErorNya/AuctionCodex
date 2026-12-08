@@ -45,6 +45,9 @@ All notable changes are listed here. The format follows
 
 ### Development
 
+- **A check on real saved data**: `python tools/check_savedata.py` loads your own data into the
+  simulated client and tells of names in another language, deals without prices and a slow login or
+  logout. The tests' made-up data could not show the first.
 - **Only what is used is kept.** The testing guide describes the current release instead of the
   cards of 2.3.0-beta.1; the old formula reference, audit, proposal and 3.1.0 matrix documents, the
   tester workbook with its tool, 40 Sync pictures nothing showed with their unread colour file, and 57 translations
