@@ -20,7 +20,7 @@ class ReleaseNotesTests(unittest.TestCase):
     def test_exact_beta_section_precedes_base_version(self):
         notes = tool('release_notes')
         text = '# Changelog\n\n## [Unreleased]\nfuture\n\n## [1.2.0-beta.4] - 2026-11-12\n\n### Fixed\n\n- New scheduler.\n\n## [1.2.0]\nold notes\n'
-        result = notes.render(text, '1.2.0-beta.4', 'Danissemo/ForeverFlip')
+        result = notes.render(text, '1.2.0-beta.4', 'ErorNya/ForeverFlip')
         self.assertIn('New scheduler.', result)
         self.assertNotIn('old notes', result)
         self.assertNotIn('future', result)
@@ -58,7 +58,7 @@ class ReleaseCommandTests(unittest.TestCase):
         self.assertIn('## [Unreleased]\n\n## [3.1.0] - 2026-12-01\n\n### Fixed\n\n- A fix.', text)
         self.assertIn('[Unreleased]: ../../compare/v3.1.0...HEAD\n'
                       '[3.1.0]: ../../compare/v3.0.0...v3.1.0\n[3.0.0]:', text)
-        notes = tool('release_notes').render(text, '3.1.0', 'Danissemo/ForeverFlip')
+        notes = tool('release_notes').render(text, '3.1.0', 'ErorNya/ForeverFlip')
         self.assertEqual(notes, '### Fixed\n\n- A fix.\n')
 
     def test_the_ci_runs_of_a_commit_say_one_word(self):
@@ -159,7 +159,7 @@ class ReleaseCommandTests(unittest.TestCase):
             cards = flow.doc_versions('checklist', root)
             flow.set_doc_versions('9.9.0', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [])
-            self.assertIn('[9.9.0](https://github.com/Danissemo/ForeverFlip/releases/tag/v9.9.0)',
+            self.assertIn('[9.9.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v9.9.0)',
                           readme.read_text(encoding='utf-8'))
             self.assertEqual(flow.doc_versions('checklist', root), cards, 'the cards keep their version')
             flow.set_doc_versions('10.0.0-beta.1', root)

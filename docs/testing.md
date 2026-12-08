@@ -3,7 +3,7 @@
 ## Поточна версія: 3.3.0
 
 Для актуального стабільного випуску
-[ForeverFlip 3.3.0](https://github.com/Danissemo/ForeverFlip/releases/tag/v3.3.0)
+[ForeverFlip 3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0)
 використовуйте [матрицю релізних перевірок](release-3.1.0-validation.md).
 Вона охоплює 18 ручних сценаріїв для аддона та Sync. Автоматичне CI не підтверджує
 поведінку аукціону, захищених дій і графічного інтерфейсу всередині гри.
@@ -35,7 +35,7 @@
 **Show activity**, **Beta versions** тощо. **Пачка** — купка одного предмета в комірці сумки,
 **лот** — предмет або пачка на аукціоні.
 
-1. Завантажте з [випуску 2.3.0-beta.1](https://github.com/Danissemo/ForeverFlip/releases/tag/v2.3.0-beta.1) архів аддона й `ForeverFlipSync.exe`.
+1. Завантажте з [випуску 2.3.0-beta.1](https://github.com/ErorNya/ForeverFlip/releases/tag/v2.3.0-beta.1) архів аддона й `ForeverFlipSync.exe`.
 2. Установіть аддон (START-1), увімкніть показ помилок і українську мову (START-2).
 3. Для купівлі й продажу беріть дешеві речі: купівля витрачає золото, виставлення — заставу.
 4. Спершу пройдіть картки **Обов’язково** (39 шт.), потім — **За можливості**, якщо є умови.
@@ -1121,13 +1121,13 @@ ID перевірки: POST-2
 
 Для стабільної **3.1.0** пройдіть [поточну матрицю перевірок](release-3.1.0-validation.md).
 Для повторного тестування старих регресій можна використати
-[архів 2.3.0-beta.1](https://github.com/Danissemo/ForeverFlip/releases/tag/v2.3.0-beta.1),
+[архів 2.3.0-beta.1](https://github.com/ErorNya/ForeverFlip/releases/tag/v2.3.0-beta.1),
 але не змішуйте результати різних версій. Перемикач **Beta versions** у
 [помічнику Sync](community.md#addon-updates-and-beta-testing) пропонує доступні
 нові попередні випуски; EXE помічника завантажуйте зі сторінки відповідного релізу.
 Автотести не підтверджують час відповіді живого аукціону чи прийняття скану GitHub.
 
-У [звіті про помилку](https://github.com/Danissemo/ForeverFlip/issues/new/choose) вкажіть ID картки,
+У [звіті про помилку](https://github.com/ErorNya/ForeverFlip/issues/new/choose) вкажіть ID картки,
 версії, кроки, очікуване й фактичне, а також повторюваність. Для візуальної помилки додайте знімок.
 Якщо гра показала вікно «ForeverFlip has been blocked from an action only available to the Blizzard
 UI», натисніть «Ignore», введіть `/ff diag` і додайте рядки з «forbidden» або «blocked»: там назва

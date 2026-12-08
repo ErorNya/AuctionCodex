@@ -32,7 +32,7 @@ def render(changelog: str, version: str, repository: str) -> str:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', required=True)
-    parser.add_argument('--repository', default='Danissemo/ForeverFlip')
+    parser.add_argument('--repository', default='ErorNya/ForeverFlip')
     parser.add_argument('--changelog', type=pathlib.Path, default=pathlib.Path('CHANGELOG.md'))
     parser.add_argument('--output', type=pathlib.Path, required=True)
     args = parser.parse_args()

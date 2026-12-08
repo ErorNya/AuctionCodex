@@ -20,8 +20,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from release_notes import render  # noqa: E402
 
-REPO = "Danissemo/ForeverFlip"
-DATA_REPO = "Danissemo/ForeverFlip-Data"
+REPO = "ErorNya/ForeverFlip"
+DATA_REPO = "ErorNya/ForeverFlip-Data"
 CHANNELS = ("reddit", "discord", "telegram")
 
 

@@ -4,7 +4,7 @@ Thank you for helping. Bug reports with an error log, in-game observations of ho
 server behaves, and pull requests are all welcome. Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md); security problems are reported privately as the
 [security policy](SECURITY.md) explains. Questions are welcome in
-[Discussions](https://github.com/Danissemo/ForeverFlip/discussions).
+[Discussions](https://github.com/ErorNya/ForeverFlip/discussions).
 
 ## Development setup
 

@@ -54,6 +54,9 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Links and the Sync helper's downloads follow the project to its new GitHub name, ErorNya.**
+  The helper still asked the old name for addon updates and community data, which works only while
+  GitHub redirects it and nobody else takes that name.
 - **Item tooltips in a dungeon no longer raise a "secret number value" error** (thanks to
   boktai1000). The game keeps some tooltip values from addons there; they now count as unreadable.
 - **Fewer ways for the game to block its own windows in the addon's name.** Hiding the price channel
@@ -2036,7 +2039,7 @@ auxForever, AuctionMin) and adapted to WoW Forever, community scans, and fixes f
   - With **Settings → Sharing → Keep my full scans for the ForeverFlip Sync helper**, full scans are
     kept auction by auction (`ForeverFlipRaw`).
   - The **ForeverFlip Sync** helper (`sync/`) shares them unchanged with
-    [ForeverFlip-Data](https://github.com/Danissemo/ForeverFlip-Data), where they are archived by
+    [ForeverFlip-Data](https://github.com/ErorNya/ForeverFlip-Data), where they are archived by
     day, and downloads the community summaries of your realms into the **ForeverFlip_Shared** addon.
   - Any GitHub account at least 7 days old can upload: the helper puts the scan into a secret gist and
     opens an upload issue that the data repository processes and closes.

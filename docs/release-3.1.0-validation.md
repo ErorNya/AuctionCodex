@@ -1,6 +1,6 @@
 # ForeverFlip 3.1.0 — release validation matrix
 
-**Baseline:** [v3.1.0](https://github.com/Danissemo/ForeverFlip/releases/tag/v3.1.0),
+**Baseline:** [v3.1.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.1.0),
 published 17 November 2026. Compare the working copy with the tagged release before using
 this checklist. The addon declares `3.1.0` in `ForeverFlip/ForeverFlip.toc` and
 `ForeverFlip/Core/Util.lua`. The 3.1.0 helper executable still reports `2.1.0-beta.2`; from the
@@ -28,8 +28,8 @@ The workbook command checks that the **archived beta** worksheet matches its arc
 and the current TOC version; if it fails, regenerate the workbook and review the version/wording
 before a future release. These checks must pass on Linux in GitHub Actions, too. The release
 workflow additionally builds the Windows Sync executable and verifies the tag matches the TOC.
-Use the [CI workflow](https://github.com/Danissemo/ForeverFlip/actions/workflows/ci.yml)
-and [release workflow](https://github.com/Danissemo/ForeverFlip/actions/workflows/release.yml)
+Use the [CI workflow](https://github.com/ErorNya/ForeverFlip/actions/workflows/ci.yml)
+and [release workflow](https://github.com/ErorNya/ForeverFlip/actions/workflows/release.yml)
 for actual run results.
 
 ## In-game regression checks (not yet attested here)
@@ -73,7 +73,7 @@ for actual run results.
 | Check | Result | Evidence / issues |
 |---|---|---|
 | Current source manifest and published release metadata | Inspected | v3.1.0 tag; main-tree source inventory |
-| Baseline Windows/Linux CI on main after repository cleanup | Passed | [GitHub Actions run 44144665994](https://github.com/Danissemo/ForeverFlip/actions/runs/44144665994) (17 November 2026) |
+| Baseline Windows/Linux CI on main after repository cleanup | Passed | [GitHub Actions run 44144665994](https://github.com/ErorNya/ForeverFlip/actions/runs/44144665994) (17 November 2026) |
 | Tests for later changes | Not attested by the baseline run | Check the CI run for each new PR commit before merging |
 | Manual WoW Forever client validation | Not run | Needs game-side tester |
 | Manual Retail compatibility validation | Not run | Needs Retail tester |

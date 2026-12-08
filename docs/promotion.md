@@ -67,7 +67,7 @@ Telegram draft frames them in Ukrainian, the headlines stay English until transl
 > share their scans, so prices are there even on a quiet server.
 >
 > If it suits a gold-making video, I'm glad to answer questions or set up a test with you.
-> Download: https://github.com/Danissemo/ForeverFlip/releases/latest
+> Download: https://github.com/ErorNya/ForeverFlip/releases/latest
 
 Send it personally, one creator at a time, and only to those who cover WoW Forever or flipping.
 

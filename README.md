@@ -6,12 +6,12 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/Danissemo/ForeverFlip/releases/latest"><img src="https://img.shields.io/github/v/release/Danissemo/ForeverFlip?label=release&color=f5b52e" alt="Latest release" /></a>
-  <a href="https://github.com/Danissemo/ForeverFlip/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Danissemo/ForeverFlip/ci.yml?branch=main&label=tests" alt="Tests" /></a>
-  <a href="https://github.com/Danissemo/ForeverFlip/releases"><img src="https://img.shields.io/github/downloads/Danissemo/ForeverFlip/total?color=2ea44f" alt="Downloads" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/ForeverFlip?label=release&color=f5b52e" alt="Latest release" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ErorNya/ForeverFlip/ci.yml?branch=main&label=tests" alt="Tests" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases"><img src="https://img.shields.io/github/downloads/ErorNya/ForeverFlip/total?color=2ea44f" alt="Downloads" /></a>
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>
   <a href="https://www.lua.org/manual/5.1/"><img src="https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white" alt="Lua 5.1" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Danissemo/ForeverFlip?color=blue" alt="MIT license" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ErorNya/ForeverFlip?color=blue" alt="MIT license" /></a>
 </p>
 
 <h3 align="center">
@@ -22,7 +22,7 @@
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/how-it-works.md">How it works</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/Danissemo/ForeverFlip/releases/latest">Download</a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest">Download</a>
 </p>
 
 > [!IMPORTANT]
@@ -30,7 +30,7 @@
 > or key press. In the background it only reads the auction house, at the pace the server allows.
 
 > [!CAUTION]
-> Download ForeverFlip only from the [Releases](https://github.com/Danissemo/ForeverFlip/releases) page
+> Download ForeverFlip only from the [Releases](https://github.com/ErorNya/ForeverFlip/releases) page
 > of this repository. GitHub shows the SHA-256 of every file on the release page; compare it with
 > `certutil -hashfile ForeverFlip-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
 
@@ -116,7 +116,7 @@
 - **History:** a 14-day price chart for any item (right-click), and tooltip prices with their age.
 - **Shared scans:** pool full scans with every ForeverFlip user of your realm over a hidden channel,
   with your guild, group or friends, or with the whole community through GitHub ([ForeverFlip Sync](docs/community.md)); full scans are archived unchanged
-  in [ForeverFlip-Data](https://github.com/Danissemo/ForeverFlip-Data).
+  in [ForeverFlip-Data](https://github.com/ErorNya/ForeverFlip-Data).
 - **Export:** the journal as CSV.
 - **Safety:** a spending limit per visit, cheap lots left for others, and tooltip advice: vendor,
   disenchant or auction house.
@@ -125,7 +125,7 @@
 
 ## 📦 Installation
 
-1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/Danissemo/ForeverFlip/releases/latest).
+1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
 2. Unpack it into `Interface/AddOns/` of your WoW Forever client, so that the file
    `Interface/AddOns/ForeverFlip/ForeverFlip.toc` exists.
 3. Restart the game or type `/reload`, and make sure ForeverFlip is enabled in the AddOns list.
@@ -134,7 +134,7 @@
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
-> **Current stable release: [3.3.0](https://github.com/Danissemo/ForeverFlip/releases/tag/v3.3.0)** (18 November 2026).
+> **Current stable release: [3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0)** (18 November 2026).
 > **Analytics → By strategy** shows what Resale, Market reset, Bids and To vendor really earned;
 > **Disenchant bought** disenchants your purchases one click each; Est./day no longer reads 0 for
 > items that sell, and leans on similar items while their own sales are few. ForeverFlip Sync starts
@@ -255,9 +255,9 @@ See [Safeguards](docs/community.md#safeguards).
 1. Type `/reload`.
 2. Copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`, plus the
    output of `/ff diag`.
-3. Paste both into a [bug report](https://github.com/Danissemo/ForeverFlip/issues/new/choose).
+3. Paste both into a [bug report](https://github.com/ErorNya/ForeverFlip/issues/new/choose).
 
-Questions go to [Discussions](https://github.com/Danissemo/ForeverFlip/discussions). A security
+Questions go to [Discussions](https://github.com/ErorNya/ForeverFlip/discussions). A security
 problem is reported privately: see the [security policy](SECURITY.md).
 
 ## 🛠️ Local development
@@ -285,7 +285,7 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 - [Contributing guide](CONTRIBUTING.md): the code style, tests, the local flow and releases.
 - [Code of conduct](CODE_OF_CONDUCT.md): how we talk to each other.
 - [Security policy](SECURITY.md): how to report a security problem privately.
-- [Discussions](https://github.com/Danissemo/ForeverFlip/discussions): questions, ideas and beta
+- [Discussions](https://github.com/ErorNya/ForeverFlip/discussions): questions, ideas and beta
   feedback that is not a bug.
 
 ## 📄 License

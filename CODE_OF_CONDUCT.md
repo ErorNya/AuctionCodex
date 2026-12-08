@@ -21,7 +21,7 @@ requests or reviews) is expected to keep it a place where people want to help.
 ## Reporting
 
 Report a problem with someone's behaviour to the maintainer,
-[Danissemo](https://github.com/Danissemo), through a private message on GitHub, or use GitHub's
+[ErorNya](https://github.com/ErorNya), through a private message on GitHub, or use GitHub's
 **Report content** on the comment. Reports are handled in confidence.
 
 ## What happens

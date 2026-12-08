@@ -27,7 +27,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "testing.md"
 BOOK = ROOT / "docs" / "tester-checklist.uk.xlsx"
-RELEASES = "https://github.com/Danissemo/ForeverFlip/releases/tag/v"
+RELEASES = "https://github.com/ErorNya/ForeverFlip/releases/tag/v"
 
 MUST, MAYBE = "Обов’язково", "За можливості"
 RESULTS = ["⬜ Не перевірено", "✅ Пройдено", "❌ Не пройдено", "⏭ Пропущено"]

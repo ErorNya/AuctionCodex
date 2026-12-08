@@ -1,7 +1,7 @@
 # Current development status
 
 Updated: 17 November 2026. The latest published stable release is
-[ForeverFlip 3.3.0](https://github.com/Danissemo/ForeverFlip/releases/tag/v3.3.0).
+[ForeverFlip 3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0).
 The TOC and `Core/Util.lua` both declare `3.3.0`, and so does the Sync helper's `VERSION`
 (a release writes all three). Later changes to `main` fixed the release process
 without changing the addon release number.

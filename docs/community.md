@@ -69,7 +69,7 @@ it into `sync/foreverflip_sync.py`, and the build stops when it differs from the
 it kept `2.1.0-beta.2`, whatever release it came with.
 
 
-For the current stable **3.1.0** release, download **ForeverFlipSync.exe** from the [v3.1.0 release](https://github.com/Danissemo/ForeverFlip/releases/tag/v3.1.0), alongside the addon ZIP.
+For the current stable **3.1.0** release, download **ForeverFlipSync.exe** from the [v3.1.0 release](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.1.0), alongside the addon ZIP.
 Close the old helper window before replacing or launching the new file. The helper's addon updater
 updates the game addon only; it does not replace its own executable. Your game choice, sign-in and
 sharing preferences remain in `%APPDATA%\ForeverFlipSync`.
@@ -82,7 +82,7 @@ not proof of an upload. See the [3.1.0 release checks](release-3.1.0-validation.
 ### Addon updates and beta testing
 
 The helper also keeps the ForeverFlip addon up to date from the
-[releases](https://github.com/Danissemo/ForeverFlip/releases). The **Updater** section of the window
+[releases](https://github.com/ErorNya/ForeverFlip/releases). The **Updater** section of the window
 shows the installed addon and helper versions and whether a newer one is out.
 
 - **Install automatically** (on by default): a newer release is installed as soon as it is found, at
@@ -193,7 +193,7 @@ Classic or other clients are refused.
   stack size, buyout, bids, time-left band, whether it was your own auction (when the server tells),
   the item kind and, for gear, the full name. Nothing else from your saved data is read or uploaded.
 - **In the archive:** each full scan is kept unchanged in the release of its day. The format is
-  described in the [data repository](https://github.com/Danissemo/ForeverFlip-Data#-full-scan-format-ffr-gz-ffr1).
+  described in the [data repository](https://github.com/ErorNya/ForeverFlip-Data#-full-scan-format-ffr-gz-ffr1).
 - **In the addon:** the summaries are merged like scans shared in game (see
   [How it works](how-it-works.md#sharing-scans)):
   - more days of history;
