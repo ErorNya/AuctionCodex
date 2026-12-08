@@ -6,6 +6,16 @@ server behaves, and pull requests are all welcome. Everyone taking part follows 
 [security policy](SECURITY.md) explains. Questions are welcome in
 [Discussions](https://github.com/ErorNya/ForeverFlip/discussions).
 
+## Community
+
+**EN**
+
+Questions and beta feedback are welcome in the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S).
+
+**UA**
+
+Запитання та відгуки про бета-версії вітаються в [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S).
+
 ## Development setup
 
 You need Python 3.12 and, for formatting, [StyLua](https://github.com/JohnnyMorganz/StyLua) 2.6 or newer.
