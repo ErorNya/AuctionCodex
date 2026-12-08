@@ -55,9 +55,13 @@ for changed saves every five seconds, refreshes community prices every fifteen m
 pending uploads about once a minute. A failed attempt keeps unsent scans and retries after thirty
 seconds. File changes made during a transfer are processed on the next pass. The window stays
 responsive while parsing and network work run in the background; the ring at the top right turns
-while the helper works. Reading the game's saved file takes under a second even when it holds
-eight full scans: only the part from `ForeverFlipRaw` on is decoded and read, and scans already
+while the helper works. Reading the game's saved file takes under a second: only the part from `ForeverFlipRaw` on is decoded and read, and scans already
 shared are not parsed again.
+
+Only one copy runs at a time: starting it again shows the window of the running one. The **Prices**
+block is a few short lines: one per auction house, one about your own scans, and an error only when
+the last pass failed. The banner at the bottom, and **Community Discord** in the tray menu, open the
+community Discord.
 
 **Keep running in the tray** (under Prices, on by default): closing the window then
 hides it into the notification area, and the helper goes on syncing prices and sharing new scans.
@@ -77,15 +81,17 @@ it into `sync/foreverflip_sync.py`, and the build stops when it differs from the
 it kept `2.1.0-beta.2`, whatever release it came with.
 
 
-For the current stable **3.1.0** release, download **ForeverFlipSync.exe** from the [v3.1.0 release](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.1.0), alongside the addon ZIP.
-Close the old helper window before replacing or launching the new file. The helper's addon updater
-updates the game addon only; it does not replace its own executable. Your game choice, sign-in and
-sharing preferences remain in `%APPDATA%\ForeverFlipSync`.
+Download **ForeverFlipSync.exe** from the
+[latest release](https://github.com/ErorNya/ForeverFlip/releases/latest), alongside the addon ZIP.
+The window shows its version as a short name (3.4.0 is **0xAB**). Close the old helper before
+replacing the file. The helper's addon updater updates the game addon only; it does not replace its
+own executable. Your game choice, sign-in and sharing preferences remain in
+`%APPDATA%\ForeverFlipSync`.
 
 The helper can update the addon and publish the available release version through the shared-data
 addon; the game itself cannot query GitHub. **Show activity** shows upload submissions and the
 server's acceptance or rejection; **Community prices updated** describes the independent download,
-not proof of an upload. See the [3.1.0 release checks](release-3.1.0-validation.md).
+not proof of an upload.
 
 ### Addon updates and beta testing
 
@@ -112,8 +118,9 @@ A folder that is a developer's checkout (a link or a `.git` folder inside) is ne
 ### Contributing your scans
 
 1. In game: **Settings → Sharing → Keep my full scans for the ForeverFlip Sync helper**. Up to
-   eight full scans are retained until the helper acknowledges them. They can occupy several
-   megabytes each and are written when the game saves, including `/reload` and logout.
+   three full scans are retained until the helper acknowledges them, so `/reload` within 45 minutes
+   of scanning. They occupy several megabytes each and are written when the game saves, including
+   `/reload` and logout.
 2. In the helper, press **Sign in with GitHub**. It shows a short code, copies it and opens
    github.com/login/device: enter the code there and approve the **ForeverFlip Sync** app. Sharing
    needs a GitHub account at least seven days old. The app may only create gists of your account

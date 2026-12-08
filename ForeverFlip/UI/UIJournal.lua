@@ -82,7 +82,7 @@ function UI.createJournal(p)
         if not pick then
             return
         end
-        local c = F.Data.char(F.db, F.Engine.owner())
+        local c = F.Engine.char()
         local lot, older
         for _, candidate in ipairs(F.Data.lots(c)) do
             if candidate.id == pick.id and candidate.key == pick.key then
@@ -207,7 +207,7 @@ function UI.lotHistory(lot)
             or "Sold outside addon"
         lines[#lines + 1] = L(label)
     end
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     for _, id in ipairs(chains) do
         lines[#lines + 1] = UI.chainSummary(c, id)
     end
@@ -262,7 +262,7 @@ end
 function UI.journalLots()
     local view = UI.journalFilter or "all"
     local out = {}
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     for _, lot in ipairs(F.Data.lots(c)) do
         if view == "all" or UI.lotKind(lot) == view then
             out[#out + 1] = lot
@@ -284,7 +284,7 @@ function UI.refreshJournal()
             U.money(s.held)
         )
     )
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     local u = c.unknown and c.unknown[1]
     if u then
         UI.unknownText:SetText(
@@ -511,7 +511,7 @@ function UI.dumpAuctionHouse()
     end
     out[#out + 1] = string.format(
         "ForeverFlip %s dump of the auction house window (UI scale %s)",
-        F.version,
+        F.Util.brand(F.version),
         num(UIParent and UIParent:GetEffectiveScale() or 1)
     )
     local ok, err = pcall(dumpFrame, root, 0, out, 4000)

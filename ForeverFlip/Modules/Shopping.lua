@@ -18,23 +18,144 @@ local function blockedList()
     return F.db.ignored
 end
 
--- Item key of a link or an item name the game knows; nil while the item is not loaded.
-function S.resolve(text)
-    if type(text) ~= "string" or text == "" then
-        return nil
+-- Looking an item up ------------------------------------------------------------------------------
+-- The game turns a name into an item only for items it has seen this session (in the bags, mostly):
+-- "Rugged Leather" typed by a player without one was unknown. Such a name is searched on the auction
+-- house, whose answer names every item listed, in the client's own language.
+S.LOOKUP_TIMEOUT = 8 -- seconds
+S.LOOKUP_PAGES = 3
+S.lookup = nil -- { text or id, done, at, sent, answered, pages }
+
+local function finish(key, name, message)
+    local p = S.lookup
+    S.lookup = nil
+    if p then
+        p.done(key, name, message)
     end
-    local id = tonumber(text:match("item:(%d+)"))
-    local link = id and text
-    if not id then
-        local _, found = U.itemInfo(text)
-        link = found
-        id = found and tonumber(found:match("item:(%d+)"))
-    end
-    if not id then
-        return nil
-    end
+end
+
+-- The key of an item known by its ID; nil while the auction house does not know its kind yet.
+local function byID(id, link)
+    link = link or select(2, U.itemInfo(id))
     local key = F.AH.keyFor(id, link)
-    return key, U.linkName(link) or text
+    if key then
+        return key, U.linkName(link) or U.itemInfo(id) or ("item:" .. id)
+    end
+end
+
+-- Finds the item of a link, an item ID or a name: done(key, name), or done(nil, nil, message).
+-- At once when the game knows it, else after the auction house has answered (S.step).
+function S.find(text, done)
+    text = type(text) == "string" and text:match("^%s*(.-)%s*$") or ""
+    S.lookup = nil
+    if text == "" then
+        return done(nil, nil, "unknown_item")
+    end
+    local id, link = tonumber(text:match("item:(%d+)")), nil
+    if id then
+        link = text:find("|h", 1, true) and text or nil
+    elseif text:match("^%d+$") then
+        id = tonumber(text)
+    else
+        link = select(2, U.itemInfo(text))
+        id = link and tonumber(link:match("item:(%d+)"))
+    end
+    if id then
+        local key, name = byID(id, link)
+        if key then
+            return done(key, name)
+        end
+        S.lookup = { id = id, link = link, done = done, at = F.Engine.clock() }
+    elseif F.AH.isOpen() and F.AH.canBrowse() then
+        S.lookup = { text = text, done = done, at = F.Engine.clock(), pages = 1 }
+    else
+        done(nil, nil, "unknown_item")
+    end
+end
+
+-- The browse answer to a lookup: the item of that name, or the only one containing it.
+local function read(p)
+    local wanted = U.fold(p.text)
+    local rows, unnamed = F.AH.browseNames()
+    local names, first, count = {}, nil, 0
+    for _, r in ipairs(rows) do
+        local name = U.fold(r.name)
+        if name == wanted then
+            return finish(U.key(r.kind, r.id, r.name), r.name)
+        end
+        if name:find(wanted, 1, true) and not names[name] then
+            names[name], count = true, count + 1
+            first = first or r
+            if count <= 4 then
+                names[count] = r.name
+            end
+        end
+    end
+    if unnamed then
+        return -- names still on their way from the server
+    end
+    if not F.AH.browseFull() and p.pages < S.LOOKUP_PAGES then
+        p.pages, p.answered, p.at = p.pages + 1, false, F.Engine.clock()
+        pcall(F.AH.browseMore)
+    elseif count == 1 then
+        finish(U.key(first.kind, first.id, first.name), first.name)
+    elseif count > 1 then
+        finish(
+            nil,
+            nil,
+            string.format(F.Locale.text("Several items match: %s. Type the full name."), table.concat(names, ", "))
+        )
+    else
+        finish(nil, nil, "not_listed")
+    end
+end
+
+-- Every frame: sends the waiting lookup when the way is free, and gives up after a while.
+function S.step()
+    local p = S.lookup
+    if not p then
+        return
+    end
+    if F.Engine.clock() - p.at > S.LOOKUP_TIMEOUT then
+        return finish(nil, nil, "unknown_item")
+    end
+    if p.id then
+        local key, name = byID(p.id, p.link)
+        if key then
+            finish(key, name)
+        end
+    elseif not p.sent then
+        if F.Deals.browsing() or F.Scan.blocking() or F.Trade.busy() or not F.AH.ready() then
+            return
+        end
+        F.Sniper.yield()
+        p.sent, p.at = true, F.Engine.clock()
+        if not pcall(F.AH.nameBrowse, p.text) then
+            finish(nil, nil, "unknown_item")
+        end
+    elseif p.answered then
+        read(p)
+    end
+end
+
+-- AUCTION_HOUSE_BROWSE_RESULTS_*: true when the answer was the lookup's.
+function S.onBrowse()
+    local p = S.lookup
+    if not p or not p.sent then
+        return false
+    end
+    p.answered = true
+    read(p)
+    return true
+end
+
+function S.onBrowseFailure()
+    local p = S.lookup
+    if not p or not p.sent then
+        return false
+    end
+    finish(nil, nil, "unknown_item")
+    return true
 end
 
 -- entry = { max = copper per unit, qty = units wanted (nil: any), name }

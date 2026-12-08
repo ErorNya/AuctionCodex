@@ -232,10 +232,29 @@ local function enqueue(key, score)
     end
 end
 
+-- Equipment the player asked the sniper and the quick scan to leave out (Settings); what the
+-- shopping list or a buy-out order names is still looked for.
+local function skipped(key)
+    local item = F.db.settings.sniperNoGear and U.parseKey(key)
+    return item and item.kind == "gear" and not (F.Shopping and F.Shopping.entry(key)) or false
+end
+
+-- Equipment already waiting for its check when the switch is turned on.
+function S.dropSkipped()
+    for i = #S.candidates, 1, -1 do
+        if skipped(S.candidates[i].key) then
+            table.remove(S.candidates, i)
+        end
+    end
+end
+
 -- Judges one lowest price. Also used for prices the player's own browsing shows. `gear`: one key
 -- of several endings priced by one browse row; readRow lists and counts them together.
 function S.judge(key, id, price, history, gear)
     if F.Shopping and F.Shopping.blocked(key) then
+        return false
+    end
+    if skipped(key) then
         return false
     end
     local limit = S.threshold(key, id, history)
@@ -411,6 +430,7 @@ local function idle()
         and not F.Trade.busy()
         and not D.search
         and not D.preFlight()
+        and not F.Shopping.lookup
         and #D.requests == 0
         and not D.backgroundRetry
         and #S.backlog == 0

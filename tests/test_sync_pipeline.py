@@ -255,10 +255,8 @@ class HelperStatusTests(unittest.TestCase):
                                                       'shared_at': at + 100, 'scopes': report},
                                           'uploaded': [f'Realm-Horde@{at + 50}']})
         text = '\n'.join(lines)
-        self.assertIn('Realm-Alliance: No community price yet (only 1 published scan', text)
-        self.assertIn('Uploaded: your last scan was sent', text)
-        self.assertIn('Downloaded: community data written for the game', text)
-        self.assertIn('Realm-Horde: your scan of', text)
+        self.assertIn('Realm (Alliance): only 1 published scan', text)
+        self.assertIn('Your scans: sent ', text)
 
     def test_without_a_status_file_the_summaries_are_used_as_before(self):
         def urlopen(req, timeout=None):

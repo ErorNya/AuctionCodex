@@ -369,7 +369,7 @@ function DE.queue()
     if not F.db or not F.Compat.caps.container then
         return out
     end
-    local char = F.Data.char(F.db, F.Engine.owner())
+    local char = F.Engine.char()
     local left = {}
     for bag = 0, 4 do
         for slot = 1, F.Compat.bagSlots(bag) do
@@ -481,7 +481,7 @@ end
 -- its cost as a chain (F.Data.convert), shared by their prices. Nothing for an item not held.
 function DE.chain(c, got)
     local key = F.AH.keyFor(c.id, c.link)
-    local char = F.Data.char(F.db, F.Engine.owner())
+    local char = F.Engine.char()
     if not key or not char.positions[key] then
         return nil
     end

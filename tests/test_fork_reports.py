@@ -133,9 +133,13 @@ class SellingPageTests(unittest.TestCase):
           keys={{},{}},keyIndex=1,found={},callbacks={},at=now,readyAt=0,priority=2}
         D.step()
         assert(sent==0 and D.search.waitKey,'held on the selling page')
-        shown=false
+        F.Scan.wanted=now+20
         D.step()
-        assert(sent==1,'goes on elsewhere')""")
+        assert(sent==1,'a queued full scan lets it end')
+        F.Scan.wanted,shown=nil,false
+        D.search.waitKey,D.search.readyAt=true,0
+        D.step()
+        assert(sent==2,'goes on elsewhere')""")
 
 
 class SellingPauseTests(unittest.TestCase):
@@ -203,8 +207,10 @@ class RealmNameTests(unittest.TestCase):
         GetNormalizedRealmName=function() return 'ShortName' end
         ForeverFlip.db.realmName=nil
         assert(E.realmName()=='ShortName',E.realmName())
-        ForeverFlip.db.realmName='Long Name'
-        assert(E.realmName()=='Long Name','the saved name comes first')''')
+        ForeverFlip.db.realmName='Short Name'
+        assert(E.realmName()=='Short Name','the saved name of this realm comes first')
+        ForeverFlip.db.realmName='Another Realm'
+        assert(E.realmName()=='ShortName','not another realm of the account')''')
 
 
 if __name__ == '__main__':

@@ -696,7 +696,7 @@ end
 -- Receiving ----------------------------------------------------------------------------------------
 local function isSelf(sender)
     local name = Ambiguate and Ambiguate(sender, "none") or sender
-    return name == (UnitName and UnitName("player"))
+    return F.AH.isPlayer(name) -- with the surname too
 end
 
 -- CHAT_MSG_ADDON

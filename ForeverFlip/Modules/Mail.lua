@@ -314,6 +314,7 @@ function Mail.step(now)
             else
                 take, taking = AutoLootMailItem, { sig = sig, items = 1, snap = snapAt(i) }
             end
+            F.Log.devTrace("mail.take", "mail %s, %s", tostring(i), tostring((money or 0) > 0 and money or "item"))
             ownTake = true
             local ok, err = pcall(take, i)
             ownTake = false

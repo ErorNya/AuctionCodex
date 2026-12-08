@@ -30,7 +30,7 @@ function V.offers(now)
     now = now or F.Engine.clock()
     local out = {}
     local budget = F.Deals.budget()
-    local positions = F.Data.char(F.db, F.Engine.owner()).positions
+    local positions = F.Engine.char().positions
     for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
         local name, price, quantity, available, purchasable, extended = merchantInfo(i)
         local link = GetMerchantItemLink and GetMerchantItemLink(i)
@@ -146,7 +146,7 @@ end
 
 -- `n` units of a merchant purchase reached the bags: stock for resale, and the journal entry.
 local function bookPurchase(w, n)
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     local cost = math.ceil(w.unit * n)
     F.Data.addPosition(c, w.key, w.name, n, cost, "flip", w.exit, F.Engine.clock())
     F.Data.log(c, {
@@ -206,6 +206,7 @@ function V.buy(offer)
     local left = qty
     while left > 0 do
         local n = math.min(left, stack)
+        F.Log.devTrace("merchant.buy", "offer %s x%s", tostring(offer.index), tostring(n))
         BuyMerchantItem(offer.index, n)
         left = left - n
     end

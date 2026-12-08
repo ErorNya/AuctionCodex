@@ -297,8 +297,6 @@ function Log.dev()
     return Log.tracing() and s ~= nil and s.dev == true
 end
 
--- Runs fn(...) and traces it as `what` with its time: always when it took Log.SLOW_MS or more
--- (the game waited for it), every time in DEV mode. Returns what fn returned.
 -- A trace for repairs (each click, status message, posting decision): only in DEV mode.
 function Log.devTrace(event, fmt, ...)
     if Log.dev() then
@@ -306,6 +304,8 @@ function Log.devTrace(event, fmt, ...)
     end
 end
 
+-- Log.action runs fn(...) and traces it as `what` with its time: always when it took Log.SLOW_MS
+-- or more (the game waited for it), every time in DEV mode. It returns what fn returned.
 local function finishAction(what, start, ...)
     local spent = Log.ms() - start
     if spent >= Log.SLOW_MS then
@@ -317,11 +317,35 @@ local function finishAction(what, start, ...)
     return ...
 end
 
+local function raise(ok, ...)
+    if ok then
+        return ...
+    end
+    error((...), 0)
+end
+
+-- DEV mode: an error in a click, a key or a slash command is written to the trace with its stack,
+-- then raised again for the game to report. (Errors of events and frame parts are traced by the
+-- messages they make.)
+function Log.guard(what, fn, ...)
+    if not Log.dev() then
+        return fn(...)
+    end
+    local args, n = { ... }, select("#", ...)
+    return raise(xpcall(function()
+        return fn(unpack(args, 1, n))
+    end, function(err)
+        local stack = debugstack and debugstack(2, 6, 0) or ""
+        Log.trace("error", "%s: %s | %s", what, tostring(err), (stack:gsub("\n", " <- ")))
+        return err
+    end))
+end
+
 function Log.action(what, fn, ...)
     if not Log.tracing() then
         return fn(...)
     end
-    return finishAction(what, Log.ms(), fn(...))
+    return finishAction(what, Log.ms(), Log.guard(what, fn, ...))
 end
 
 local traceLast -- { text, line, count, at } of the newest line, for counting repeats

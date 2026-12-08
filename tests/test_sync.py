@@ -66,7 +66,7 @@ class AddonCaptureTests(unittest.TestCase):
     def test_only_the_last_scans_are_kept(self):
         lua = runtime()
         lua.execute(RAW + '''for i=1,12 do now=now+901;F.db.lastScan=0;fullScan() end''')
-        self.assertEqual(lua.eval('#ForeverFlipRaw.scans'), 8)
+        self.assertEqual(lua.eval('#ForeverFlipRaw.scans'), 3)
 
     def test_scans_the_helper_uploaded_are_dropped(self):
         lua = runtime()

@@ -322,7 +322,7 @@ class SniperShoppingGearTests(unittest.TestCase):
     def test_a_shopping_list_ending_no_scan_has_seen_is_sniped(self):
         lua = runtime()
         lua.execute('''addItem(80,'Lionheart Helm',1,'gear')''' + FAST + '''local F=ForeverFlip
-        local key=F.Shopping.resolve(link(80))
+        local key;F.Shopping.find(link(80),function(k) key=k end)
         assert(key=='g:80:lionheart helm' and not F.Data.market(F.db,F.Engine.scope()).history[key])
         F.Shopping.add(key,100000,1,'Lionheart Helm')
         addAuction(80,50000,1,'Seller')

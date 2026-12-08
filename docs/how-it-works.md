@@ -215,7 +215,8 @@ none.
 
 Take every unit priced below the vendor sell price, within budget. Profit is
 `qty × vendor price − cost`. There is no auction cut, no deposit and no waiting: the units are sold
-to any merchant right away. Only lots whose every unit earns at least **Minimum profit of a vendor deal, per unit** are taken.
+to any merchant right away. Only lots whose every unit earns at least **Minimum profit of a vendor deal, per unit** are taken,
+and the whole deal must bring at least 10 silver and 5% of its cost.
 
 The vendor price is the game's item data, the same figure as the game's own Sell Price line: of 115
 items sold by hand and read back from the buyback list, 113 were paid exactly that, and the other two
@@ -307,7 +308,11 @@ red below.
 
 ### Shopping deal
 
-`Shopping.lua`. If the item has no vendor deal or resale and is on the shopping list: take every unit
+`Shopping.lua`. An item is added by link, item ID or name. The game turns a name into an item only
+for items it has seen, so an unknown name is searched on the auction house: the item of exactly that
+name, or the only one containing it.
+
+If the item has no vendor deal or resale and is on the shopping list: take every unit
 at or below the wanted price, up to the wanted quantity and the budget (one auction for items and
 gear). Its "profit" is the saving against the wanted price. Bought units are booked with mode
 `shop` and are kept out of Post next bought.
@@ -442,6 +447,9 @@ in one request.
      `(net(exit) − deposit) / (1 + minimum return)`;
    - the shopping list price;
    - for gear, when disenchant deals are on: the disenchant value − the minimum profit.
+
+   With **Sniper ignores equipment** on, weapons and armor are not candidates unless the shopping list
+   names them.
 
    A price at or below the threshold is a candidate, scored by how far below it is. An unchanged
    price is not judged again for 2 minutes (`S.REJUDGE`), and a deal checked in the last minute at
@@ -796,5 +804,6 @@ These are assumptions that have not been confirmed on Forever. The code is built
 not depend on them strictly:
 
 - the 15% cut of a neutral house; the actual cut is learned from invoices;
+- a neutral house's deposit, five times a faction's (Advisor, Houses);
 - the auction order of a full scan being creation order; lot matching has a second pass by price;
 - the Classic disenchanting table; your own disenchants replace it band by band once 15 were seen.

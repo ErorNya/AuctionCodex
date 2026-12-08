@@ -11,7 +11,7 @@ local function clock()
 end
 
 local function char()
-    return F.Data.char(F.db, F.Engine.owner())
+    return F.Engine.char()
 end
 
 local function displayName(key, link)
@@ -1005,10 +1005,15 @@ function T.setGroup(key, name, rule)
         F.Engine.changed()
         return
     end
+    local joining = F.db.groupOf[key] ~= name
     F.db.groupOf[key] = name
     if rule then
         F.db.groupRules = type(F.db.groupRules) == "table" and F.db.groupRules or {}
-        F.db.groupRules[name] = cleanRule(rule)
+        local clean = cleanRule(rule)
+        -- Empty fields while joining a group say nothing about it: its rule stays.
+        if clean or not joining then
+            F.db.groupRules[name] = clean
+        end
         if F.db.rules then
             F.db.rules[key] = nil
         end
@@ -3532,19 +3537,6 @@ function T.vendorSellList()
     end)
     T.vendorRefusedCount = refused
     return out
-end
-
--- How many stacks in the bags a merchant has proved it does not buy. Shown on the Merchant tab, so
--- their absence from the list is explained. UI.merchant reads T.vendorRefusedCount from the list's
--- own bag read; this is for a caller that wants the number without building the list.
-function T.refusedInBags()
-    local n = 0
-    for _, b in ipairs(F.AH.merchantItems()) do
-        if F.AH.refusedByMerchant(b) then
-            n = n + 1
-        end
-    end
-    return n
 end
 
 -- Equipment in the bags the class can never use (AH.unusableGear), to sell to a merchant: bound

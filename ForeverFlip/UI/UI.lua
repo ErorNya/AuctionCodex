@@ -167,7 +167,9 @@ local MESSAGES = {
     no_group = "You are not in a group.",
     no_scan = "Make a full scan first.",
     combat = "Key bindings cannot change in combat.",
-    unknown_item = "Unknown item. Shift-click its link, or type its exact name once the game knows it.",
+    unknown_item = "Unknown item. Shift-click its link, or type its name or item ID at the auction house.",
+    looking = "Looking the item up on the auction house...",
+    not_listed = "Nobody sells an item of that name now. Shift-click its link, or type its item ID.",
     checking = "Reading the current prices of the items to post (one per second); press again to post the next one.",
     mail_done = "Auction mail taken.",
     mail_closed = "The mailbox was closed.",
@@ -210,6 +212,8 @@ local MESSAGES = {
     post_restricted = 'The auction house answered "That action is currently restricted" and did not post. The game reports no combat or other addon restriction: try the same item from the game\'s Sell tab.',
     craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
     craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
+    open_merchant = "Open a merchant: ForeverFlip's button there sells the junk.",
+    not_in_bags = "That item is not in your bags (on auction, in the bank or hidden).",
     craft_queued = "The crafts are in the queue (Advisor -> Plan): its materials can be bought from there.",
     post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
     sold = "Sale recorded.",
@@ -569,7 +573,9 @@ local function category(parent, label, onClick, sub)
     t:SetText(L(label))
     row.label = t
     styleEntry(row, sub)
-    row:SetScript("OnClick", onClick)
+    row:SetScript("OnClick", function(...)
+        F.Log.action("menu " .. tostring(label), onClick, ...)
+    end)
     return row
 end
 
@@ -1315,7 +1321,7 @@ local function table_(parent, columns, rows, onClick, onSort)
         end
         -- The template's native handler expects a Blizzard owner; use our view instead.
         h:SetScript("OnClick", onSort and function()
-            onSort(index)
+            F.Log.action("sort " .. tostring(label), onSort, index)
         end or nil)
         h:SetEnabled(onSort ~= nil)
         h.Arrow:ClearAllPoints()
@@ -1485,12 +1491,12 @@ local function table_(parent, columns, rows, onClick, onSort)
             r:EnableMouseWheel(true)
             r:SetScript("OnMouseWheel", t.wheel)
         end
-        r:SetScript("OnClick", function(self, mouse)
+        local function clicked(self, mouse)
             F.Engine.input()
-            if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+            if IsModifiedClick and IsModifiedClick("CHATLINK") then
                 local item = self.key and U.parseKey(self.key)
                 local itemLink = self.link or (item and select(2, U.itemInfo(item.id)))
-                if itemLink and ChatEdit_InsertLink(itemLink) then
+                if itemLink and F.Compat.insertLink(itemLink) then
                     return -- Shift-click: the item's link into the chat line
                 end
             end
@@ -1499,6 +1505,11 @@ local function table_(parent, columns, rows, onClick, onSort)
                 return
             end
             onClick(self)
+        end
+        r:SetScript("OnClick", function(self, mouse)
+            local what = F.Log.dev() and ("row " .. tostring(self.key or self.name:GetText()) .. " " .. tostring(mouse))
+                or "row"
+            F.Log.action(what, clicked, self, mouse)
         end)
         -- Hovering a row shows the item with ForeverFlip's own block, which already says the price,
         -- profit, Est./day and Sure: the row's columns are not repeated under it (they were seven

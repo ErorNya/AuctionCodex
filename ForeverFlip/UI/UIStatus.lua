@@ -37,7 +37,8 @@ local BATCH_SCOPES = {
 -- does not wrap and is cut at its end.
 function UI.updateNote()
     local latest = F.Raw.update()
-    return latest and ("|cff40ff40" .. string.format(L("Update %s available"), tostring(latest.version)) .. "|r • ")
+    return latest
+            and ("|cff40ff40" .. string.format(L("Update %s available"), F.Util.brand(latest.version)) .. "|r • ")
         or ""
 end
 

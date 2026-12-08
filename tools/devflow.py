@@ -546,6 +546,12 @@ def unreleased(text: str) -> str:
     return found.group(1).strip() if found else ""
 
 
+def released_before(text: str, fallback: str) -> str:
+    """The newest version the changelog has a section for: what the next one is compared with."""
+    found = re.search(r"^## \[(\d[^\]]*)\]", text, re.M)
+    return found.group(1) if found else fallback
+
+
 def stamp_changelog(text: str, version: str, previous: str, day: str) -> str:
     """The Unreleased notes become the version's section; the compare links follow."""
     text = re.sub(r"^## \[Unreleased\][ \t]*\n", f"## [Unreleased]\n\n## [{version}] - {day}\n",
@@ -644,8 +650,8 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     problems = []
     if not SEMVER.match(version or ""):
         problems.append(f"'{version}' is not a version like 3.1.0 or 3.1.0-beta.1")
-    elif SEMVER.match(previous) and version_key(version) <= version_key(previous):
-        problems.append(f"{version} is not newer than the current {previous}")
+    elif SEMVER.match(previous) and version_key(version) < version_key(previous):
+        problems.append(f"{version} is older than the current {previous}")
     if git("rev-parse", "--abbrev-ref", "HEAD", check=False) != BRANCH:
         problems.append(f"not on {BRANCH}")
     if version and git("tag", "--list", f"v{version}", check=False):
@@ -710,7 +716,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     # The Sync helper is built from the same tag; it had kept 2.1.0-beta.2 through 3.1.0.
     SYNC.write_text(re.sub(r'^VERSION = ".*"$', f'VERSION = "{version}"', SYNC.read_text(encoding="utf-8"),
                            count=1, flags=re.M), encoding="utf-8", newline="\n")
-    CHANGELOG.write_text(stamp_changelog(changelog, version, previous, day), encoding="utf-8",
+    CHANGELOG.write_text(stamp_changelog(changelog, version, released_before(changelog, previous), day), encoding="utf-8",
                          newline="\n")
     set_doc_versions(version)
     if current_version() != version or f'F.version = "{version}"' not in UTIL.read_text(encoding="utf-8") \

@@ -34,10 +34,10 @@ end
 A.CACHE_SECONDS = 30
 local cache = {}
 A.cache = cache
-local function cached(name, fn)
+local function cached(name, fn, seconds)
     local scope, now = F.Engine.scope(), clock()
     local c = cache[name]
-    if c and c.scope == scope and now - c.at < A.CACHE_SECONDS then
+    if c and c.scope == scope and now - c.at < (seconds or A.CACHE_SECONDS) then
         return unpack(c.result)
     end
     local result = { fn() }
@@ -52,7 +52,13 @@ local function nameOf(key, id)
     if name then
         return name
     end
-    return item and item.name or key
+    if id then
+        F.AH.requestItem(id)
+    end
+    if item and item.name and item.name ~= "" then
+        return item.name
+    end
+    return id and ("item:" .. id) or key
 end
 
 -- Usual price and Est./day (at the usual price) of an item, and its history; nil without a price.
@@ -73,11 +79,18 @@ end
 -- large one runs out of resale before it runs out of gold (one scan held 31.7 gold of resale), so
 -- the mode says which work pays: start (under 50 gold), grow (under 250), scale.
 A.START, A.GROW = 50 * 10000, 250 * 10000
+-- Bought from the shopping list or to disenchant: for the player's own use, not to sell.
+function A.ownUse(p)
+    return p.mode == "shop" or p.mode == "disenchant"
+end
+
 function A.capital()
     local cash = F.Engine.wallet()
     local stock = 0
     for _, p in pairs(char().positions) do
-        stock = stock + (U.finite(p.cost) and p.cost or 0)
+        if not A.ownUse(p) then
+            stock = stock + (U.finite(p.cost) and p.cost or 0)
+        end
     end
     local total = cash + stock
     return { cash = cash, stock = stock, total = total, stockShare = total > 0 and stock / total or 0 }
@@ -91,6 +104,15 @@ function A.mode(total)
         return "grow"
     end
     return "scale"
+end
+
+-- What a deal is expected to bring: a resale's profit weighed by its chance to sell
+-- (Market.evaluate's `expected`); a merchant always pays.
+function A.gain(d)
+    if d.mode ~= "vendor" and U.finite(d.expected) then
+        return d.expected
+    end
+    return d.profit
 end
 
 -- Turnover: what a deal brings per gold put in, per day the gold is away. A vendor deal comes back
@@ -109,7 +131,7 @@ function A.turnover(d)
         end
         days = math.max(1, d.qty or 1) / per
     end
-    return d.profit / d.cost / math.max(days, 1 / 24), days
+    return A.gain(d) / d.cost / math.max(days, 1 / 24), days
 end
 
 -- The deals found now, fastest money first (at most n).
@@ -117,8 +139,8 @@ function A.fastDeals(n)
     local out = {}
     for _, d in ipairs(F.Deals.list or {}) do
         local t, days = A.turnover(d)
-        if t and d.profit > 0 then
-            out[#out + 1] = { deal = d, turnover = t, days = days }
+        if t and d.profit > 0 and A.gain(d) > 0 then
+            out[#out + 1] = { deal = d, turnover = t, days = days, gain = A.gain(d) }
         end
     end
     table.sort(out, function(a, b)
@@ -133,9 +155,33 @@ function A.fastDeals(n)
     return out
 end
 
+-- The item's own record: money it has lost the character so far (sales less cost and deposits),
+-- with the units sold and bought; nil unless it lost at least A.LOSS.
+A.LOSS = 100
+function A.record(key)
+    local s = char().stats[key]
+    if s and U.finite(s.profit) and s.profit <= -A.LOSS then
+        return -s.profit, s.sold or 0, s.bought or 0
+    end
+end
+
+-- What to buy with the gold on hand: the deals with the most expected money per gold per day, as
+-- many as the gold covers. Items that lost money before are left out.
+function A.basket()
+    local out = { money = F.Engine.wallet(), cost = 0, gain = 0, deals = {} }
+    for _, f in ipairs(A.fastDeals(math.huge)) do
+        local d = f.deal
+        if not A.record(d.key) and out.cost + d.cost <= out.money then
+            out.cost, out.gain = out.cost + d.cost, out.gain + f.gain
+            out.deals[#out.deals + 1] = f
+        end
+    end
+    return out
+end
+
 -- The stock held, against the market -----------------------------------------------------------------
--- Each position: what it cost, where it sells now (one step under the cheapest lot, never above the
--- usual price), the money it brings or loses there, the days the market needs to take it, and a
+-- Each position: what it cost, where it sells now (the price My items would post, Trade.quote; the
+-- market's own price when the player's minimum is above it), the money it brings or loses there, the days the market needs to take it, and a
 -- verdict: sell_now (sells below its cost and slowly, or nothing of it sold for days), vendor (a
 -- merchant pays more), slow (over a week to sell), wait (below cost, but it sells fast), hold.
 A.STALE_DAYS, A.SLOW_DAYS = 3, 7
@@ -145,15 +191,17 @@ function A.review(p, key, now)
     local qty = math.max(1, p.qty or 1)
     local unit = (p.cost or 0) / qty
     local usual, perDay, h = A.estimate(key)
-    local cheapest = F.Trade.freshCheapest(key) or (h and type(h.scan) == "table" and h.scan.low) or nil
-    local exit
-    if U.finite(cheapest) and cheapest > 0 then
-        exit = U.below(cheapest, item and item.kind)
+    -- One price for an item on every page, with the player's rules and the expected lost deposits.
+    local q = F.Trade.quote(key, item and item.id)
+    local exit, net, floored
+    if q and not q.guess then
+        if q.belowFloor then
+            exit, net, floored = q.marketPost, q.marketNet, true
+        else
+            exit, net = q.post, q.net
+        end
     end
-    if U.finite(usual) and (not exit or exit > usual) then
-        exit = U.stepDown(usual, item and item.kind)
-    end
-    local net = U.finite(exit) and exit > 0 and F.Market.net(exit, 1) or nil
+    net = U.finite(net) and net > 0 and net or nil
     local vendor = item and F.AH.vendorPrice(item.id) or nil
     local days = U.finite(perDay) and perDay > 0 and qty / perDay or nil
     local age = math.max(0, (now - (p.since or now)) / 86400)
@@ -180,6 +228,7 @@ function A.review(p, key, now)
         cost = p.cost or 0,
         unit = unit,
         exit = exit,
+        floored = floored,
         net = net,
         result = net and math.floor((net - unit) * qty) or nil,
         perDay = perDay,
@@ -195,7 +244,7 @@ end
 function A.positions(now)
     local out = {}
     for key, p in pairs(char().positions) do
-        if type(p) == "table" and (p.qty or 0) > 0 then
+        if type(p) == "table" and (p.qty or 0) > 0 and not A.ownUse(p) then
             out[#out + 1] = A.review(p, key, now)
         end
     end
@@ -221,10 +270,18 @@ function A.stats()
     return s
 end
 
+-- Forgets what was measured, so the figures start again.
+function A.resetSniper()
+    F.db.sniperStats = nil
+    A.foundAt, A.boughtOf, A.foundCount = {}, {}, 0
+    cache.plan = nil
+end
+
 A.FOUND_AGAIN = 600 -- the same item found again within 10 minutes is the same lot
-A.foundAt = {}
+A.foundAt, A.boughtOf = {}, {}
 function A.onFound(d)
-    if type(d) ~= "table" or not d.key or not U.finite(d.profit) or d.profit <= 0 then
+    -- Only while the sniper runs: its gold an hour is divided by the time it ran.
+    if type(d) ~= "table" or not d.key or not U.finite(d.profit) or d.profit <= 0 or not F.Sniper.active() then
         return
     end
     local now = clock()
@@ -238,7 +295,7 @@ function A.onFound(d)
         A.foundCount = 0
         for key, at in pairs(A.foundAt) do
             if now - at >= A.FOUND_AGAIN then
-                A.foundAt[key] = nil
+                A.foundAt[key], A.boughtOf[key] = nil, nil
             end
         end
     end
@@ -247,11 +304,17 @@ function A.onFound(d)
 end
 
 function A.onBought(op)
-    if type(op) ~= "table" then
+    -- Only what was counted as found: a craft material or an older deal is not the sniper's catch.
+    local at = type(op) == "table" and op.key and A.foundAt[op.key]
+    if not at or clock() - at >= A.FOUND_AGAIN then
         return
     end
     local s = A.stats()
-    s.bought = s.bought + 1
+    -- Gear is bought a lot a click: one find counts once, so bought never passes found.
+    if A.boughtOf[op.key] ~= at then
+        A.boughtOf[op.key] = at
+        s.bought = s.bought + 1
+    end
     if U.finite(op.exit) and U.finite(op.cost) and U.finite(op.qty) then
         local profit = op.mode == "vendor" and op.exit * op.qty - op.cost or F.Market.net(op.exit, op.qty) - op.cost
         s.boughtProfit = s.boughtProfit + math.max(0, math.floor(profit))
@@ -459,9 +522,11 @@ function A.processing(group)
                 end
                 mats = mats + usual * (m[2] or 1)
             end
-            local product = ok and uses and A.estimate(F.AH.keyFor(r.out) or U.key("commodity", r.out), history)
+            local outKey = F.AH.keyFor(r.out) or U.key("commodity", r.out)
+            local product = ok and uses and A.estimate(outKey, history)
             if product and mats > 0 then
-                local value = F.Market.net(product, math.max(1, r.n or 1))
+                local item = U.parseKey(outKey)
+                local value = F.Market.unitNet(r.out, item.kind, outKey, product) * math.max(1, r.n or 1)
                 out[#out + 1] = { name = r.name, value = value, mats = mats, gain = (value - mats) / mats }
             end
         end
@@ -478,27 +543,36 @@ end
 -- house it is sold in (5%, a neutral one 15%). Nothing is moved by itself: the player buys, carries
 -- and posts.
 A.HOUSE_GAIN, A.HOUSE_PER_DAY = 0.2, 1
-function A.cutOf(scope)
-    local cut = F.db.cuts and F.db.cuts[scope]
-    if U.finite(cut) and cut > 0 then
-        return cut
-    end
-    return tostring(scope):find("Neutral") and 0.15 or 0.05
-end
-
+A.HOUSE_FRESH = 86400 -- a buy price seen longer ago may be gone: listed last, shown grey
 local function lowOf(h)
     if type(h) ~= "table" then
         return nil
     end
     local low = type(h.scan) == "table" and h.scan.low or nil
+    local at = U.finite(low) and h.scan.at or nil
     if not U.finite(low) and type(h.days) == "table" and h.days[#h.days] then
-        low = h.days[#h.days].min
+        local day = h.days[#h.days]
+        low, at = day.min, U.finite(day.d) and day.d * 86400 or nil
     end
-    return U.finite(low) and low > 0 and low or nil
+    if U.finite(low) and low > 0 then
+        return low, at
+    end
 end
 
 function A.houses()
     return cached("houses", A.compareHouses)
+end
+
+-- A neutral house asks five times the deposit of a faction's (15% cut besides). The game tells
+-- the deposit of the house in use only, so another house's is scaled from it.
+A.NEUTRAL_DEPOSIT = 5
+local function depositAt(scope, item, key, price)
+    local deposit = F.Market.unitDeposit(item.id, item.kind, nil, key, price)
+    local there, here = scope:match("%-Neutral$") ~= nil, F.Engine.house == "Neutral"
+    if there == here then
+        return deposit
+    end
+    return there and deposit * A.NEUTRAL_DEPOSIT or deposit / A.NEUTRAL_DEPOSIT
 end
 
 function A.compareHouses()
@@ -512,19 +586,21 @@ function A.compareHouses()
     end
     table.sort(scopes)
     local out = {}
+    local now = clock()
     for _, from in ipairs(scopes) do
         local fromHistory = historyOf(from)
         for _, to in ipairs(scopes) do
             if to ~= from then
-                local toHistory, cut = historyOf(to), A.cutOf(to)
+                local toHistory, cut = historyOf(to), F.Engine.cutFor(to)
                 for key, h in pairs(fromHistory) do
-                    local buy = lowOf(h)
+                    local buy, at = lowOf(h)
                     local usual, perDay
                     if buy and toHistory[key] then
                         usual, perDay = A.estimate(key, toHistory)
                     end
                     if usual and perDay and perDay >= A.HOUSE_PER_DAY then
-                        local sell = usual * (1 - cut)
+                        local item = U.parseKey(key)
+                        local sell = usual * (1 - cut) - depositAt(to, item, key, usual)
                         local gain = (sell - buy) / buy
                         if gain >= A.HOUSE_GAIN then
                             out[#out + 1] = {
@@ -538,6 +614,8 @@ function A.compareHouses()
                                 profit = sell - buy,
                                 perDay = perDay,
                                 here = from == here,
+                                at = at,
+                                fresh = U.finite(at) and now - at <= A.HOUSE_FRESH or false,
                             }
                         end
                     end
@@ -546,6 +624,9 @@ function A.compareHouses()
         end
     end
     table.sort(out, function(a, b)
+        if a.fresh ~= b.fresh then
+            return a.fresh
+        end
         local x, y = a.profit * math.min(a.perDay, 10), b.profit * math.min(b.perDay, 10)
         if x ~= y then
             return x > y
@@ -558,26 +639,55 @@ end
 -- Who undercuts the player ---------------------------------------------------------------------------
 -- Full scans name no seller on WoW Forever; an exact search names the seller of each lot. Every
 -- price check of an item the player sells (Trade.checkPrice) tells who is the cheapest now and
--- whether that is under the player's last price: F.db.rivals[scope][name] = { under, cheapest,
--- items = { key = true }, at }.
+-- whether that is under the player's last price: F.db.rivals[scope][name] = { cheapest,
+-- items = { key = the lot last counted }, hits = { times undercut }, at }.
+A.RIVAL_WEEK = 7 * 86400 -- older undercuts no longer count
+A.SELLER_SECONDS = 3600 -- how long a price check says who is cheapest
+A.sellerOf = {} -- scope|key -> { name, at }: the cheapest other seller at the last check
+
+local function recentHits(r)
+    local n, since = 0, clock() - A.RIVAL_WEEK
+    for _, at in ipairs(type(r.hits) == "table" and r.hits or {}) do
+        if at >= since then
+            n = n + 1
+        end
+    end
+    return n
+end
+
 function A.noteRival(key, rows)
     local first = type(rows) == "table" and rows[1]
     local name = first and first.owner
+    local scope = F.Engine.scope()
+    local here = scope .. "|" .. tostring(key)
+    A.sellerOf[here] = nil
     if type(name) ~= "string" or name == "" or F.AH.isPlayer(name) then
         return
     end
-    local scope = F.Engine.scope()
+    A.sellerOf[here] = { name = name, at = clock() }
     F.db.rivals = type(F.db.rivals) == "table" and F.db.rivals or {}
     local house = F.db.rivals[scope] or {}
     F.db.rivals[scope] = house
-    local r = house[name] or { under = 0, cheapest = 0, items = {} }
+    local r = house[name] or { cheapest = 0, items = {} }
     house[name] = r
-    r.cheapest, r.at = r.cheapest + 1, clock()
-    r.items[key] = true
+    r.at = clock()
     local mine = F.db.lastPosted and F.db.lastPosted[key]
-    if U.finite(mine) and U.finite(first.unit) and first.unit < mine then
-        r.under = r.under + 1
-        r.lastUnder = clock()
+    -- One lot against one price of the player's counts once, however often it is checked.
+    local lot = tostring(first.auctionID or first.unit) .. "@" .. tostring(mine)
+    if r.items[key] ~= lot then
+        r.items[key] = lot
+        r.last = key
+        r.cheapest = r.cheapest + 1
+        if U.finite(mine) and U.finite(first.unit) and first.unit < mine then
+            local hits, since = {}, clock() - A.RIVAL_WEEK
+            for _, at in ipairs(type(r.hits) == "table" and r.hits or {}) do
+                if at >= since and #hits < 49 then
+                    hits[#hits + 1] = at
+                end
+            end
+            table.insert(hits, 1, clock())
+            r.hits = hits
+        end
     end
     A.pruneRivals(house)
 end
@@ -598,43 +708,71 @@ function A.pruneRivals(house, now)
     end
 end
 
--- A seller who undercut the player 5 times or more, on average within a day of watching, is one
+-- A seller who undercut the player 5 times or more in the last 7 days is one
 -- not to fight: each repost costs a deposit and the price only goes down.
 A.FIGHT_LIMIT = 5
 function A.rivals()
     local out = {}
     for name, r in pairs((F.db.rivals or {})[F.Engine.scope()] or {}) do
-        local items = 0
-        for _ in pairs(r.items or {}) do
-            items = items + 1
+        local keys = {}
+        for key in pairs(r.items or {}) do
+            keys[#keys + 1] = key
         end
+        -- The item they were last seen cheapest on comes first.
+        table.sort(keys, function(a, b)
+            if (a == r.last) ~= (b == r.last) then
+                return a == r.last
+            end
+            return a < b
+        end)
+        local under = recentHits(r)
         out[#out + 1] = {
             name = name,
-            under = r.under or 0,
+            under = under,
             cheapest = r.cheapest or 0,
-            items = items,
+            items = #keys,
+            keys = keys,
             at = r.at,
-            avoid = (r.under or 0) >= A.FIGHT_LIMIT,
+            avoid = under >= A.FIGHT_LIMIT,
         }
     end
     table.sort(out, function(a, b)
         if a.under ~= b.under then
             return a.under > b.under
         end
+        if a.cheapest ~= b.cheapest then
+            return a.cheapest > b.cheapest
+        end
         return a.name < b.name
     end)
     return out
 end
 
+-- The seller not worth fighting who is the cheapest of the item now, for the posting pages:
+-- name and undercuts of the week, or nil.
+function A.rivalOn(key)
+    local scope = F.Engine.scope()
+    local s = A.sellerOf[scope .. "|" .. tostring(key)]
+    if not s or clock() - s.at > A.SELLER_SECONDS then
+        return nil
+    end
+    local r = ((F.db.rivals or {})[scope] or {})[s.name]
+    local under = r and recentHits(r) or 0
+    if under >= A.FIGHT_LIMIT then
+        return s.name, under
+    end
+end
+
 -- Stock of every character -------------------------------------------------------------------------
--- The bags (and the bank while it is open) of each character, by item ID: char().stock = { bags,
--- bank, at }. Another character's stock stops a buy of what is already held elsewhere.
+-- What is not bound in the bags (and the bank while it is open) of each character, by item ID: char().stock = { bags,
+-- bank, at }.
 local function readBags(list)
     local out = {}
     for _, bag in ipairs(list) do
         for slot = 1, F.Compat.bagSlots(bag) do
             local info = F.Compat.bagItem(bag, slot)
-            if type(info) == "table" and info.itemID then
+            -- Bound things (the Hearthstone, quest items, worn gear) can never be sold.
+            if type(info) == "table" and info.itemID and not info.isBound then
                 out[info.itemID] = (out[info.itemID] or 0) + (info.stackCount or 1)
             end
         end
@@ -643,7 +781,20 @@ local function readBags(list)
 end
 
 function A.bagsChanged()
+    -- With the bank open it is read at once: what moved out of it would else count twice.
+    if A.bankOpen then
+        A.snapshot(true)
+        return
+    end
     A.bagsDirty = A.bagsDirty or clock()
+end
+
+-- BANKFRAME_OPENED and BANKFRAME_CLOSED: the bank can be read only in between.
+function A.bank(open)
+    A.bankOpen = open
+    if open then
+        A.snapshot(true)
+    end
 end
 
 function A.snapshot(bank)
@@ -666,7 +817,7 @@ function A.warehouse()
 end
 
 function A.countWarehouse()
-    local realm = F.Engine.realm()
+    local realm = F.Engine.realmName() -- owners carry no " (HC)", unlike auction houses
     local history = historyOf()
     local items = {}
     for owner, c in pairs(F.db.chars or {}) do
@@ -700,19 +851,6 @@ function A.countWarehouse()
     return out
 end
 
--- Units of an item held by the realm's other characters.
-function A.heldElsewhere(id)
-    local realm, me = F.Engine.realm(), F.Engine.owner()
-    local n = 0
-    for owner, c in pairs(F.db.chars or {}) do
-        if owner ~= me and type(owner) == "string" and owner:sub(1, #realm + 1) == realm .. "-" then
-            local s = type(c.stock) == "table" and c.stock or {}
-            n = n + ((s.bags or {})[id] or 0) + ((s.bank or {})[id] or 0)
-        end
-    end
-    return n
-end
-
 -- Merchants with limited stock (Merchant.learnLimited): what a visit brings on the auction house.
 function A.limited()
     local history = historyOf()
@@ -720,7 +858,8 @@ function A.limited()
     for id, e in pairs(F.db.limited or {}) do
         local key = F.AH.keyFor(id) or U.key("commodity", id)
         local usual, perDay = A.estimate(key, history)
-        local each = usual and F.Market.net(usual, 1) - (e.price or 0) or nil
+        local item = U.parseKey(key)
+        local each = usual and F.Market.unitNet(id, item.kind, key, usual) - (e.price or 0) or nil
         out[#out + 1] = {
             id = id,
             key = key,
@@ -753,6 +892,7 @@ function A.queueCraft(recipeID, n)
     c.craftQueue = type(c.craftQueue) == "table" and c.craftQueue or {}
     local left = (c.craftQueue[recipeID] or 0) + math.max(1, math.floor(n or 1))
     c.craftQueue[recipeID] = left
+    cache.plan = nil
     F.Engine.changed()
     return left
 end
@@ -761,12 +901,14 @@ function A.crafted(recipeID)
     local q = char().craftQueue
     if type(q) == "table" and q[recipeID] then
         q[recipeID] = q[recipeID] > 1 and q[recipeID] - 1 or nil
+        cache.plan = nil
         F.Engine.changed()
     end
 end
 
 function A.clearQueue()
     char().craftQueue = nil
+    cache.plan = nil
     F.Engine.changed()
 end
 
@@ -777,78 +919,207 @@ function A.queue()
     for id, left in pairs(char().craftQueue or {}) do
         local r = recipes[id]
         if type(r) == "table" then
-            local missing = {}
-            for _, m in ipairs(r.r or {}) do
-                local need = (m[2] or 1) * left - F.Crafting.have(m[1])
-                if need > 0 then
-                    missing[#missing + 1] = { id = m[1], need = need }
-                end
-            end
-            out[#out + 1] = { id = id, name = r.name, left = left, missing = missing }
+            out[#out + 1] = { id = id, name = r.name, left = left, missing = {} }
         end
     end
     table.sort(out, function(a, b)
-        return tostring(a.name) < tostring(b.name)
+        if tostring(a.name) ~= tostring(b.name) then
+            return tostring(a.name) < tostring(b.name)
+        end
+        return a.id < b.id
     end)
+    -- The stock is shared: what one recipe takes of a material is not there for the next.
+    local spare = {}
+    for _, q in ipairs(out) do
+        for _, m in ipairs(recipes[q.id].r or {}) do
+            local id, need = m[1], (m[2] or 1) * q.left
+            spare[id] = spare[id] or F.Crafting.have(id)
+            local used = math.min(need, spare[id])
+            spare[id] = spare[id] - used
+            if need > used then
+                q.missing[#q.missing + 1] = { id = id, need = need - used }
+            end
+        end
+    end
     return out
 end
 
 function A.shopQueue()
-    local added = 0
+    local needs = {}
     for _, q in ipairs(A.queue()) do
-        added = added + (F.Crafting.shopMaterials(q.id, q.left) or 0)
+        for _, m in ipairs(q.missing) do
+            needs[m.id] = (needs[m.id] or 0) + m.need
+        end
     end
-    return added
+    return F.Crafting.shopNeeds(needs)
 end
 
+-- What one craft brings against its materials, at the usual prices; nil when one is not known.
+function A.craftValue(r, history)
+    if type(r) ~= "table" or type(r.r) ~= "table" or not r.out then
+        return nil
+    end
+    local mats = 0
+    for _, m in ipairs(r.r) do
+        local usual = A.estimate(F.AH.keyFor(m[1]) or U.key("commodity", m[1]), history)
+        if not usual then
+            return nil
+        end
+        mats = mats + usual * (m[2] or 1)
+    end
+    local key = F.AH.keyFor(r.out) or U.key("commodity", r.out)
+    local product = A.estimate(key, history)
+    if not product then
+        return nil
+    end
+    return F.Market.unitNet(r.out, U.parseKey(key).kind, key, product) * math.max(1, r.n or 1) - mats
+end
+
+A.GOOD_DAY = 1.07 -- as Analytics' "Sell now"
+
 -- The plan: what to do now, best gold a minute first ---------------------------------------------------
--- { id, gold (copper, nil when not known), minutes, count }. Minutes are rough: a purchase or a post
--- is a few seconds, a merchant sale is one click.
+-- { id, gold (copper, nil when not known), minutes, count, items = { { name, gold, count } } }.
+-- Gold is what doing it gains: the profit of a purchase; for posting and losing stock, what the
+-- auction house pays above a merchant; for junk, what the merchant pays less what it cost.
+-- Minutes are rough: a purchase or a post is a few seconds, a merchant sale is one click.
 function A.plan()
     local out = {}
-    local function add(id, gold, minutes, count)
+    local function add(id, gold, minutes, count, items)
         if (count or 0) > 0 then
-            out[#out + 1] = { id = id, gold = gold, minutes = math.max(0.5, minutes), count = count }
+            items = items or {}
+            table.sort(items, function(a, b)
+                local x, y = a.gold or -1, b.gold or -1
+                if x ~= y then
+                    return x > y
+                end
+                return tostring(a.name) < tostring(b.name)
+            end)
+            out[#out + 1] = { id = id, gold = gold, minutes = math.max(0.5, minutes), count = count, items = items }
         end
     end
-    local deals, dealGold = 0, 0
+    local deals, dealGold, bought = 0, 0, {}
     for _, d in ipairs(F.Deals.list or {}) do
         if U.finite(d.profit) and d.profit > 0 and (d.qty or 0) > 0 then
-            deals, dealGold = deals + 1, dealGold + d.profit
+            local gain = math.max(0, A.gain(d))
+            deals, dealGold = deals + 1, dealGold + gain
+            bought[#bought + 1] = { name = d.name or nameOf(d.key), gold = gain }
         end
     end
-    add("buy", dealGold, deals * 0.2, deals)
-    local post, postGold = 0, 0
-    for _, b in ipairs(F.Trade.toPostAll(true)) do
-        local q = F.Trade.quote(b.key, b.id)
-        post = post + 1
-        if q and U.finite(q.net) then
-            postGold = postGold + q.net * F.Trade.bagCount(b.key)
+    add("buy", dealGold, deals * 0.2, deals, bought)
+    local post, postGold, posts = 0, nil, {}
+    local counts = {} -- the bags read once, not once per item
+    for _, b in ipairs(F.AH.bagItems()) do
+        counts[b.key] = (counts[b.key] or 0) + b.count
+    end
+    -- What loses value has its own line: not counted under posting too.
+    local positions = A.positions()
+    local losingKey = {}
+    for _, r in ipairs(positions) do
+        losingKey[r.key] = r.verdict == "sell_now" or nil
+    end
+    local toPost = F.Trade.toPostAll(true)
+    for _, b in ipairs(toPost) do
+        if not losingKey[b.key] then
+            local q = F.Trade.quote(b.key, b.id)
+            post = post + 1
+            local gain
+            if q and U.finite(q.net) then
+                local rule = F.Trade.rule(b.key)
+                local units = math.max(0, (counts[b.key] or 0) - (rule and rule.keep or 0))
+                gain = math.max(0, q.net - (U.finite(q.vendor) and q.vendor or 0)) * units
+                postGold = (postGold or 0) + gain
+            end
+            posts[#posts + 1] = { name = nameOf(b.key, b.id), gold = gain }
         end
     end
-    add("post", postGold, post * 0.15, post)
-    local junk, junkGold = 0, 0
+    add("post", postGold, post * 0.15, post, posts)
+    local junk, junkGold, junkOf, junkItems = 0, 0, {}, {}
+    local held, costed = char().positions, {}
     for _, v in ipairs(F.Trade.vendorSellList()) do
-        junk, junkGold = junk + 1, junkGold + (v.price or 0)
+        local gain = v.price or 0
+        local p = held[v.key]
+        if p and p.mode == "vendor" and (p.qty or 0) > 0 then
+            -- Bought to sell to a merchant: only what is above its cost is gained.
+            local units = math.min(v.count or 0, p.qty - (costed[v.key] or 0))
+            costed[v.key] = (costed[v.key] or 0) + units
+            gain = math.max(0, gain - (p.cost or 0) / p.qty * units)
+        end
+        junk, junkGold = junk + 1, junkGold + gain
+        local item = junkOf[v.key]
+        if not item then
+            item = { name = nameOf(v.key, v.id), gold = 0 }
+            junkOf[v.key] = item
+            junkItems[#junkItems + 1] = item
+        end
+        item.gold = item.gold + gain
     end
-    add("vendor", junkGold, 0.5, junk)
-    local under = #F.Trade.undercutList()
-    add("undercut", nil, under * 0.2, under)
-    local cut, cutGold = 0, 0
-    for _, r in ipairs(A.positions()) do
-        if r.verdict == "sell_now" then
-            cut, cutGold = cut + 1, cutGold + math.max(0, (r.net or 0) * r.qty)
+    add("vendor", junkGold, 0.5, junk, junkItems)
+    local under, lots, underGold = 0, {}, nil
+    local list = F.Trade.undercutList()
+    local advice = {}
+    if list[1] then
+        for _, plan in ipairs(F.Trade.fightPlans()) do
+            advice[plan.auction.auctionID] = plan
         end
     end
-    add("liquidate", cutGold, cut * 0.3, cut)
-    local queued = 0
+    for _, a in ipairs(list) do
+        under = under + 1
+        -- What the advised way out is expected to bring above leaving the auction where it is.
+        local plan = advice[a.auctionID]
+        local best, wait = plan and plan.best, plan and plan.wait
+        local gain
+        if plan and plan.verdict == "wait" then
+            gain = 0
+        elseif best and U.finite(best.ev) and wait and U.finite(wait.ev) then
+            gain = math.max(0, best.ev - wait.ev)
+        end
+        if gain then
+            underGold = (underGold or 0) + gain
+        end
+        lots[#lots + 1] = {
+            name = nameOf(a.key, a.id),
+            gold = gain,
+            count = a.qty,
+            note = plan and plan.verdict == "wait" and F.Locale.text("wait") or nil,
+        }
+    end
+    add("undercut", underGold, under * 0.2, under, lots)
+    local cut, cutGold, losing = 0, 0, {}
+    for _, r in ipairs(positions) do
+        if r.verdict == "sell_now" then
+            local gain = math.max(0, (r.net or 0) - (r.vendor or 0)) * r.qty
+            cut, cutGold = cut + 1, cutGold + gain
+            losing[#losing + 1] = { name = r.name, gold = gain }
+        end
+    end
+    add("liquidate", cutGold, cut * 0.3, cut, losing)
+    local queued, crafts, craftGold = 0, {}, nil
+    local recipes, prices = char().recipes or {}, historyOf()
     for _, q in ipairs(A.queue()) do
         queued = queued + q.left
+        local value = A.craftValue(recipes[q.id], prices)
+        local gain = value and math.max(0, value) * q.left or nil
+        if gain then
+            craftGold = (craftGold or 0) + gain
+        end
+        crafts[#crafts + 1] = { name = q.name, gold = gain, count = q.left }
     end
-    add("craft", nil, queued * 0.05, queued)
+    add("craft", craftGold, queued * 0.05, queued, crafts)
+    -- Items that usually sell dearer at this time of the week (the scans' own pattern). No gold of
+    -- its own: they are already counted under posting.
+    local good, history = {}, historyOf()
+    for _, b in ipairs(toPost) do
+        local h = history[b.key]
+        local t = h and F.Market.timing(h, clock())
+        if t and t.ready and t.now >= A.GOOD_DAY and t.spread >= 0.08 then
+            good[#good + 1] = { name = nameOf(b.key, b.id), note = "+" .. math.floor((t.now - 1) * 100 + 0.5) .. "%" }
+        end
+    end
+    add("goodday", nil, #good * 0.15, #good, good)
     if not F.db.settings.sniper then
-        local rate = A.sniperRate()
-        add("sniper", rate and rate / 3 or nil, 20, 1)
+        -- What the player really took of its finds, not everything it saw.
+        local _, _, taken = A.sniperRate()
+        add("sniper", taken and taken > 0 and taken / 3 or nil, 20, 1)
     end
     table.sort(out, function(a, b)
         local x, y = (a.gold or -1) / a.minutes, (b.gold or -1) / b.minutes
@@ -860,6 +1131,13 @@ function A.plan()
     return out
 end
 
+-- The plan as the page shows it: it reads the bags and prices every item in them, so it is not
+-- built again with each redraw.
+A.PLAN_SECONDS = 2
+function A.shownPlan()
+    return cached("plan", A.plan, A.PLAN_SECONDS)
+end
+
 -- A hardcore realm (its scope carries " (HC)").
 function A.hardcore()
     return tostring(F.Engine.scope()):find("%(HC%)") ~= nil
@@ -867,22 +1145,31 @@ end
 
 -- Holidays in the next two weeks (Compat.holidays): demand for their items rises before them.
 function A.holidays()
-    return F.Compat.holidays(14)
+    return cached("holidays", function()
+        return F.Compat.holidays(14)
+    end)
 end
 
 -- Since the last logout ----------------------------------------------------------------------------
--- At login: what sold, expired and went to merchants while the character was away, in the chat tab.
+-- What sold and came back while the character was away, in the chat tab. The journal learns of it
+-- only from the mail, so the report waits for the mailbox to close (A.report).
 function A.login()
     if A.reported or not F.db then
         return
     end
     A.reported = true
     F.Compat.openCalendar()
-    local c = char()
-    local since = c.lastSeen
-    if not U.finite(since) then
+    local since = char().lastSeen
+    A.since = U.finite(since) and since or nil
+end
+
+-- MAIL_CLOSED: said once, after the first mailbox visit that booked something.
+function A.report()
+    local since = A.since
+    if not since or not F.db then
         return
     end
+    local c = char()
     local sold, money, expired = 0, 0, 0
     for _, e in ipairs(c.journal or {}) do
         if (e.at or 0) > since then
@@ -895,6 +1182,7 @@ function A.login()
     end
     local text = A.reportText(sold, money, expired)
     if text then
+        A.since = nil
         F.Log.add("info", text)
     end
     return text

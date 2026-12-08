@@ -118,7 +118,7 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
    `ForeverFlip/ForeverFlip.toc` and `ForeverFlip/Core/Util.lua`, turns the `Unreleased` notes into
    a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,
    commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3` and pushes the
-   tag. It stops before changing anything when the version is not newer than the current one, the
+   tag. It stops before changing anything when the version is older than the current one, the
    tag exists, the notes are empty, or GitHub has commits this copy lacks.
 
 By hand, the same is: the version in both files (the build fails if they differ), the changelog
@@ -141,6 +141,10 @@ To build an archive locally:
 python tools/build.py            # tests, checks and dist/ForeverFlip-x.y.z.zip
 python tools/build.py --skip-tests
 ```
+
+Players see short names instead of the numbers: the addon's 3.4.0 is **0x34**, Sync's is **0xAB**
+(`F.Util.brand`, `addon_update.brand` and `sync_brand`). The release title shows both; files, tags
+and the TOC keep the numbers.
 
 Versions follow [Semantic Versioning](https://semver.org/): a patch release for fixes, a minor
 release for new features, a major release for changes that break saved data or remove features.

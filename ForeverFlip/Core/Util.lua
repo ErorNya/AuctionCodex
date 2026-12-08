@@ -1,6 +1,6 @@
 ForeverFlip = ForeverFlip or {}
 local F = ForeverFlip
-F.version = "3.3.0"
+F.version = "3.4.0"
 
 -- The ways stock is bought and sold, in the one order every page lists them (Deals, Journal and
 -- profit, the Selling note). `id` is the saved name (positions, lots, the log: old names kept, so
@@ -66,6 +66,16 @@ function U.parseVersion(text)
 end
 
 -- True when version `a` is newer than version `b` (false when either is not a version).
+-- The version as players see it, from 3.4 on: 3.4.0 is "0x34", 3.4.1-beta.2 is "0x34.1-beta.2",
+-- up to "0x99". The numbers stay underneath: updaters compare them.
+function U.brand(version)
+    local major, minor, patch, rest = tostring(version):match("^(%d)%.(%d)%.(%d+)(.*)$")
+    if not major or major * 10 + minor < 34 then
+        return tostring(version)
+    end
+    return "0x" .. major .. minor .. (patch ~= "0" and "." .. patch or "") .. rest
+end
+
 function U.versionNewer(a, b)
     local x, y = U.parseVersion(a), U.parseVersion(b)
     if not x or not y then
@@ -138,6 +148,19 @@ function U.globalPattern(template)
     end
     local s = template:gsub("%%s", "\1"):gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%0"):gsub("\1", "(.+)")
     return "^" .. s .. "$"
+end
+
+-- Lower case for comparing names: string.lower leaves accented and Cyrillic capitals (UTF-8) alone.
+function U.fold(text)
+    text = (text or ""):gsub("[A-Z]", string.lower) -- string.lower may mangle UTF-8 bytes
+    text = text:gsub("\195([\128-\158])", function(c)
+        return "\195" .. string.char(c:byte() + 32)
+    end)
+    text = text:gsub("\208([\144-\175])", function(c)
+        local b = c:byte()
+        return b < 160 and "\208" .. string.char(b + 32) or "\209" .. string.char(b - 32)
+    end)
+    return text
 end
 
 function U.key(kind, id, name)

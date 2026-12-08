@@ -11,6 +11,7 @@ local button = S.button
 local icon = S.icon
 local table_ = S.table_
 local footer = S.footer
+local nameOf = S.nameOf
 
 UI.advisorView = "plan"
 UI.advisorGather = "mining"
@@ -19,7 +20,12 @@ UI.advisorStock = "chars"
 local VIEWS = {
     plan = {
         { "Action", nil, nil, "What to do now, the most gold a minute first. Click a row to go there." },
-        { "Gold", 110, nil, "What it brings, as far as the addon can tell." },
+        {
+            "Gold",
+            110,
+            nil,
+            "What you gain: profit for buying, what the auction house pays above a merchant for posting, the merchant's money for junk.",
+        },
         { "Minutes", 70, nil, "About how long it takes." },
         { "Per minute", 100, nil, "Gold a minute; for a quick turnover, its return a day." },
     },
@@ -27,7 +33,12 @@ local VIEWS = {
         { "Name", nil, nil, "Stock you bought and have not sold." },
         { "Qty", 44, nil, "Units held." },
         { "Cost each", 80, nil, "What one unit cost you." },
-        { "Sells at", 80, nil, "One step under the cheapest lot now, never above the usual price." },
+        {
+            "Sells at",
+            80,
+            nil,
+            "The price My items would post at. Orange: the market is below your minimum, shown is what buyers pay now.",
+        },
         { "Result", 80, nil, "What all of it brings at that price after the cut, less what it cost." },
         { "Days", 46, nil, "Days the market needs to take all of it (Est./day)." },
         { "Do", 96, "LEFT", "Sell now, wait, hold, or take it to a merchant." },
@@ -48,18 +59,19 @@ local VIEWS = {
         { "Sells at", 72, nil, "The usual price there (its cut is taken off the gain)." },
         { "Gain", 50, nil, "Return after that house's cut." },
         { "Est./day", 64, nil, "Units the house you sell in takes a day." },
+        { "Seen", 70, nil, "How long ago the buy price was seen. Grey: more than a day ago, it may be gone." },
     },
     rivals = {
         { "Seller", nil, nil, "Sellers who were the cheapest when you checked the price of your items." },
-        { "Undercut you", 100, nil, "Times their lot was under your last price." },
-        { "Cheapest", 80, nil, "Times they were the cheapest seller of your items." },
-        { "Items", 56, nil, "Your items they sell." },
-        { "Last seen", 90, nil, "When they were last the cheapest." },
-        { "Advice", 96, "LEFT", "Whether to fight them for the price." },
+        { "Your item", 140, "LEFT", "Your item they were last cheapest on; +N: how many more." },
+        { "Undercut you", 86, nil, "Times their lot was under your last price in the last 7 days." },
+        { "Cheapest", 74, nil, "Times they were the cheapest seller of your items." },
+        { "Last seen", 74, nil, "When they were last the cheapest." },
+        { "Advice", 92, "LEFT", "Whether to fight them for the price." },
     },
     chars = {
         { "Name", nil, nil, "What your characters of this realm hold, in bags and bank." },
-        { "Characters", 180, "LEFT", "Who holds it, and how many." },
+        { "Characters", 180, "LEFT", "Which character holds it; with several, how many each." },
         { "Units", 60, nil, "All of them together." },
         { "Value", 100, nil, "At the usual price." },
     },
@@ -88,6 +100,7 @@ local ACTION = {
     liquidate = "Sell stock that loses value (%d)",
     craft = "Craft the queue (%d)",
     sniper = "Turn on the sniper",
+    goodday = "Good day to sell (%d)",
 }
 local GOTO = {
     buy = "deals:all",
@@ -95,6 +108,20 @@ local GOTO = {
     undercut = "undercuts",
     liquidate = "advisor:positions",
     craft = "crafting",
+    goodday = "sell",
+    total = "deals:all",
+}
+
+-- The picture of each action of the plan.
+local ACTION_ICON = {
+    buy = "Interface\\Icons\\INV_Misc_Coin_01",
+    post = "Interface\\Icons\\INV_Letter_15",
+    vendor = "Interface\\Icons\\INV_Misc_Bag_08",
+    undercut = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+    liquidate = "Interface\\Icons\\INV_Misc_Coin_06",
+    craft = "Interface\\Icons\\Trade_BlackSmithing",
+    sniper = "Interface\\Icons\\Ability_Marksmanship",
+    goodday = "Interface\\Icons\\INV_Misc_PocketWatch_02",
 }
 
 local MODE = {
@@ -132,6 +159,25 @@ local function ago(at)
     return string.format(L("%d days ago"), math.floor(s / 86400))
 end
 
+local function sellsIn(days)
+    if not U.finite(days) then
+        return "-"
+    elseif days <= 0 then
+        return L("at once")
+    elseif days < 1 then
+        return string.format(L("%d h"), math.max(1, math.floor(days * 24 + 0.5)))
+    end
+    return string.format("%.1f %s", days, L("days"))
+end
+
+-- Profit against cost: "+35%", and from ten times the money on, "x12".
+local function returnText(ratio)
+    if ratio >= 9 then
+        return "x" .. math.floor(ratio + 1.5)
+    end
+    return "+" .. math.floor(ratio * 100 + 0.5) .. "%"
+end
+
 local function houseName(scope)
     local side = tostring(scope):match("%-(%a+)$")
     return L(side or tostring(scope))
@@ -166,7 +212,13 @@ function UI.createAdvisor(p)
                 UI.show(GOTO[row.action])
             elseif row.action == "sniper" then
                 F.Deals.setSniper(true)
+                F.Advisor.cache.plan = nil
                 UI.refresh()
+            elseif row.action == "vendor" then
+                F.Engine.notify("open_merchant")
+                UI.refresh()
+            elseif type(row.stockKey) == "string" then
+                UI.sellStock(row.stockKey)
             elseif row.fastKey then
                 local key = row.fastKey
                 UI.show("deals:all")
@@ -176,6 +228,46 @@ function UI.createAdvisor(p)
         end)
         t.show(false)
         UI.advisorTables[name] = t
+    end
+    -- A plan row names what it is made of.
+    UI.advisorTables.plan.rowTooltip = function(row)
+        if row.action == "header" then
+            return true
+        end
+        local items = row.items
+        if type(items) ~= "table" or not items[1] then
+            return false
+        end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetText(row.name:GetText() or "", 1, 1, 1)
+        for i = 1, math.min(5, #items) do
+            local e = items[i]
+            local value = e.note or e.gold and money(e.gold) or e.count and ("x" .. e.count) or ""
+            UI.tipPair(GameTooltip, e.name, value, 1, 0.82, 0)
+        end
+        if #items > 5 then
+            GameTooltip:AddLine(string.format(L("and %d more"), #items - 5), 0.7, 0.7, 0.7)
+        end
+        GameTooltip:Show()
+        return true
+    end
+    -- A rival's row names every item of yours they sell.
+    UI.advisorTables.rivals.rowTooltip = function(row)
+        local e = row.rival
+        if type(e) ~= "table" then
+            return false
+        end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetText(e.name, 1, 1, 1)
+        for i = 1, math.min(8, #e.keys) do
+            GameTooltip:AddLine(nameOf(e.keys[i]), 1, 1, 1)
+        end
+        if #e.keys > 8 then
+            GameTooltip:AddLine(string.format(L("and %d more"), #e.keys - 8), 0.7, 0.7, 0.7)
+        end
+        GameTooltip:AddLine(L("Click: open the item on My items."), 0.5, 0.8, 1)
+        GameTooltip:Show()
+        return true
     end
     local bar = footer(p, 104)
     UI.advisorText = bar.text
@@ -189,24 +281,37 @@ function UI.createAdvisor(p)
         return b
     end
     -- Plan
-    add("sniper", "Sniper: OFF", 110, function()
+    -- At the right end of the button row.
+    UI.advisorReset = button(bar, "Reset figures", 100, function()
+        F.Advisor.resetSniper()
+        UI.refresh()
+    end)
+    UI.advisorReset:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
+    UI.tip(
+        UI.advisorReset,
+        nil,
+        "Forgets what the sniper found and what you bought of it, and starts measuring again.",
+        "ANCHOR_TOP"
+    )
+    add("sniper", "Sniper: OFF", 96, function()
         F.Deals.setSniper(not F.db.settings.sniper)
+        F.Advisor.cache.plan = nil
         UI.refresh()
     end)
     add("adaptive", "Learning prices: OFF", 150, function()
         F.db.settings.adaptivePrice = not F.db.settings.adaptivePrice
         UI.refresh()
     end)
-    add("hardcore", "Hardcore limits", 130, function()
+    add("hardcore", "Hardcore limits", 110, function()
         UI.applyPreset("hardcore")
         F.Engine.notify("saved")
         UI.refresh()
     end)
-    add("shopQueue", "Shop queued materials", 170, function()
+    add("shopQueue", "Shop queued materials", 160, function()
         local n = F.Advisor.shopQueue()
         F.Engine.notify(n > 0 and "craft_saved" or "craft_nothing")
     end)
-    add("clearQueue", "Clear queue", 100, function()
+    add("clearQueue", "Clear queue", 90, function()
         F.Advisor.clearQueue()
         UI.refresh()
     end)
@@ -252,30 +357,52 @@ local refresh = {}
 function refresh.plan(t)
     local A = F.Advisor
     local rows = {}
-    for _, a in ipairs(A.plan()) do
+    for _, a in ipairs(A.shownPlan()) do
         rows[#rows + 1] = a
     end
-    for _, f in ipairs(A.fastDeals(3)) do
-        rows[#rows + 1] = { id = "fast", fast = f }
+    local basket = A.basket()
+    if basket.deals[1] then
+        rows[#rows + 1] = { id = "header" }
+        local all = {}
+        for i, f in ipairs(basket.deals) do
+            if i <= 5 then
+                rows[#rows + 1] = { id = "fast", fast = f }
+            end
+            all[i] = { name = nameOf(f.deal.key, f.deal.link), gold = f.gain }
+        end
+        rows[#rows + 1] = { id = "total", items = all, basket = basket }
     end
     fillRows(t, rows, function(r, a)
         r.icon:SetTexture(nil)
-        r.action, r.fastKey = a.id, nil
-        if a.id == "fast" then
+        r.action, r.fastKey, r.items = a.id, nil, a.items
+        if a.id == "header" then
+            -- These deals are counted in days and return, not in minutes: their own column names.
+            r.name:SetText(UI.C.gold .. L("Best buys for your gold") .. "|r")
+            r.cols[1]:SetText(UI.C.gold .. L("Expected") .. "|r")
+            r.cols[2]:SetText(UI.C.gold .. L("Sells in") .. "|r")
+            r.cols[3]:SetText(UI.C.gold .. L("Return") .. "|r")
+        elseif a.id == "fast" then
             local d = a.fast.deal
             local item = U.parseKey(d.key)
             r.icon:SetTexture(item and icon(item.id) or 134400)
             r.fastKey = d.key
-            r.name:SetText(string.format(L("Quick turnover: %s"), d.link or d.name or d.key))
-            r.cols[1]:SetText(money(d.profit))
-            r.cols[2]:SetText(a.fast.days and string.format("%.1f %s", a.fast.days, L("days")) or "-")
-            r.cols[3]:SetText(string.format(L("%d%% a day"), math.floor(math.min(a.fast.turnover, 99) * 100 + 0.5)))
-            return
+            r.name:SetText(nameOf(d.key, d.link))
+            r.cols[1]:SetText(signed(a.fast.gain))
+            r.cols[2]:SetText(sellsIn(a.fast.days))
+            r.cols[3]:SetText(returnText(a.fast.gain / d.cost))
+        elseif a.id == "total" then
+            local b = a.basket
+            r.name:SetText(UI.C.gold .. string.format(L("In all: %d deals for %s"), #b.deals, money(b.cost)) .. "|r")
+            r.cols[1]:SetText(signed(b.gain))
+            r.cols[2]:SetText("")
+            r.cols[3]:SetText(returnText(b.gain / b.cost))
+        else
+            r.icon:SetTexture(ACTION_ICON[a.id])
+            r.name:SetText(string.format(L(ACTION[a.id]), a.count))
+            r.cols[1]:SetText(a.gold and signed(a.gold) or "-")
+            r.cols[2]:SetText(a.minutes < 1 and "<1" or string.format("%.0f", a.minutes))
+            r.cols[3]:SetText(a.gold and money(a.gold / a.minutes) or "-")
         end
-        r.name:SetText(string.format(L(ACTION[a.id]), a.count))
-        r.cols[1]:SetText(a.gold and money(a.gold) or "?")
-        r.cols[2]:SetText(string.format("%.0f", a.minutes))
-        r.cols[3]:SetText(a.gold and money(a.gold / a.minutes) or "-")
     end)
     t.empty:SetText(L("Nothing to do right now: scan the auction house or check your items."))
     t.empty:SetShown(#rows == 0)
@@ -302,10 +429,16 @@ function refresh.plan(t)
         lines[#lines + 1] = L("Sniper: no measurement yet (it counts after 10 minutes of running).")
     end
     local hourly = A.goldPerHour(7)
-    local tail = hourly and string.format(L("At the auction house: %s an hour (7 days)."), money(hourly)) or ""
+    local tail = hourly and string.format(L("At the auction house: %s an hour (7 days)."), signed(hourly)) or ""
     local holidays = A.holidays()
-    if holidays[1] then
-        tail = tail .. " " .. string.format(L("Holiday soon: %s (in %d days)."), holidays[1].title, holidays[1].day)
+    local holiday = holidays[1]
+    if holiday then
+        tail = tail
+            .. " "
+            .. (
+                holiday.day == 0 and string.format(L("Holiday today: %s."), holiday.title)
+                or string.format(L("Holiday soon: %s (in %d days)."), holiday.title, holiday.day)
+            )
     end
     local queue = A.queue()
     if queue[1] then
@@ -316,6 +449,11 @@ function refresh.plan(t)
         tail = tail .. " " .. string.format(L("Queued crafts: %d, materials missing: %d."), #queue, missing)
     end
     lines[#lines + 1] = tail
+    for i, line in ipairs(lines) do
+        if i ~= 2 then
+            lines[i] = line:gsub("^([^:|]+:)", UI.C.gold .. "%1|r")
+        end
+    end
     UI.advisorText:SetText(table.concat(lines, "\n"))
     local ids = { "sniper", "adaptive" }
     UI.advisorButtons.sniper:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
@@ -330,6 +468,8 @@ function refresh.plan(t)
         ids[#ids + 1] = "clearQueue"
     end
     showButtons(ids)
+    -- A hardcore realm with a craft queue fills the row.
+    UI.advisorReset:SetShown(not (A.hardcore() and queue[1]))
     return share
 end
 
@@ -347,12 +487,12 @@ function refresh.positions(t)
     end
     fillRows(t, list, function(r, e)
         local item = U.parseKey(e.key)
-        r.key = e.key
+        r.key, r.stockKey = e.key, e.key
         r.icon:SetTexture(item and icon(item.id) or 134400)
         r.name:SetText(e.name)
         r.cols[1]:SetText(e.qty)
         r.cols[2]:SetText(money(e.unit))
-        r.cols[3]:SetText(money(e.exit))
+        r.cols[3]:SetText(e.floored and UI.C.warn .. money(e.exit) .. "|r" or money(e.exit))
         r.cols[4]:SetText(signed(e.result))
         r.cols[5]:SetText(e.days and string.format("%.1f", e.days) or "-")
         local v = L(VERDICT[e.verdict])
@@ -387,7 +527,7 @@ function refresh.gather(t)
     fillRows(t, list, function(r, e)
         r.key = e.key
         r.icon:SetTexture(icon(e.id))
-        r.name:SetText(e.name)
+        r.name:SetText(nameOf(e.key))
         r.cols[1]:SetText(money(e.usual))
         r.cols[2]:SetText(e.perDay and string.format("%.0f", e.perDay) or "-")
         r.cols[3]:SetText(money(e.market))
@@ -421,19 +561,20 @@ end
 function refresh.houses(t)
     local all, scopes = F.Advisor.houses()
     local list = t.sort(all, function(e, column)
-        return ({ e.name, e.from, e.buy, e.to, e.sell, e.gain, e.perDay })[column]
+        return ({ e.name, e.from, e.buy, e.to, e.sell, e.gain, e.perDay, e.at })[column]
     end)
     fillRows(t, list, function(r, e)
         local item = U.parseKey(e.key)
         r.key = e.key
         r.icon:SetTexture(item and icon(item.id) or 134400)
-        r.name:SetText(e.name)
+        r.name:SetText(nameOf(e.key))
         r.cols[1]:SetText(houseName(e.from))
-        r.cols[2]:SetText(money(e.buy))
+        r.cols[2]:SetText(e.fresh and money(e.buy) or UI.C.dim .. money(e.buy) .. "|r")
         r.cols[3]:SetText(houseName(e.to))
         r.cols[4]:SetText(money(e.sell))
         r.cols[5]:SetText(UI.pctText(e.gain))
         r.cols[6]:SetText(string.format("%.0f", e.perDay))
+        r.cols[7]:SetText(e.fresh and ago(e.at) or UI.C.dim .. ago(e.at) .. "|r")
     end)
     t.empty:SetText(
         scopes < 2
@@ -458,24 +599,46 @@ end
 function refresh.rivals(t)
     local all = F.Advisor.rivals()
     local list = t.sort(all, function(e, column)
-        return ({ e.name, e.under, e.cheapest, e.items, e.at, e.avoid and 1 or 0 })[column]
+        return ({
+            e.name,
+            e.keys[1] and nameOf(e.keys[1]),
+            e.under,
+            e.cheapest,
+            e.at,
+            e.avoid and 2 or e.under > 0 and 1 or 0,
+        })[column]
     end)
     fillRows(t, list, function(r, e)
-        r.icon:SetTexture(nil)
+        local key = e.keys[1]
+        local item = key and U.parseKey(key)
+        r.icon:SetTexture(item and icon(item.id) or 134400)
+        r.rival, r.stockKey = e, key
         r.name:SetText(e.name)
-        r.cols[1]:SetText(e.under)
-        r.cols[2]:SetText(e.cheapest)
-        r.cols[3]:SetText(e.items)
+        local what = key and nameOf(key) or "-"
+        r.cols[1]:SetText(e.items > 1 and (what .. " +" .. (e.items - 1)) or what)
+        r.cols[2]:SetText(e.under > 0 and UI.C.bad .. e.under .. "|r" or UI.C.dim .. "0|r")
+        r.cols[3]:SetText(e.cheapest)
         r.cols[4]:SetText(ago(e.at))
-        r.cols[5]:SetText(e.avoid and UI.C.warn .. L("Do not fight") .. "|r" or L("Fine"))
+        r.cols[5]:SetText(
+            e.avoid and UI.C.bad .. L("Do not fight") .. "|r"
+                or e.under > 0 and UI.C.warn .. L("Watch") .. "|r"
+                or UI.C.good .. L("Fine") .. "|r"
+        )
     end)
     t.empty:SetText(L("No seller seen yet: Check prices on My items or My auctions names the cheapest seller."))
     t.empty:SetShown(#all == 0)
+    local avoid = 0
+    for _, e in ipairs(all) do
+        avoid = avoid + (e.avoid and 1 or 0)
+    end
     UI.advisorText:SetText(
-        UI.C.soft
-            .. L(
-                "Full scans do not name sellers; a price check of your item does. A seller who undercut you 5 times or more answers every repost: each repost costs a deposit and only lowers the price. Hold the item, sell it elsewhere, or take another item."
-            )
+        UI.C.gold
+            .. string.format(L("Sellers seen: %d, not worth fighting: %d."), #all, avoid)
+            .. "|r\n"
+            .. UI.C.soft
+            .. L("Check prices on your items to see who is cheapest. Undercuts count only for items you have posted.")
+            .. "\n"
+            .. L("5 undercuts in 7 days: reposting only lowers the price. Hold the item or sell another.")
             .. "|r"
     )
     showButtons({})
@@ -483,19 +646,27 @@ end
 
 function refresh.chars(t)
     local all = F.Advisor.warehouse()
+    local function holders(e)
+        local names = {}
+        for who in pairs(e.owners) do
+            names[#names + 1] = who
+        end
+        table.sort(names)
+        if #names > 1 then
+            for i, who in ipairs(names) do
+                names[i] = who .. " " .. e.owners[who]
+            end
+        end
+        return table.concat(names, ", ")
+    end
     local list = t.sort(all, function(e, column)
-        return ({ e.name, nil, e.total, e.value })[column]
+        return ({ e.name, holders(e), e.total, e.value })[column]
     end)
     fillRows(t, list, function(r, e)
         r.key = e.key
         r.icon:SetTexture(icon(e.id))
-        r.name:SetText(e.name)
-        local parts = {}
-        for who, n in pairs(e.owners) do
-            parts[#parts + 1] = who .. " " .. n
-        end
-        table.sort(parts)
-        r.cols[1]:SetText(table.concat(parts, ", "))
+        r.name:SetText(nameOf(e.key))
+        r.cols[1]:SetText(holders(e))
         r.cols[2]:SetText(e.total)
         r.cols[3]:SetText(money(e.value))
     end)
@@ -521,11 +692,31 @@ function refresh.merchants(t)
     t.empty:SetShown(#all == 0)
 end
 
+-- The warning on My items and Undercuts when a seller not worth fighting is the cheapest.
+function UI.rivalLine(key)
+    local name, under = F.Advisor.rivalOn(key)
+    if not name then
+        return nil
+    end
+    return UI.C.bad
+        .. string.format(
+            L(
+                "%s undercut you %d times in 7 days and is the cheapest now: posting again will likely only lower the price."
+            ),
+            name,
+            under
+        )
+        .. "|r"
+end
+
 function UI.refreshAdvisor()
     if not UI.advisorTables then
         return
     end
     local view = UI.advisorView or "plan"
+    if view ~= "plan" then
+        UI.advisorReset:Hide()
+    end
     local name = view
     if view == "stock" then
         name = UI.advisorStock

@@ -15,7 +15,7 @@ B.candidates = {} -- best first: { key, id, kind, bid, count, value, profit, ban
 B.offers = {} -- key -> { auctionID, bid, qty, at } from the last exact read
 
 local function char()
-    return F.Data.char(F.db, F.Engine.owner())
+    return F.Engine.char()
 end
 
 -- A bid the game's Bids list no longer shows: its auction is over (the mail tells whether it was

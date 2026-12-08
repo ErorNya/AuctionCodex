@@ -102,7 +102,7 @@ class PageTests(unittest.TestCase):
 
 
 class BrowseLearnTests(unittest.TestCase):
-    """The Core part of V20-f: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED is a new list for AH.learnKeys."""
+    """The Core part of V20-f: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED is a new list for AH.browseAnswer."""
 
     def test_a_new_browse_list_is_learned_from_its_first_row(self):
         run(SETUP + '''local F = ForeverFlip

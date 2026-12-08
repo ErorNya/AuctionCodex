@@ -162,6 +162,28 @@ function C.playerSpell(id)
     return false
 end
 
+-- Item links ---------------------------------------------------------------------------------------
+-- The game's Shift-click calls ChatFrameUtil.InsertLink; ChatEdit_InsertLink is a deprecated alias
+-- of it on WoW Forever and Retail, so a hook on the alias never hears of a click.
+function C.insertLink(link)
+    local util = ChatFrameUtil
+    if util and util.InsertLink then
+        return util.InsertLink(link)
+    end
+    return ChatEdit_InsertLink and ChatEdit_InsertLink(link) or false
+end
+
+function C.onInsertLink(fn)
+    if not hooksecurefunc then
+        return
+    end
+    if ChatFrameUtil and ChatFrameUtil.InsertLink then
+        hooksecurefunc(ChatFrameUtil, "InsertLink", fn)
+    elseif ChatEdit_InsertLink then
+        hooksecurefunc("ChatEdit_InsertLink", fn)
+    end
+end
+
 -- Items -------------------------------------------------------------------------------------------
 -- GetItemInfo moved to C_Item on the WoW Forever client; the global may be missing. The last three
 -- (subclass, bind type, expansion) are Retail's: the expansion decides what an item disenchants into.
@@ -274,6 +296,7 @@ end
 
 -- Uses the item in a slot: sells it while a merchant is open.
 function C.useBagItem(bag, slot)
+    F.Log.devTrace("bag.use", "bag %s slot %s", tostring(bag), tostring(slot))
     C_Container.UseContainerItem(bag, slot)
 end
 

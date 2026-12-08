@@ -1462,29 +1462,6 @@ function M.calibration(records)
     return { n = n, brier = brier / n, bins = bins }
 end
 
--- Est./day against the units really sold: `records` = { { perDay, days, sold }, ... } (a
--- prediction, the days it covered, the units the player's invoices then showed). Returns
--- { n, predicted, observed, ratio = observed / predicted }; nil without records.
-function M.rateCheck(records)
-    local n, predicted, observed = 0, 0, 0
-    for _, r in ipairs(records or {}) do
-        if type(r) == "table" and U.finite(r.perDay) and U.finite(r.days) and r.days > 0 then
-            n = n + 1
-            predicted = predicted + r.perDay * r.days
-            observed = observed + math.max(0, r.sold or 0)
-        end
-    end
-    if n == 0 then
-        return nil
-    end
-    return {
-        n = n,
-        predicted = predicted,
-        observed = observed,
-        ratio = predicted > 0 and observed / predicted or nil,
-    }
-end
-
 -- Lowest prices seen outside full scans (the sniper's browse rounds, the player's searches) lower
 -- today's cheapest price of an item. `r` = { id, minPrice, containsOwnerItem }. Only a commodity's
 -- lowest price is a buyout (of other items it may be a bid), and a row with the player's own

@@ -355,7 +355,7 @@ function UI.dataSummary()
             end
         end
     end
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     local held = 0
     for _ in pairs(c.positions or {}) do
         held = held + 1
@@ -1129,6 +1129,11 @@ local AUTO_OPTIONS = {
     },
     { "sniper", "Sniper between scans", "Sniper: between scans, re-read the items most often near a deal" },
     {
+        "sniperNoGear",
+        "Sniper ignores equipment",
+        "The sniper and the quick scan skip weapons and armor, except those on the shopping list",
+    },
+    {
         "learnBrowsing",
         "Learn from my searches",
         "Learn prices and deals from my own searches in the Buy tab",
@@ -1176,6 +1181,9 @@ local function optionSet(setting, on)
         F.db.settings.belowMin = on and "hold" or "min"
     else
         F.db.settings[setting] = on
+        if setting == "sniperNoGear" and on then
+            F.Sniper.dropSkipped()
+        end
     end
 end
 

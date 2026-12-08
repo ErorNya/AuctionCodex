@@ -15,8 +15,9 @@ F.Raw = R
 
 R.FORMAT = "FFR1"
 -- Full scans kept for the helper until it uploaded them (each one is several megabytes, and the game
--- writes them only at /reload or logout): two hours of scans every 15 minutes.
-R.KEEP = 8
+-- writes them only at /reload or logout): 45 minutes of scans every 15 minutes. Eight of them were
+-- 62 of a 114 MB saved file, read at every login and written at every logout.
+R.KEEP = 3
 
 -- Checksum of a scan ("seal"): the helper and the data repository recompute it and refuse a scan
 -- whose lines were changed after the game read them. sync/ffscan.py computes the same numbers.
@@ -42,6 +43,44 @@ end
 
 function R.chain(seal, text)
     return (seal * 1000003 + R.hash(text) + 1) % P
+end
+
+-- a * b % P, exact: the plain product of two numbers below P does not fit a double.
+local function mulmod(a, b)
+    return ((a * math.floor(b / 65536)) % P * 65536 + a * (b % 65536)) % P
+end
+local unchain -- 1 / 1000003 modulo P
+local function inverse()
+    if not unchain then
+        local result, base, power = 1, 1000003, P - 2
+        while power > 0 do
+            if power % 2 == 1 then
+                result = mulmod(result, base)
+            end
+            base, power = mulmod(base, base), math.floor(power / 2)
+        end
+        unchain = result
+    end
+    return unchain
+end
+
+-- Kept scans of the realm names `from` are renamed to `to` (D.rehome). The seal ends with the
+-- scope, so that last step is taken back and made again; a seal that did not match stays wrong.
+function R.rehome(from, to)
+    local moved = false
+    local scans = type(ForeverFlipRaw) == "table" and ForeverFlipRaw.scans
+    for _, s in ipairs(type(scans) == "table" and scans or {}) do
+        local new = type(s) == "table" and F.Data.renamed(s.scope, from, to)
+        if new then
+            if s.seal and s.at and s.count then
+                local tail = "|" .. s.at .. "|" .. s.count
+                local rows = mulmod((s.seal - R.hash(s.scope .. tail) - 1) % P, inverse())
+                s.seal = R.chain(rows, new .. tail)
+            end
+            s.scope, s.realm, moved = new, new:match("^(.*)%-[^%-]+$"), true
+        end
+    end
+    return moved
 end
 
 function R.active()
@@ -133,8 +172,8 @@ function R.updateText()
     return "|cff40ff40"
         .. string.format(
             L("ForeverFlip %s is out (you have %s): update it with the ForeverFlip Sync helper."),
-            tostring(latest.version) .. (latest.beta and L(" (beta)") or ""),
-            F.version
+            U.brand(latest.version) .. (latest.beta and L(" (beta)") or ""),
+            U.brand(F.version)
         )
         .. "|r"
 end
@@ -183,8 +222,19 @@ function R.finish(j)
     j.raw, j.rawSeal, j.rawParts, j.rawLines = nil, nil, nil, nil
 end
 
+-- True while a house's sales statistics wait to be rebuilt from the kept scans (Scan.planRebuild).
+local function rebuildWaits()
+    for _, m in pairs(F.db and type(F.db.markets) == "table" and F.db.markets or {}) do
+        if not F.Data.statsCurrent(m) then
+            return true
+        end
+    end
+    return false
+end
+
 -- Scans the helper reports shared are dropped at login, not only after the next full scan: each
--- holds several megabytes, and the Sharing page counted them as still waiting for the helper.
+-- holds several megabytes, and the Sharing page counted them as still waiting for the helper. Those
+-- over R.KEEP (saved by an earlier version) go too, once no rebuild is waiting to read them.
 function R.prune()
     local scans = type(ForeverFlipRaw) == "table" and ForeverFlipRaw.scans
     if type(scans) ~= "table" then
@@ -197,6 +247,10 @@ function R.prune()
             table.remove(scans, i)
             dropped = dropped + 1
         end
+    end
+    while #scans > R.KEEP and not rebuildWaits() do
+        table.remove(scans) -- the newest are first
+        dropped = dropped + 1
     end
     return dropped
 end
@@ -293,7 +347,11 @@ function R.importCommunity()
         end
     end
     for scope, list in pairs(series) do
-        R.communitySales(F.Data.market(F.db, scope).history, list)
+        -- Only houses the player already has: the data holds other realms too.
+        local market = F.db.markets[scope]
+        if type(market) == "table" and type(market.history) == "table" then
+            R.communitySales(market.history, list)
+        end
     end
     R.community = { generated = data.generated, scans = #data.scans, merged = merged, scopes = scopes }
     return merged

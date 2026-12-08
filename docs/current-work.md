@@ -1,41 +1,34 @@
 # Current development status
 
-Updated: 17 November 2026. The latest published stable release is
+Updated: 8 December 2026. The latest published stable release is
 [ForeverFlip 3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0).
 The TOC and `Core/Util.lua` both declare `3.3.0`, and so does the Sync helper's `VERSION`
-(a release writes all three). Later changes to `main` fixed the release process
-without changing the addon release number.
+(a release writes all three). Players see 3.4.0 as **0x34**, Sync as **0xAB**.
 
 ## Current priorities
 
-- Check the `[Unreleased]` Advisor in game (installed 28 November, not released): every page draws
-  and fits in English and Ukrainian; Plan's rows lead to their pages; the sniper's catch counts after
-  10 minutes; Stock review's verdicts match the market; Rivals fill after Check prices on My items;
-  Warehouse fills as bags change and the bank opens (29 November: the bank is now read as `Characterbanktab` and tabs 6-14, not the keyring and bags 5-12; check one item in a bank tab counts once); a merchant with limited stock is recorded;
-  Crafting → Queue and a cast counting down; the login report after a relog; Learning prices on a
-  much-sold item; a group rule on My items. The holidays need C_Calendar on WoW Forever: not checked.
-- The house "-Alliance" and the character "-Lasqa" of 21 November (empty realm name) stay in the
-  saved data, apart from their history; the fix stops new ones.
-
-- Run the [3.1.0 release verification checklist](release-3.1.0-validation.md)
-  in WoW Forever 1.60.1 (Alliance, Horde, neutral houses, English and Ukrainian).
+- Check 3.4.0 in game (released without these checks): the shopping list by name and Shift-click,
+  Sniper ignores equipment, the data under "EU Normal" ([testing](testing.md)).
+- Check the Advisor in game: every page fits in English and Ukrainian; Plan's rows lead to their
+  pages; the sniper's catch counts after 10 minutes; Rivals fill after Check prices; Warehouse counts
+  a bank tab once; Crafting → Queue; the login report; a group rule on My items. The holidays need
+  C_Calendar on WoW Forever: not checked.
+- Reply to discussions #8 and #9 and close issues #3 and #4 once players confirm.
+- Official prices: run `python tools/probe_official.py` with a develop.battle.net client, then
+  build the converter from what it saves (third parties report hourly Forever auction data).
 - Verify Retail 12.x capability-dependent features in a live client before claiming
   comprehensive compatibility.
-- Test purchase, posting, cancellation, Quick scan + sniper, gear-key searches, tooltips,
-  saved-data migration, and the Windows Sync updater in game.
 - Reproduce or resolve the earlier report of `That action is currently restricted`
   while posting outside combat; simulated tests alone do not establish a fix.
-- Keep CI passing on Windows and Linux before merging or tagging another release.
-- Check the `[Unreleased]` ignore-list split in game: after the first login (data migration 5),
-  Ignore item lists only ignored items, and the blocked-action records stay in `/ff diag`.
+- The CAMWOW beta records stay apart from the "EU Normal" history.
 
 ## Source of truth
 
 - [CHANGELOG.md](../CHANGELOG.md): shipped behavior and full release history.
 - [Architecture](architecture.md): current modules, game API boundaries and runtime flow.
 - [How it works](how-it-works.md): formulas and business rules.
-- [Testing](testing.md): historical Ukrainian 2.3.0-beta.1 manual checklist
-  and workbook; their version header is **not** evidence of 3.1.0 in-game testing.
+- [Testing](testing.md): the current release's manual checks, and the archived 2.3.0-beta.1 cards
+  with their workbook.
 - [Release verification](release-3.1.0-validation.md): remaining checks for 3.1.0.
 
 Completed development notes and superseded proposals are available in Git history rather

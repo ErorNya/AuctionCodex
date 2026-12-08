@@ -12,6 +12,11 @@
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>
   <a href="https://www.lua.org/manual/5.1/"><img src="https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white" alt="Lua 5.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ErorNya/ForeverFlip?color=blue" alt="MIT license" /></a>
+  <a href="https://discord.gg/4GCQkCXE2S"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Discord" /></a>
+</p>
+
+<p align="center">
+  <a href="https://discord.gg/4GCQkCXE2S"><img src=".github/assets/discord.svg" alt="New: join the ForeverFlip Discord (EN / UA)" width="900" /></a>
 </p>
 
 <h3 align="center">
@@ -83,14 +88,17 @@
   the game never freezes. One per 15 minutes, optionally automatic while the auction house is open, and scans
   of other addons are read too.
 - **Fast sniper:** browse rounds read the lowest price of every item in seconds; hot items and your
-  shopping list are re-read 100 at a time; every suspicious price is checked at once.
+  shopping list are re-read 100 at a time; every suspicious price is checked at once. Equipment can
+  be left out.
 - **Vendor deals:** lots below what a vendor pays. Buy, sell to any merchant, keep the difference,
   with no market risk. The real price a merchant pays is learned from the buyback list, because
   WoW Forever's server pays less than the game's item data for some items.
 - **Resale:** lots far below the next seller, for items that really sell at the resale price.
   - Sales are tracked auction by auction.
   - Profit counts the auction cut and the deposit risk.
-- **Shopping list:** your items and your price; cheaper lots become deals.
+- **Shopping list:** your items and your price; cheaper lots become deals. Add by Shift-click, name or item ID.
+- **Advisor:** what to do next with your gold, stock and time: a ranked plan, stock review, gathering,
+  other auction houses, rivals and every character's stock.
 - **Disenchant deals** for enchanters.
 - **Bids** on auctions about to end.
 - **Crafting:** what is worth crafting, priced from your recipes, auction and merchant prices.
@@ -135,13 +143,13 @@
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
-> **Current stable release: [3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0)** (18 November 2026).
-> **Analytics → By strategy** shows what Resale, Market reset, Bids and To vendor really earned;
-> **Disenchant bought** disenchants your purchases one click each; Est./day no longer reads 0 for
-> items that sell, and leans on similar items while their own sales are few. ForeverFlip Sync starts
-> with Windows in the tray and shares Retail scans per region. Check all, Market reset, posting on
-> Retail and two dozen other things are fixed.
-> See the [3.2.0 changelog](CHANGELOG.md#320---2026-11-18).
+> **Current stable release: [3.3.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.3.0)** (8 December 2026),
+> shown as **0x34** in game; ForeverFlip Sync is **0xAB**.
+> The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
+> ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
+> one price history and share scans again. Login and `/reload` are faster, and Sync is smoother, runs
+> once and links the community Discord.
+> See the [3.4.0 changelog](CHANGELOG.md#340---2026-12-08).
 
 > [!TIP]
 > To update, replace the `ForeverFlip` folder, or let the
@@ -200,7 +208,7 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 | [Community scans](docs/community.md) | The ForeverFlip Sync helper and the community data repository |
 | [Promotion](docs/promotion.md) | Addon-site uploads, release posts, the shot list and the public numbers |
 | [API](docs/api.md) | `ForeverFlipAPI` for other addons |
-| [Testing](docs/testing.md) | Archived Ukrainian 2.3.0-beta.1 manual checks and the corresponding [Excel worksheet](docs/tester-checklist.uk.xlsx); see the current release matrix below |
+| [Testing](docs/testing.md) | Ukrainian manual checks for the current release, the archived 2.3.0-beta.1 cards and their [Excel worksheet](docs/tester-checklist.uk.xlsx), and the automated tests |
 | [3.1.0 validation](docs/release-3.1.0-validation.md) | Release-specific regression and in-game verification matrix |
 
 ## ❓ Questions and answers

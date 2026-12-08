@@ -42,7 +42,7 @@ function C.professions()
 end
 
 local function recipes()
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     c.recipes = type(c.recipes) == "table" and c.recipes or {}
     return c.recipes
 end
@@ -291,7 +291,7 @@ function C.onCast(spellID)
     if F.Advisor then
         F.Advisor.crafted(spellID)
     end
-    local char = F.Data.char(F.db, F.Engine.owner())
+    local char = F.Engine.char()
     local inputs = {}
     for _, m in ipairs(r.r) do
         local key = F.AH.keyFor(m[1])
@@ -504,15 +504,30 @@ function C.shopMaterials(recipeID, count)
         end
         return added, plan
     end
-    local history = F.Data.market(F.db, F.Engine.scope()).history
-    local added = 0
+    local needs = {}
     for _, m in ipairs(r.r) do
-        local kind = F.AH.kindOf(m[1])
-        local unit = C.materialCost(history, m[1])
-        if kind and kind ~= "gear" and unit then
-            local key = U.key(kind, m[1])
-            local name = U.itemInfo(m[1])
-            local need = m[2] * (count or 1) - C.have(m[1])
+        needs[m[1]] = (needs[m[1]] or 0) + m[2] * count - C.have(m[1])
+    end
+    return C.shopNeeds(needs)
+end
+
+-- Puts materials on the shopping list, each at its usual cost: needs[itemID] = units to buy. Returns
+-- how many entries the list took.
+function C.shopNeeds(needs)
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local ids = {}
+    for id in pairs(needs) do
+        ids[#ids + 1] = id
+    end
+    table.sort(ids)
+    local added = 0
+    for _, id in ipairs(ids) do
+        local kind = F.AH.kindOf(id)
+        local unit = C.materialCost(history, id)
+        local need = needs[id]
+        if kind and kind ~= "gear" and unit and need > 0 then
+            local key = U.key(kind, id)
+            local name = U.itemInfo(id)
             -- An entry already on the list (the player's own, another recipe's materials) is
             -- widened, not replaced: its "any quantity", a larger quantity and a higher price stay.
             -- Its quantity is not added to: an entry never counts down as units are bought
@@ -524,7 +539,7 @@ function C.shopMaterials(recipeID, count)
                 qty = U.finite(e.qty) and math.max(e.qty, need) or nil
                 name = name or e.name
             end
-            if need > 0 and F.Shopping.add(key, max, qty, name) then
+            if F.Shopping.add(key, max, qty, name) then
                 added = added + 1
             end
         end

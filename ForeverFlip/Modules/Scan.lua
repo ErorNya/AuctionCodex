@@ -180,8 +180,11 @@ function S.request()
 end
 
 local function sendWanted()
-    if not F.AH.isOpen() or clock() > S.wanted then
+    if not F.AH.isOpen() then
         S.wanted = nil
+    elseif clock() > S.wanted then
+        S.wanted = nil
+        F.Engine.notify("busy") -- the click is not dropped without a word
     elseif S.canStart() then
         S.wanted = nil
         local ok, why = S.start()

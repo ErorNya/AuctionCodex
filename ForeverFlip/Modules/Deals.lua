@@ -91,14 +91,14 @@ end
 -- Evaluates a scan group or live listings. `g` has key, kind, id, rows, market, link.
 -- One item may hold at most this share of the money (in stock plus the new purchase).
 local function itemRoom(key)
-    local p = F.Data.char(F.db, F.Engine.owner()).positions[key]
+    local p = F.Engine.char().positions[key]
     return math.max(0, D.itemBudget() - (p and p.cost or 0)), p and p.qty or 0
 end
 
 -- How far the scan estimate of sales is trusted for an item, from own results: stock bought a
 -- day ago and not sold since halves it, three days quarter it.
 function D.trust(key, now)
-    local c = F.Data.char(F.db, F.Engine.owner())
+    local c = F.Engine.char()
     local named = c.stats[key] and c.stats[key].name or c.positions[key] and c.positions[key].name
     local rate = named and F.Trade.rate(named)
     local factor = rate and math.max(0.25, math.min(1, rate / 0.5)) or 1
@@ -142,7 +142,7 @@ end
 function D.medianSpent(now)
     local today = math.floor((now or clock()) / 86400)
     local spent = 0
-    for _, e in ipairs(F.Data.char(F.db, F.Engine.owner()).journal) do
+    for _, e in ipairs(F.Engine.char().journal) do
         if e.kind == "buy" and e.strategy == "median" and math.floor((e.at or 0) / 86400) == today then
             spent = spent + (e.amount or 0)
         end
@@ -162,7 +162,7 @@ function D.medianRoom(key, now)
         math.floor(wallet * (tonumber(s.medianShare) or 0))
     )
     if key then
-        local p = F.Data.char(F.db, F.Engine.owner()).positions[key]
+        local p = F.Engine.char().positions[key]
         room = math.min(room, math.floor((tonumber(s.medianItemGold) or 0) * 10000) - (p and p.cost or 0))
     end
     return math.max(0, room)
@@ -378,7 +378,7 @@ end
 -- units plus those of it already held; otherwise the units in the bags (at least one).
 function D.sellQty(d, key)
     if d and d.mode == "flip" then
-        local p = F.Data.char(F.db, F.Engine.owner()).positions[d.key]
+        local p = F.Engine.char().positions[d.key]
         return (d.qty or 1) + (p and p.qty or 0)
     end
     local ok, n = pcall(F.Trade.bagCount, key or (d and d.key))
@@ -726,7 +726,7 @@ function D.checkDeal(d, price, now)
     end
     local qty = d.qty or 1
     local risk = U.finite(d.exit) and math.max(0, F.Market.net(d.exit, qty) - d.cost - d.profit) or 0
-    local p = F.Data.char(F.db, F.Engine.owner()).positions[d.key]
+    local p = F.Engine.char().positions[d.key]
     return D.checkAt(d.key, price, qty, d.cost, risk, p and p.qty or 0, now)
 end
 
@@ -1337,6 +1337,8 @@ local function refusal(r, now)
         return "posting"
     elseif F.Sniper.inFlight() then
         return "sniper"
+    elseif F.Shopping.lookup and F.Shopping.lookup.sent then
+        return "lookup"
     -- A full scan waits for its answer: only the player's own clicks go meanwhile.
     elseif F.Scan.blocking() and not isClick(r) then
         return "full_scan"
@@ -1783,6 +1785,12 @@ function D.onBrowse()
     keepVersions(s)
     nextGearKey(s)
     return true
+end
+
+-- A query of Check all or of a gear search waits for its browse answer.
+function D.browsing()
+    local s = D.search
+    return D.pre ~= nil or s ~= nil and (s.phase == "browse" or s.phase == "prices")
 end
 
 -- Somebody else sent a browse query (AH.hookBrowse): the answer a gear search waits for may be
@@ -2885,7 +2893,11 @@ function D.step()
             why = "posting"
         elseif priority(s) ~= 0 and D.buyHolding(s.key) then
             why = "buy_hold"
-        elseif (s.source == "sniper" or s.source == "auto") and (D.sellHolding() or D.dealHolding()) then
+        elseif
+            (s.source == "sniper" or s.source == "auto")
+            and not F.Scan.wanted -- a clicked full scan waits for this check: it must end
+            and (D.sellHolding() or D.dealHolding())
+        then
             -- A gear check begun before the player opened a Selling page sends no more versions:
             -- each one closed the way to a Post or Cancel click for a moment, for ten seconds.
             why = "selling_page"

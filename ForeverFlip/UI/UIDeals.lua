@@ -1305,6 +1305,16 @@ function UI.refreshDeals()
     local op = F.Trade.op
     if d then
         local lines = UI.dealDetail(d, estimates[d.key] or saleEstimate(d, history, now), history[d.key], now)
+        local lost, sold, got = F.Advisor.record(d.key)
+        if lost then
+            local warning = string.format(
+                L("This item has lost you %s so far (%d sold of %d bought)."),
+                U.money(math.floor(lost + 0.5)),
+                sold,
+                got
+            )
+            table.insert(lines, 1, UI.C.bad .. warning .. "|r")
+        end
         if check and check.key == d.key then
             local first = UI.checkLines(check.result)
             for _, line in ipairs(lines) do
@@ -1401,17 +1411,22 @@ function UI.createShop(p)
     UI.shopQty = editbox(bar, 50)
     UI.shopQty:SetPoint("LEFT", qtyLabel, "RIGHT", 8, 0)
     UI.shopAdd = button(bar, "Add", 90, function()
-        local key, name = F.Shopping.resolve(UI.shopItem:GetText())
         local max = U.parseMoney(UI.shopMax:GetText())
-        if not key then
-            F.Engine.notify("unknown_item")
-        elseif not max or max <= 0 then
+        if not max or max <= 0 then
             F.Engine.notify("values")
-        else
-            F.Shopping.add(key, max, tonumber(UI.shopQty:GetText()), name)
+            return
+        end
+        local qty = tonumber(UI.shopQty:GetText())
+        F.Engine.notify("looking")
+        F.Shopping.find(UI.shopItem:GetText(), function(key, name, message)
+            if not key then
+                F.Engine.notify(message)
+                return
+            end
+            F.Shopping.add(key, max, qty, name)
             UI.shopItem:SetText("")
             F.Engine.notify("saved")
-        end
+        end)
     end)
     UI.shopAdd:SetPoint("LEFT", UI.shopQty, "RIGHT", 10, 0)
     UI.shopRemove = button(bar, "Remove", 100, function()
@@ -1425,13 +1440,11 @@ function UI.createShop(p)
         end
     end)
     UI.shopRemove:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
-    if hooksecurefunc and ChatEdit_InsertLink then
-        hooksecurefunc("ChatEdit_InsertLink", function(link)
-            if UI.shopItem and UI.shopItem.HasFocus and UI.shopItem:HasFocus() then
-                UI.shopItem:SetText(link)
-            end
-        end)
-    end
+    F.Compat.onInsertLink(function(link)
+        if UI.shopItem and UI.shopItem.HasFocus and UI.shopItem:HasFocus() then
+            UI.shopItem:SetText(link)
+        end
+    end)
 end
 
 function UI.refreshShop()
@@ -1607,7 +1620,7 @@ function UI.bidCheckResult(c, now)
         return nil
     end
     local o = F.Bids.offer(c.key)
-    local p = F.Data.char(F.db, F.Engine.owner()).positions[c.key]
+    local p = F.Engine.char().positions[c.key]
     return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, p and p.qty or 0, now)
 end
 

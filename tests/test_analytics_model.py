@@ -1,6 +1,6 @@
 """T32: derived sales statistics rebuilt from the raw full scans (Scan.rebuildStep, Data.commitStats,
 Data.rollbackStats), the bias fixes (unknown-seller reprice, whole lots at half weight) and the
-sample quality functions (Market.quality, sureLimits, calibration, rateCheck)."""
+sample quality functions (Market.quality, sureLimits, calibration)."""
 
 import unittest
 
@@ -196,13 +196,11 @@ class QualityTests(unittest.TestCase):
         local sure, low, high = M.sureLimits(h, 100, 1, now)
         assert(sure and low <= sure and sure <= high and low >= 0 and high <= 1, tostring(sure) .. ' ' .. tostring(low) .. ' ' .. tostring(high))''')
 
-    def test_calibration_and_rate_check(self):
+    def test_calibration(self):
         run(BASE + '''local c = M.calibration({ { p = 0.9, ok = true }, { p = 0.9, ok = false }, { p = 0.1, ok = false } })
         assert(c.n == 3 and c.bins[5].n == 2 and c.bins[5].observed == 0.5 and c.bins[1].observed == 0)
         assert(math.abs(c.brier - (0.01 + 0.81 + 0.01) / 3) < 1e-9)
         assert(M.calibration({}) == nil)
-        local r = M.rateCheck({ { perDay = 2, days = 3, sold = 3 }, { perDay = 1, days = 2, sold = 1 } })
-        assert(r.n == 2 and r.predicted == 8 and r.observed == 4 and r.ratio == 0.5)
         assert(math.abs(M.poissonTail(2, 1) - (1 - math.exp(-2))) < 1e-9 and M.poissonTail(0, 1) == 0)''')
 
 

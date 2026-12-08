@@ -75,6 +75,36 @@ function E.hardcore()
     return hcActive
 end
 
+-- WoW Forever has no realms any more: GetRealmName answers "", and the auction house is one per
+-- region and ruleset. TradeSkillMaster and BagBrother name it after the ruleset too. Hardcore is
+-- not in the name: E.realm marks it. nil on a client without these rules or without a region.
+local rulesetFor, rulesetName
+function E.ruleset()
+    local rules = C_GameRules
+    if rulesetFor == rules and rulesetName then
+        return rulesetName
+    end
+    local kinds = Enum and Enum.GameRule
+    if not (rules and rules.IsGameRuleActive and kinds and kinds.PvPRuleset and GetCurrentRegionName) then
+        return nil
+    end
+    local function on(rule)
+        if not rule then
+            return false
+        end
+        local ok, active = pcall(rules.IsGameRuleActive, rule)
+        return ok and active == true
+    end
+    local region = GetCurrentRegionName()
+    if type(region) ~= "string" or region == "" then
+        return nil
+    end
+    local rp, pvp = on(kinds.RPRuleset), on(kinds.PvPRuleset)
+    local kind = rp and pvp and "Roleplay PvP" or rp and "Roleplay" or pvp and "PvP" or "Normal"
+    rulesetFor, rulesetName = rules, region .. " " .. kind
+    return rulesetName
+end
+
 -- The realm's name. The client once answered "" (21 November, WoW Forever 1.60.1): the scans and
 -- the character's journal went to a new house "-Alliance" and a new character "-Name", away from
 -- their history. The last name the client gave is kept (F.db.realmName) and stands in for an
@@ -87,11 +117,31 @@ function E.realmName()
         end
         return name
     end
-    if F.db and type(F.db.realmName) == "string" then
-        return F.db.realmName
-    end
     local short = GetNormalizedRealmName and GetNormalizedRealmName()
-    return type(short) == "string" and short ~= "" and short or "?"
+    short = type(short) == "string" and short ~= "" and short or nil
+    -- The saved name is the account's last one: another realm's is no answer for this one.
+    local saved = F.db and type(F.db.realmName) == "string" and F.db.realmName or nil
+    if saved and (not short or saved:gsub("[%s%-]", "") == short) then
+        return saved
+    end
+    return short or E.ruleset() or "?"
+end
+
+-- On a realmless client, what was saved while the addon had no name for the house ("" and then
+-- "?") goes under the ruleset's name: the same house, the same characters.
+function E.rehome()
+    local name = F.db and E.realmName()
+    if not name or name ~= E.ruleset() then
+        return false
+    end
+    local from = { "?", "" } -- newest first: where both know an item, the newer record stays
+    local moved = F.Data.rehome(F.db, from, name)
+    moved = F.Raw.rehome(from, name) or moved
+    if moved then
+        local text = "Prices and records saved without a realm name are now under %s."
+        F.Log.add("info", string.format(F.Locale.text(text), name), { chat = true })
+    end
+    return moved
 end
 
 -- The realm part of a scope: the realm name, marked on hardcore realms.
@@ -209,6 +259,11 @@ E.wireMarket()
 
 function E.owner()
     return E.realmName() .. "-" .. tostring(UnitName and UnitName("player") or "?")
+end
+
+-- The records of the character playing.
+function E.char()
+    return F.Data.char(F.db, E.owner())
 end
 
 function E.notify(message)
@@ -333,6 +388,7 @@ local events = {
     "CHAT_MSG_ADDON",
     "PLAYER_ENTERING_WORLD",
     "BANKFRAME_OPENED", -- the Advisor keeps the bank's stock of each character
+    "BANKFRAME_CLOSED",
     -- The game names the addon and the function it blocked (E.onBlocked).
     "ADDON_ACTION_FORBIDDEN",
     "ADDON_ACTION_BLOCKED",
@@ -458,9 +514,28 @@ local function traceArgs(event, ...)
     return table.concat(out, " ")
 end
 
+-- Item data arrives by the hundred: counted, and written as one line before the next event (it
+-- filled nine tenths of the trace, which then reached back only minutes).
+local loaded, unloaded = 0, 0
+local function traceEvent(event, ...)
+    if event == "ITEM_DATA_LOAD_RESULT" then
+        local _, ok = ...
+        loaded = loaded + 1
+        if ok == false then
+            unloaded = unloaded + 1
+        end
+        return
+    end
+    if loaded > 0 then
+        F.Log.trace("event", "ITEM_DATA_LOAD_RESULT %d items, %d failed", loaded, unloaded)
+        loaded, unloaded = 0, 0
+    end
+    F.Log.trace("event", "%s %s", event, traceArgs(event, ...))
+end
+
 function E.handle(event, ...)
     if F.Log.dev() and (event ~= "ADDON_LOADED" or ... == "ForeverFlip") then
-        F.Log.trace("event", "%s %s", event, traceArgs(event, ...))
+        traceEvent(event, ...)
     end
     if event == "ADDON_ACTION_FORBIDDEN" or event == "ADDON_ACTION_BLOCKED" then
         E.onBlocked(event, ...)
@@ -488,6 +563,7 @@ function E.handle(event, ...)
             end
             E.hookReplicate()
             F.AH.hookBrowse()
+            E.rehome()
             E.applyCut()
             F.Mail.hook()
             F.Share.register()
@@ -511,6 +587,7 @@ function E.handle(event, ...)
     if event == "AUCTION_HOUSE_SHOW" then
         E.spent = 0
         F.AH.refreshPlayer()
+        E.rehome() -- the rules or the region may not have been told at login
         F.AH.readPriceStep()
         F.Trade.readDurations()
         E.house = E.detectHouse()
@@ -536,6 +613,7 @@ function E.handle(event, ...)
         F.Trade.held = {}
         F.Deals.clear()
         F.Sniper.reset()
+        F.Shopping.lookup = nil
         F.Trade.cancel()
         E.house = nil
         E.applyCut()
@@ -574,16 +652,16 @@ function E.handle(event, ...)
     elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
         F.AH.throttleReset()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
-        -- Every browse answer teaches item-key versions (AH.learnKeys). A gear search browses for
+        -- Every browse answer teaches item-key versions (AH.browseAnswer). A gear search browses for
         -- the item's versions; every other browse feeds the sniper. UPDATED brings a new list, read
         -- from its first row even when no browse sent through the hook (AH.hookBrowse) said so.
         local updated = event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"
         local rows, whole = F.AH.browseAnswer(updated, ...)
-        if not F.Deals.onPreBrowse(rows, whole) and not F.Deals.onBrowse() then
+        if not F.Shopping.onBrowse() and not F.Deals.onPreBrowse(rows, whole) and not F.Deals.onBrowse() then
             F.Sniper.onResults(updated, rows, whole)
         end
     elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
-        if not F.Deals.onBrowseFailure() then
+        if not F.Shopping.onBrowseFailure() and not F.Deals.onBrowseFailure() then
             F.Sniper.onFailure()
         end
     elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
@@ -665,6 +743,7 @@ function E.handle(event, ...)
         end
         if event == "MAIL_CLOSED" then
             F.Mail.stop()
+            F.Advisor.report()
         else
             F.Mail.snapshot()
         end
@@ -685,8 +764,8 @@ function E.handle(event, ...)
     elseif event == "MERCHANT_UPDATE" then
         F.Merchant.watchBuyback(false)
         F.Merchant.learnBuyback()
-    elseif event == "BANKFRAME_OPENED" then
-        F.Advisor.snapshot(true)
+    elseif event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
+        F.Advisor.bank(event == "BANKFRAME_OPENED")
     elseif event == "BAG_UPDATE_DELAYED" then
         F.Advisor.bagsChanged()
         F.Merchant.settle() -- merchant purchases are booked as their units arrive
@@ -827,6 +906,7 @@ function E.update(elapsed)
         part("Scan.auto", F.Scan.auto)
     end
     part("Scan.step", F.Scan.step)
+    part("Shopping.step", F.Shopping.step)
     part("Deals.step", F.Deals.step)
     part("Sniper.step", F.Sniper.step)
     part("Trade.step", F.Trade.step)
@@ -1109,7 +1189,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
             say(
                 string.format(
                     "ForeverFlip %s: %s %s, %s; %s",
-                    tostring(b.version),
+                    U.brand(b.version),
                     E.blockedKindText(b.event),
                     tostring(b.func),
                     F.UI and F.UI.age and F.UI.age(b.at) or tostring(b.at),
@@ -1126,7 +1206,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
         say(
             string.format(
                 "ForeverFlip %s: %d auctions, %d read, %d skipped, %d own; %d items, vendor price known %d, below vendor %d, collecting sales data %d; deals %d",
-                F.version,
+                U.brand(F.version),
                 last.total,
                 last.read,
                 last.skipped,
@@ -1216,9 +1296,21 @@ SlashCmdList.FOREVERFLIP = function(msg)
     end
     say(
         "ForeverFlip "
-            .. F.version
+            .. U.brand(F.version)
             .. ": "
             .. L("open the auction house and use the ForeverFlip tab.")
             .. " /ff log, /ff diag, /ff trace"
     )
+end
+
+-- DEV mode: hotkeys and slash commands are written down like clicks, errors and all.
+for _, name in ipairs({ "keyBuy", "keyBuyNext", "keyPost", "keyCancel", "keyScan" }) do
+    local fn = E[name]
+    E[name] = function(...)
+        return F.Log.action("key " .. name, fn, ...)
+    end
+end
+local slash = SlashCmdList.FOREVERFLIP
+SlashCmdList.FOREVERFLIP = function(msg, ...)
+    return F.Log.action("slash /ff " .. tostring(msg), slash, msg, ...)
 end

@@ -13,7 +13,7 @@ local DAY = 86400
 local OWN_USE = { shop = true, disenchant = true }
 
 local function char()
-    return F.Data.char(F.db, F.Engine.owner())
+    return F.Engine.char()
 end
 
 -- Journal kinds of a post that came back: `amount` is the deposit (and cancel fee) lost.

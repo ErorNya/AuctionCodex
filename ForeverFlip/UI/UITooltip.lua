@@ -76,15 +76,6 @@ function UI.quoteWhy(q)
     return text
 end
 
--- "You get each, after the 5% cut" (and the deposits expected to be lost, when there are any).
-function UI.netLabel(q)
-    local cut = UI.pct(F.Market.CUT)
-    if (q.lost or 0) > 0 then
-        return string.format(L("You get each, after the %d%% cut and %s lost deposits"), cut, U.money(q.lost))
-    end
-    return string.format(L("You get each, after the %d%% cut"), cut)
-end
-
 -- Money with a sign, green when it gains and red when it loses.
 function UI.signed(copper)
     if copper >= 0 then
@@ -384,8 +375,8 @@ function UI.tipBlock(tooltip, calls, house, colour)
     local fit, drawnFoot = width and UI.tipFit, lastWidth(tooltip)
     if fit and drawnHead and drawnFoot then
         UI.learnTipSkew((drawnFoot - fit.foot) - (drawnHead - fit.head))
-        -- DEV: what the meter expected against what the game drew, header and X line; written
-        -- once per different tooltip, not each time the game draws the same one again.
+        -- What the meter expected against what the game drew, header and X line; written when the
+        -- difference moves by 2 px or more, not for every tooltip.
         local note = string.format(
             "font %s: header %.1f drawn %.1f, X line %.1f drawn %.1f, skew %.1f",
             tostring(UI.tipFont),
@@ -395,8 +386,8 @@ function UI.tipBlock(tooltip, calls, house, colour)
             drawnFoot,
             fit.skew
         )
-        if note ~= UI.tipNote then
-            UI.tipNote = note
+        if not UI.tipTraced or math.abs((fit.skew or 0) - UI.tipTraced) >= 2 then
+            UI.tipTraced, UI.tipNote = fit.skew or 0, note
             F.Log.trace("tooltip.rules", "%s", note)
         end
     end
@@ -558,22 +549,6 @@ local function chainLabel(r)
     return label
 end
 
-function UI.chainLines(tooltip, key, id, advice, now, section, grey)
-    section("Production chain")
-    local chain = UI.chainFor(key, id, advice, now)
-    if not chain then
-        tooltip:AddLine("  " .. grey(L("No prices for any route yet: run a Full scan.")), 1, 1, 1, true)
-        return
-    end
-    for i, r in ipairs(chain.routes) do
-        if i == 1 then
-            tipLine(tooltip, "> " .. L("Best") .. ": " .. chainLabel(r), U.money(r.value), 1, 0.82, 0)
-        else
-            tipLine(tooltip, "  " .. chainLabel(r), U.money(r.value))
-        end
-    end
-end
-
 -- T24: the market reference of an item (F.Market.marketReference): its prices of the last 14 days
 -- from the player's own scans and from shared (community) scans, apart, with the cheapest of the
 -- last own scan. Only the open house's history is read. Kept per item until the house's scan data,
@@ -667,17 +642,6 @@ function UI.referenceRows(ref)
         add(L(UNDER_REASONS[u.reason]), "")
     end
     return rows
-end
-
-function UI.referenceLines(tooltip, key, h, now, section, grey)
-    section("Market reference (14 days)")
-    for _, row in ipairs(UI.referenceRows(UI.referenceFor(key, h, now))) do
-        if row.r then
-            tipLine(tooltip, "  " .. row.left, row.right, row.r, row.g, row.b)
-        else
-            tipLine(tooltip, "  " .. grey(row.left), row.right)
-        end
-    end
 end
 
 local function joinMoney(values)
@@ -807,7 +771,7 @@ local function tooltipLines(tooltip, data)
     if type(h) ~= "table" then
         h = nil
     end
-    local position = F.Data.char(F.db, F.Engine.owner()).positions[key]
+    local position = F.Engine.char().positions[key]
     local onSale, onSalePrice = ownSelling(key)
     local usual, usualAt, sharer = F.Market.usual(h)
     -- The same sum as the Sell page and its Best column (F.Trade.quote).
@@ -973,7 +937,7 @@ local function tooltipLines(tooltip, data)
         local sure = F.Deals.sure(deal, now)
         local right = ""
         if sure and deal.mode == "flip" then
-            local held = F.Data.char(F.db, F.Engine.owner()).positions[key]
+            local held = F.Engine.char().positions[key]
             right = string.format(
                 L("Sure %s to sell all %d at %s"),
                 UI.sureText(sure),

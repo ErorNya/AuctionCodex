@@ -302,29 +302,6 @@ end
 
 -- The Best column of the Sell page: where one unit brings the most, and how much.
 local BEST = { vendor = "Vendor", auction = "AH", disenchant = "Disenchant" }
-function UI.bestText(w)
-    if w.name == "unknown" then
-        return UI.C.dim .. L("AH: no price yet") .. "|r"
-    end
-    -- Both routes pass their thresholds and the player has not chosen (Trade.sellWay): no price,
-    -- the player decides; the page explains the sums.
-    if w.name == "undecided" then
-        return UI.C.good .. L("AH") .. "|r / " .. UI.C.vendor .. L("V") .. "|r"
-    end
-    local color = (UI.ROUTE[w.name] or UI.ROUTE.disenchant)[1]
-    -- The auction house shows the price to post at, the same as the price box of the Sell page; it
-    -- turns red when that price loses money on what the stock cost. Sorting uses what it brings.
-    local q = w.quote
-    if w.name == "auction" and q and q.post then
-        local money = U.money(q.post)
-        if q.profit and q.profit < 0 then
-            money = UI.C.bad .. money .. "|r"
-        end
-        return color .. L(BEST[w.name]) .. "|r " .. money
-    end
-    return color .. L(BEST[w.name]) .. "|r " .. U.money(w.value)
-end
-
 -- Why the Best column says what it says: the two routes read side by side for one unit, so the
 -- choice is visible instead of trusted. A vendor pays at once with no cut and no deposit; the
 -- auction house pays after its cut and after the deposits a lot is expected to lose. Prices that

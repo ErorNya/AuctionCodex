@@ -109,7 +109,7 @@ class SearchStallTests(unittest.TestCase):
     def test_recipe_browse_key_is_reused_for_the_next_check(self):
         run(BASE + '''enableBrowse();addItem(12226,'Recipe: Crispy Bat Wing',10,'item')
         C_AuctionHouse.GetBrowseResults=function() return {{itemKey={itemID=12226,itemLevel=1,itemSuffix=0}}} end
-        F.AH.learnKeys()
+        F.AH.browseAnswer(true)
         local sent;C_AuctionHouse.SendSearchQuery=function(key) sent=key end
         T.checkPrice('i:12226')
         assert(sent and sent.itemLevel==1,'ordinary item keys learned from browsing are reusable')

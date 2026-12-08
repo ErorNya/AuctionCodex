@@ -125,7 +125,7 @@ class SellRouteTests(unittest.TestCase):
         assert(r.routes.both and r.routes.auction.pass and r.routes.vendor.pass)
         assert(r.routes.auction.revenue==5000 and r.routes.vendor.revenue==3000)
         assert(r.routes.auction.profit==5*900-500, r.routes.auction.profit)
-        return UI.bestText(r)''')
+        return UI.routeLabel(r.name)''')
         self.assertEqual(clean(text), 'AH / V')
 
     def test_a_route_below_its_threshold_keeps_the_single_best(self):
@@ -133,8 +133,8 @@ class SellRouteTests(unittest.TestCase):
         local q={post=1000,net=900,lost=0,tries=1,vendor=101,vendorHow='confirmed',cost=100,best='auction',value=900}
         local r=w(q,1)
         assert(not r.routes.both and not r.routes.vendor.pass and r.routes.auction.pass)
-        return UI.bestText(r)''')
-        self.assertTrue(clean(text).startswith('AH '), text)
+        return UI.routeLabel(r.name)''')
+        self.assertTrue(clean(text).startswith('AH'), text)
 
     def test_a_guessed_price_is_no_auction_route(self):
         run(SELL + '''local q={post=1000,net=900,guess=true,vendor=600,cost=0}

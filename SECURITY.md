@@ -35,5 +35,5 @@ week. Once a fix is released, the advisory is published, with credit to you if y
 - Download ForeverFlip only from the
   [releases page](https://github.com/ErorNya/ForeverFlip/releases) and compare the SHA-256 GitHub
   shows there.
-- The Sync helper needs a GitHub token only to upload scans, with the scopes `gist` and
-  `public_repo`. Downloading community data needs none. Never give your token to anyone.
+- The Sync helper needs a GitHub sign-in only to upload scans (see
+  [community scans](docs/community.md#contributing-your-scans)). Downloading community data needs none. Never give your token to anyone.

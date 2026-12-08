@@ -288,6 +288,7 @@ end
 -- and may be sent again. The queue is read from a head index: taking the first of many entries off
 -- the list moved all the others each time.
 A.ITEM_BATCH = 100
+A.ITEM_MS = 4 -- and no longer than this a frame: after a full scan a batch took 68 ms
 A.ITEM_IN_FLIGHT = 400
 A.ITEM_QUEUE = 20000
 local queue, head, tail, queued, nextPump, sentAt = {}, 1, 0, {}, 0, {}
@@ -330,7 +331,11 @@ function A.pump(now)
     if inFlight >= A.ITEM_IN_FLIGHT then
         dropLost(now)
     end
-    for _ = 1, A.ITEM_BATCH do
+    local start = debugprofilestop and debugprofilestop()
+    for sent = 1, A.ITEM_BATCH do
+        if start and sent > 1 and debugprofilestop() - start >= A.ITEM_MS then
+            return
+        end
         if head > tail then
             head, tail = 1, 0
             return
@@ -481,6 +486,7 @@ end
 -- a name with another realm is somebody else. The names are worked out once (A.refreshPlayer, at
 -- each scan and when the auction house opens): this runs for every row of a full scan.
 local myName, myFullName
+local mySurnamed
 -- Whether commodity prices may carry copper (U.commodityStep). A client without the call is WoW
 -- Forever's kind, which takes copper. Retail (interface 100000 and up) lists whole silver only even
 -- when SupportsCopperValues() does not say false: its server dropped a post of 299 copper without
@@ -507,7 +513,15 @@ function A.readPriceStep()
 end
 
 function A.refreshPlayer()
-    myName = UnitName and UnitName("player") or nil
+    local name, surname
+    if UnitName then
+        name, surname = UnitName("player")
+    end
+    myName = name
+    -- WoW Forever's characters have surnames, and sellers are named with them.
+    local consts = Constants and Constants.CharacterNameSeparatorConsts
+    local gap = consts and consts.CHARACTERNAME_SURNAME_SEPARATOR or " "
+    mySurnamed = name and surname and surname ~= "" and (name .. gap .. surname) or nil
     local realm = (GetNormalizedRealmName and GetNormalizedRealmName())
         or (GetRealmName and (GetRealmName() or ""):gsub("[%s%-]", ""))
     myFullName = myName and realm and realm ~= "" and (myName .. "-" .. realm) or nil
@@ -519,12 +533,13 @@ function A.isPlayer(owner)
     if not myName then
         A.refreshPlayer()
     end
-    return owner == "player" or owner == myName or owner == myFullName
+    return owner == "player" or owner == myName or owner == myFullName or owner == mySurnamed
 end
 
 -- Full scan -------------------------------------------------------------------------------------
 function A.replicate()
     A.replicating = true -- our own call: the ReplicateItems hook ignores it
+    F.Log.devTrace("ah.fullscan")
     local ok, err = pcall(AH.ReplicateItems)
     A.replicating = false
     if not ok then
@@ -634,7 +649,7 @@ function A.search(item)
     end
 end
 
--- Browse rows of the current answer whose item-key versions were learned (A.learnKeys). Every
+-- Browse rows of the current answer whose item-key versions were learned (A.browseAnswer). Every
 -- browse sent, ours or another addon's (the hook), replaces the results: reading starts over.
 local learnedRows = 0
 
@@ -795,27 +810,6 @@ function A.rememberKey(key, link, owned)
     if #e.list < A.KEYS_MAX then
         e.list[#e.list + 1] = { l = level, s = suffix, n = name }
     end
-end
-
--- Each browse answer event learns only the rows added since the last one (learnedRows): a
--- whole-house browse comes in 16 pages, and reading every row again on each page made 73,000
--- reads of 7,700 items. updated: the answer replaced the results (a new browse).
-function A.learnKeys(updated)
-    if not F.db then
-        return
-    end
-    local ok, results = pcall(AH.GetBrowseResults)
-    if not ok or type(results) ~= "table" then
-        return
-    end
-    if updated or #results < learnedRows then
-        learnedRows = 0
-    end
-    for i = learnedRows + 1, #results do
-        local r = results[i]
-        A.rememberKey(type(r) == "table" and r.itemKey)
-    end
-    learnedRows = #results
 end
 
 -- The versions to search for `item` (gear: those named like its ending when the names are known,
@@ -1065,6 +1059,35 @@ function A.browse()
         error(err, 0)
     end
 end
+-- A search by name, as the game's Buy tab sends it (the shopping list's lookup).
+function A.nameBrowse(text)
+    learnedRows = 0
+    A.ownBrowse = true
+    local ok, err =
+        pcall(AH.SendBrowseQuery, { searchString = text, sorts = sorts(), filters = {}, itemClassFilters = {} })
+    A.ownBrowse = false
+    if not ok then
+        error(err, 0)
+    end
+end
+-- The browse results as { id, name, kind }, and true while a row's name has not arrived yet.
+function A.browseNames()
+    local out, unnamed = {}, false
+    local ok, results = pcall(AH.GetBrowseResults)
+    for _, r in ipairs(ok and type(results) == "table" and results or {}) do
+        local key = type(r) == "table" and r.itemKey
+        if key then
+            local got, info = pcall(AH.GetItemKeyInfo, key)
+            if got and type(info) == "table" and info.itemName and info.itemName ~= "" then
+                local kind = info.isCommodity and "commodity" or info.isEquipment and "gear" or "item"
+                out[#out + 1] = { id = key.itemID, name = info.itemName, kind = kind }
+            else
+                unnamed = true
+            end
+        end
+    end
+    return out, unnamed
+end
 function A.browseMore()
     AH.RequestMoreBrowseResults()
 end
@@ -1186,6 +1209,7 @@ function A.bidRows(item, searchKey)
 end
 
 function A.bid(auctionID, amount)
+    F.Log.devTrace("ah.bid", "auction %s for %s", tostring(auctionID), tostring(amount))
     AH.PlaceBid(auctionID, amount)
 end
 
@@ -1231,17 +1255,21 @@ end
 
 -- Buying (each call comes from a click) -------------------------------------------------------------
 function A.quote(id, qty)
+    F.Log.devTrace("ah.quote", "item %s x%s", tostring(id), tostring(qty))
     AH.StartCommoditiesPurchase(id, qty)
 end
 function A.confirm(id, qty)
+    F.Log.devTrace("ah.confirm", "item %s x%s", tostring(id), tostring(qty))
     AH.ConfirmCommoditiesPurchase(id, qty)
 end
 function A.cancelQuote()
+    F.Log.devTrace("ah.cancelQuote")
     if AH.CancelCommoditiesPurchase then
         AH.CancelCommoditiesPurchase()
     end
 end
 function A.buyItem(auctionID, price)
+    F.Log.devTrace("ah.buy", "auction %s for %s", tostring(auctionID), tostring(price))
     AH.PlaceBid(auctionID, price)
 end
 
@@ -1592,6 +1620,7 @@ function A.queryOwned()
     end
 end
 function A.cancel(auctionID)
+    F.Log.devTrace("ah.cancel", "auction %s", tostring(auctionID))
     AH.CancelAuction(auctionID)
 end
 function A.cancelCost(auctionID)

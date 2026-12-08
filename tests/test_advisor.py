@@ -175,6 +175,9 @@ class GroupTests(unittest.TestCase):
         assert(T.groupOf('c:40') == 'cloth' and T.rule('c:40').min == 50, 'the group rule')
         T.setRule('c:40', { min = 70 })
         assert(T.rule('c:40').min == 70, 'its own rule first')
+        T.setGroup('c:30', 'cloth', {})
+        assert(T.rule('c:30').min == 50, 'joining with empty fields keeps the group rule')
+        T.setGroup('c:30', '')
         T.setGroup('c:10', '')
         assert(T.groupOf('c:10') == nil and #T.groups().cloth == 1)''')
 
@@ -187,7 +190,9 @@ class RivalTests(unittest.TestCase):
         T.checkPrice('c:10'); run(1.1); answer()
         local r = A.rivals()[1]
         assert(r and r.name == 'Bob' and r.under == 1 and r.cheapest == 1 and r.items == 1, r and r.name)
-        for _ = 1, 5 do A.noteRival('c:10', { { unit = 80, owner = 'Bob' } }) end
+        for _ = 1, 5 do A.noteRival('c:10', { { unit = 80, owner = 'Bob', auctionID = 7000 } }) end
+        assert(A.rivals()[1].under == 2, 'one lot checked five times counts once')
+        for i = 1, 4 do A.noteRival('c:10', { { unit = 80, owner = 'Bob', auctionID = 7000 + i } }) end
         assert(A.rivals()[1].avoid, 'six undercuts: not worth fighting')
         A.noteRival('c:10', { { unit = 1, owner = 'Me' } })
         for _, x in ipairs(A.rivals()) do assert(x.name ~= 'Me', 'the player is no rival') end''')
@@ -197,9 +202,16 @@ class SniperCatchTests(unittest.TestCase):
     def test_found_and_bought_give_the_gold_an_hour(self):
         run(ADVISOR + '''
         assert(A.sniperRate() == nil, 'nothing measured')
+        local running = false
+        F.Sniper.active = function() return running end
+        A.onFound({ key = 'c:30', profit = 5000 })
+        assert(A.stats().found == 0, 'the sniper is off: not its catch')
+        running = true
         A.onFound({ key = 'c:10', profit = 5000 })
         A.onFound({ key = 'c:10', profit = 5000 })
-        A.onBought({ mode = 'vendor', exit = 100, qty = 30, cost = 1000 })
+        A.onBought({ key = 'c:40', mode = 'vendor', exit = 100, qty = 30, cost = 1000 })
+        assert(A.stats().bought == 0, 'never found: not counted')
+        A.onBought({ key = 'c:10', mode = 'vendor', exit = 100, qty = 30, cost = 1000 })
         local s = A.stats()
         assert(s.found == 1 and s.foundProfit == 5000, 'the same lot counts once')
         assert(s.bought == 1 and s.boughtProfit == 2000)
@@ -242,7 +254,9 @@ class WarehouseTests(unittest.TestCase):
         other.stock = { bags = { [10] = 100 } }
         local w = A.warehouse()
         assert(#w == 1 and w[1].total == 28 and w[1].owners.Alt == 8 and w[1].owners.Me == 20, tostring(w[1].total))
-        assert(A.heldElsewhere(10) == 8, 'another realm does not count')''')
+        F.Engine.hardcore = function() return true end
+        A.cache.warehouse = nil
+        assert(A.warehouse()[1].total == 28, 'a hardcore realm: owners carry no (HC)')''')
 
 
 class LimitedMerchantTests(unittest.TestCase):
@@ -266,7 +280,12 @@ class CraftQueueTests(unittest.TestCase):
         F.Crafting.onCast(500)
         assert(A.queue()[1].left == 2)
         A.clearQueue()
-        assert(#A.queue() == 0)''')
+        assert(#A.queue() == 0)
+        c.recipes[501] = { name = 'Linen Shirt', out = 31, n = 1, r = { { 10, 2 } } }
+        F.Compat.itemCount = function() return 2 end
+        A.queueCraft(500, 1); A.queueCraft(501, 1)
+        local q2 = A.queue()
+        assert(#q2[1].missing == 0 and q2[2].missing[1].need == 2, 'the stock serves one recipe only')''')
 
 
 class HouseTests(unittest.TestCase):
@@ -284,7 +303,8 @@ class HouseTests(unittest.TestCase):
         local list, scopes = A.houses()
         assert(scopes == 2, scopes)
         local row = list[1]
-        assert(row and row.from == here and row.to:find('Neutral') and math.abs(row.gain - (300 * 0.85 - 100) / 100) < 1e-9)''')
+        local deposit = M.unitDeposit(10, 'commodity', nil, 'c:10', 300)
+        assert(row and row.from == here and row.to:find('Neutral') and math.abs(row.gain - (300 * 0.85 - deposit * 5 - 100) / 100) < 1e-9)''')
 
 
 class LoginReportTests(unittest.TestCase):
@@ -294,9 +314,10 @@ class LoginReportTests(unittest.TestCase):
         c.lastSeen = now - 3600
         c.journal = { { at = now - 60, kind = 'sell', qty = 3, amount = 3000 }, { at = now - 30, kind = 'expired' },
             { at = now - 7200, kind = 'sell', qty = 9, amount = 1 } }
-        local text = A.login()
+        A.login()
+        local text = A.report()
         assert(text and text:find('3 sold') and text:find('1 auctions'), tostring(text))
-        assert(A.login() == nil, 'once a session')
+        assert(A.report() == nil, 'once a session')
         A.logout()
         assert(c.lastSeen == now)''')
 
@@ -372,6 +393,154 @@ class PageTests(unittest.TestCase):
         assert(F.db.settings.adaptivePrice == true)''')
 
 
+class ImprovementTests(unittest.TestCase):
+    def test_posting_gains_only_what_is_above_the_merchant(self):
+        run(ADVISOR + '''
+        putBag(0, 1, 10, 4)
+        F.Trade.toPostAll = function() return { { key = 'c:10', id = 10 } } end
+        F.Trade.quote = function() return { net = 500, vendor = 100 } end
+        local post
+        for _, a in ipairs(A.plan()) do if a.id == 'post' then post = a end end
+        assert(post and post.gold == 4 * 400, tostring(post and post.gold))
+        assert(post.items[1].gold == 1600, 'its items are named')''')
+
+    def test_one_holder_is_named_without_the_number(self):
+        run(ADVISOR + '''
+        local UI = F.UI
+        putBag(0, 1, 10, 5)
+        A.snapshot(false)
+        UI.advisorStock = 'chars'; UI.show('advisor:stock'); UI.refresh()
+        local row = UI.advisorTables.chars.rows[1]
+        assert(row.cols[1]:GetText() == 'Me', row.cols[1]:GetText())
+        F.Data.char(F.db, F.Engine.realm() .. '-Alt').stock = { bags = { [10] = 3 } }
+        A.cache.warehouse = nil
+        UI.refresh()
+        assert(row.cols[1]:GetText() == 'Alt 3, Me 5', row.cols[1]:GetText())''')
+
+    def test_a_rival_row_names_the_item_and_opens_it(self):
+        run(ADVISOR + """
+        local UI = F.UI
+        putBag(0, 1, 10, 5)
+        local key = F.AH.bagItems()[1].key
+        A.noteRival(key, { { unit = 80, owner = 'Bob', auctionID = 1 } })
+        assert(A.rivals()[1].keys[1] == key)
+        UI.show('advisor:rivals'); UI.refresh()
+        local row = UI.advisorTables.rivals.rows[1]
+        assert(row.cols[1]:GetText() ~= '-' and row.cols[5]:GetText():find('Fine'), row.cols[5]:GetText())
+        assert(UI.advisorTables.rivals.rowTooltip(row))
+        row:Click()
+        assert(UI.section == 'sell' and UI.sellSelected.key == key)""")
+
+    def test_old_undercuts_stop_counting_and_the_warning_follows_the_cheapest(self):
+        run(ADVISOR + '''
+        F.db.lastPosted = { ['c:10'] = 90 }
+        for i = 1, 5 do A.noteRival('c:10', { { unit = 80, owner = 'Bob', auctionID = i } }) end
+        local name, n = A.rivalOn('c:10')
+        assert(name == 'Bob' and n == 5, tostring(name))
+        assert(F.UI.rivalLine('c:10'):find('Bob'))
+        A.noteRival('c:10', { { unit = 80, owner = 'Ann' } })
+        assert(A.rivalOn('c:10') == nil, 'someone else is the cheapest now')
+        now = now + A.RIVAL_WEEK + 1
+        for _, r in ipairs(A.rivals()) do assert(r.under == 0 and not r.avoid, 'a week later') end''')
+
+    def test_an_old_buy_price_of_another_house_is_marked_and_the_sniper_figures_reset(self):
+        run(ADVISOR + '''
+        local h = { days = {}, scan = { at = now - 2 * 86400, market = 100, low = 100 } }
+        market.history['c:10'] = h
+        local neutral = F.Data.market(F.db, F.Engine.realm() .. '-Neutral')
+        local nh = { days = { { d = math.floor(now / 86400), m = 300, min = 300, n = 50 } } }
+        for _ = 1, 40 do M.recordSales(nh, { [300] = 1 }, 3600, now) end
+        nh.scan = { at = now, market = 300, above = { 0, 0, 0, 0 } }
+        neutral.history['c:10'] = nh
+        local row = A.compareHouses()[1]
+        assert(row and row.fresh == false and row.at == now - 2 * 86400)
+        A.stats().found = 9
+        F.UI.show('advisor:plan'); F.UI.refresh()
+        F.UI.advisorReset:Click()
+        assert(A.stats().found == 0)''')
+
+    def test_a_stock_row_opens_the_item_on_my_items(self):
+        run(ADVISOR + '''
+        local UI = F.UI
+        putBag(0, 1, 10, 5)
+        F.Data.addPosition(c, 'c:10', 'Linen Cloth', 5, 300, 'flip', 95, now)
+        local key = F.AH.bagItems()[1].key
+        UI.show('advisor:positions'); UI.refresh()
+        UI.advisorTables.positions.rows[1]:Click()
+        assert(UI.section == 'sell' and UI.sellSelected and UI.sellSelected.key == key, tostring(UI.section))
+        assert(UI.sellStock('c:999') == false, 'not in the bags')''')
+
+
+class UnifiedTests(unittest.TestCase):
+    def test_stock_for_own_use_and_bound_things_stay_out(self):
+        run(ADVISOR + '''
+        F.Data.addPosition(c, 'c:10', 'Linen Cloth', 5, 300, 'shop', nil, now)
+        assert(#A.positions() == 0 and A.capital().stock == 0)
+        putBag(0, 1, 10, 5)
+        bags[0][1].isBound = true
+        A.snapshot(false)
+        assert(c.stock.bags[10] == nil, 'bound: not in the warehouse')''')
+
+    def test_the_stock_review_asks_the_price_my_items_would(self):
+        run(ADVISOR + '''
+        selling('c:30', 50000, 2)
+        F.Data.addPosition(c, 'c:30', 'Linen Bag', 1, 10000, 'flip', 40000, now)
+        local r, q = A.positions()[1], T.quote('c:30')
+        assert(r.exit == q.post and r.net == q.net and not r.floored, tostring(r.exit) .. ' ' .. tostring(q.post))''')
+
+    def test_the_basket_fits_the_gold_and_skips_past_losers(self):
+        run(ADVISOR + '''
+        F.Engine.wallet = function() return 1000 end
+        local function deal(key, cost, expected)
+            return { key = key, mode = 'flip', profit = expected * 2, expected = expected, cost = cost, qty = 1, perDay = 24 }
+        end
+        D.list = { deal('c:1', 600, 300), deal('c:2', 600, 200), deal('c:3', 400, 100), deal('c:4', 100, 900) }
+        c.stats['c:4'] = { profit = -500, sold = 1, bought = 3 }
+        local b = A.basket()
+        assert(#b.deals == 2 and b.deals[1].deal.key == 'c:1' and b.deals[2].deal.key == 'c:3', #b.deals)
+        assert(b.cost == 1000 and b.gain == 400, b.gain)
+        local lost, sold, got = A.record('c:4')
+        assert(lost == 500 and sold == 1 and got == 3)''')
+
+    def test_a_good_day_to_sell_is_named_without_counting_gold_twice(self):
+        run(ADVISOR + '''
+        putBag(0, 1, 10, 4)
+        local key = F.AH.bagItems()[1].key
+        T.toPostAll = function() return { { key = key, id = 10 } } end
+        market.history[key] = market.history[key] or { days = {} }
+        M.timing = function() return { ready = true, now = 1.1, spread = 0.2 } end
+        local day
+        for _, a in ipairs(A.plan()) do if a.id == 'goodday' then day = a end end
+        assert(day and day.gold == nil and day.items[1].note == '+10%')''')
+
+
+class DevTraceTests(unittest.TestCase):
+    def test_item_data_is_one_line_and_click_errors_are_written_down(self):
+        run(ADVISOR + '''
+        F.db.settings.dev = true
+        F.Log.clearTrace()
+        for i = 1, 50 do fire('ITEM_DATA_LOAD_RESULT', 100000 + i, i > 2) end
+        fire('PLAYER_MONEY')
+        local text = table.concat(F.db.trace, ' ')
+        assert(text:find('50 items, 2 failed'), text)
+        assert(#F.db.trace < 10, #F.db.trace)
+        local ok, err = pcall(F.Log.action, 'click Broken', function() error('boom') end)
+        assert(not ok and tostring(err):find('boom'), 'the game still gets the error')
+        assert(table.concat(F.db.trace, ' '):find('error click Broken'))
+        assert(F.Log.action('fine', function(a) return a, 2 end, 1) == 1)
+        F.AH.cancel(5)
+        assert(table.concat(F.db.trace, ' '):find('ah.cancel auction 5'))
+        SlashCmdList.FOREVERFLIP('log')
+        assert(table.concat(F.db.trace, ' '):find('slash /ff log'), 'the slash command')''')
+
+    def test_an_item_not_loaded_is_never_shown_as_its_key(self):
+        run(ADVISOR + '''
+        c.stock = { bags = { [987654] = 1 } }
+        A.cache.warehouse = nil
+        local e = A.warehouse()[1]
+        assert(e.name == 'item:987654', e.name)''')
+
+
 class AuditTests(unittest.TestCase):
     def test_the_bank_is_read_from_the_clients_bank_containers(self):
         run(ADVISOR + '''
@@ -391,6 +560,18 @@ class AuditTests(unittest.TestCase):
         Enum.BagIndex = nil
         bank = F.Compat.bankIndexes()
         assert(bank[1] == -1 and bank[2] == 5 and bank[#bank] == 11, 'the classic layout without the enum')''')
+
+    def test_what_leaves_the_open_bank_is_not_counted_twice(self):
+        run(ADVISOR + '''
+        local bank = F.Compat.bankIndexes()[1]
+        putBag(bank, 1, 10, 20)
+        fire('BANKFRAME_OPENED')
+        putBag(bank, 1, 10, 0)
+        putBag(0, 1, 10, 20)
+        fire('BAG_UPDATE_DELAYED')
+        assert(c.stock.bags[10] == 20 and c.stock.bank[10] == 0, tostring(c.stock.bank[10]))
+        fire('BANKFRAME_CLOSED')
+        assert(not A.bankOpen)''')
 
     def test_houses_and_warehouse_are_kept_for_a_while(self):
         run(ADVISOR + '''

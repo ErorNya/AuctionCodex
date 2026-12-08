@@ -3,6 +3,7 @@ exchange, the last error, "no community price yet" for a realm without prices, a
 that one unreadable issue no longer stops."""
 
 import io
+import contextlib
 import pathlib
 import sys
 import tempfile
@@ -110,6 +111,28 @@ class DownloadReportTests(unittest.TestCase):
         self.assertEqual(report['Realm-Horde'], {'scans': 2, 'own': 1, 'latest': other})
 
 
+class RenamedRepositoryTests(unittest.TestCase):
+    def redirected(self, location):
+        calls = []
+
+        def urlopen(req, timeout=None):
+            calls.append((req.get_method(), req.full_url, req.get_header('Authorization')))
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(req.full_url, 307, 'Temporary Redirect', {'Location': location}, None)
+            return contextlib.closing(io.BytesIO(b'{"number": 7}'))
+        with patch.object(helper.urllib.request, 'urlopen', urlopen):
+            return calls, helper.GitHub('old/repo', 'tok').create_issue('t', 'b')
+
+    def test_an_upload_follows_the_rename(self):
+        calls, issue = self.redirected(helper.API + '/repositories/1/issues')
+        self.assertEqual(issue['number'], 7)
+        self.assertEqual(calls[1], ('POST', helper.API + '/repositories/1/issues', 'Bearer tok'))
+
+    def test_the_token_never_leaves_github(self):
+        with self.assertRaises(urllib.error.HTTPError):
+            self.redirected('https://example.com/issues')
+
+
 class StatusTests(unittest.TestCase):
     def test_run_once_records_the_exchange_and_its_error(self):
         state = {}
@@ -120,8 +143,8 @@ class StatusTests(unittest.TestCase):
         self.assertIn('Community download', state['exchange']['error'])
         self.assertNotIn('ok_at', state['exchange'])
         lines = helper.community_status(state)
-        self.assertEqual(lines[0], 'No successful exchange yet')
-        self.assertTrue(lines[1].startswith('Last error'))
+        self.assertTrue(lines[0].startswith('Error '))
+        self.assertIn('Community download', lines[0])
 
         def fill(game, repo, uploaded, report):
             report['Realm-Horde'] = {'scans': 0, 'own': 0, 'latest': None}
@@ -130,9 +153,7 @@ class StatusTests(unittest.TestCase):
             helper.run_once(pathlib.Path('game'), 'o/r', state, None, False)
         self.assertNotIn('error', state['exchange'])
         lines = helper.community_status(state)
-        self.assertTrue(lines[0].startswith('Last exchange'))
-        self.assertIn('Realm-Horde: No community price yet (no scan of it is published)', lines)
-        self.assertFalse(any(line.startswith('Last error') for line in lines), 'an older error is not shown')
+        self.assertEqual(lines, ['Realm (Horde): nothing published yet'], 'an older error is not shown')
 
     def test_own_scans_and_waiting_shares_are_told_apart(self):
         now = int(time.time())
@@ -142,14 +163,17 @@ class StatusTests(unittest.TestCase):
                  'results': {'A-Horde@1': {'outcome': 'waiting'}, 'A-Horde@2': {'outcome': 'refused'}},
                  'pending': [{'issue': 9}]}
         text = '\n'.join(helper.community_status(state))
-        self.assertIn("A-Horde: No community price yet (only your own scans are published; the addon has them already)", text)
-        self.assertIn('B-Alliance: 5 community scans, newest', text)
-        self.assertIn("1 shared scan(s) wait for another player's scan", text)
-        self.assertIn('1 shared scan(s) were refused', text)
-        self.assertIn('1 shared scan(s) are being checked', text)
+        self.assertIn('A (Horde): only your own scans so far', text)
+        self.assertIn('B (Alliance): 5 scans, newest', text)
+        self.assertIn('Your scans: 1 being checked, 1 awaiting a second player, 1 refused', text)
 
     def test_an_empty_state_says_so(self):
-        self.assertEqual(helper.community_status({}), ['No successful exchange yet'])
+        self.assertEqual(helper.community_status({}), [])
+
+    def test_a_house_without_a_realm_name_is_not_listed(self):
+        state = {'exchange': {'scopes': {'?-Alliance': {'scans': 0}, 'R-Alliance': {
+            'scans': 0, 'reason': 'the newest published scan is more than 7 days old'}}}}
+        self.assertEqual(helper.community_status(state), ['R (Alliance): prices older than 7 days'])
 
 
 if __name__ == '__main__':

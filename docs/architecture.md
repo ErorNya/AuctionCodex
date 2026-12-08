@@ -22,6 +22,8 @@ tools/release_notes.py  the release notes of one version, from CHANGELOG.md (use
 tools/devflow.py        local flow: checks before a commit, install into the game and push after it
 .githooks/              the git hooks that call tools/devflow.py (git config core.hooksPath .githooks)
 sync/                   ForeverFlip Sync helper and the community data aggregator (Python)
+                        (single_instance.py: one running copy; smooth.py: anti-aliased drawing)
+tools/probe_official.py tries Blizzard's web API for official auction data
 docs/                   documentation
 .github/                CI, release workflow, issue and PR templates, README images (assets/)
 ```
@@ -40,7 +42,7 @@ namespace, here written as `F`.
 | `Log.lua` | `F.Log` | Messages in the ForeverFlip chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
 | `Market.lua` | `F.Market` | **Pure maths:** price histogram, usual price, sales between scans, demand, time-of-week pattern, deposit, cut, break-even, deal evaluation, the Sure maths (`saleChances`, `expectedSold`; `Trade` keeps the names as aliases). Calls no game API and no game-facing module: what it needs from them (item kind, vendor price, deposit, sale rate, durations, disenchant value, clock) comes through `M.env`, which `Core` sets with `M.use` (`Engine.wireMarket`). Unwired, it answers with defaults. |
 | `Data.lua` | `F.Data` | SavedVariables layout and defaults; schema version and ordered migrations (`D.MIGRATIONS`, run in `Data.open`); per-market and per-character tables; positions, journal, item statistics. |
-| `Shopping.lua` | `F.Shopping` | Shopping list, ignored items, shopping deals. |
+| `Shopping.lua` | `F.Shopping` | Shopping list, ignored items, shopping deals. Looks an item up by link, ID or name, the last through an auction house search. |
 | `AH.lua` | `F.AH` | **The only file that calls the auction house API** (`C_AuctionHouse`: full scan, browse and key queries, exact searches, buying, bidding, posting, deposits, own auctions; bags; item data). Everything else goes through it. |
 | `Scan.lua` | `F.Scan` | Full scan job: request, paced reading, grouping, lot sequences, evaluation, sales tracking, history update, save and restore, hot list. |
 | `Deals.lua` | `F.Deals` | The deal list, the exact-search queue, live verification, automatic checks, learning from the player's searches, trust factor, alerts, batch checks. |

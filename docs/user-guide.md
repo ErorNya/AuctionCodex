@@ -28,6 +28,12 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 
 ---
 
+## Version names
+
+Players see short version names: addon **0x34** and ForeverFlip Sync **0xAB** are release 3.4.0.
+Files, tags and the TOC keep the numbers (`ForeverFlip-3.4.0.zip`, `v3.4.0`). The next releases are
+0x35 and 0xAC.
+
 ## The ForeverFlip tab
 
 When you open the auction house, a **ForeverFlip** tab appears next to the game's own tabs (Buy,
@@ -116,6 +122,9 @@ Between full scans, the sniper watches the whole auction house:
 Candidates are checked before the next page is asked for, and the sniper pauses while you buy, post
 or run a manual check. An unchanged lowest price is not checked again for two minutes. Searches
 other addons make in the auction house feed the sniper too, without slowing the game.
+
+To leave weapons and armor out of the sniper and the quick scan, switch on **Sniper ignores
+equipment** under Settings, Automation. Equipment on your shopping list is still watched.
 
 If the game client does not offer the browse queries the sniper needs, it falls back to re-reading
 the 150 items most often near a deal, one per second.
@@ -245,8 +254,9 @@ is skipped. **Stop** ends the run. Sell what you bought at any merchant with **S
 
 The **Shopping list** page holds items you want to buy and the most you pay for one.
 
-- **Add an entry:** Shift-click an item link into the **Item** field (or type the exact name of an item
-  the game knows). Enter **Up to, each** and, optionally, a **Quantity**, then click **Add**.
+- **Add an entry:** Shift-click an item (in your bags or a chat link) into the **Item** field, or
+  type its name or item ID. A name the game does not know yet is looked up on the auction house; an
+  item nobody is selling needs a link or its ID. Enter **Up to, each** and, optionally, a **Quantity**, then click **Add**.
 - **What it does:** the full scan, the sniper and your own searches find lots at or below that price.
   They appear under **Shopping list → Deals from the list** and are bought like any other deal.
 - **Which deal wins:** if the same item also has a vendor deal or a resale with more profit, that
@@ -570,29 +580,44 @@ per day and the price at the top of the chart. Close the window with **X**.
 ## Advisor
 
 The Advisor says what to do next with your money, your stock and your time. It buys, posts and
-cancels nothing: each line leads to the page where you do it.
+cancels nothing: it shows where to do it.
 
 - **Plan.** What to do now, the most gold a minute first: buy the deals found, post your items, sell
-  junk to a merchant, repost undercut auctions, sell stock that loses value, craft the queue. Under
-  them, the deals that turn your money over fastest (their return a day). The footer shows your money
+  junk to a merchant, repost undercut auctions, sell stock that loses value, craft the queue. **Gold**
+  is what doing it gains: the profit of a purchase; for posting and losing stock, what the auction
+  house pays above a merchant; for junk, what the merchant pays less what it cost. Hover a line to
+  see its largest items, click it to go there. **Good day to sell** names items that usually sell dearer at this time of the week. Under them,
+  **Best buys for your gold**: the deals with the most expected money per day that your gold covers,
+  leaving out items that have lost you money before. The footer shows your money
   on hand and in stock, what your money size is best spent on (under 50 gold, 50 to 250, more), what
   the sniper finds an hour and how much of it you bought, your gold an hour at the auction house over
   7 days, a holiday coming, and the craft queue. Buttons: the sniper, **Learning prices** (posts of
   an item that nearly always sells go up to 10% above the cheapest seller, never above the usual
-  price), the Hardcore limits on a hardcore realm, and buying the queue's materials.
+  price), the Hardcore limits on a hardcore realm, buying the queue's materials, and **Reset
+  figures** to start that measurement again.
 - **Stock review.** Every unit you bought and still hold, against the market now: where it sells
-  (one step under the cheapest lot), what that brings or loses, the days the market needs to take it,
+  (the price My items would post; orange when
+  the market is below your minimum), what that brings or loses, the days the market needs to take it,
   and what to do: **Sell now** (below its cost and slow, or nothing sold for 3 days), **To a
-  merchant**, **Slow: price lower**, **Wait** or **Hold**.
+  merchant**, **Slow: price lower**, **Wait** or **Hold**. A click on a line opens the item on My
+  items. Stock bought from the shopping list or to disenchant is
+  not listed.
 - **Gathering.** The materials of mining, herbalism, skinning and cloth: price, units the market
   takes a day and the gold a day that is, what you have, and the long price. Under it, your recipes
   made of them against selling the materials.
 - **Houses.** Items cheap in one auction house of your realm and selling in another by 20% or more,
   after the cut of the house you sell in. Scan the neutral house of a goblin town too to fill it.
-- **Rivals.** Sellers who were the cheapest when you checked the price of your items, and how often
-  they were under your last price. One who undercut you 5 times or more is marked **Do not fight**.
+  **Seen** says how old the buy price is; one older than a day is grey and listed last.
+- **Rivals.** Sellers who were the cheapest when you checked the price of your items, on which item,
+  and how often they were under your last price in the last 7 days (**Watch** from the first time).
+  Hover a seller for all their items; click to open the item on My items. One who did it 5 times or more is marked
+  **Do not fight**, and My items and Undercuts warn you while that seller is the cheapest.
 - **Warehouse.** What all your characters of the realm hold (bags as they change, the bank when it
-  opens), and merchants that sell an item a few at a time with what a visit brings.
+  opens), and merchants that sell an item a few at a time with what a visit brings. Bound items are left out. A
+  deal on an item that has lost you money before says so under the Deals list.
+
+After a login, the first mailbox visit ends with a line on the ForeverFlip chat tab: what sold and
+came back while you were away.
 
 Crafting has a **Queue** button: the plan's crafts go to the Advisor's queue, and each craft takes
 one off. On My items, a posting rule can be given a **group** name: items of one group share it.
@@ -677,7 +702,7 @@ On the **Settings → Sharing** tab:
 | Send my price history: Guild / Group | Sends your price history once: per item the daily records of the last 7 days (cheapest and usual price, units listed, units seen sold), which hold every full scan of those days, and the prices of your last scan. Sending each scan would not fit: an addon message holds 255 characters and one scan already takes minutes. |
 | Player + Send | Sends it to one player (whisper channel; they need ForeverFlip and must accept shared scans). |
 | Export as text / Import text | The price history as a text you can send anywhere, for example in Discord, and import on another account or by a friend. |
-| Keep my full scans for the ForeverFlip Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 8 scans (two hours) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
+| Keep my full scans for the ForeverFlip Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
 | Share full scans with every ForeverFlip user of the realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in ForeverFlip asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
 
 The tab also shows the community data the Sync helper wrote, and how many full scans are kept for it.
@@ -871,6 +896,10 @@ Errors inside the addon are printed once in chat, as `ForeverFlip error: ...`. T
 saved in the SavedVariables file (see [Troubleshooting](#troubleshooting)).
 
 ## Troubleshooting
+
+- **The auction house is named "EU Normal" instead of a realm:** the WoW Forever client no longer
+  gives a realm name, so the house is named after the region and ruleset. Prices saved before under
+  "?" or an empty name move there by themselves.
 
 **No deals after a scan.**
 - Vendor deals depend on the market at that moment; often there are none.

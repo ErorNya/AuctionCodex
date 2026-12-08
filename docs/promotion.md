@@ -43,7 +43,7 @@ through **Actions → Upload to the addon sites → Run workflow** (`.github/wor
 which sends the zip from the GitHub release:
 
 ```powershell
-gh workflow run catalogs.yml -f version=3.3.0 -f sites="wago"
+gh workflow run catalogs.yml -f version=3.4.0 -f sites="wago"
 ```
 
 A site without its token or ID is skipped, not failed. The packager maps `## Interface: 16001` to
@@ -53,9 +53,9 @@ the Retail one only.
 ## With every release
 
 ```powershell
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.2.0 --channel reddit
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.2.0 --channel discord
-C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.2.0 --channel telegram
+C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.4.0 --channel reddit
+C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.4.0 --channel discord
+C:\FF\.tools\python\Scripts\python.exe tools\promo.py post --version 3.4.0 --channel telegram
 ```
 
 The drafts come from the changelog's bold headlines; read and edit before posting by hand. The

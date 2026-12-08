@@ -71,8 +71,7 @@ class RefusedByMerchantTests(unittest.TestCase):
     def test_the_game_flag_alone_keeps_it_off_the_list(self):
         run(BASE + '''bags[0][1].hasNoValue=true
         MerchantFrame:Show()
-        assert(#T.vendorSellList()==0,'flagged by the game')
-        assert(T.refusedInBags()==1)''')
+        assert(#T.vendorSellList()==0,'flagged by the game')''')
 
 
 

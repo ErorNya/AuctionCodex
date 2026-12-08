@@ -24,6 +24,7 @@ D.DEFAULTS = {
     autoScan = false, -- full scan every 15 minutes while the auction house is open
     itemShare = 0.3, -- share of the money one item may hold (stock and new resale)
     sniper = false, -- browse for cheap listings between scans; fall back to hot item searches
+    sniperNoGear = false, -- the sniper and the quick scan leave equipment out
     alerts = true, -- sound and screen notice when a deal can be bought
     alertMinProfit = 50, -- copper: smaller deals are listed without a notice
     tooltipPrices = true, -- price history lines in item tooltips
@@ -612,6 +613,101 @@ function D.char(db, owner)
     c.listings = type(c.listings) == "table" and c.listings or {}
     c.stats = type(c.stats) == "table" and c.stats or {}
     return c
+end
+
+-- The scope or owner `key` ("<realm>-<side or character>") with a realm of `from` (hardcore mark
+-- or not) renamed to `to`; nil when it has none of them.
+function D.renamed(key, from, to)
+    if type(key) ~= "string" then
+        return nil
+    end
+    for _, old in ipairs(from) do
+        for _, mark in ipairs({ "", " (HC)" }) do
+            local head = old .. mark .. "-"
+            if key:sub(1, #head) == head then
+                return to .. mark .. "-" .. key:sub(#head + 1)
+            end
+        end
+    end
+end
+
+-- Adds to `have` what only `old` knows, two levels down (an item's history, a day, a position);
+-- the journal, invoices and listings are lists in time and are joined in their own order.
+local LISTS = { journal = true, listings = true, invoices = true }
+local function fill(have, old)
+    for k, v in pairs(old) do
+        local mine = have[k]
+        if mine == nil then
+            have[k] = v
+        elseif type(mine) == "table" and type(v) == "table" then
+            if LISTS[k] then
+                for _, entry in ipairs(v) do
+                    mine[#mine + 1] = entry
+                end
+                local newestFirst = k == "invoices"
+                table.sort(mine, function(a, b)
+                    local x, y = a.at or 0, b.at or 0
+                    if newestFirst then
+                        return x > y
+                    end
+                    return x < y
+                end)
+            else
+                for kk, vv in pairs(v) do
+                    if mine[kk] == nil then
+                        mine[kk] = vv
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Moves everything saved under the realm names `from` (newest first) to `to`. Returns whether
+-- there was anything.
+function D.rehome(db, from, to)
+    local moved = false
+    for _, old in ipairs(from) do
+        local one = { old }
+        for _, name in ipairs({ "markets", "chars", "gold", "cuts", "rivals", "bidCandidates" }) do
+            local t = db[name]
+            if type(t) == "table" then
+                local keys = {}
+                for key in pairs(t) do
+                    if D.renamed(key, one, to) then
+                        keys[#keys + 1] = key
+                    end
+                end
+                for _, key in ipairs(keys) do
+                    local new, value = D.renamed(key, one, to), t[key]
+                    t[key], moved = nil, true
+                    if t[new] == nil then
+                        t[new] = value
+                    elseif type(t[new]) == "table" and type(value) == "table" then
+                        fill(t[new], value)
+                    end
+                end
+            end
+        end
+    end
+    if not moved then
+        return false
+    end
+    -- Records that name their house inside (listings, the pending scan).
+    local function rescope(t)
+        for k, v in pairs(t) do
+            if k == "scope" then
+                t[k] = D.renamed(v, from, to) or v
+            elseif type(v) == "table" then
+                rescope(v)
+            end
+        end
+    end
+    rescope(db.chars or {})
+    if type(db.scanPending) == "table" then
+        rescope(db.scanPending)
+    end
+    return true
 end
 
 -- Journal entries: { at, kind = "buy" | "sell" | "vendor" | "expired" | "cancel" | "return", key, name,

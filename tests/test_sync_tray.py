@@ -49,10 +49,10 @@ class TrayWindowTests(unittest.TestCase):
         w = self.window
         with patch.object(self.root, 'winfo_viewable', return_value=True), patch.object(self.root, 'after'):
             w.set_busy(True)
-            first = float(w.bg.itemcget('spinner', 'start'))
+            first = w.bg.itemcget('spinner', 'image')
             w.spin()
             w.spin()
-            self.assertNotEqual(float(w.bg.itemcget('spinner', 'start')), first, 'the arc moved')
+            self.assertNotEqual(w.bg.itemcget('spinner', 'image'), first, 'the arc moved')
             w.set_busy(False)
             w.tone('ok')
             w.spin()
@@ -134,6 +134,12 @@ class TrayOptionTests(unittest.TestCase):
     def test_the_tray_image_is_a_file_of_the_kit(self):
         self.assertTrue(any(path.is_file() for path in self.gui.tray_icons()))
         self.assertTrue(self.gui.tray_icons()[0].is_file(), 'app-icon.ico is shipped with the helper')
+        data = self.gui.tray_icons()[0].read_bytes()
+        entries = [data[6 + 16 * i:22 + 16 * i] for i in range(data[4])]
+        self.assertIn(0, [e[0] for e in entries], 'a 256 px image')
+        for entry in entries:
+            offset = int.from_bytes(entry[12:], 'little')
+            self.assertEqual(data[offset:offset + 4], (40).to_bytes(4, 'little'), 'a bitmap, not a PNG')
 
 
 class FakePystray:

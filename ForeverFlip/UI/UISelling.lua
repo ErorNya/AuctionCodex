@@ -119,27 +119,7 @@ function UI.createSell(p)
         },
         SELL_ROWS,
         function(row)
-            UI.sellSelected = row.item
-            UI.sellPrice:SetText("")
-            if row.item and UI.sellView == "hidden" then
-                F.Engine.changed()
-                UI.refresh()
-                return
-            end
-            if row.item then
-                -- An item a fresh full scan did not see has no lots: a search would get no answer.
-                if not F.Scan.notListed(row.item.key) then
-                    F.Trade.checkPrice(row.item.key)
-                end
-                UI.sellQty:SetText(row.item.count)
-                local rule = F.Trade.rule(row.item.key) or {}
-                UI.ruleMin:SetText(rule.min and U.plainMoney(rule.min) or "")
-                UI.ruleMax:SetText(rule.max and U.plainMoney(rule.max) or "")
-                UI.ruleKeep:SetText(rule.keep and tostring(rule.keep) or "")
-                UI.ruleGroup:SetText(F.Trade.groupOf(row.item.key) or "")
-            end
-            F.Engine.changed()
-            UI.refresh()
+            UI.selectSell(row.item)
         end
     )
     local noteHeader = UI.sellTable.headers[6]
@@ -510,6 +490,26 @@ function UI.createSell(p)
     UI.tip(UI.sellCheck, "Check price", "Reads the item's current listings again.", "ANCHOR_TOP")
 end
 
+-- An item of My items is picked: its price is checked and its rule shown.
+function UI.selectSell(item)
+    UI.sellSelected = item
+    UI.sellPrice:SetText("")
+    if item and UI.sellView ~= "hidden" then
+        -- An item a fresh full scan did not see has no lots: a search would get no answer.
+        if not F.Scan.notListed(item.key) then
+            F.Trade.checkPrice(item.key)
+        end
+        UI.sellQty:SetText(item.count)
+        local rule = F.Trade.rule(item.key) or {}
+        UI.ruleMin:SetText(rule.min and U.plainMoney(rule.min) or "")
+        UI.ruleMax:SetText(rule.max and U.plainMoney(rule.max) or "")
+        UI.ruleKeep:SetText(rule.keep and tostring(rule.keep) or "")
+        UI.ruleGroup:SetText(F.Trade.groupOf(item.key) or "")
+    end
+    F.Engine.changed()
+    UI.refresh()
+end
+
 -- Check Sure on the selected item of My items at `price` (as the price box reads it), for the
 -- quantity in the box (else every unit held). What the units cost is known for bought stock.
 function UI.checkSell(price)
@@ -615,7 +615,7 @@ end
 
 -- Bag items for sale, or (hidden = true) the hidden items, also those no longer in the bags.
 local function sellItems(hidden)
-    local positions = F.Data.char(F.db, F.Engine.owner()).positions
+    local positions = F.Engine.char().positions
     local items, byKey = {}, {}
     for _, b in ipairs(F.AH.bagItems()) do
         if F.Trade.hidden(b.key) == (hidden and true or false) then
@@ -644,6 +644,27 @@ local function sellItems(hidden)
         return a.key < b.key
     end)
     return items
+end
+
+-- Opens My items on the item `key` (Advisor -> Stock review); says so when the bags lack it.
+function UI.sellStock(key)
+    for _, item in ipairs(sellItems()) do
+        if item.key == key then
+            UI.show("sell")
+            for i, e in ipairs(UI.sellTable.sorted or {}) do
+                if e.key == key then
+                    UI.sellTable.offset = i - 1 -- the list scrolls to it
+                    item = e
+                    break
+                end
+            end
+            UI.selectSell(item)
+            return true
+        end
+    end
+    F.Engine.notify("not_in_bags")
+    UI.refresh()
+    return false
 end
 
 -- Capture every item in the selected category, independently of pagination and later updates.
@@ -1016,6 +1037,7 @@ function UI.refreshSell()
             lines[#lines + 1] = line
         end
     end
+    lines[#lines + 1] = UI.rivalLine(item.key)
     for _, line in ipairs(verdict) do
         lines[#lines + 1] = line
     end
@@ -1450,6 +1472,7 @@ local function situationLines(plan)
             UI.duration(86400 / plan.answers)
         )
     end
+    lines[#lines + 1] = UI.rivalLine(plan.key)
     if plan.war then
         lines[#lines + 1] = UI.C.bad
             .. L("Price war")

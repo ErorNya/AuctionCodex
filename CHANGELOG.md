@@ -7,34 +7,54 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+Players see this version as **0x34** (ForeverFlip Sync: **0xAB**). Underneath it is 3.4.0, so an
+installed 3.3.0 still recognises it as an update.
+
 ### Added
 
+- **A Discord banner** in Sync's window, and a tray menu entry, leading to the addon's community.
+- **Shopping list by name or item ID**: an item the game has not seen yet is looked up on the auction
+  house, in any client language. Before, only items once in your bags could be added.
+- **The sniper can skip equipment** (Settings, Automation): weapons and armor are left out of the
+  sniper and the quick scan, except what is on the shopping list.
 - **The Advisor: what to do next with your money, stock and time.** A new menu entry with six pages.
   Measured on a real save, the cheap lots of a full scan were gone within the hour, a small
   character earned nearly all its profit from its own loot, and half its money sat in stock that did
   not sell; the Advisor is built around that.
-  - **Plan** ranks what to do by gold a minute (buy, post, sell junk, repost, sell losing stock,
-    craft the queue), lists the deals that turn money over fastest, says what your money size is
-    best spent on, and measures what the sniper finds an hour and how much of it you buy.
+  - **Plan** ranks what to do by gold gained a minute (buy, post, sell junk, repost, sell losing
+    stock, craft the queue), names the items of each line on hover, picks the best buys your gold
+    covers, names a good day to sell, says what your money size is best spent on, and measures what
+    the sniper finds an hour and how much of it you buy.
   - **Stock review** sets every unit you hold against today's market: sell now, wait, hold, or take
-    it to a merchant.
+    it to a merchant. A click opens the item on My items.
   - **Gathering** shows what the market pays for each material of mining, herbalism, skinning and
     cloth, and whether your recipes beat selling the materials (smelting mostly did not).
-  - **Houses** finds items cheap in one auction house of the realm that sell in another.
-  - **Rivals** names who undercuts you, from your own price checks, and who is not worth fighting.
+  - **Houses** finds items cheap in one auction house of the realm that sell in another, and says
+    how old the buy price is.
+  - **Rivals** names who undercut you in the last 7 days, from your own price checks, and who is
+    not worth fighting; My items and Undercuts warn you while such a seller is the cheapest.
   - **Warehouse** adds up every character's bags and bank, and keeps merchants that sell an item a
     few at a time.
+- **A warning on a deal whose item has lost you money before.**
+- **DEV mode traces more and reaches further back:** row, menu, header, hotkey and slash command
+  actions, errors in them, and every purchase, bid, post, cancel, sale and mail taken; a burst of
+  item data is one line, where it filled nine tenths of the trace.
 - **Learning prices** (Advisor → Plan, off by default): an item whose posts nearly always sold is
   posted up to 10% above the cheapest seller, never above its usual price.
 - **Posting groups**: items with the same group name on My items share one rule.
 - **A craft queue**: Crafting → Queue; its materials are bought from the Plan, each craft takes one
   off.
-- **A report at login** of what sold and came back while you were away, and **holidays** of the
-  next two weeks on the Plan.
+- **A report of what sold and came back while you were away**, once you close the mailbox, and
+  **holidays** of the next two weeks on the Plan.
 - **A hardcore preset**, offered on the Plan on a hardcore realm.
 
 ### Changed
 
+- **Sync's window has smooth edges**: corners, circles and icons no longer look stepped.
+- **Faster login, /reload and logout**: only the last 3 full scans are kept for Sync, not 8. Each is
+  several megabytes of the saved file. Reload within 45 minutes of scanning to share them all.
+- **The Sync window's Prices block is a few short lines**: one per auction house, one about your
+  own scans, and an error only when the last pass failed.
 - Updated Pillow to 13.0.0 in the Windows Sync helper that loads the tray icon.
 - **A vendor deal must be worth the clicks:** the whole deal now brings at least 10 silver and 5%.
   In one scan 4,077 of 4,093 lots under the vendor price earned under 10 copper each, and the list
@@ -54,6 +74,8 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Shift-click puts an item into the shopping list's Item box.** The addon listened to an old name of
+  the game's function, which the game no longer calls.
 - **Links and the Sync helper's downloads follow the project to its new GitHub name, ErorNya.**
   The helper still asked the old name for addon updates and community data, which works only while
   GitHub redirects it and nobody else takes that name.
@@ -87,6 +109,24 @@ All notable changes are listed here. The format follows
   the numbers of the game's channels, so the join took the free first one and General stayed at 3.
   The channel now moves behind all the others, which keep their order and move up.
 - **Take auction mail no longer shows on the Send Mail tab** (reported by lansman).
+- **Item data after a full scan no longer freezes frames**: asking for it now stops after 4 ms
+  and goes on in the next frame.
+- **Houses counts a neutral house's deposit**, five times a faction's, so its profits no longer
+  look better than they are.
+- **Only one ForeverFlip Sync runs at a time.** Two copies uploaded every scan twice; a second
+  start now shows the running one's window.
+- **Sync's window no longer stutters while it reads your scans**, and uses far less memory.
+- **Sync waits longer after each failure** (up to 15 minutes) and its window cannot stop updating
+  after an error.
+- **A client with no realms keeps its price history in one place.** WoW Forever now answers no
+  realm name at all, so scans went to an auction house "?" with none of the history. The house is
+  named after the region and ruleset (such as "EU Normal"), and what was saved under "?" or an
+  empty name moves there.
+- **Your own auctions are known again when characters have surnames**, so they are not read as
+  another seller's.
+- **Sync shares scans again after the GitHub rename**, even from a helper that still has the old
+  repository name: an upload follows GitHub's redirect.
+- **The Sync helper's icon** is stored in the form every part of Windows reads.
 - **An empty realm name from a client never seen before** falls back to its short realm name, and
   Sync says why it does not share a scan with no realm.
 - **An empty realm name no longer starts a new house and a new character.** On 21 November the

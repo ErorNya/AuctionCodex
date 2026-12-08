@@ -49,9 +49,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `traceStats` | table | Measurements by kind: `{ [kind] = { n, total, max, maxAt } }`; values are milliseconds unless the kind specifies seconds. |
 | `traceSlow` | array | Up to 25 slowest searches, sorted by duration: `{ ms, key, name, why, at }`. |
 | `tipSkew` | table | Per-font tooltip width correction (`tipSkew[font]`), learned from rendered tooltips; observations are bounded to ±20 pixels. |
-| `realmName` | string | The last realm name the client gave; it stands in when the client answers an empty name, so the house and the character keep their data. |
+| `realmName` | string | The last realm name the client gave; it stands in when the client answers an empty name, so the house and the character keep their data. A realmless client gives none: the house is then named after the region and ruleset (such as `EU Normal`), and records saved under `?` or an empty name move there. |
 | `sniperStats` | table | Advisor: `{ since, seconds, found, foundProfit, bought, boughtProfit }`, what became buyable while the sniper ran and what of it was bought. |
-| `rivals` | table | Advisor: `rivals[scope][seller] = { under, cheapest, items = { key = true }, at, lastUnder }`, from price checks of the player's items. |
+| `rivals` | table | Advisor: `rivals[scope][seller] = { cheapest, items = { key = the lot last counted }, hits = { times undercut, last 7 days }, last = item key, at }`, from price checks of the player's items. |
 | `limited` | table | Advisor: `limited[itemID] = { name, npc, zone, price, avail, at, full, fullAt }`, merchants that sell an item a few at a time. |
 | `groupOf`, `groupRules` | table | Posting groups: `groupOf[key]` = group name, `groupRules[name]` = the group's rule `{ min, normal, max, keep }`; an item's own rule comes first. |
 
@@ -83,6 +83,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `shareReceive` | `true` | Merge full scans shared by guild and group members. |
 | `shareAuto` | `false` | Send each own full scan to the guild. |
 | `rawScans` | `true` | Keep full scans for the ForeverFlip Sync helper. |
+| `sniperNoGear` | `false` | The sniper and the quick scan leave equipment out, except the shopping list's. |
 | `shareChannel` | `true` | Share full scans with every ForeverFlip user of the realm over a hidden channel. |
 | `vendorMargin` | `0` | Percent off the client's vendor price while a merchant has not confirmed it (the old default of 20 is reset once, `vendorMarginReset`). |
 | `spendLimit` | `0` | Gold one auction house visit may spend on deals; `0` = no limit. |
@@ -154,7 +155,7 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `stock` | Advisor: the character's `{ bags = { [itemID] = units }, bank = {...}, at }` (the bank as seen last time it was open). |
 | `activity` | Advisor: seconds at the auction house by day, kept 30 days. |
 | `craftQueue` | Advisor: `craftQueue[recipeID]` = crafts still to make. |
-| `lastSeen` | Advisor: the time of the last logout, for the report at the next login. |
+| `lastSeen` | Advisor: the time of the last logout, for the report after the next visit to the mailbox. |
 | `bids` | `bids[auctionID]` = open bid `{ key, name, qty, amount, value, at }`; a bid first seen in the game's own window may also keep `id` and `link` until its key is known, and `missed` marks a bid the game's bids list never showed. |
 
 ## `ForeverFlipRaw`
@@ -165,9 +166,9 @@ ForeverFlip Sync helper** on:
 ```lua
 ForeverFlipRaw = {
     format = "FFR1",
-    scans = { -- newest first, at most 8; uploaded older entries are removed
+    scans = { -- newest first, at most 3; uploaded older entries are removed
         { scope = "Realm-Alliance", realm = "Realm", faction = "Alliance", at = <time>, count = <auctions>,
-          addon = "3.1.0", seal = <checksum>, rows = "<one line per auction>" },
+          addon = "3.4.0", seal = <checksum>, rows = "<one line per auction>" },
     },
 }
 ```

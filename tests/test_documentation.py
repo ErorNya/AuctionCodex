@@ -28,9 +28,12 @@ class DocumentationTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("devflow", ROOT / "tools" / "devflow.py")
         flow = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(flow)
+        # The guides name the published release: a version written into the addon but not released
+        # yet has no changelog section of its own.
         version = toc_version.group(1)
+        released = flow.released_before((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), version)
         if "-" not in version:
-            self.assertEqual(flow.doc_problems(version), [])
+            self.assertEqual(flow.doc_problems(released), [])
         cards = flow.doc_versions("checklist")
         self.assertTrue(all(cards.values()), cards)
         self.assertEqual(len({v for found in cards.values() for v in found}), 1, cards)
