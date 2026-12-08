@@ -1,4 +1,4 @@
--- Disenchanting: the expected value of the materials a green or blue weapon or armor piece gives,
+-- Disenchanting: the expected value of the materials a green, blue or epic weapon or armor piece gives,
 -- priced at the usual auction price of each material after the cut. A gear lot priced well below
 -- that value is a "disenchant" deal for an enchanter.
 --
@@ -60,6 +60,8 @@ local UNCOMMON = {
     { 55, DREAM, 3.5, LESSER_ETERNAL, 1.5, SMALL_BRILLIANT, 0.05 },
     { 60, ILLUSION, 1.5, GREATER_ETERNAL, 1.5, LARGE_BRILLIANT, 0.05 },
     { 65, ILLUSION, 3.5, GREATER_ETERNAL, 2.5, LARGE_BRILLIANT, 0.05 },
+    -- Above 65 the game's groups give the same; a band of its own, so what was learned stays.
+    { 99, ILLUSION, 3.5, GREATER_ETERNAL, 2.5, LARGE_BRILLIANT, 0.05 },
 }
 
 -- Rare items: one shard by item level band.
@@ -72,6 +74,17 @@ local RARE = {
     { 50, LARGE_RADIANT },
     { 55, SMALL_BRILLIANT },
     { 65, LARGE_BRILLIANT },
+    { 99, LARGE_BRILLIANT },
+}
+
+-- Epic items from item level 40: { up to item level, material, expected units }, the Forever
+-- client's disenchant groups (build 1.60.1.70938).
+local EPIC = {
+    { 45, SMALL_RADIANT, 3 },
+    { 50, LARGE_RADIANT, 3 },
+    { 55, SMALL_BRILLIANT, 3 },
+    { 60, NEXUS, 1 },
+    { 99, NEXUS, 1.5 },
 }
 
 function DE.retail()
@@ -100,17 +113,10 @@ function DE.band(quality, level, classID, expansion)
     if not U.finite(level) or level < 5 then
         return nil
     end
-    if quality == 2 then
-        for _, row in ipairs(UNCOMMON) do
-            if level <= row[1] then
-                return "2:" .. kind .. ":" .. row[1], row
-            end
-        end
-    elseif quality == 3 and level >= 11 then
-        for _, row in ipairs(RARE) do
-            if level <= row[1] then
-                return "3:" .. kind .. ":" .. row[1], row
-            end
+    local rows = quality == 2 and UNCOMMON or quality == 3 and RARE or quality == 4 and level >= 40 and EPIC
+    for _, row in ipairs(rows or {}) do
+        if level <= row[1] then
+            return quality .. ":" .. kind .. ":" .. row[1], row
         end
     end
     return nil
@@ -134,11 +140,42 @@ local function learned(band)
     return #out > 0 and out or nil
 end
 
--- Outcomes { { itemID, expected units } } of an item of `quality` (2 or 3), `level` and class
+-- Whether the game never lets anyone disenchant the item (F.Static.noDisenchant, unpacked once).
+local never
+function DE.never(id)
+    if not never then
+        never = { ids = {}, runs = {} }
+        for _, text in ipairs(F.Static.noDisenchant) do
+            for first, last in text:gmatch("(%d+)%-?(%d*)") do
+                if last == "" then
+                    never.ids[tonumber(first)] = true
+                else
+                    never.runs[#never.runs + 1] = { tonumber(first), tonumber(last) }
+                end
+            end
+        end
+    end
+    if never.ids[id] then
+        return true
+    end
+    for _, run in ipairs(never.runs) do
+        if id >= run[1] and id <= run[2] then
+            return true
+        end
+    end
+    return false
+end
+
+-- Whether the item is left out of disenchanting: a cosmetic appearance, or one the game refuses.
+function DE.refuses(id)
+    return F.Compat.cosmetic(id) or (not DE.retail() and DE.never(id))
+end
+
+-- Outcomes { { itemID, expected units } } of an item of `quality` (2 to 4), `level` and class
 -- (2 = weapon, 4 = armor); nil when it cannot be disenchanted. Second value: "yours" when your own
 -- disenchants set them, else "table".
 function DE.outcomes(quality, level, classID, expansion)
-    local band = DE.band(quality, level, classID, expansion)
+    local band, row = DE.band(quality, level, classID, expansion)
     if not band then
         return nil
     end
@@ -151,36 +188,28 @@ function DE.outcomes(quality, level, classID, expansion)
         return row or nil, row and "table" or nil
     end
     if quality == 2 then
-        for _, row in ipairs(UNCOMMON) do
-            if level <= row[1] then
-                local shard = row[7]
-                local dustShare = level <= 15 and 0.8 or 0.75
-                local essenceShare = 1 - dustShare - shard
-                local essence = row[4]
-                if classID == 2 then
-                    dustShare, essenceShare = essenceShare, dustShare
-                    if level >= 21 and level <= 30 then
-                        essence = GREATER_MAGIC
-                    end
-                end
-                local out = { { row[2], dustShare * row[3] }, { essence, essenceShare * row[5] } }
-                if row[6] then
-                    out[#out + 1] = { row[6], shard }
-                end
-                return out, "table"
+        local shard = row[7]
+        local dustShare = level <= 15 and 0.8 or 0.75
+        local essenceShare = 1 - dustShare - shard
+        local essence = row[4]
+        if classID == 2 then
+            dustShare, essenceShare = essenceShare, dustShare
+            if level >= 21 and level <= 30 then
+                essence = GREATER_MAGIC
             end
         end
-    elseif quality == 3 and level >= 11 then
-        for _, row in ipairs(RARE) do
-            if level <= row[1] then
-                if row[2] == LARGE_BRILLIANT then
-                    return { { LARGE_BRILLIANT, 0.995 }, { NEXUS, 0.005 } }, "table"
-                end
-                return { { row[2], 1 } }, "table"
-            end
+        local out = { { row[2], dustShare * row[3] }, { essence, essenceShare * row[5] } }
+        if row[6] then
+            out[#out + 1] = { row[6], shard }
         end
+        return out, "table"
+    elseif quality == 3 then
+        if row[2] == LARGE_BRILLIANT then
+            return { { LARGE_BRILLIANT, 0.995 }, { NEXUS, 0.005 } }, "table"
+        end
+        return { { row[2], 1 } }, "table"
     end
-    return nil
+    return { { row[2], row[3] } }, "table"
 end
 
 function DE.canDisenchant()
@@ -282,7 +311,7 @@ end
 -- nil when the item cannot be disenchanted or a material has no usual price yet.
 function DE.value(id)
     local _, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
-    local outcomes = not F.Compat.cosmetic(id) and DE.outcomes(quality, level, classID, expansion)
+    local outcomes = not DE.refuses(id) and DE.outcomes(quality, level, classID, expansion)
     if not outcomes then
         return nil
     end
@@ -383,7 +412,7 @@ function DE.queue()
                         left[key] = tonumber(p.qty) or 0
                     end
                     local _, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
-                    if left[key] > 0 and DE.band(quality, level, classID, expansion) and not F.Compat.cosmetic(id) then
+                    if left[key] > 0 and DE.band(quality, level, classID, expansion) and not DE.refuses(id) then
                         left[key] = left[key] - (tonumber(info.stackCount) or 1)
                         out[#out + 1] = { bag = bag, slot = slot, id = id, link = info.hyperlink }
                     end

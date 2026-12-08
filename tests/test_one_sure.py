@@ -40,6 +40,39 @@ class SureTests(unittest.TestCase):
         self.assertEqual(float(out), 0.5)
 
 
+    def test_a_higher_price_is_never_surer_and_the_quantity_changes_nothing(self):
+        run(SETUP + BUSY + """h.sales.log = { '0:200:40:p', '0:400:1:l', '0:700:2:p', '0:900:60:p' }
+        local before = 2
+        for price = 100, 1500, 50 do
+            local s = M.confidence(h, price, 1, 0, 1)
+            assert(s <= before + 1e-9, price .. ': ' .. s .. ' > ' .. before)
+            before = s
+        end
+        local F = ForeverFlip
+        local history = F.Data.market(F.db, F.Engine.scope()).history
+        history['c:10'] = h
+        assert(F.Deals.sureAt('c:10', 600, 1, 0) == F.Deals.sureAt('c:10', 600, 500, 0))""")
+
+
+    def test_old_posts_are_still_judged_on_their_whole_quantity(self):
+        run(SETUP + """local A = ForeverFlip.Analytics
+        local c = ForeverFlip.Data.char(ForeverFlip.db, ForeverFlip.Engine.owner())
+        for i = 1, A.CALIBRATION_MIN do
+            c.journal[#c.journal + 1] = { kind = 'post', key = 'c:' .. i, qty = 5, sure = 0.5, at = now - 900000,
+                sureOne = i % 2 == 0 }
+            c.journal[#c.journal + 1] = { kind = 'sell', key = 'c:' .. i, qty = 1, at = now - 899000 }
+        end
+        local seen = {}
+        ForeverFlip.Market.calibration = function(records)
+            for _, r in ipairs(records) do seen[#seen + 1] = r.ok and 1 or 0 end
+            return { n = #records, bins = {} }
+        end
+        pcall(A.calibration, now)
+        local hits = 0
+        for _, v in ipairs(seen) do hits = hits + v end
+        assert(#seen == A.CALIBRATION_MIN and hits == A.CALIBRATION_MIN / 2, hits)""")
+
+
 class RouteTests(unittest.TestCase):
     def test_an_unlikely_auction_loses_to_the_vendor(self):
         out = run(SETUP + '''local c = ForeverFlip.Market.chainRoutes({ auction = 18000, sure = 0.01, post = 19900, vendor = 5542 })

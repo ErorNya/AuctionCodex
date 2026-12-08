@@ -49,10 +49,11 @@ class LayoutTests(unittest.TestCase):
 
     def test_a_deal_now_is_in_selling_after_the_recommendation(self):
         text = tip('''fullScan(); local F = ForeverFlip
-        F.Deals.get = function() return { key = 'c:10', mode = 'flip', qty = 2, exit = 75, profit = 30 } end
+        F.Deals.get = function() return { key = 'c:10', mode = 'flip', qty = 2, cost = 100, exit = 75, profit = 30 } end
         F.Deals.sure = function() return 0.5 end''')
-        self.assertIn('Deal now', text)
-        self.assertLess(text.find('Deal now'), text.find('Demand'), text)
+        self.assertIn('Deal lots, price each = 50c', text)
+        self.assertLess(text.find('Deal lots'), text.find('Demand'), text)
+        self.assertLess(text.find('Deal lots'), text.find('Recommendation'), text)
 
 
 class ExitWhyTests(unittest.TestCase):
@@ -61,7 +62,7 @@ class ExitWhyTests(unittest.TestCase):
         F.Market.usual = function() return 13474 end
         F.Market.saleCap = function() return 6950 end
         local capped = UI.exitWhy({ mode = 'flip', kind = 'gear', exit = 6900, exitNext = 13474 }, {})
-        local nextLot = UI.exitWhy({ mode = 'flip', kind = 'gear', exit = 13400, exitNext = 13474 }, {})
+        local nextLot = UI.exitWhy({ mode = 'flip', kind = 'gear', exit = 13473, exitNext = 13474 }, {})
         local vendor = UI.exitWhy({ mode = 'vendor', exit = 100 }, {})
         return capped .. ' @@ ' .. nextLot .. ' @@ ' .. tostring(vendor)''')
         capped, next_lot, vendor = [clean(x) for x in out.split(' @@ ')]

@@ -87,7 +87,14 @@ end
 -- more history entry, kept and shared on.
 local function canonical(key)
     local k = U.parseKey(key)
-    return k ~= nil and U.key(k.kind, k.id, k.name) == key and not key:find("%c")
+    if k == nil or key:find("%c") then
+        return false
+    end
+    -- A numbered gear key is as written; a name key is canonical in lower case.
+    if k.suffix then
+        return U.numbered(key)
+    end
+    return key == (k.kind == "gear" and "g:" .. k.id .. ":" .. string.lower(k.name) or U.key(k.kind, k.id))
 end
 
 -- The item's entry in the snapshot of the scan `last` (`day`: the scan's day), or nil when the scan
@@ -241,6 +248,7 @@ function S.decodeSome(ctx, done)
         end
         key = key and unesc(key)
         if key and canonical(key) then
+            key = U.currentKey(key)
             ctx.snap.items[#ctx.snap.items + 1] = {
                 key = key,
                 m = S.dec(m),
@@ -381,7 +389,7 @@ function S.mergeSome(ctx, done)
         end
         -- Gear named in another language matches no lot here (U.otherLanguage): shared scans from
         -- such clients filled the saved data with entries nothing reads.
-        if (current or #days > 0) and not U.otherLanguage(it.key) then
+        if (current or #days > 0) and (U.numbered(it.key) or not U.otherLanguage(it.key)) then
             local h = history[it.key]
             if type(h) ~= "table" then
                 h = {}

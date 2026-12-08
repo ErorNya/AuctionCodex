@@ -9,7 +9,8 @@ rules that keep the addon testable.
 ForeverFlip/            the addon, exactly as it is installed in Interface/AddOns
   ForeverFlip.toc       metadata and load order
   Bindings.xml          key bindings (loaded by the game automatically)
-  Core/                 the base: Util, Compat, Log, Data, Raw, and Core (the wiring, loaded last)
+  Core/                 the base: Util, Compat, Log, Data, Raw, Report, and Core (the wiring, loaded last)
+  Data/                 generated game tables (suffixes, never-disenchantable, merchant supplies, recipes)
   Locale/               Locale.lua, the Ukrainian translation
   Modules/              the maths and the services: Market, AH, Scan, Deals, Trade, ...
   UI/                   the window, its pages and the tooltip
@@ -28,6 +29,7 @@ tools/                  developer tools (Python)
   check_savedata.py     holds your real saved data to rules and time budgets (reads only)
   backtest.py           replays the buying strategies on saved full scans
   calibrate.py          compares the sales estimates with TradeSkillMaster's region data
+  make_static.py        generates ForeverFlip/Data/*.lua (never edit those by hand)
   make_icon.py          draws ForeverFlip/Media/Logo.tga
   probe_official.py     tries Blizzard's web API for official auction data
 .githooks/              the git hooks that call tools/devflow.py (git config core.hooksPath .githooks)
@@ -46,13 +48,14 @@ namespace, here written as `F`.
 | File | Namespace | Responsibility |
 |---|---|---|
 | `Util.lua` | `F.Util` | Creates `ForeverFlip`, `F.version`, item keys, legal price steps, money formatting and parsing, safe `itemInfo`. |
+| `Data/*.lua` | `F.Static` | Generated tables: item suffixes, items that never disenchant, what merchants sell, recipes and recipe items. |
 | `Compat.lua` | `F.Compat` | **Client capabilities:** `caps` (fullScan, commodities, replicateCooldown, spellBook, item, container, tradeSkill, merchantFrame, addonMessages; read live) and the wrappers whose calls differ between clients (spells, item info, item count and icon, bags and the bag and bank numbers of the client, merchant items, calendar holidays). The documented `C_*` function first, the bare deprecated global only when its namespace is missing. Never calls `C_AuctionHouse`, only asks whether its functions exist. |
 | `Locale.lua` | `F.Locale` | English is the code text; Ukrainian translation table; language selection. |
 | `Log.lua` | `F.Log` | Messages in the ForeverFlip chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
 | `Market.lua` | `F.Market` | **Pure maths:** price histogram, usual price, sales between scans, demand, time-of-week pattern, deposit, cut, break-even, deal evaluation, the Sure maths (`saleChances`, `expectedSold`; `Trade` keeps the names as aliases). Calls no game API and no game-facing module: what it needs from them (item kind, vendor price, deposit, sale rate, durations, disenchant value, clock) comes through `M.env`, which `Core` sets with `M.use` (`Engine.wireMarket`). Unwired, it answers with defaults. |
 | `Data.lua` | `F.Data` | SavedVariables layout and defaults; schema version and ordered migrations (`D.MIGRATIONS`, run in `Data.open`); per-market and per-character tables; positions, journal, item statistics. |
 | `Shopping.lua` | `F.Shopping` | Shopping list, ignored items, shopping deals. Looks an item up by link, ID or name, the last through an auction house search. |
-| `AH.lua` | `F.AH` | **The only file that calls the auction house API** (`C_AuctionHouse`: full scan, browse and key queries, exact searches, buying, bidding, posting, deposits, own auctions; bags; item data). Everything else goes through it. |
+| `AH.lua` | `F.AH` | **The only file that calls the auction house API** (`C_AuctionHouse`: full scan, browse and key queries, exact searches, buying, bidding, posting, deposits, own auctions; bags; item data). It also notes every auction house request, whoever sent it (`AH.hookRequests`, secure hooks), so a refused full scan can be told from a request of another add-on. Everything else goes through it. |
 | `Scan.lua` | `F.Scan` | Full scan job: request, paced reading, grouping, lot sequences, evaluation, sales tracking, history update, save and restore, hot list. |
 | `Deals.lua` | `F.Deals` | The deal list, the exact-search queue, live verification, automatic checks, learning from the player's searches, trust factor, alerts, batch checks. |
 | `Sniper.lua` | `F.Sniper` | Fast sniper: browse rounds, key batches, candidate thresholds and queue. |
@@ -62,16 +65,22 @@ namespace, here written as `F`.
 | `Merchant.lua` | `F.Merchant` | Merchant → auction house offers, buying from a merchant, what merchants really pay (buyback list). |
 | `Disenchant.lua` | `F.Disenchant` | Disenchanting table, own disenchant results, material value (essence forms), disenchant deals. |
 | `Crafting.lua` | `F.Crafting` | Recipes from profession windows, merchant prices, recipe profits, materials to the shopping list. |
+| `Levelling.lua` | `F.Levelling` | The profession levelling plan: which recipes to craft from the current skill to a target, ranks, what to learn and buy. |
 | `Bids.lua` | `F.Bids` | Bid candidates, checks, placing bids, won and outbid bids. |
 | `Share.lua` | `F.Share` | Shared scans: snapshot, text form, addon messages, the realm channel (ask / have / request), receiving and merging. |
 | `Advisor.lua` | `F.Advisor` | What to do next: the plan (gold a minute), turnover of deals, the stock review (sell now / wait / hold), the sniper's catch (`sniperStats`), prices that learn from sell-through, what to gather, other houses of the realm, rivals named by price checks, every character's stock, limited merchants, the craft queue, the login report. Calls no game API but `Compat`'s. |
 | `Raw.lua` | `F.Raw` | Full scans auction by auction for the Sync helper; import of community data, a slice a frame at login. |
+| `Report.lua` | `F.Report` | The bug report text: versions, house, changed settings, errors, last requests and messages; no character or account name. |
+| `Transfer.lua` | `F.Transfer` | Between houses: the trip from the faction's auction house to the neutral one and back (plan within money and bag slots, shopping entries at the buying house, stock held out of the posting queues until the selling house). |
 | `Core.lua` | `F.Engine` | Wiring (`wireMarket`), events between services and UI (`emit`/`listen`, the `screen()` reader), event frame, event dispatch, the per-frame update loop, scope and cut, error reporting, key binding actions, `ForeverFlipAPI`, slash commands. |
 | `UI.lua` | `F.UI` | The window: widgets (`text`, `button`, `table_`, ...), main frame, menu, page switching, status messages; `UI.shared` holds the locals the page files use. |
+| `UISkin.lua` | `F.UI` | Hands our own widgets to ElvUI or EllesmereUI when one runs (`UI.skin`). |
+| `UIGamepad.lua` | `F.UI` | Controller support: our windows in the game's window list, list scrolling and number boxes with the D-pad. |
 | `UIDeals.lua` | `F.UI` | Deals, Shopping list, Bids and My bids pages. |
 | `UISelling.lua` | `F.UI` | Sell, My auctions and Undercuts pages. |
 | `UIAnalytics.lua` | `F.UI` | Statistics, Analytics and KPI pages. |
 | `UICrafting.lua` | `F.UI` | Crafting page. |
+| `UILevelling.lua` | `F.UI` | Professions → Levelling page. |
 | `UIJournal.lua` | `F.UI` | Journal page. |
 | `UIAdvisor.lua` | `F.UI` | Advisor pages: Plan, Stock review, Gathering, Houses, Rivals, Warehouse. |
 | `UISettings.lua` | `F.UI` | Settings pages. |
@@ -79,6 +88,9 @@ namespace, here written as `F`.
 | `UITab.lua` | `F.UI` | Auction house tab and attach, best-price text, mailbox button, age text. |
 | `UITooltip.lua` | `F.UI` | Item tooltips and the post price reasons. |
 | `UIMerchant.lua` | `F.UI` | The ForeverFlip tab of the merchant window. |
+| `UILauncher.lua` | `F.UI` | Add-on compartment and minimap button, the page in the game's Options, bug report window. |
+| `UITransfer.lua` | `F.UI` | The Between houses page. |
+| `UISimple.lua` | `F.UI` | Simple mode's window and the welcome page; `Engine.screen` reports it (`simple`) while it is the window in use. |
 
 `Core.lua` and the UI files load last, because they wire the other modules together. The UI page
 files load after `UI.lua` in the order above: each starts with `local S = UI.shared` and takes the

@@ -60,6 +60,8 @@ D.DEFAULTS = {
     logSound = true, -- a sound for an error
     soundSold = true, -- a coin sound when one of the player's auctions sold
     soundOutbid = true, -- an alarm when another player outbids the player
+    mode = "simple", -- "simple": the small window beside the auction house; "expert": the tab
+    tellAuctions = true, -- chat lines: an auction undercut, a cancelled one back in the bags
     windowScale = 1, -- the size of ForeverFlip's window (Settings, Display)
     logTabMade = false, -- the tab was made once; a closed tab is not made again by itself
     -- A whole vendor deal must bring 10 silver and 5% (Market.THRESHOLDS): smaller ones cost more
@@ -708,6 +710,159 @@ function D.rehome(db, from, to)
         rescope(db.scanPending)
     end
     return true
+end
+
+-- Gear keys by ending number (U.key) ------------------------------------------------------------
+-- Two records of one item that met under the new key: price days are joined by day, a position's
+-- quantity and cost are added, lists are appended, and anything else only one of them has is kept.
+local function combine(have, old)
+    if type(have.qty) == "number" and type(old.qty) == "number" and type(have.cost) == "number" then
+        have.qty, have.cost = have.qty + old.qty, have.cost + (tonumber(old.cost) or 0)
+    end
+    if have.spent and old.spent then
+        -- Item statistics (D.itemStats).
+        for _, k in ipairs({ "bought", "spent", "sold", "earned", "profit", "days", "lost" }) do
+            if type(have[k]) == "number" or type(old[k]) == "number" then
+                have[k] = (tonumber(have[k]) or 0) + (tonumber(old[k]) or 0)
+            end
+        end
+    end
+    if type(have.days) == "table" and type(old.days) == "table" then
+        local seen = {}
+        for _, d in ipairs(have.days) do
+            seen[d.d] = true
+        end
+        for _, d in ipairs(old.days) do
+            if not seen[d.d] then
+                have.days[#have.days + 1] = d
+            end
+        end
+        table.sort(have.days, function(a, b)
+            return (a.d or 0) < (b.d or 0)
+        end)
+    elseif #have > 0 and #old > 0 then
+        for _, entry in ipairs(old) do
+            have[#have + 1] = entry
+        end
+    end
+    for k, v in pairs(old) do
+        if have[k] == nil then
+            have[k] = v
+        end
+    end
+end
+
+local function move(t, renames, found)
+    for _, key in ipairs(found) do
+        local new, value = renames[key], t[key]
+        t[key] = nil
+        if t[new] == nil then
+            t[new] = value
+        elseif type(t[new]) == "table" and type(value) == "table" then
+            combine(t[new], value)
+        end
+    end
+end
+
+-- Every table key and string value that is one of the old item keys gets the new one.
+local function rekey(t, renames)
+    local found = {}
+    for k, v in pairs(t) do
+        if type(v) == "table" then
+            rekey(v, renames)
+        elseif renames[v] then
+            t[k] = renames[v]
+        end
+        if renames[k] then
+            found[#found + 1] = k
+        end
+    end
+    move(t, renames, found)
+end
+
+-- Saved tables that hold no item keys of this kind.
+local NO_KEYS = {
+    markets = true,
+    itemKeys = true,
+    gearEndings = true,
+    gearPending = true,
+    probe = true,
+    errors = true,
+    log = true,
+}
+
+-- Takes the ending numbers learned since the last login into use and moves everything saved under
+-- those names to the numbered keys. Only at login: during a session purchases, posts and lists
+-- hold the keys they were made with. Returns how many keys moved.
+function D.adoptEndings(db)
+    local locale = GetLocale and GetLocale() or "enUS"
+    if db.gearLocale ~= locale then
+        -- Names of another client language name nothing here: learned again from this one's links.
+        -- The numbered keys keep their data.
+        if db.gearLocale then
+            db.gearEndings, db.gearPending, db.gearSeeded = nil, nil, true
+        end
+        db.gearLocale = locale
+    end
+    db.gearEndings = type(db.gearEndings) == "table" and db.gearEndings or {}
+    local pending = type(db.gearPending) == "table" and db.gearPending or {}
+    if not db.gearSeeded then
+        -- The endings read from lots' links before this table existed (AH.versionRows).
+        db.gearSeeded = true
+        for id, e in pairs(type(db.itemKeys) == "table" and db.itemKeys or {}) do
+            for _, v in ipairs(type(e) == "table" and type(e.list) == "table" and e.list or {}) do
+                if v.e and (v.s or 0) ~= 0 then
+                    pending[id] = pending[id] or {}
+                    pending[id][v.s] = v.e
+                end
+            end
+        end
+    end
+    db.gearPending = nil
+    local renames, count = {}, 0
+    for id, numbers in pairs(pending) do
+        local active = db.gearEndings[id] or {}
+        local taken = {}
+        for _, name in pairs(active) do
+            taken[name] = true
+        end
+        for number, name in pairs(numbers) do
+            if not taken[name] then
+                taken[name] = true
+                active[number] = name
+                db.gearEndings[id] = active
+                renames["g:" .. id .. ":" .. name] = "g:" .. id .. ":#" .. number
+                count = count + 1
+            end
+        end
+    end
+    U.endingsChanged()
+    if count == 0 then
+        return 0
+    end
+    for name, t in pairs(db) do
+        if type(t) == "table" and not NO_KEYS[name] then
+            rekey(t, renames)
+        end
+    end
+    for _, market in pairs(type(db.markets) == "table" and db.markets or {}) do
+        for field, t in pairs(type(market) == "table" and market or {}) do
+            if type(t) == "table" then
+                if field == "history" then
+                    local found = {}
+                    for key in pairs(t) do
+                        if renames[key] then
+                            found[#found + 1] = key
+                        end
+                    end
+                    move(t, renames, found)
+                else
+                    rekey(t, renames)
+                end
+            end
+        end
+    end
+    return count
 end
 
 -- Journal entries: { at, kind = "buy" | "sell" | "vendor" | "expired" | "cancel" | "return", key, name,

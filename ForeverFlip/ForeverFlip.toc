@@ -15,10 +15,17 @@
 ## Category-zhTW: 拍賣
 ## IconTexture: Interface\AddOns\ForeverFlip\Media\Logo
 ## Version: 3.4.0
-## OptionalDeps: LibAHTab, auxForever, ForeverFlip_Shared
+## AddonCompartmentFunc: ForeverFlip_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: ForeverFlip_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: ForeverFlip_OnCompartmentLeave
+## OptionalDeps: LibAHTab, auxForever, ForeverFlip_Shared, ElvUI, EllesmereUI
 ## SavedVariables: ForeverFlipData, ForeverFlipRaw
 
 Core\Util.lua
+Data\Suffixes.lua
+Data\NoDisenchant.lua
+Data\Supplies.lua
+Data\RecipeBook.lua
 Core\Compat.lua
 Locale\Locale.lua
 Core\Log.lua
@@ -35,16 +42,22 @@ Modules\Analytics.lua
 Modules\Merchant.lua
 Modules\Disenchant.lua
 Modules\Crafting.lua
+Modules\Levelling.lua
 Modules\Bids.lua
 Modules\Share.lua
 Modules\Advisor.lua
+Modules\Transfer.lua
 Core\Raw.lua
+Core\Report.lua
 Core\Core.lua
 UI\UI.lua
+UI\UISkin.lua
+UI\UIGamepad.lua
 UI\UIDeals.lua
 UI\UISelling.lua
 UI\UIAnalytics.lua
 UI\UICrafting.lua
+UI\UILevelling.lua
 UI\UIJournal.lua
 UI\UIAdvisor.lua
 UI\UISettings.lua
@@ -52,3 +65,6 @@ UI\UIStatus.lua
 UI\UITab.lua
 UI\UITooltip.lua
 UI\UIMerchant.lua
+UI\UILauncher.lua
+UI\UITransfer.lua
+UI\UISimple.lua

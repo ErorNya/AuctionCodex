@@ -371,11 +371,11 @@ function D.sure(d, now)
     if d.mode ~= "flip" or not U.finite(d.exit) then
         return nil
     end
-    return D.sureAt(d.key, d.exit, D.sellQty(d), now)
+    return D.sureAt(d.key, d.exit, 1, now)
 end
 
--- The units a Sure is asked for, the same on the tooltip, the Deals page and Selling: a resale's
--- units plus those of it already held; otherwise the units in the bags (at least one).
+-- The units a deal leaves to sell: a resale's units plus those of it already held; otherwise the
+-- units in the bags (at least one).
 function D.sellQty(d, key)
     if d and d.mode == "flip" then
         local p = F.Engine.char().positions[d.key]
@@ -385,29 +385,27 @@ function D.sellQty(d, key)
     return math.max(1, ok and tonumber(n) or 1)
 end
 
--- Sure of selling `qty` of an item at `price`, kept D.SURE_KEEP seconds for the same price,
--- quantity and sales data (it changes with a scan; the tooltip and the deals share it). Each price
--- and quantity has its own entry: the tooltip asks for one unit and for the deal's units of the
--- same item, and one entry per item made each of them throw the other's away.
--- The cache entry of a price and quantity: it changes with the sales data and with the lots of the
--- last scan, which are the queue in front of the price (Market.listedBelow). D.sureRange reads the
--- same entry.
-local function sureStamp(h, price, qty)
+-- Sure of an item at a price: the chance a lot listed at that price sells within M.SURE_HOURS. One
+-- number for an item and a price on every page, whatever the quantity (a stack of 37 and one of 11
+-- used to read 26% at 8s98c beside 41% at 9s57c); how many sell is Est./day's to say. Kept
+-- D.SURE_KEEP seconds; it changes with the sales data and with the lots of the last scan, which are
+-- the queue in front of the price (Market.listedBelow). D.sureRange reads the same entry.
+local function sureStamp(h, price)
     local data = type(h) == "table" and (h.sales and h.sales.at or h.flow and h.flow.at) or 0
     local lots = type(h) == "table" and h.lotsAt or 0
-    return price .. ":" .. qty .. ":" .. tostring(data) .. ":" .. tostring(lots)
+    return price .. ":" .. tostring(data) .. ":" .. tostring(lots)
 end
 
 function D.sureAt(key, price, qty, now)
     now = now or clock()
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
-    local stamp = sureStamp(h, price, qty)
+    local stamp = sureStamp(h, price)
     local slots = D.sureCache[key]
     local c = slots and slots[stamp]
     if c and now - c.at < D.SURE_KEEP then
         return c.sure, c.parts
     end
-    local sure, parts = F.Market.confidence(h, price, qty, now, D.trust(key, now))
+    local sure, parts = F.Market.confidence(h, price, 1, now, D.trust(key, now))
     if not slots then
         slots = {}
         D.sureCache[key] = slots
@@ -430,9 +428,9 @@ function D.sureRange(key, price, qty, now)
         return nil
     end
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
-    local c = D.sureCache[key][sureStamp(h, price, qty)]
+    local c = D.sureCache[key][sureStamp(h, price)]
     if c.low == nil then
-        local _, low, high = F.Market.sureLimits(h, price, qty, now, D.trust(key, now))
+        local _, low, high = F.Market.sureLimits(h, price, 1, now, D.trust(key, now))
         c.low, c.high = low or sure, high or sure
     end
     return sure, c.low, c.high
@@ -471,7 +469,7 @@ function D.siblingEstimate(key, qty, now)
     end
     now = now or clock()
     qty = math.max(1, qty or 1)
-    local c = D.siblingCache[key .. ":" .. qty]
+    local c = D.siblingCache[key]
     if c and now - c.at < D.SURE_KEEP then
         return c.value or nil
     end
@@ -484,7 +482,7 @@ function D.siblingEstimate(key, qty, now)
             local s = F.Market.saleability(h, price, now)
             if s.known and U.finite(s.perDay) then
                 perDay, n = perDay + s.perDay, n + 1
-                local sure = F.Market.confidence(h, price, qty, now)
+                local sure = F.Market.confidence(h, price, 1, now)
                 if U.finite(sure) then
                     sures[#sures + 1] = sure
                 end
@@ -500,7 +498,7 @@ function D.siblingEstimate(key, qty, now)
         local price = h and F.Market.usual(h)
         value = U.finite(price) and price > 0 and D.peerEstimate(price, qty, now) or false
     end
-    D.siblingCache[key .. ":" .. qty] = { at = now, value = value }
+    D.siblingCache[key] = { at = now, value = value }
     return value or nil
 end
 
@@ -517,8 +515,7 @@ function D.peerEstimate(price, qty, now)
         peerBands, peerStamp, peerOf = {}, stamp, history
     end
     local band = math.floor(math.log(price) / math.log(2) + 0.5)
-    local slot = band .. ":" .. qty
-    if peerBands[slot] == nil then
+    if peerBands[band] == nil then
         local low, high = 2 ^ (band - 1), 2 ^ (band + 1)
         local perDay, n, sures = 0, 0, {}
         for k, h in pairs(history) do
@@ -531,7 +528,7 @@ function D.peerEstimate(price, qty, now)
                     local sale = F.Market.saleability(h, usual, now)
                     if sale.known and U.finite(sale.perDay) then
                         perDay, n = perDay + sale.perDay, n + 1
-                        local sure = F.Market.confidence(h, usual, qty, now)
+                        local sure = F.Market.confidence(h, usual, 1, now)
                         if U.finite(sure) then
                             sures[#sures + 1] = sure
                         end
@@ -540,10 +537,10 @@ function D.peerEstimate(price, qty, now)
             end
         end
         table.sort(sures)
-        peerBands[slot] = n > 0 and { perDay = perDay / n, sure = sures[math.ceil(#sures / 2)], n = n, peers = true }
+        peerBands[band] = n > 0 and { perDay = perDay / n, sure = sures[math.ceil(#sures / 2)], n = n, peers = true }
             or false
     end
-    return peerBands[slot] or nil
+    return peerBands[band] or nil
 end
 
 -- Plain items and commodities: the cells of Market.peerCell over the house's history, built once
@@ -2002,6 +1999,17 @@ local function ownVersion(searchKey)
     return false
 end
 
+-- A whole answer of one commodity or item feeds the sales estimate (F.Scan.observeSearch). Not
+-- gear: one ending is spread over several versions.
+local function observe(key, kind, rows, searchKey)
+    if kind == "gear" then
+        return
+    end
+    local version = kind ~= "commodity" and type(searchKey) == "table" and searchKey
+    version = version and (tostring(version.itemLevel) .. ":" .. tostring(version.itemSuffix)) or ""
+    F.Scan.observeSearch(key, rows, F.Engine.scope(), version)
+end
+
 -- Search results arrived (commodity: itemID; item or gear: item key table).
 function D.onResults(itemID, searchKey)
     if not F.AH.isOpen() then
@@ -2096,6 +2104,9 @@ function D.onResults(itemID, searchKey)
         end
         return
     end
+    if complete then
+        observe(s.key, s.item.kind, rows, exact)
+    end
     finishSearch(rows, complete or enough)
 end
 
@@ -2125,6 +2136,9 @@ function D.learn(itemID, searchKey)
     for _, key in ipairs(keys) do
         local ok, rows, complete = pcall(F.AH.rows, U.parseKey(key), searchKey)
         if ok and rows and #rows > 0 then
+            if complete then
+                observe(key, kind, rows, searchKey)
+            end
             -- One gear ending is spread over several item-key versions: a search of one version
             -- is never a complete check of the ending (prices are still learned below).
             D.verifyCallback(key, rows, kind ~= "gear" and (complete or #rows >= 40))

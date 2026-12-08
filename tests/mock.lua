@@ -174,7 +174,7 @@ function methods:GetAtlas()
     return self.atlas
 end
 function methods:RegisterEvent(e)
-    self.events = self.events or {}
+    self.events = rawget(self, "events") or {}
     self.events[e] = true
 end
 -- As in the game, the button must be passed: b.GetFontString() without self is an error there.
@@ -622,6 +622,13 @@ function GetInboxHeaderInfo(i)
     return nil, nil, m.sender, m.subject, m.money or 0, m.cod or 0, 30, (m.items or 0) > 0 and m.items or nil
 end
 -- invoice: a type string, or { kind, item, bid, deposit, cut, count } for a full invoice.
+-- m.attach = { { itemID, count }, ... }: the items of a mail by attachment slot.
+function GetInboxItem(i, slot)
+    local a = inbox[i] and inbox[i].attach and inbox[i].attach[slot]
+    if a then
+        return "item", a[1], 134400, a[2]
+    end
+end
 function GetInboxInvoiceInfo(i)
     local inv = inbox[i] and inbox[i].invoice
     if type(inv) == "table" then

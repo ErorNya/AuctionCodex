@@ -374,6 +374,14 @@ local function import(over, rest)
             R.communitySales(market.history, list)
         end
     end
+    -- Blizzard's data (ForeverFlip_Official) brings a day of sales already counted, in place of
+    -- the figure the scans above would give.
+    for scope, text in pairs(type(data.sales) == "table" and data.sales or {}) do
+        local market = F.db.markets[scope]
+        if type(market) == "table" and type(market.history) == "table" and type(text) == "string" then
+            R.officialSales(market.history, text, over, rest)
+        end
+    end
     R.community = { generated = data.generated, scans = #data.scans, merged = merged, scopes = scopes }
     return merged
 end
@@ -459,6 +467,38 @@ function R.communitySales(history, list)
     end
 end
 
+-- Sales counted outside the game from Blizzard's hourly snapshots: "key,units gone,tenths of an
+-- hour watched;..." in base 36, the keys escaped as in a shared scan. Items not listed there were
+-- not seen selling.
+function R.officialSales(history, text, over, rest)
+    local sales = {}
+    for record in text:gmatch("[^;]+") do
+        local key, sold, tenths = record:match("^([^,]+),(%w+),(%w+)$")
+        sold, tenths = sold and tonumber(sold, 36), tenths and tonumber(tenths, 36)
+        if U.finite(sold) and U.finite(tenths) and sold > 0 and tenths > 0 then
+            key = key:gsub("%%(%x%x)", function(h)
+                return string.char(tonumber(h, 16))
+            end)
+            sales[key] = { s = sold, h = tenths / 10 }
+        end
+        if over and over() then
+            rest()
+        end
+    end
+    for key, entry in pairs(history) do
+        if type(entry) == "table" then
+            entry.community = sales[key]
+        end
+    end
+end
+
+-- When Blizzard's data of a house is in the shared data: its time, or nil.
+function R.official(scope)
+    local data = ForeverFlipShared
+    local at = type(data) == "table" and type(data.official) == "table" and data.official[scope]
+    return U.finite(at) and at or nil
+end
+
 -- Reading the raw scans back (T32: the derived sales statistics are rebuilt from them) -----------
 -- The raw scans of one auction house, oldest first: a scan saved twice (same time) once, scans of
 -- other houses never, entries without rows or time left out.
@@ -503,52 +543,74 @@ function R.parse(line)
     }
 end
 
+-- Calls fn(unit, count) for every lot of item `id` in a raw scan's text that is the market's: with a
+-- buyout, not the player's own. `name` (optional, lower case): only gear of that name.
+local function eachLot(text, id, name, fn)
+    local prefix = tostring(id) .. ","
+    local function take(start)
+        local stop = text:find("\n", start, true)
+        local r = R.parse(text:sub(start, (stop or #text + 1) - 1))
+        if
+            r
+            and r.id == id
+            and not r.own
+            and r.count > 0
+            and r.buyout > 0
+            and (not name or not r.name or string.lower(r.name) == name)
+        then
+            fn(math.floor(r.buyout / r.count + 0.5), r.count)
+        end
+    end
+    if text:sub(1, #prefix) == prefix then
+        take(1)
+    end
+    local pos = 1
+    while true do
+        local at = text:find("\n" .. prefix, pos, true)
+        if not at then
+            break
+        end
+        take(at + 1)
+        pos = at + 1
+    end
+end
+
 -- T07: the cheapest unit price of item `id` in each raw full scan of `scope`, oldest first:
--- { { at, unit, n = units listed }, ... }. `name` (optional, lower case): only gear of that name.
--- The player's own lots are left out (they are not the market's price).
+-- { { at, unit, n = units listed }, ... }.
 function R.pricePoints(scope, id, name)
     local out = {}
-    local prefix = tostring(id) .. ","
     for _, scan in ipairs(R.scansFor(scope)) do
-        local text = scan.rows
         local best, units = nil, 0
-        local function take(line)
-            local r = R.parse(line)
-            if
-                r
-                and r.id == id
-                and not r.own
-                and r.count > 0
-                and r.buyout > 0
-                and (not name or not r.name or string.lower(r.name) == name)
-            then
-                local unit = math.floor(r.buyout / r.count + 0.5)
-                best = best and math.min(best, unit) or unit
-                units = units + r.count
-            end
-        end
-        local function lineAt(start)
-            local stop = text:find("\n", start, true)
-            return text:sub(start, (stop or #text + 1) - 1)
-        end
-        if text:sub(1, #prefix) == prefix then
-            take(lineAt(1))
-        end
-        local pos = 1
-        while true do
-            local at = text:find("\n" .. prefix, pos, true)
-            if not at then
-                break
-            end
-            take(lineAt(at + 1))
-            pos = at + 1
-        end
+        eachLot(scan.rows, id, name, function(unit, count)
+            best = best and math.min(best, unit) or unit
+            units = units + count
+        end)
         if best then
             out[#out + 1] = { at = scan.at, unit = best, n = units }
         end
     end
     return out
 end
+
+-- The lots of one item in the newest kept full scan of the house: { { unit, qty } }, and the time
+-- of that scan.
+function R.lots(scope, id, name)
+    local newest
+    for _, scan in ipairs(R.scansFor(scope)) do
+        if not newest or scan.at > newest.at then
+            newest = scan
+        end
+    end
+    if not newest then
+        return {}, nil
+    end
+    local out = {}
+    eachLot(newest.rows, id, name, function(unit, count)
+        out[#out + 1] = { unit = unit, qty = count }
+    end)
+    return out, newest.at
+end
+
 -- A reader over the lines of a raw scan: R.readLines(reader, done, fn) calls fn(line) for each
 -- line until done() says the frame's budget is spent; true once every line was read.
 function R.reader(scan)

@@ -248,8 +248,59 @@ function M.recordFlow(h, buckets, market, now, sold)
     for i, level in ipairs(M.LEVELS) do
         above[i] = U.finite(market) and qtyAbove(buckets, level * market) or 0
     end
-    M.recordLong(h, market, now, type(h.scan) == "table" and h.scan.at or nil)
-    h.scan = { at = now, market = market, above = above }
+    local last = type(h.scan) == "table" and h.scan or nil
+    M.recordLong(h, market, now, last and last.at or nil)
+    -- was/wasAt: the scan before, which the "price fell" warning compares with (M.warnings).
+    h.scan = { at = now, market = market, above = above, was = last and last.market, wasAt = last and last.at }
+end
+
+-- What makes buying or posting an item riskier at the moment, from the player's own scans of the
+-- last day: { flood = { units, usual }, crowd = { sellers, usual }, drop = { was, now } }, each only
+-- when true. flood: twice as many units listed as on a usual day. crowd: half as many sellers again.
+-- drop: the price 15% under the scan before. "Usual" is the median of at least M.WARN_DAYS earlier
+-- days (h.days[].n units, .o sellers).
+M.WARN_DAYS, M.WARN_AGE = 3, 86400
+M.WARN_DROP = 0.85
+local function usualDay(values)
+    if #values < M.WARN_DAYS then
+        return nil
+    end
+    table.sort(values)
+    return values[math.floor((#values + 1) / 2)]
+end
+
+function M.warnings(h, now)
+    local out = {}
+    local scan = type(h) == "table" and h.scan
+    if type(scan) ~= "table" or not U.finite(scan.at) or now - scan.at > M.WARN_AGE then
+        return out
+    end
+    local today, units, sellers, selling = math.floor(scan.at / 86400), {}, {}, nil
+    for _, d in ipairs(type(h.days) == "table" and h.days or {}) do
+        if d.d == today then
+            selling = d.o
+        elseif d.d and d.d < today then
+            units[#units + 1] = d.n
+            sellers[#sellers + 1] = d.o
+        end
+    end
+    local usual = usualDay(units)
+    if usual and U.finite(h.units) and h.units >= 2 * usual and h.units >= usual + 5 then
+        out.flood = { units = h.units, usual = usual }
+    end
+    usual = usualDay(sellers)
+    if usual and selling and selling >= 1.5 * usual and selling >= usual + 3 then
+        out.crowd = { sellers = selling, usual = usual }
+    end
+    if
+        U.finite(scan.was)
+        and U.finite(scan.market)
+        and scan.at - (scan.wasAt or 0) <= M.WARN_AGE
+        and scan.market <= M.WARN_DROP * scan.was
+    then
+        out.drop = { was = scan.was, now = scan.market }
+    end
+    return out
 end
 
 -- Estimated units per day sold at or above 85% of `price`, rounded to the level that does not
@@ -293,7 +344,7 @@ local function slot(now)
 end
 M.slot = slot
 
-function M.recordTiming(h, market, now)
+function M.recordTiming(h, market, now, units)
     if not U.finite(market) or market <= 0 then
         return
     end
@@ -312,6 +363,17 @@ function M.recordTiming(h, market, now)
     end
     add(t.w, t.wn, w)
     add(t.p, t.pn, p)
+    -- How much is listed at each part of the day against how much usually is (M.postTime).
+    if U.finite(units) and units > 0 then
+        if U.finite(t.ub) and t.ub > 0 then
+            ratio = math.max(0.2, math.min(5, units / t.ub))
+            t.u, t.un = t.u or {}, t.un or {}
+            add(t.u, t.un, p)
+            t.ub = t.ub + (units - t.ub) * 0.05
+        else
+            t.ub = units
+        end
+    end
     t.b = t.b + (market - t.b) * 0.05
 end
 
@@ -359,6 +421,34 @@ function M.timing(h, now)
         high = high,
         spread = high.f / low.f - 1,
     }
+end
+
+-- Best time to post: the part of the day (1 night, 2 morning, 3 day, 4 evening, local time) when
+-- the item has asked the most, and among equals when the fewest were listed; and the dearest
+-- weekday. { part, price (factor), listed (factor, or nil), day (1 Sunday), dayPrice }, or nil
+-- while the pattern is not known (M.timing).
+function M.postTime(h, now)
+    if not M.timing(h, now).ready then
+        return nil
+    end
+    local t = h.t
+    local best
+    for p = 1, 4 do
+        if (t.pn[p] or 0) >= 2 then
+            local price = t.p[p] or 1
+            local listed = t.un and (t.un[p] or 0) >= 2 and t.u[p] or nil
+            local score = price / math.sqrt(math.sqrt(listed or 1))
+            if not best or score > best.score then
+                best = { part = p, price = price, listed = listed, score = score }
+            end
+        end
+    end
+    for w = 1, 7 do
+        if (t.wn[w] or 0) >= 1 and (not best.day or (t.w[w] or 1) > best.dayPrice) then
+            best.day, best.dayPrice = w, t.w[w] or 1
+        end
+    end
+    return best
 end
 
 -- Display metadata for the existing demand model. Unknown is not an observed zero; old
@@ -620,6 +710,53 @@ function M.trackSales(prev, cur, dt, prevOwners, curOwners)
         end
     end
     return sold, byPrice, gone, reposted, sellers, undercuts
+end
+
+-- Sales between two complete searches of one item, `dt` seconds apart. A search answers with units
+-- per price, not auction by auction, so this counts less than a scan can: only units gone at or
+-- below the cheapest price still listed (buyers take the cheapest first), from lots that could not
+-- have expired in between, less every unit newly listed (a lot posted again is no sale). `prev` and
+-- `cur` are search rows { unit, qty, band (may be nil) }. Returns { [price] = units sold }, empty
+-- when nothing was sold; nil when new listings hide as much as went, which tells nothing.
+function M.lookSales(prev, cur, dt)
+    local before, after, band = {}, {}, {}
+    for _, r in ipairs(prev) do
+        before[r.unit] = (before[r.unit] or 0) + r.qty
+        if r.band then
+            band[r.unit] = math.min(band[r.unit] or r.band, r.band)
+        end
+    end
+    for _, r in ipairs(cur) do
+        after[r.unit] = (after[r.unit] or 0) + r.qty
+    end
+    local floor, appeared = math.huge, 0
+    for price, units in pairs(after) do
+        if before[price] then
+            floor = math.min(floor, price)
+        end
+        appeared = appeared + math.max(0, units - (before[price] or 0))
+    end
+    local sold, prices, total = {}, {}, 0
+    for price, units in pairs(before) do
+        local gone = units - (after[price] or 0)
+        if gone > 0 and price <= floor and (not band[price] or (M.BAND_MIN[band[price]] or 0) >= dt) then
+            sold[price], total = gone, total + gone
+            prices[#prices + 1] = price
+        end
+    end
+    if total == 0 then
+        return sold
+    end
+    if appeared >= total then
+        return nil
+    end
+    table.sort(prices)
+    for i = #prices, 1, -1 do
+        local take = math.min(appeared, sold[prices[i]])
+        appeared = appeared - take
+        sold[prices[i]] = sold[prices[i]] > take and sold[prices[i]] - take or nil
+    end
+    return sold
 end
 
 -- New lots of a scan as { ["price:count"] = lots }: every lot, when there is nothing to compare with.
@@ -1252,7 +1389,7 @@ local function flowConfidence(h, price, qty, now, trust)
         }
 end
 
-function M.confidence(h, price, qty, now, trust)
+local function confidenceAt(h, price, qty, now, trust)
     local s = type(h) == "table" and h.sales
     if type(s) ~= "table" or (s.pairs or 0) < 1 then
         return flowConfidence(h, price, qty, now, trust)
@@ -1309,6 +1446,29 @@ function M.confidence(h, price, qty, now, trust)
             fresh = fresh,
             age = age,
         }
+end
+
+-- A lower price never reads less sure than a higher one. The size of a purchase is taken from the
+-- purchases near the price, so passing one of them could make a dearer lot look surer: the Sure of a
+-- price is therefore also at most that of every price below it where that set of purchases changes.
+function M.confidence(h, price, qty, now, trust)
+    local sure, parts = confidenceAt(h, price, qty, now, trust)
+    local s = type(h) == "table" and h.sales
+    if not sure or type(s) ~= "table" or type(s.log) ~= "table" then
+        return sure, parts
+    end
+    local tried = {}
+    for _, entry in ipairs(s.log) do
+        local paid = tonumber(entry:match("^%d+:([%d%.]+):"))
+        if paid and paid > 0 and paid < 0.95 * price and not tried[paid] then
+            tried[paid] = true
+            local lower = confidenceAt(h, paid / 0.95 * (1 - 1e-9), qty, now, trust)
+            if lower and lower < sure then
+                sure = lower
+            end
+        end
+    end
+    return sure, parts
 end
 
 function M.undercutRate(h)
@@ -1528,6 +1688,55 @@ end
 M.POSTINGS = 2
 M.MAX_FAILED = 20
 M.STACK = 20
+
+-- Decoys: a few lots far below everything else, and then a jump up to where the others are (a real
+-- price drop is a staircase). `rows`: others' lots { unit, qty }, cheapest first; `recent`: the
+-- item's usual price, or nil. The cheapest lots are such a cliff when they hold at most a quarter
+-- of the units, the next one asks at least three times as much, and (with a usual price) they are
+-- under half of it while the next is at least half of it. Returns their units, their cheapest price
+-- and the next price, or nil. Without a usual price at least four units must be listed.
+M.CLIFF = { ratio = 3, share = 0.25, below = 0.5, wall = 0.5, blind = 4 }
+function M.cliff(rows, recent)
+    local units = 0
+    for _, r in ipairs(rows) do
+        units = units + r.qty
+    end
+    local C = M.CLIFF
+    recent = U.finite(recent) and recent > 0 and recent or nil
+    if not recent and units < C.blind then
+        return nil
+    end
+    local most = math.max(1, units * C.share)
+    local sum, skipped, price = 0, nil, nil
+    for i = 2, #rows do
+        sum = sum + rows[i - 1].qty
+        if sum > most then
+            break
+        end
+        local low, high = rows[i - 1].unit, rows[i].unit
+        if high >= low * C.ratio and (not recent or low < recent * C.below and high >= recent * C.wall) then
+            skipped, price = sum, high
+        end
+    end
+    if skipped then
+        return skipped, rows[1].unit, price
+    end
+end
+
+-- How many units to take to another house: what it sells in half a day (sure) to a day (at most),
+-- less the more of it is listed there: none once two days' worth is listed.
+function M.carry(perDay, listed)
+    if not U.finite(perDay) or perDay <= 0 then
+        return 0, 0
+    end
+    local room = math.max(0, math.min(1, (2 * perDay - (listed or 0)) / perDay))
+    local most = math.floor(perDay * room)
+    local sure = math.floor(perDay * room / 2)
+    if most >= 1 and sure < 1 then
+        sure = 1
+    end
+    return sure, most
+end
 -- `post` (optional): the price each to post at (F.Trade.quote); without it the usual price.
 M.UNSEEN_SALES = 0.5
 function M.advice(id, key, h, post)
@@ -1843,6 +2052,61 @@ function M.priceSeries(days, scans, now, span)
     return out
 end
 
+-- The scale of a price chart: never tighter than 10% either side of the normal price, so a copper
+-- of movement does not look like a swing.
+M.CHART_ROOM = 0.1
+function M.chartScale(low, high, normal)
+    if U.finite(normal) and normal > 0 then
+        low = math.min(low, math.floor(normal * (1 - M.CHART_ROOM)))
+        high = math.max(high, math.ceil(normal * (1 + M.CHART_ROOM)))
+    end
+    if high <= low then
+        low, high = math.max(0, low - 1), high + 1
+    end
+    return low, high
+end
+
+-- The usual range of a series: its 25th and 75th percentile and median; nil with under 4 points.
+function M.normalRange(points)
+    local values = {}
+    for _, p in ipairs(points) do
+        values[#values + 1] = p.v
+    end
+    if #values < 4 then
+        return nil
+    end
+    table.sort(values)
+    local function at(share)
+        local x = 1 + (#values - 1) * share
+        local i = math.floor(x)
+        return values[i] + ((values[i + 1] or values[i]) - values[i]) * (x - i)
+    end
+    return at(0.25), at(0.75), at(0.5)
+end
+
+-- Lots as price levels, cheapest first: { { unit, qty, total (units at or below) } }.
+function M.levels(rows)
+    local by, order = {}, {}
+    for _, r in ipairs(rows) do
+        local level = by[r.unit]
+        if not level then
+            level = { unit = r.unit, qty = 0 }
+            by[r.unit] = level
+            order[#order + 1] = level
+        end
+        level.qty = level.qty + r.qty
+    end
+    table.sort(order, function(a, b)
+        return a.unit < b.unit
+    end)
+    local total = 0
+    for _, level in ipairs(order) do
+        total = total + level.qty
+        level.total = total
+    end
+    return order
+end
+
 -- True when no gap lies between times `a` and `b` (a <= b): the line may join the two points.
 function M.seriesJoined(series, a, b)
     for _, g in ipairs(series.gaps or {}) do
@@ -1953,7 +2217,7 @@ function M.breakEven(cost, qty, kind)
     -- step or two below cost / (1 - CUT): from there, down while a step lower still returns it,
     -- then up until it does (net only grows with the price). Stepping up from the cost took half
     -- a million steps for a 1000-gold commodity.
-    local step = kind == "commodity" and 1 or 100
+    local step = U.priceGrid
     local low = math.max(step, U.stepUp(cost / qty, kind))
     local price = math.max(low, U.stepUp(cost / qty / (1 - M.CUT), kind))
     while price - step >= low and M.net(price - step, qty) >= cost do
@@ -2260,12 +2524,13 @@ function M.evaluateMedian(rows, ctx)
     if q.reliable and U.finite(sure) and sure < M.SURE_UNLIKELY then
         return nil, "not_selling"
     end
-    best.sure, best.sureLow, best.sureHigh = sure, low, high
     -- Worth less than nothing on average: what it loses unsold outweighs what it earns sold.
     best.ev = M.expectedProfit(profit, risk, sure)
     if best.ev <= 0 then
         return nil, "not_selling"
     end
+    -- The money above is judged on all its units; the Sure shown is the price's own (Deals.sureAt).
+    best.sure, best.sureLow, best.sureHigh = M.sureLimits(h, exit, 1, now, trust)
     return best
 end
 

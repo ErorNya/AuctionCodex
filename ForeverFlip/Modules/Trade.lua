@@ -155,7 +155,7 @@ function T.buy(key, mode)
         id = deal.id,
         -- Units bought out against an undercut are resold at the player's price.
         mode = deal.resell and "flip" or deal.mode,
-        strategy = not deal.resell and deal.strategy or nil, -- T25: "median"
+        strategy = deal.transfer and "transfer" or not deal.resell and deal.strategy or nil, -- T25: "median"
         exit = deal.resell or deal.exit,
         link = deal.link,
         at = clock(),
@@ -190,8 +190,10 @@ function T.onQuote(_, total)
     if not op or op.state ~= "quote" then
         return
     end
+    F.Log.trace("buy.quote", "%s x%s: asked %s, deal %s", op.key, tostring(op.qty), tostring(total), tostring(op.cost))
     if U.finite(total) and total <= op.cost then
         op.state, op.cost, op.at = "quoted", total, clock()
+        op.quotedAt = GetTime and GetTime() or nil
         F.Engine.notify("quote_ready")
     else
         pcall(F.AH.cancelQuote)
@@ -203,9 +205,12 @@ function T.onQuote(_, total)
 end
 
 function T.onQuoteFailed()
-    if T.op and T.op.state == "quote" then
+    local op = T.op
+    if op and op.state == "quote" then
+        F.Log.trace("buy.quote", "%s x%s: no price from the server", op.key, tostring(op.qty))
         T.op = nil
         F.Engine.notify("price_changed")
+        F.Deals.verify(op.key) -- as the message says
         F.Engine.changed()
     end
 end
@@ -417,6 +422,22 @@ local function runQuote()
     return op ~= nil and T.run ~= nil and op.key == T.run.key and op.state == "quoted"
 end
 
+-- The Confirm button appears where Buy was just clicked: a click in the first moment (a double
+-- click) is not taken, so the total is on screen before anything is bought.
+T.CONFIRM_DELAY = 0.8
+function T.confirmTooSoon()
+    local op = T.op
+    return op ~= nil and op.state == "quoted" and op.quotedAt ~= nil and GetTime() - op.quotedAt < T.CONFIRM_DELAY
+end
+
+-- Confirm for a mouse button: a double click on Buy never confirms (T.confirmTooSoon).
+function T.confirmClick()
+    if T.confirmTooSoon() then
+        return false, "quote_ready"
+    end
+    return T.confirm()
+end
+
 -- One click of the run: confirms the run's quoted purchase, or buys the deal the run has ready.
 function T.runClick()
     if T.run then
@@ -573,7 +594,7 @@ local function bought(op, line)
     if F.Advisor then
         F.Advisor.onBought(op)
     end
-    F.Shopping.bought(op.key, op.qty)
+    F.Shopping.bought(op.key, op.qty, op.strategy)
     -- Gear and items are bought one auction per click: the deal is worked out again from the lots
     -- already read, without the lot just bought, so the next click buys the next lot at once.
     F.Deals.afterPurchase(op)
@@ -865,6 +886,7 @@ local function rememberPrice(k, rows)
         if F.Advisor then
             F.Advisor.noteRival(k, rows)
         end
+        T.noticeUndercuts(k)
     else
         T.noAnswer[k] = clock()
     end
@@ -1285,6 +1307,23 @@ local function strategyPrice(item, h, cheapest)
     end
     return price, why
 end
+-- A few lots far below everything else (Market.cliff) among the checked ones of the item, when the
+-- suggested price follows them: said as a warning, the price is not changed. Returns the sentence.
+function T.decoy(item)
+    local check = T.prices[item.key]
+    local rows = check and check.rows
+    if not rows or not rows[2] then
+        return nil
+    end
+    local units, low, nextPrice = M.cliff(rows, (usualOf(item.key)))
+    local followed = units and T.priceLevel(item.key, rows)
+    if not units or not followed or followed >= nextPrice then
+        return nil
+    end
+    local text = F.Locale.text("Possible decoy: %d listed from %s, far below the next seller at %s. Check the price.")
+    return string.format(text, units, U.money(low), U.money(nextPrice))
+end
+T.warned = {} -- key -> the decoy sentence already shown by Post next
 
 function T.suggest(item)
     local check = T.prices[item.key]
@@ -1336,8 +1375,8 @@ function T.suggest(item)
     if price and cap and price > cap then
         price, why = U.stepDown(cap, item.kind), why == "undercut" and "normal" or why
     end
-    if price and price < (item.kind == "commodity" and 1 or 100) then
-        price = item.kind == "commodity" and 1 or 100
+    if price and price < U.priceGrid then
+        price = U.priceGrid
     end
     -- passed: units cheaper than `cheapest` that sell before they matter; the fifth and sixth
     -- results say so on the Sell page.
@@ -1636,7 +1675,7 @@ function T.post(item, qty, price, duration)
     end
     -- On the game's price grid (U.stepDown): a price off it is dropped by the server without an answer.
     price = U.stepDown(price, item.kind)
-    if price < (item.kind == "commodity" and U.commodityStep or 100) then
+    if price < U.priceGrid then
         return false, "values"
     end
     local confirm = T.pendingPost
@@ -1676,10 +1715,11 @@ function T.post(item, qty, price, duration)
         scope = F.Engine.scope(), -- the house whose own-auction list holds its auctions (T.onOwned)
     }
     -- T32: the prediction at posting time, kept on the journal entry so Analytics can set it
-    -- against what sold (Sure of the units in 2 days, Est./day at the price).
+    -- against what sold (Sure of the price in 2 days, Est./day at the price). `sureOne` marks that
+    -- Sure as one of the price alone: older entries predicted the whole quantity.
     local okSure, sure = pcall(F.Deals.sureAt, item.key, price, qty, T.lastPost.at)
     if okSure and U.finite(sure) then
-        T.lastPost.sure = math.floor(sure * 1000 + 0.5) / 1000
+        T.lastPost.sure, T.lastPost.sureOne = math.floor(sure * 1000 + 0.5) / 1000, true
     end
     local okSale, sale =
         pcall(F.Market.saleability, F.Data.market(F.db, T.lastPost.scope).history[item.key], price, T.lastPost.at)
@@ -1754,6 +1794,7 @@ function T.onAuctionCreated(auctionID)
             deposit = l.deposit,
             hours = l.hours,
             sure = l.sure,
+            sureOne = l.sureOne,
             perDay = l.perDay,
         })
         F.Engine.notify("posted")
@@ -1829,6 +1870,71 @@ function undoCancel(c, id)
         end
     end
     c.cancels[id], T.cancelled[id] = nil, nil
+    for key, e in pairs(type(c.reposts) == "table" and c.reposts or {}) do
+        e.ids[id] = nil
+        if not next(e.ids) then
+            c.reposts[key] = nil
+        end
+    end
+end
+
+-- Chat notices about the player's own auctions (Settings: tellAuctions), also with the Trade lines
+-- of the general chat off.
+local function tell(text)
+    if F.db.settings.tellAuctions ~= false then
+        F.Log.add("trade", text, { chat = true })
+    end
+end
+
+-- Units of the item in the bags. Gear by its ending: another one is not the cancelled auction.
+local function inBags(key, item, bags)
+    if item.kind ~= "gear" then
+        return F.Compat.itemCount(item.id)
+    end
+    local n = 0
+    for _, b in ipairs(bags or F.AH.merchantItems()) do
+        if b.key == key then
+            n = n + (b.count or 1)
+        end
+    end
+    return n
+end
+
+-- A cancelled auction's items come back by mail: c.reposts[key] = { at, name, base = units in the
+-- bags, ids = { [auctionID] = true } } until the bags hold more than that.
+local function awaitReturn(c, key, name, auctionID)
+    local item = U.parseKey(key)
+    if not item then
+        return
+    end
+    c.reposts = type(c.reposts) == "table" and c.reposts or {}
+    local e = c.reposts[key] or { ids = {}, base = inBags(key, item) }
+    e.at, e.name, e.ids[auctionID] = clock(), name, true
+    c.reposts[key] = e
+end
+
+-- BAG_UPDATE_DELAYED.
+function T.onBags()
+    if not F.db then
+        return
+    end
+    local c = char()
+    local bags
+    for key, e in pairs(type(c.reposts) == "table" and c.reposts or {}) do
+        local item = U.parseKey(key)
+        if item and item.kind == "gear" then
+            bags = bags or F.AH.merchantItems()
+        end
+        local n = item and inBags(key, item, bags) or 0
+        if not item or clock() - (e.at or 0) > T.MAIL_DAYS * 86400 then
+            c.reposts[key] = nil
+        elseif n > e.base then
+            c.reposts[key] = nil
+            tell(string.format(F.Locale.text("%s is back in your bags: post it again from Selling."), e.name or key))
+        else
+            e.base = n -- units used or posted meanwhile
+        end
+    end
 end
 
 -- The cancel went through: its deposit and fee join the stock's real cost, once. The record stays
@@ -1973,6 +2079,7 @@ function T.onOwned()
         F.Engine.notify("sold")
         F.Engine.changed()
     end
+    T.noticeUndercuts()
 end
 
 -- Sale invoices and failed posts -----------------------------------------------------------------
@@ -2348,7 +2455,7 @@ function T.toPost()
     for _, b in ipairs(items) do
         local p = c.positions[b.key]
         local own = p and (p.mode == "vendor" or p.mode == "shop" or p.mode == "disenchant" or p.mode == "other")
-        if p and not own and not T.hidden(b.key) and not seen[b.key] then
+        if p and not own and not T.hidden(b.key) and not seen[b.key] and not F.Transfer.carrying(b.key) then
             seen[b.key] = true
             local rule = T.rule(b.key)
             local unposted = math.min(p.qty - (listed[b.key] or 0), bags[b.key] - (rule and rule.keep or 0))
@@ -2396,24 +2503,40 @@ local function readAhead(list)
     end
 end
 
+T.readPrices = readAhead
+
+-- The price a click of Post next or Post all posts the item at now, and why; nil when a click would
+-- not post it (no fresh price, a guess, or held below its floor). The one figure shown beside those
+-- buttons must be this one.
+function T.clickPrice(item)
+    -- Local scan data can price a click immediately; only network read-ahead waits.
+    local check = T.prices[item.key]
+    if not (check and clock() - check.at <= 300) then
+        local scanned = T.scanPrice(item.key)
+        if scanned then
+            T.prices[item.key] = scanned
+        end
+    end
+    local price, floor, _, why = T.suggest(item)
+    if T.GUESSES[why] then
+        return nil, why -- a guess needs the player's own look on the Sell page
+    end
+    if price and floor and price < floor then
+        if F.db.settings.belowMin == "hold" then
+            return nil, why
+        end
+        price = U.stepUp(floor, item.kind)
+    end
+    return price, why
+end
+
 -- One click posts the first item of the queue whose price is known; items whose search is still on
 -- the way are passed over until their answer comes.
 local function postFirst(list, quantity)
     local waiting = false
     for _, item in ipairs(list) do
         if not T.held[item.key] then
-            -- Local scan data can price this click immediately; only network read-ahead waits.
-            local check = T.prices[item.key]
-            if not (check and clock() - check.at <= 300) then
-                local scanned = T.scanPrice(item.key)
-                if scanned then
-                    T.prices[item.key] = scanned
-                end
-            end
-            local price, floor, _, why = T.suggest(item)
-            if T.GUESSES[why] then
-                price = nil -- a guess needs the player's own look on the Sell page
-            end
+            local price, why = T.clickPrice(item)
             local check = T.prices[item.key]
             if not price and not (check and clock() - check.at <= 300) and not T.noSellers(item.key) then
                 waiting = true -- its search is on the way (readAhead)
@@ -2426,14 +2549,16 @@ local function postFirst(list, quantity)
                     tostring(F.Deals.pending(item.key) and true or false)
                 )
             else
-                if price and floor and price < floor then
-                    if F.db.settings.belowMin == "hold" then
-                        price = nil
-                    else
-                        price = U.stepUp(floor, item.kind)
-                    end
-                end
                 local qty = price and quantity(item) or 0
+                -- A price that follows a possible decoy is said once; the next click posts it.
+                local decoy = qty >= 1 and T.decoy(item)
+                if decoy and T.warned[item.key] ~= decoy then
+                    T.warned[item.key] = decoy
+                    local name = displayName(item.key)
+                    local text = F.Locale.text("%s: %s Click again to post it.")
+                    F.Log.say("ForeverFlip: " .. string.format(text, name, decoy))
+                    return false, string.format(text, name, decoy)
+                end
                 if qty >= 1 then
                     F.Log.devTrace("post.go", "%s x%d at %s (%s)", item.key, qty, tostring(price), tostring(why))
                     return T.post(item, qty, price, T.durationFor(item.key, qty, price))
@@ -2675,6 +2800,7 @@ function T.toPostAll(auctionOnly)
             and not T.hidden(b.key)
             and not (p and (p.mode == "vendor" or p.mode == "shop" or p.mode == "disenchant"))
             and not blocked
+            and not F.Transfer.carrying(b.key)
             and not (rule and rule.keep and rule.keep >= T.bagCount(b.key))
             and not (auctionOnly and toVendor(b))
         then
@@ -2683,6 +2809,11 @@ function T.toPostAll(auctionOnly)
         end
     end
     return out
+end
+
+-- Units of every item in the bags, by key: one read of the bags for a whole list.
+function T.bagCounts()
+    return bagCounts(F.AH.bagItems())
 end
 
 function T.bagCount(key)
@@ -2806,6 +2937,18 @@ end
 
 -- Status of one own auction: "sold", "alone" (nobody else sells it), "cheapest", "undercut" (with
 -- the cheaper price), "no_answer", "pending", or nil (not checked).
+-- The items of your unsold auctions, each once: what "Check prices" covers.
+function T.ownedKeys()
+    local keys, seen = {}, {}
+    for _, a in ipairs(T.owned or {}) do
+        if a.key and not a.sold and not seen[a.key] then
+            seen[a.key] = true
+            keys[#keys + 1] = a.key
+        end
+    end
+    return keys
+end
+
 function T.ownedStatus(a)
     if a.sold then
         return "sold"
@@ -2839,6 +2982,29 @@ function T.ownedStatus(a)
         return "undercut", cheapest
     end
     return "cheapest", cheapest
+end
+
+-- A chat line for each own auction a check or a scan shows undercut, once per item and price.
+-- `key` (optional): that item's only.
+T.toldUndercut = {}
+function T.noticeUndercuts(key)
+    for _, a in ipairs(T.owned or {}) do
+        if a.key and a.price and (not key or a.key == key) and not cancelSent(a.auctionID) then
+            local status, cheapest = T.ownedStatus(a)
+            local told = status == "undercut" and (a.key .. ":" .. a.price .. ":" .. cheapest)
+            if told and not T.toldUndercut[told] then
+                T.toldUndercut[told] = true
+                tell(
+                    string.format(
+                        F.Locale.text("Undercut: %s. Yours %s, another seller %s."),
+                        a.name or displayName(a.key, a.link),
+                        U.money(a.price),
+                        U.money(cheapest)
+                    )
+                )
+            end
+        end
+    end
 end
 
 -- Cancelling loses the deposit (and maybe more: GetCancelCost); the item comes back by mail. The
@@ -2881,6 +3047,9 @@ function T.cancelAuction(a)
     end
     cancelsOf(c)[a.auctionID] = rec
     T.cancelled[a.auctionID] = clock()
+    if a.key then
+        awaitReturn(c, a.key, rec.name, a.auctionID)
+    end
     T.lastCancel = { id = a.auctionID, at = clock() }
     T.ownedDue = clock() + 2
     F.Engine.notify("cancelled")
@@ -3286,7 +3455,7 @@ function T.fightOrderClick()
         return false, "nothing_to_fight"
     end
     if T.op and T.op.key == job.key and T.op.state == "quoted" then
-        local ok, why = T.confirm()
+        local ok, why = T.confirmClick()
         return ok, why or "confirm"
     end
     if not T.fightOrderReady() then
@@ -3376,6 +3545,10 @@ function T.fight(plan, id)
     if id == "vendor" then
         F.db.toVendor = type(F.db.toVendor) == "table" and F.db.toVendor or {}
         F.db.toVendor[plan.key] = clock()
+        local reposts = char().reposts
+        if type(reposts) == "table" then
+            reposts[plan.key] = nil -- it goes to a merchant, not back on sale
+        end
     end
     return true
 end
@@ -3406,6 +3579,7 @@ end
 
 -- After a full scan: a line in the chat when auctions of the player are worth answering.
 function T.afterScan()
+    T.noticeUndercuts()
     local n = T.fightCount()
     if n > 0 and n ~= T.toldFights then
         local L = F.Locale.text

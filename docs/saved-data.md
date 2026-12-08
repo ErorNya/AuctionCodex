@@ -37,7 +37,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `rules` | table | `rules[key]` = posting rule `{ min, normal, max, keep }` (all optional; money in copper). |
 | `fights` | table | Per-item undercut/repost observations used by selling advice. |
 | `toVendor` | table | `toVendor[key]` = time an item was marked by the anti-undercut plan for a merchant sale. A mark counts for 3 days and is cleared when the item is sold or posted. |
-| `shopping` | table | `shopping[key]` = shopping list entry `{ max, qty, name }`. |
+| `shopping` | table | `shopping[key]` = shopping list entry `{ max, qty, name }`; `percent` instead of `max` for a limit as a share of the usual price. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
 | `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/ff refused clear` empties it. |
 | `blockedActions` | list | The last game reports of "ForeverFlip has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/ff diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
@@ -45,6 +45,10 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `gold` | table | `gold[owner][day]` = the character's money on that day (day = Unix time / 86400), kept 60 days. |
 | `errors` | array | The latest 20 addon errors, newest first: `{ at, version, message }`. |
 | `diag` | table | The last `/ff diag` result. |
+| `gearEndings`, `gearPending`, `gearLocale`, `gearSeeded` | table, table, string, boolean | The ending numbers of gear names learned from lots (`gearLocale` = the client language of the names), pairs waiting for the next login to rekey saved tables, and whether `itemKeys` was already read for them. |
+| `trip` | table, while a trip is under way | `{ direction = "out" \| "back", from, to, at, items = { [key] = { name, qty, bought, max, sell, net } } }` (Between houses). |
+| `carried` | table | `carried[key]` = the auction house scope stock of a trip was bought for; cleared when the trip ends. |
+| `introSeen` | boolean | The welcome page of the first opening was shown. |
 | `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/ff trace off`. |
 | `traceStats` | table | Measurements by kind: `{ [kind] = { n, total, max, maxAt } }`; values are milliseconds unless the kind specifies seconds. |
 | `traceSlow` | array | Up to 25 slowest searches, sorted by duration: `{ ms, key, name, why, at }`. |
@@ -64,6 +68,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `minProfit` | `100` | Minimum profit of a resale. |
 | `minROI` | `0.2` | Minimum resale return (profit / cost). |
 | `spendShare` | `0.8` | Share of the gold on hand one deal may use. |
+| `tellAuctions` | `true` | Chat lines when an auction is undercut or a cancelled one is back in the bags. |
 | `sellMinReturn` | `0.05` | Minimum return on selling owned stock over actual cost, including lost deposits. |
 | `itemShare` | `0.3` | Share of the gold one item may hold (stock plus the new resale). |
 | `duration` | `3` | Posting duration: `1` = 2 h, `2` = 8 h, `3` = 24 h, `0` = automatic. |
@@ -98,6 +103,10 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `soundSold` | `true` | Play a sound on a confirmed sold auction. |
 | `soundOutbid` | `true` | Play a sound when outbid. |
 | `windowScale` | `1` | UI scale on Settings → Display. |
+| `minimapButton` | `nil` | Minimap button on or off; `nil` shows it only where the client has no add-on compartment. |
+| `mode` | `"simple"` | `"simple"`: the small window opens with the auction house; `"expert"`: only the ForeverFlip tab. |
+| `simpleAt` | `nil` | `{ x, y }` where the simple window was dragged to. |
+| `minimapAngle` | `200` | Where on the minimap's edge the button sits, in degrees. |
 | `logTabMade` | `false` | Whether the private chat tab has already been created. |
 | `vendorMinDeal` | `1000` | The least a whole vendor deal must bring (copper). |
 | `vendorMinROI` | `0.05` | The least return a whole vendor deal must bring. |
@@ -117,15 +126,15 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 
 ### `history[key]`
 
-`key` is an [item key](how-it-works.md#item-keys) such as `c:2589` or `g:15210:raider's shortsword of the bear`.
+`key` is an [item key](how-it-works.md#item-keys) such as `c:2589` or `g:15210:#1182`.
 
 | Field | Meaning |
 |---|---|
-| `scan` | The last scan of the item: `{ at, market, above = {4}, low }`. `market` is the usual price, `above[i]` the units listed at or above `LEVELS[i] × market`, `low` the cheapest unit of that scan (the market reference's "now"). |
+| `scan` | The last scan of the item: `{ at, market, above = {4}, low, was, wasAt }` (`was`/`wasAt`: the scan before). `market` is the usual price, `above[i]` the units listed at or above `LEVELS[i] × market`, `low` the cheapest unit of that scan (the market reference's "now"). |
 | `flow` | Sales between scans: `{ hours, sold = {4}, pairs, at, market, watched }`. These are decayed sums with a 2-day half-life. `pairs` is capped at 99; `watched` counts the hours watched since the last sale, without decay. |
 | `units` | Units listed in the last scan. |
 | `hits` | Decaying count of scans in which the item was near a deal (sniper score). |
-| `days` | Up to 14 daily records `{ d = day number, min = cheapest unit price, m = usual price, n = units listed, s = units sold, lm, lmin, cm, cmin }`. `m`/`min` combine every source; `lm`/`lmin` come from own full scans only and `cm`/`cmin` from shared (community) scans only, for the market reference. Present only for items traded often enough. |
+| `days` | Up to 14 daily records `{ d = day number, min = cheapest unit price, m = usual price, n = units listed, o = sellers named, s = units sold, lm, lmin, cm, cmin }`. `m`/`min` combine every source; `lm`/`lmin` come from own full scans only and `cm`/`cmin` from shared (community) scans only, for the market reference. Present only for items traded often enough. |
 | `lots` | The item's lots of the last scan as text, `"price:count:band,..."` in scan order (up to 300), for lot-by-lot sales tracking. |
 | `lotsAt` | Time of the scan `lots` comes from. |
 | `lotOwners` | Parallel comma-separated seller tags for `lots`; tags avoid storing seller names. |
@@ -135,7 +144,7 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `lp` | The long price: the usual price averaged with a 30-day half-life (items with daily records only). |
 | `lpAt` | Since when `lp` is kept; a peak or dip is told once it is a week old (`Market.longTrend`). |
 | `sales` | Lot-tracked sales: `{ hours, pairs, at, b = price histogram of sold units, watched, soldAt }`, decayed with a 3-day half-life; `watched` counts the hours watched without decay and `soldAt` when units last sold at each price (up to 8). The histogram is flat: `b[2k]` = units, `b[2k+1]` = cheapest price of 2% bucket k. |
-| `t` | Time-of-week pattern: `{ b = baseline, w = {7}, wn = {7}, p = {4}, pn = {4} }`, with factors and observation counts per weekday (`w`, Sunday first) and per part of the day (`p`). |
+| `t` | Time-of-week pattern: `{ b = baseline, w = {7}, wn = {7}, p = {4}, pn = {4} }`, with factors and observation counts per weekday (`w`, Sunday first) and per part of the day (`p`); `ub`, `u`, `un` hold the same for the units listed. |
 
 ## `chars[owner]`
 
@@ -152,7 +161,8 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `invoices` | The latest 200 sale invoices `{ at, item, qty, net, cut }`. |
 | `rates` | `rates[lower-case item name]` = `{ sold, failed }` posts, from auction mail. |
 | `recipes` | `recipes[recipeID]` = `{ name, out = itemID, n = units made, r = { { itemID, count }, ... } }`, read from profession windows. |
-| `stock` | Advisor: the character's `{ bags = { [itemID] = units }, bank = {...}, at }` (the bank as seen last time it was open). |
+| `stock` | Advisor: the character's `{ bags = { [itemID] = units }, bank = {...}, mail = {...}, at }` (the bank and the mailbox as seen last time they were open). |
+| `reposts` | Cancelled auctions whose items are still to come back: `reposts[key] = { at, name, base = units in the bags, ids }` (kept 30 days). |
 | `activity` | Advisor: seconds at the auction house by day, kept 30 days. |
 | `craftQueue` | Advisor: `craftQueue[recipeID]` = crafts still to make. |
 | `lastSeen` | Advisor: the time of the last logout, for the report after the next visit to the mailbox. |

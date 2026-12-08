@@ -180,6 +180,7 @@ function UI.lotHistory(lot)
                 .. L(
                     e.mode == "vendor" and "intended for vendor"
                         or e.mode == "flip" and lot.strategy == "median" and "intended for a market reset"
+                        or e.mode == "flip" and lot.strategy == "transfer" and "intended for the other auction house"
                         or e.mode == "flip" and "intended for resale"
                         or e.mode == "disenchant" and "intended for disenchanting"
                         or e.mode == "shop" and "from the shopping list"
@@ -188,7 +189,7 @@ function UI.lotHistory(lot)
         end
         local detail = string.format(
             "%s • %s • %d × • %s%s",
-            e.at and date("%d.%m %H:%M", e.at) or "?",
+            e.at and U.stamp(e.at) or "?",
             label,
             e.qty or 0,
             e.estimated and "~" or "",
@@ -544,6 +545,8 @@ function UI.showText(title, value, onImport)
         local bg = w:CreateTexture(nil, "BACKGROUND")
         bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
         bg:SetAllPoints()
+        UI.skin("window", w, bg)
+        UI.padWindow(w)
         w.title = text(w, "GameFontNormal")
         w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -10)
         w.title:SetText(L("Journal as CSV: press Ctrl+A, then Ctrl+C to copy."))
@@ -563,6 +566,7 @@ function UI.showText(title, value, onImport)
             w:Hide()
         end)
         scroll:SetScrollChild(w.box)
+        UI.skin("scrollbar", scroll.ScrollBar)
         UI.exportFrame = w
     end
     if not rawget(w, "import") then

@@ -48,6 +48,7 @@ end
 -- A check box with a one-line label; the setting's long text is its tooltip.
 local function checkRow(p, x, y, label, body, checked, onClick)
     local box = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
+    UI.skin("check", box)
     box:SetSize(26, 26)
     box:SetPoint("TOPLEFT", p, "TOPLEFT", x - 4, y)
     box:SetChecked(checked)
@@ -804,7 +805,11 @@ function UI.refreshShare()
             { "Sending", { string.format(L("%d items, %d messages left"), s.items, #F.Share.outbox) } }
     end
     local community = F.Raw.community
-    if community and community.generated then
+    local official = F.Raw.official(F.Engine.scope())
+    if official then
+        groups[#groups + 1] =
+            { "Blizzard", { string.format(L("Auction data of this house from %s"), UI.age(official)) } }
+    elseif community and community.generated then
         -- Downloaded (by the helper, read at /reload) and published (by the data repository) are two
         -- different moments; each is shown with its own time.
         local here = community.scopes and community.scopes[F.Engine.scope()]
@@ -1145,6 +1150,11 @@ local AUTO_OPTIONS = {
         "Keep items in the bags when the market is below their floor",
     },
     { "Notices" },
+    {
+        "tellAuctions",
+        "Chat lines about my auctions",
+        "A chat line when an auction of yours is undercut, and when a cancelled one is back in your bags",
+    },
     { "alerts", "Sound for a buyable deal", "Sound and screen notice when a deal can be bought" },
     { "soundSold", "Sound for a sale", "A coin sound when the game says one of your auctions sold" },
     {
@@ -1159,6 +1169,11 @@ local DISPLAY_OPTIONS = {
     { "In the game" },
     { "tooltipPrices", "Prices in item tooltips", "Price history from the scans in item tooltips" },
     { "highlight", "Mark deals in the Buy tab", "Mark deals in the game's Buy tab" },
+    {
+        "minimapButton",
+        "Minimap button",
+        "A button on the minimap; where the game has an add-on list by the minimap, ForeverFlip is in it either way",
+    },
     { "Lists" },
     {
         "hideUnlearned",
@@ -1167,20 +1182,26 @@ local DISPLAY_OPTIONS = {
     },
 }
 
-local function optionChecked(setting)
+function UI.optionChecked(setting)
     if setting == "belowMin" then
         return F.db.settings.belowMin == "hold"
+    end
+    if setting == "minimapButton" then
+        return UI.minimapWanted and UI.minimapWanted() or false
     end
     return F.db.settings[setting] and true or false
 end
 
-local function optionSet(setting, on)
+function UI.optionSet(setting, on)
     if setting == "sniper" then
         F.Deals.setSniper(on)
     elseif setting == "belowMin" then
         F.db.settings.belowMin = on and "hold" or "min"
     else
         F.db.settings[setting] = on
+        if setting == "minimapButton" and UI.updateMinimap then
+            UI.updateMinimap()
+        end
         if setting == "sniperNoGear" and on then
             F.Sniper.dropSkipped()
         end
@@ -1196,8 +1217,8 @@ local function optionPage(p, list)
             heading(p, o[1], 12, y)
             y = y - 22
         else
-            local box = optionRow(p, y, o[2], o[3], optionChecked(o[1]), function(self)
-                optionSet(o[1], self:GetChecked() and true or false)
+            local box = optionRow(p, y, o[2], o[3], UI.optionChecked(o[1]), function(self)
+                UI.optionSet(o[1], self:GetChecked() and true or false)
                 UI.refresh()
             end)
             box.setting = o[1]
@@ -1210,7 +1231,7 @@ local function optionPage(p, list)
     end
     p:SetScript("OnShow", function(self)
         for _, b in ipairs(self.optionBoxes) do
-            b:SetChecked(optionChecked(b.setting))
+            b:SetChecked(UI.optionChecked(b.setting))
         end
     end)
     return y - 8

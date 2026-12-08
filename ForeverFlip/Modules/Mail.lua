@@ -228,6 +228,23 @@ function Mail.hook()
     end
 end
 
+-- Items waiting in the mailbox by item ID, cash-on-delivery mails left out (not the player's yet).
+function Mail.stock()
+    local out = {}
+    for i = 1, (GetInboxNumItems and GetInboxNumItems() or 0) do
+        local _, _, _, _, _, cod, _, hasItem = GetInboxHeaderInfo(i)
+        if (cod or 0) <= 0 and hasItem and GetInboxItem then
+            for slot = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+                local ok, _, id, _, count = pcall(GetInboxItem, i, slot)
+                if ok and id then
+                    out[id] = (out[id] or 0) + math.max(1, count or 1)
+                end
+            end
+        end
+    end
+    return out
+end
+
 function Mail.count()
     local n = 0
     for i = 1, (GetInboxNumItems and GetInboxNumItems() or 0) do

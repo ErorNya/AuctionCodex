@@ -203,7 +203,7 @@ class TooltipDealTests(unittest.TestCase):
             GameTooltip.itemName, GameTooltip.itemLink = 'Linen Bag', link(30)
             for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
             for _, l in ipairs(tooltipLines) do
-                if tostring(l):find('Deal now', 1, true) then return l end
+                if tostring(l):find('Deal lots', 1, true) then return l end
             end
         end
         assert(dealLine(), 'shown while the neutral house is open')

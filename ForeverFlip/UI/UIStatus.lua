@@ -31,6 +31,8 @@ local BATCH_SCOPES = {
     shop = "Shopping list",
     bids = "Bids",
     crafting = "Crafting",
+    levelling = "Levelling",
+    transfer = "Between houses",
 }
 
 -- A newer ForeverFlip, from the helper's data (Raw.update): put before the idle status line, which
@@ -42,10 +44,100 @@ function UI.updateNote()
         or ""
 end
 
+-- The long work running now, as a line and how far it is (0..1): the scan, the quick scan, a batch
+-- of price checks, the checks of the player's own auctions. Nil when nothing runs. The tab's status
+-- line and the simple window's progress bar both read these.
+local function scanWork()
+    local key, done, total = F.Scan.progress()
+    if not key then
+        return nil
+    end
+    local line = string.format(L(PROGRESS[key]), done, total)
+    if key == "scan_waiting" then
+        -- What the server has sent so far: 0 means no answer yet.
+        line = line .. " (" .. string.format(L("server list: %d"), F.AH.replicateCount()) .. ")"
+    end
+    return line, total > 0 and done / total or 0
+end
+
+local function quickWork()
+    local quickItems, quickFound, quickLeft = F.Sniper.quickProgress()
+    if not quickItems then
+        return nil
+    end
+    local line = quickLeft and string.format(L("Quick scan: %d found • checking, %d left"), quickFound, quickLeft)
+        or string.format(L("Quick scan: %d items read • %d found"), quickItems, quickFound)
+    local why = F.Sniper.quickPaused()
+    if why then
+        line = line .. " • " .. L(why)
+    end
+    return line, 0
+end
+
+local function batchWork()
+    local done, total, active = F.Deals.batchProgress()
+    if not active then
+        return nil
+    end
+    local scope = F.Deals.batch.scope
+    local line = string.format(L("Checking %s: %d/%d"), L(BATCH_SCOPES[scope] or scope), done, total)
+    if F.Deals.batchPaused() then
+        line = line .. " • " .. L("paused while you sell or use the game's own page")
+    end
+    return line, total > 0 and done / total or 0
+end
+
+local function ownedWork()
+    local left = F.Trade.checksRemaining()
+    if left <= 0 then
+        return nil
+    end
+    local total = math.max(F.Trade.checkTotal or left, left)
+    return string.format(L("Checking prices of your auctions: %d/%d"), total - left, total), (total - left) / total
+end
+
+function UI.runningWork()
+    for _, work in ipairs({ scanWork, quickWork, batchWork, ownedWork }) do
+        local line, share = work()
+        if line then
+            return line, share
+        end
+    end
+    return nil
+end
+
+local function quickOffered(cooldown)
+    return (cooldown > 0 or not F.Compat.caps.fullScan) and F.Sniper.canQuick()
+end
+
+-- Whether a press of the scan button does something now.
+function UI.scanReady()
+    local op = F.Trade.op
+    if op and (op.state == "quote" or op.state == "quoted" or op.state == "awaiting") or F.Trade.postingNow() then
+        return false
+    end
+    if F.Deals.foreground() and not F.Scan.blocking() then
+        return false
+    end
+    if scanWork() then
+        return true -- Stop scan
+    end
+    local cooldown = math.floor(F.Scan.cooldown())
+    -- T06/T08: pressable only when the scan would be sent (S.canStart runs Scan.start's checks).
+    return (
+        quickOffered(cooldown)
+        or F.Sniper.quick ~= nil
+        or cooldown == 0 and not F.Scan.wanted and (F.Scan.canStart() or F.Scan.behindBackground())
+    )
+            and true
+        or false
+end
+
 function UI.refreshStatus()
     UI.refreshHouse()
     UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
     UI.sniperBox:SetChecked(F.db.settings.sniper)
+    UI.scanButton:SetEnabled(UI.scanReady())
     local scope, keys = UI.statusTargets()
     local batchDone, batchTotal, batchActive, batchFailed = F.Deals.batchProgress()
     if F.Deals.stoppingWork() then
@@ -61,7 +153,6 @@ function UI.refreshStatus()
     end
     local op = F.Trade.op
     if op and (op.state == "quote" or op.state == "quoted" or op.state == "awaiting") then
-        UI.scanButton:Disable()
         UI.progress:SetValue(0)
         UI.status:SetText(
             op.state == "quoted" and string.format(L("Price offer ready: press Confirm (%s)."), U.money(op.cost))
@@ -71,31 +162,23 @@ function UI.refreshStatus()
         return
     end
     if F.Trade.postingNow() then
-        UI.scanButton:Disable()
         UI.progress:SetValue(0)
         UI.status:SetText(L(MESSAGES.post_sent))
         return
     end
     local foreground, active = F.Deals.foreground()
     if foreground and not F.Scan.blocking() then
-        UI.scanButton:Disable()
         UI.progress:SetValue(0)
         UI.status:SetText(L(active and "checking..." or "queued"))
         return
     end
-    local key, done, total = F.Scan.progress()
-    if key then
-        local line = string.format(L(PROGRESS[key]), done, total)
-        if key == "scan_waiting" then
-            -- What the server has sent so far: 0 means no answer yet.
-            line = line .. " (" .. string.format(L("server list: %d"), F.AH.replicateCount()) .. ")"
-        end
-        UI.status:SetText(line)
-        UI.progress:SetValue(total > 0 and done / total or 0)
+    local scanLine, scanShare = scanWork()
+    if scanLine then
+        UI.status:SetText(scanLine)
+        UI.progress:SetValue(scanShare)
         -- The scan's own Stop: the button beside the progress offers it while a scan runs (Check
         -- all no longer does, since it means "check the page" during one). Its tooltip says so.
         UI.scanButton:SetText(L("Stop scan"))
-        UI.scanButton:Enable()
         return
     end
     UI.progress:SetValue(0)
@@ -103,13 +186,7 @@ function UI.refreshStatus()
     local Sn = F.Sniper
     -- While the full scan waits for the server's 15 minutes, the same button offers a quick scan
     -- (one browse of the whole house's lowest prices) and still shows when the full one is free.
-    local quickOffer = (cooldown > 0 or not F.Compat.caps.fullScan) and Sn.canQuick()
-    -- T06/T08: pressable only when the scan would be sent (S.canStart runs Scan.start's checks).
-    UI.scanButton:SetEnabled(
-        quickOffer
-            or Sn.quick ~= nil
-            or cooldown == 0 and not F.Scan.wanted and (F.Scan.canStart() or F.Scan.behindBackground())
-    )
+    local quickOffer = quickOffered(cooldown)
     UI.scanButton:SetText(
         F.Scan.rebuilding() and L("Rebuilding sales statistics…")
             or Sn.quick and L("Stop quick scan")
@@ -123,39 +200,26 @@ function UI.refreshStatus()
             or cooldown > 0 and string.format(L("Full scan in %d:%02d"), math.floor(cooldown / 60), cooldown % 60)
             or L("Full scan")
     )
-    local quickItems, quickFound, quickLeft = Sn.quickProgress()
-    if quickItems then
-        local line = quickLeft and string.format(L("Quick scan: %d found • checking, %d left"), quickFound, quickLeft)
-            or string.format(L("Quick scan: %d items read • %d found"), quickItems, quickFound)
-        local why = Sn.quickPaused()
-        if why then
-            line = line .. " • " .. L(why)
-        end
-        UI.status:SetText(line)
+    local quickLine = quickWork()
+    if quickLine then
+        UI.status:SetText(quickLine)
         UI.progress:SetValue(0)
         return
     end
     local batch = F.Deals.batch
     if batchActive then
-        local line =
-            string.format(L("Checking %s: %d/%d"), L(BATCH_SCOPES[batch.scope] or batch.scope), batchDone, batchTotal)
-        if F.Deals.batchPaused() then
-            line = line .. " • " .. L("paused while you sell or use the game's own page")
-        end
+        local line, share = batchWork()
         UI.status:SetText(line)
-        UI.progress:SetValue(batchTotal > 0 and batchDone / batchTotal or 0)
+        UI.progress:SetValue(share)
         return
     elseif batch and batchTotal > 0 and UI.completedBatch ~= batch then
         UI.completedBatch, UI.batchSummaryAt = batch, F.Engine.clock()
     end
     -- Check prices of My auctions: its progress belongs up here, with the other running work.
-    local ownedLeft = F.Trade.checksRemaining()
-    if ownedLeft > 0 then
-        local ownedTotal = math.max(F.Trade.checkTotal or ownedLeft, ownedLeft)
-        UI.status:SetText(
-            string.format(L("Checking prices of your auctions: %d/%d"), ownedTotal - ownedLeft, ownedTotal)
-        )
-        UI.progress:SetValue((ownedTotal - ownedLeft) / ownedTotal)
+    local ownedLine, ownedShare = ownedWork()
+    if ownedLine then
+        UI.status:SetText(ownedLine)
+        UI.progress:SetValue(ownedShare)
         return
     end
     local msg = F.Engine.message
@@ -333,6 +397,9 @@ function UI.sniperSummary()
 end
 
 function UI.refresh()
+    if UI.refreshSimple then
+        UI.refreshSimple()
+    end
     local f = UI.frame
     if not f then
         return
@@ -356,7 +423,9 @@ function UI.refresh()
     end
     UI.refreshStatus()
     UI.refreshSummary()
-    if UI.section == "deals" then
+    if UI.section == "transfer" then
+        UI.refreshTransfer()
+    elseif UI.section == "deals" then
         UI.refreshDeals()
     elseif UI.section == "shop" then
         UI.refreshShop()
@@ -376,6 +445,8 @@ function UI.refresh()
         UI.refreshAnalytics()
     elseif UI.section == "crafting" then
         UI.refreshCrafting()
+    elseif UI.section == "levelling" then
+        UI.refreshLevelling()
     elseif UI.section == "journal" then
         UI.refreshJournal()
     elseif UI.section == "advisor" then
@@ -553,6 +624,111 @@ function UI.referenceText(key, h, now)
     end
     return table.concat(lines, "\n")
 end
+local DAY_PARTS = { "at night (0-6)", "in the morning (6-12)", "in the day (12-18)", "in the evening (18-24)" }
+local WEEKDAYS = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
+
+function UI.postTimeText(h, now)
+    local best = h and F.Market.postTime(h, now)
+    if not best then
+        return L("Best time to post") .. ": " .. L("not enough scans at different times yet")
+    end
+    local function percent(factor)
+        return string.format("%+d%%", math.floor((factor - 1) * 100 + 0.5))
+    end
+    local line = L("Best time to post")
+        .. ": "
+        .. L(DAY_PARTS[best.part])
+        .. ", "
+        .. string.format(L("price %s"), percent(best.price))
+    if best.listed then
+        line = line .. ", " .. string.format(L("listed %s"), percent(best.listed))
+    end
+    return line .. "; " .. string.format(L("dearest day: %s (%s)"), L(WEEKDAYS[best.day]), percent(best.dayPrice))
+end
+
+-- The order book beside the chart: what is listed, by price, from a check of the last five minutes
+-- or else the newest full scan. A click on a level puts the units up to it on the shopping list.
+local BOOK_ROWS, BOOK_WIDTH = 18, 230
+
+local function createBook(w)
+    local book = CreateFrame("Frame", nil, w)
+    book:SetSize(BOOK_WIDTH, 440)
+    book:SetPoint("TOPLEFT", w, "TOPRIGHT", 2, 0)
+    local bg = book:CreateTexture(nil, "BACKGROUND")
+    bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
+    bg:SetAllPoints()
+    UI.skin("window", book, bg)
+    book.title = text(book, "GameFontNormalSmall")
+    book.title:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -10)
+    book.note = text(book, "GameFontDisableSmall")
+    book.note:SetPoint("BOTTOMLEFT", book, "BOTTOMLEFT", 8, 8)
+    book.note:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -8, 8)
+    book.note:SetJustifyH("LEFT")
+    book.rows = {}
+    for i = 1, BOOK_ROWS do
+        local row = CreateFrame("Button", nil, book)
+        row:SetSize(BOOK_WIDTH - 16, 20)
+        row:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -28 - (i - 1) * 20)
+        row.bar = row:CreateTexture(nil, "BACKGROUND")
+        row.bar:SetColorTexture(0.25, 0.55, 0.9, 0.35)
+        row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
+        row.bar:SetHeight(18)
+        row.price = text(row, "GameFontHighlightSmall")
+        row.price:SetPoint("LEFT", row, "LEFT", 2, 0)
+        row.units = text(row, "GameFontHighlightSmall")
+        row.units:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+        row:SetScript("OnClick", function(self)
+            local level = self.level
+            if level and F.Shopping.add(w.key, level.unit, level.total, book.itemName) then
+                F.Engine.notify(
+                    string.format(L("On the shopping list: up to %d at %s each."), level.total, U.money(level.unit))
+                )
+            end
+        end)
+        book.rows[i] = row
+    end
+    w.book = book
+end
+
+function UI.fillBook(w, key)
+    if not rawget(w, "book") then
+        createBook(w)
+    end
+    local book, item = w.book, U.parseKey(key)
+    book.itemName = item and U.itemInfo(item.id) or nil
+    local check, lots, at = F.Trade.prices[key], nil, nil
+    if check and F.Engine.clock() - check.at <= 300 and check.rows[1] then
+        lots, at = check.rows, check.at
+    elseif item then
+        lots, at = F.Raw.lots(F.Engine.scope(), item.id, item.kind == "gear" and item.name or nil)
+    end
+    local levels = F.Market.levels(lots or {})
+    local most = 1
+    for i = 1, math.min(BOOK_ROWS, #levels) do
+        most = math.max(most, levels[i].total)
+    end
+    book.title:SetText(L("Listed now, by price"))
+    for i, row in ipairs(book.rows) do
+        local level = levels[i]
+        row.level = level
+        if level then
+            row.price:SetText(U.money(level.unit))
+            row.units:SetText(level.qty .. "  " .. UI.C.dim .. level.total .. "|r")
+            row.bar:SetWidth(math.max(1, (BOOK_WIDTH - 16) * level.total / most))
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+    book.note:SetText(
+        #levels == 0 and L("Nothing listed in the data at hand.")
+            or string.format(
+                L("Seen %s. Units at the price, then at or below it. Click: shop up to that price."),
+                UI.age(at)
+            )
+    )
+end
+
 function UI.showHistory(key, link)
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
     local w = UI.historyFrame
@@ -567,6 +743,8 @@ function UI.showHistory(key, link)
         local bg = w:CreateTexture(nil, "BACKGROUND")
         bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
         bg:SetAllPoints()
+        UI.skin("window", w, bg)
+        UI.padWindow(w)
         w.title = text(w, "GameFontNormal")
         w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -10)
         w.title:SetPoint("TOPRIGHT", w, "TOPRIGHT", -40, -10)
@@ -647,7 +825,8 @@ function UI.showHistory(key, link)
                 U.money(top)
             )
     )
-    w.reference:SetText(UI.referenceText(key, h, F.Engine.clock()))
+    w.reference:SetText(UI.referenceText(key, h, F.Engine.clock()) .. "\n" .. UI.postTimeText(h, F.Engine.clock()))
+    UI.fillBook(w, key)
     local item = U.parseKey(key)
     UI.drawPriceChart(
         w,
@@ -685,7 +864,53 @@ function UI.createPriceChart(w)
     frame.legend:SetJustifyH("LEFT")
     frame.empty = text(frame, "GameFontDisable")
     frame.empty:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    -- The line under the mouse, and what the nearest point says.
+    frame.cross = frame:CreateTexture(nil, "OVERLAY")
+    frame.cross:SetColorTexture(1, 1, 1, 0.5)
+    frame.cross:SetSize(1, c.height)
+    frame.cross:Hide()
+    frame.read = text(frame, "GameFontHighlightSmall")
+    frame.read:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter", function(self)
+        self:SetScript("OnUpdate", function()
+            local x = GetCursorPosition()
+            UI.hoverChart(self, x / (self:GetEffectiveScale() or 1) - (self:GetLeft() or 0))
+        end)
+    end)
+    frame:SetScript("OnLeave", function(self)
+        self:SetScript("OnUpdate", nil)
+        self.cross:Hide()
+        self.read:SetText("")
+    end)
     w.chart = frame
+end
+
+-- `x` pixels from the chart's left edge: the nearest scan or day there.
+function UI.hoverChart(frame, x)
+    local series, c = rawget(frame, "series"), UI.CHART
+    if not series or series.empty then
+        return
+    end
+    local span = math.max(1, series.to - series.from)
+    local t = series.from + math.max(0, math.min(1, x / (c.width - c.dot))) * span
+    local best
+    for _, list in ipairs({ series.scans, series.usual }) do
+        for _, p in ipairs(list) do
+            if not best or math.abs(p.t - t) < math.abs(best.t - t) then
+                best = p
+            end
+        end
+    end
+    if not best then
+        return
+    end
+    frame.cross:ClearAllPoints()
+    frame.cross:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", (best.t - series.from) / span * (c.width - c.dot), 0)
+    frame.cross:Show()
+    local when = U.stamp(best.t)
+    local units = best.n and ", " .. string.format(L("%d listed"), best.n) or ""
+    frame.read:SetText(when .. "  " .. U.money(best.v) .. units)
 end
 
 -- A texture of the chart's pool at (x, y) from its bottom left, `width` by `height`.
@@ -710,9 +935,8 @@ function UI.drawPriceChart(w, series)
         t:Hide()
     end
     frame.used = 0
-    frame.legend:SetText(
-        L("Price over 14 days: yellow line usual price, blue dots cheapest of each scan, grey no data")
-    )
+    frame.series = nil
+    frame.legend:SetText(L("14 days: yellow usual price, blue each scan's cheapest, green normal range, grey no data"))
     if series.empty then
         frame.empty:SetText(L("No prices in the last 14 days."))
         frame.empty:Show()
@@ -721,10 +945,13 @@ function UI.drawPriceChart(w, series)
         return frame.used
     end
     frame.empty:Hide()
-    local low, high = series.low, series.high
-    if high <= low then
-        low, high = math.max(0, low - 1), high + 1
-    end
+    frame.series = series
+    local lowest, highest, median = F.Market.normalRange(series.usual)
+    local low, high = F.Market.chartScale(
+        series.low,
+        series.high,
+        median or series.usual[#series.usual] and series.usual[#series.usual].v
+    )
     frame.high:SetText(U.money(high))
     frame.low:SetText(U.money(low))
     local span = math.max(1, series.to - series.from)
@@ -733,6 +960,10 @@ function UI.drawPriceChart(w, series)
     end
     local function py(v)
         return (v - low) / (high - low) * (c.height - c.dot)
+    end
+    -- The normal range (the middle half of the days' usual prices).
+    if lowest then
+        chartTexture(frame, 0, py(lowest), c.width, py(highest) - py(lowest), 0.4, 0.7, 0.4, 0.15)
     end
     for _, g in ipairs(series.gaps) do
         chartTexture(frame, px(g.from), 0, px(g.to) - px(g.from), c.height, 0.5, 0.5, 0.5, 0.25)

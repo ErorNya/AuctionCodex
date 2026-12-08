@@ -149,7 +149,7 @@ class BreakEvenTests(unittest.TestCase):
             M.CUT=cut
             for _=1,2500 do
                 local kind=({'commodity','item','gear'})[math.random(3)]
-                local step=kind=='commodity' and 1 or 100
+                local step=U.priceGrid
                 local qty=math.random()<0.7 and 1 or math.random(1,50)
                 local cost=math.random(0,3000000)*(math.random()<0.3 and 1.05 or 1)
                 local p=M.breakEven(cost,qty,kind)

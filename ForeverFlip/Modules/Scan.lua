@@ -233,6 +233,8 @@ function S.start()
     }
     local before = F.db.lastScan
     F.db.lastScan = clock()
+    S.refused = nil
+    S.job.requests = F.AH.requestCount()
     local ok = pcall(F.AH.replicate)
     if not ok then
         F.db.lastScan = before -- nothing reached the server
@@ -443,6 +445,30 @@ function S.onDropped()
     end
 end
 
+-- AUCTION_HOUSE_SHOW_ERROR: "internal auction error" within S.REFUSE_WAIT seconds of our request,
+-- with nothing else sent since, is the server refusing the scan: waiting ten minutes for it would
+-- only hold everything else back. The error names no request, so anything less certain is left to
+-- the normal wait. The server's 15 minutes still count from the call. A list that comes all the same
+-- is read (S.onReplicate).
+S.REFUSE_WAIT = 10
+function S.onError(code)
+    local j = S.job
+    local codes = Enum and Enum.AuctionHouseError
+    if not (j and codes and codes.DatabaseError and code == codes.DatabaseError) then
+        return
+    end
+    if j.state ~= "waiting" or j.other or j.resumed or (j.seen or 0) > 0 then
+        return
+    end
+    if clock() - (j.at or 0) > S.REFUSE_WAIT or j.requests ~= F.AH.requestCount() then
+        return
+    end
+    S.job = nil
+    S.refused = clock()
+    settle("refused by the server", 0)
+    F.Engine.notify("scan_refused")
+end
+
 -- Another addon called ReplicateItems (Core: E.hookReplicate). The answer comes later, and the
 -- event may never come: the scan waits for the number of auctions to change and settle.
 function S.onOtherScan()
@@ -506,7 +532,10 @@ function S.onReplicate()
                 S.job = { state = "waiting", at = clock(), scope = F.Engine.scope() }
                 beginReading(S.job, total)
             end
-            F.Engine.notify("scan_other")
+            -- The late list of a scan the server seemed to refuse is our own.
+            if not (S.refused and clock() - S.refused <= S.GROW_WAIT) then
+                F.Engine.notify("scan_other")
+            end
         end
         return
     end
@@ -779,7 +808,7 @@ local function finish(j, done)
             h.units = g.units
             -- Weekly pattern only for items traded often enough to have one.
             if g.units >= 10 or h.t then
-                M.recordTiming(h, value, now)
+                M.recordTiming(h, value, now, g.units)
             end
             h.days = type(h.days) == "table" and h.days or {}
             if not h.days[1] and (h.hits or 0) <= 0 and g.units < 10 then
@@ -787,6 +816,14 @@ local function finish(j, done)
             end
         end
         if h and h.days then
+            -- How many sellers the scan named, for the "more sellers than usual" warning.
+            local sellers, named = 0, {}
+            for _, o in ipairs(g.owners or {}) do
+                if o > 0 and not named[o] then
+                    named[o], sellers = true, sellers + 1
+                end
+            end
+            sellers = sellers > 0 and sellers or nil
             local last = h.days[#h.days]
             if last and last.d == day then
                 if low and (not last.min or low < last.min) then
@@ -794,6 +831,7 @@ local function finish(j, done)
                 end
                 last.m = value or last.m
                 last.n = g.units
+                last.o = sellers
                 last.s = (last.s or 0) + soldToday
                 -- T24: the day's prices from own scans alone (shared scans write cm/cmin).
                 if low and (not last.lmin or low < last.lmin) then
@@ -802,7 +840,7 @@ local function finish(j, done)
                 last.lm = value or last.lm
             else
                 h.days[#h.days + 1] =
-                    { d = day, min = low, m = value, n = g.units, s = soldToday, lm = value, lmin = low }
+                    { d = day, min = low, m = value, n = g.units, o = sellers, s = soldToday, lm = value, lmin = low }
                 while #h.days > S.DAYS do
                     table.remove(h.days, 1)
                 end
@@ -1062,6 +1100,44 @@ function S.trackLots(h, seq, now, owners, key, scope)
         h.lotOwners = nil
     end
     return sold, complete and byPrice or nil
+end
+
+-- Sales seen between two searches of an item (M.lookSales): checks, own-auction searches, the
+-- sniper's and the player's own in the Buy tab. Counted only while full scans leave a gap: within
+-- 3 hours of a scan of the item the next scan can compare with that one and would count the same
+-- sales again. The looks are kept for the session: S.looks[scope .. key] = { at, version, rows }.
+S.LOOK_MIN, S.LOOK_MAX = 300, 3 * 3600
+S.looks = {}
+function S.observeSearch(key, rows, scope, version)
+    if not F.db or not scope or not key or not F.AH.canTrackLots() then
+        return nil
+    end
+    local now = F.Engine.clock()
+    local id = scope .. "\031" .. key
+    local prev = S.looks[id]
+    if prev and prev.version == version and now - prev.at < S.LOOK_MIN then
+        return nil -- too soon to tell anything: the older look stays the base
+    end
+    local seen = {}
+    for i, r in ipairs(rows) do
+        seen[i] = { unit = r.unit, qty = r.qty, band = r.band }
+    end
+    S.looks[id] = { at = now, version = version, rows = seen }
+    local dt = prev and now - prev.at
+    if not prev or prev.version ~= version or dt > S.LOOK_MAX then
+        return nil
+    end
+    local h = F.Data.market(F.db, scope).history[key]
+    if not h or h.lotsAt and now - h.lotsAt <= S.LOOK_MAX then
+        return nil
+    end
+    local byPrice = M.lookSales(prev.rows, seen, dt)
+    if not byPrice then
+        return nil
+    end
+    takeCheapest(byPrice, S.ownBought(key, prev.at, now, scope))
+    -- Weighed as whole lots that vanished: one of them may have been cancelled.
+    return M.recordSales(h, byPrice, dt, now, byPrice)
 end
 
 -- Did the last scan leave rows of the item unread (their item data never loaded)? Its count of
@@ -1650,20 +1726,21 @@ function S.step()
             ownUnits = ownUnitsAt(j),
         }
         S.job, S.finishedAt = nil, clock()
-        F.Raw.finish(j)
+        -- Each end step is timed: one that stalls the game is named in the trace (slowaction).
+        F.Log.action("scan.end.raw", F.Raw.finish, j)
         S.setHot(j.hot)
         if F.Analytics then
             F.Analytics.invalidate()
         end
-        F.Deals.replace(j.deals, j.scope)
-        F.Bids.finish(j, F.Data.market(F.db, j.scope).history)
+        F.Log.action("scan.end.deals", F.Deals.replace, j.deals, j.scope)
+        F.Log.action("scan.end.bids", F.Bids.finish, j, F.Data.market(F.db, j.scope).history)
         -- The scan is put into the saved data on logout and when another house opens (S.save), not
         -- here: the game writes saved data only then, and copying it is the costliest end step.
         F.Engine.notify("scan_done")
         if F.Trade.afterScan then
-            pcall(F.Trade.afterScan)
+            pcall(F.Log.action, "scan.end.trade", F.Trade.afterScan)
         end
-        F.Share.afterScan()
+        F.Log.action("scan.end.share", F.Share.afterScan)
         -- Finished after its house closed (S.stop) and another one opened meanwhile, which then
         -- could not restore its own scan (S.restore waits for a running job): it does so now.
         if F.AH.isOpen() and j.scope ~= F.Engine.scope() then

@@ -9,11 +9,66 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Blizzard's auction data** read from a `ForeverFlip_Official` data addon when one is installed
+  (written by a collector outside this repository): prices, daily history and a day of sales without
+  scanning. **Between houses** then works for houses you never scanned, and the price sources are
+  labelled Blizzard.
+- **Simple mode**: a small window in the game's own style beside the auction house, with Buy, Sell and My auctions, one
+  big button each, for the everyday work without the full tab. It is as tall as the auction house, has a
+  progress bar for scans and price checks, and gives way to the tab; switching back opens the game's Buy tab. Shift-click on an item there searches for it in that tab. Its Sell tab reads prices as it opens and, because the
+  game allows only one post per press, posts one item per mouse wheel notch over the button.
+  **Expert mode** is the tab as before.
+- **A welcome page** at the first opening says in three steps what the addon does and asks which mode
+  you want.
+- **Between houses**, a new strategy: buy at your faction's auction house and sell at the neutral one,
+  or back. It plans a trip within your money and bag slots, after the neutral house's 15% cut and
+  larger deposit, buys through the shopping list and keeps the goods out of **Post next** until you
+  stand at the house they are meant for.
+- **Levelling a profession** (Professions → Levelling): what to craft from your skill to a target,
+  what to learn on the way and what to buy, at today's prices, so you do not overpay for skill points.
+- **A better price chart and an order book**: read any scan with the mouse, see the normal range, buy
+  levels onto the shopping list with a click, and see the **best time to post**.
+- **Shopping lists** take a limit as a share of the usual price (`80%`), can be exported and imported
+  as text (Goldwright's too), and a chat line at login says what is cheap enough now.
+- **A warning for decoy prices**: a few cheap units far below the rest make **Post next** say so and
+  wait for a second click. The price is not changed for you.
+- **How many to carry** to another auction house, with the bag slots and the cost (Advisor → Houses).
+- **Tooltips** show the value of the whole stack and your last sale.
+- **Outside the auction house**: an add-on compartment entry or minimap button, a page in the game's
+  Options, one chat line after the mailbox and `/ff bug`, one
+  block of text for a bug report without your character's name.
+- **Controller support** in WoW Forever's gamepad interface: our windows can be driven and closed,
+  lists scroll with the D-pad and number boxes change with left and right.
+- **ElvUI and EllesmereUI** style ForeverFlip's own windows and buttons.
+- **Sales from searches.** Two searches of the same item 5 minutes to 3 hours apart now add to
+  Est./day and Sure, where no full scan covers them, so these figures grow without scanning all the
+  time. It counts cautiously: only the cheapest units gone, less anything newly listed.
+- **Market warnings** in item and recipe tooltips: twice the usual amount listed, more sellers than
+  usual, or a price that fell 15% since the scan before. A cheap lot on such a market is a trap. The
+  first two need three earlier days of your own scans.
+- **Crafting counts making a material** when your own recipe is cheaper than buying it (two steps
+  deep; transmutes and Mooncloth are left out). The plan and **Shop materials** list what to buy for
+  it.
+- **Threads, vials, flux, dyes and other merchant reagents have a price before you visit a
+  merchant**: an estimate, marked as one.
+- **Items in your mail count as stock**, in the Warehouse, in what a recipe still needs and in the
+  levelling plan, as seen when the mailbox was last open.
+- **Chat lines about your auctions**: one when you are undercut, one when a cancelled auction is back
+  in your bags to post again (Settings, Notices).
 - **Ignore an item without a deal of it**: type or Shift-click it on the Shopping list and click
   **Ignore item** (asked for by whirlfire).
 
 ### Changed
 
+- **Sure now depends on the price alone.** The tooltip showed 26% at 8s98c for 37 units beside 41% at 9s57c
+  for the 11 held. It is one number for an item and a price, and a higher price is never surer. The tooltip's
+  deal line says the price of one unit of its lots instead of repeating the count and profit. Posts recorded
+  before this are still judged in Analytics on their whole quantity, as they were predicted.
+- **Prices to the copper** on WoW Forever, which accepts them; they were rounded to silver.
+- **Gear prices no longer depend on the client's language**: they are kept by the ending's number, so
+  a scan on an English client counts on a Ukrainian one. Saved history moves over at login.
+- **No craft profit from the auction house for a product never seen selling**, and a short pause
+  before **Confirm** takes a click, so a double click cannot buy unread.
 - **Less saved data**: gear prices shared by players whose client is in another language are no
   longer stored (about 8% of the shared equipment rows here). They matched nothing, and the ones
   already stored leave by themselves after 14 days.
@@ -25,6 +80,15 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **A resale in the tooltip reads "If you buy N first"**: as "Deal now" its higher price looked like a
+  contradiction of the **Recommendation** above it.
+- **"Lowest AH price (yours)"** in tooltips was said whenever you had any lot of the item, even a
+  dearer one; now only when your lot is that cheap.
+- **Disenchant values** of epic items and of item levels the table missed, and no disenchant deals
+  for items that can never be disenchanted.
+- **Merchant prices** of threads, vials and other unlimited supplies come from a built-in list of the
+  game's prices instead of an estimate.
+- **A full scan the server refuses** is said so after seconds instead of being waited for.
 - **One cheap unit no longer prices your whole stock.** With one elixir listed at 1s 88c and the next
   at 2s 72c, selling hundreds a day, the Sell page undercut the single unit (down to your
   break-even) while the tooltip and Deals said to ask 2s 71c. Units that sell within the hour now set
@@ -53,6 +117,9 @@ All notable changes are listed here. The format follows
 
 ### Development
 
+- The steps at the end of a full scan are timed one by one: a step that freezes the game is named in
+  the trace, so the right one gets split over frames.
+- `tools/make_static.py` generates the game tables in `ForeverFlip/Data/`.
 - `/ff probe` saves the item links of the last full scan, for gear prices that do not depend on the
   client's language.
 - **A check on real saved data**: `python tools/check_savedata.py` loads your own data into the

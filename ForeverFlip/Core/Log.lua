@@ -89,6 +89,11 @@ function Log.format(entry)
     return string.format("|cff999999%s|r |cff%s%s|r%s", at, Log.COLORS[entry.category] or "ffffff", entry.text, count)
 end
 
+-- A line for the chat (the player asked for it, or is told something) and the message window.
+function Log.say(text)
+    Log.add("info", text, { chat = true, raw = true })
+end
+
 function Log.add(category, text, opts)
     if text == nil then
         return

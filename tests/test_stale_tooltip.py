@@ -60,7 +60,7 @@ class FullScanTests(unittest.TestCase):
         self.assertIn('data out of date, not shown', text)
         self.assertIn('Last auction scan data: 24 h ago.', text)
         self.assertIn('Run a Full scan, or ForeverFlip Sync and then /reload.', text)
-        for gone in ('Median AH price', 'Sure', 'Recommendation', 'Lowest AH price', 'Deal now'):
+        for gone in ('Median AH price', 'Sure', 'Recommendation', 'Lowest AH price', 'Deal lots'):
             self.assertNotIn(gone, text)
         self.assertIn('Linen Cloth from the game', text)
 
@@ -118,16 +118,15 @@ class SyncTests(unittest.TestCase):
         self.assertIn('Median AH price', sync_tip(lua))
 
 
-class TwoSureTests(unittest.TestCase):
-    def test_the_deal_line_says_its_sure_is_for_every_unit_at_the_exit_price(self):
-        # T17: the Demand Sure is for one unit at the post price; the deal's is for the deal's
-        # units plus the ones held, at the deal's exit price. Both read "Sure 26%" before.
+class OneSureTests(unittest.TestCase):
+    def test_the_deal_line_says_the_price_of_one_unit_and_no_second_sure(self):
         text = tip("""fullScan(); local F = ForeverFlip
-        local c = F.Data.char(F.db, F.Engine.owner())
-        F.Data.addPosition(c, 'c:10', 'Linen Cloth', 3, 50, 'other', nil, now)
-        F.Deals.get = function() return { key = 'c:10', mode = 'flip', qty = 12, exit = 75, profit = 180 } end
-        F.Deals.sure = function() return 0.26 end""")
-        self.assertIn('Sure 26% to sell all 15 at 75c', text)
+        F.Deals.get = function()
+            return { key = 'c:10', mode = 'flip', qty = 12, cost = 36, maxUnit = 4, exit = 75, profit = 180 }
+        end""")
+        self.assertIn('Deal lots, price each = 3c', text)
+        self.assertIn('(dearest 4c)', text)
+        self.assertNotIn('to sell all', text)
 
 
 if __name__ == '__main__':

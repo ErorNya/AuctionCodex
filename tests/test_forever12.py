@@ -368,17 +368,17 @@ class OtherTests(unittest.TestCase):
         UI.show('bids')
         local deals = UI.categories[1]
         assert(deals.selected:IsShown(), 'bids belong to Deals')
-        assert(#deals.subs == 5)
+        assert(#deals.subs == 6)
         local shown, current = 0, nil
         for _, b in ipairs(deals.subs) do
             if b:IsShown() then shown = shown + 1 end
             if b.id == 'bids' then current = b end
         end
-        assert(shown == 5 and current.selected:IsShown(), 'the pages open under Deals, the open one marked')
+        assert(shown == 6 and current.selected:IsShown(), 'the pages open under Deals, the open one marked')
         UI.show('deals:shop')
         assert(UI.categories[2].group.label == 'Shopping list' and UI.categories[2].selected:IsShown(), 'list deals sit with the list')
         assert(UI.section == 'shop' and #UI.categories[2].subs == 2, 'shopping list and live deals share one panel')
-        UI.show('stats'); UI.categories[1].scripts.OnClick(UI.categories[1])
+        UI.show('stats'); deals.scripts.OnClick(deals)
         assert(UI.section == 'bids', 'a group opens the page it showed last')
         UI.show('settings')
         for _, b in ipairs(deals.subs) do assert(not b:IsShown(), 'a closed group hides its pages') end''')
@@ -437,6 +437,26 @@ class WholeCodeReviewTests(unittest.TestCase):
         while S.busy() do run(0.05); n = n + 1; assert(n < 20000) end
         assert(S.last and S.last.total > 0, 'the answer was read')
         assert(F.db.scanPending == nil and F.db.scanLog[1].outcome == 'read', tostring(F.db.scanLog[1].outcome))""")
+
+    def test_a_refused_scan_is_not_waited_for(self):
+        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Scan
+        Enum.AuctionHouseError = { DatabaseError = 7, HasRestriction = 6 }
+        C_AuctionHouse.GetNumReplicateItems = function() return 0 end
+        C_AuctionHouse.ReplicateItems = function() end
+        enableHooks(); F.AH.requestsHooked = nil; F.AH.hookRequests()
+        assert(S.start())
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.HasRestriction)
+        assert(S.busy(), 'another error says nothing about the scan')
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.DatabaseError)
+        assert(not S.busy() and F.Engine.message == 'scan_refused')
+        assert(F.db.scanLog[1].outcome == 'refused by the server' and S.cooldown() > 800)
+        -- Something else was sent since: the error may be about that.
+        F.db.lastScan = 0
+        assert(S.start())
+        C_AuctionHouse.QueryOwnedAuctions({})
+        assert(F.AH.requestLog[1].name == 'QueryOwnedAuctions')
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.DatabaseError)
+        assert(S.busy())""")
 
     def test_a_scan_with_no_answer_says_so_in_the_log(self):
         run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Scan

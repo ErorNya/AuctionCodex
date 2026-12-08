@@ -18,6 +18,58 @@ local footer = S.footer
 
 -- Deals page -------------------------------------------------------------------------------------
 local DEAL_ROWS = 13
+-- The Buy button of the Deals page and of the simple window. Gear and items in one click; a
+-- commodity in two, as the game wants (the first asks the price, the second buys).
+function UI.buyDeal(key)
+    local op = F.Trade.op
+    if op and op.key ~= key and (op.state == "quote" or op.state == "quoted") then
+        F.Trade.cancel()
+        return
+    end
+    if op and op.state == "quoted" then
+        F.Trade.confirmClick()
+        return
+    end
+    if key then
+        local ok, why = F.Trade.buy(key)
+        if not ok then
+            if why == "verify_first" then
+                F.Deals.verify(key)
+            end
+            F.Engine.notify(why)
+        end
+    end
+end
+
+-- Its label for the deal `d`, and whether a click goes through.
+function UI.buyState(d)
+    local op = F.Trade.op
+    if op and op.state == "quoted" then
+        return L("Confirm") .. " " .. U.money(op.cost), true
+    elseif op and op.state == "quote" then
+        return L("Asking the price..."), false
+    end
+    local ready = d and F.Trade.readyToBuy(d)
+    -- Why a checked deal cannot be bought yet, for the trace.
+    if d and not ready and F.Trade.canBuy(d) and not F.Deals.pending(d.key) then
+        F.Log.trace(
+            "buy.queued",
+            "%s: searching %s, sniper %s, server ready %s, posting %s, short %s",
+            d.key,
+            tostring(F.Deals.search and F.Deals.search.key),
+            tostring(F.Sniper.inFlight()),
+            tostring(F.AH.available()),
+            tostring(F.Trade.postingNow()),
+            tostring(d.short)
+        )
+    end
+    local caption = d and F.Deals.pending(d.key) and L("checking...")
+        or d and F.Trade.canBuy(d) and not ready and L("queued")
+        or d and d.kind == "commodity" and L("Buy (2 clicks)")
+        or L("Buy")
+    return caption, ready and true or false
+end
+
 function UI.createDeals(p)
     UI.filter, UI.dealPage = "all", 1
     UI.dealSort, UI.dealDescending = 5, true
@@ -133,7 +185,7 @@ function UI.createDeals(p)
     headerTip(
         UI.dealTable.headers[7],
         "Sure",
-        "How sure the deal is to pay back at its Sells at price: the chance that real buyers take its units at that price within 2 days, while your lot is the cheapest.\n\nFrom the sales seen at 95% of the price or more. Few sales give a low number even when they came fast (four sales in one hour are no promise). A whole lot that vanished counts half (often another reseller, not a buyer); shelves cleared in one go, a rival who undercuts often, stock of the item that did not sell and old sales data lower it.\n\nGreen 70% and more, yellow 40%, red below. Vendor deals: 100% (a merchant pays at once)."
+        "How sure the deal is to pay back at its Sells at price: the chance that real buyers take a lot listed at that price within 2 days. It depends on the price alone, not on how many you buy or hold.\n\nFrom the sales seen at 95% of the price or more. Few sales give a low number even when they came fast (four sales in one hour are no promise). A whole lot that vanished counts half (often another reseller, not a buyer); shelves cleared in one go, a rival who undercuts often, stock of the item that did not sell and old sales data lower it.\n\nGreen 70% and more, yellow 40%, red below. Vendor deals: 100% (a merchant pays at once)."
     )
     -- The vendor page has its own headers (Cost in place of Est./day and Sure).
     headerTip(
@@ -182,24 +234,7 @@ function UI.createDeals(p)
     -- first click asks the price of the whole quantity, the same button then shows "Confirm" and the
     -- total, and the second click buys). UI.confirmButton stays for older key bindings, hidden.
     local function buyClick()
-        local op = F.Trade.op
-        if op and op.key ~= UI.selected and (op.state == "quote" or op.state == "quoted") then
-            F.Trade.cancel()
-            return
-        end
-        if op and op.state == "quoted" then
-            F.Trade.confirm()
-            return
-        end
-        if UI.selected then
-            local ok, why = F.Trade.buy(UI.selected)
-            if not ok then
-                if why == "verify_first" then
-                    F.Deals.verify(UI.selected)
-                end
-                F.Engine.notify(why)
-            end
-        end
+        UI.buyDeal(UI.selected)
     end
     UI.confirmButton = button(bar, "Confirm purchase", 150, function()
         F.Trade.confirm()
@@ -244,6 +279,9 @@ function UI.createDeals(p)
     -- (a commodity: one click asks the price, the next confirms); the next is checked meanwhile.
     UI.runButton = button(bar, "Buy first", 170, function()
         F.Engine.input()
+        if F.Trade.confirmTooSoon() then
+            return
+        end
         local ok, why = F.Trade.runClick()
         if not ok and why and why ~= "run_checking" then
             F.Engine.notify(why)
@@ -1343,22 +1381,9 @@ function UI.refreshDeals()
     UI.fitPageText()
     UI.confirmButton:SetEnabled(op ~= nil and op.state == "quoted")
     UI.cancelButton:SetEnabled(op ~= nil and (op.state == "quote" or op.state == "quoted"))
-    if op and op.state == "quoted" then
-        UI.buyButton:SetText(L("Confirm") .. " " .. U.money(op.cost))
-        UI.buyButton:SetEnabled(true)
-    elseif op and op.state == "quote" then
-        UI.buyButton:SetText(L("Asking the price..."))
-        UI.buyButton:SetEnabled(false)
-    else
-        local ready = d and F.Trade.readyToBuy(d)
-        UI.buyButton:SetText(
-            d and F.Deals.pending(d.key) and L("checking...")
-                or d and F.Trade.canBuy(d) and not ready and L("queued")
-                or d and d.kind == "commodity" and L("Buy (2 clicks)")
-                or L("Buy")
-        )
-        UI.buyButton:SetEnabled(ready and true or false)
-    end
+    local caption, ready = UI.buyState(d)
+    UI.buyButton:SetText(caption)
+    UI.buyButton:SetEnabled(ready)
 end
 
 -- Shopping list page -------------------------------------------------------------------------------
@@ -1393,7 +1418,7 @@ function UI.createShop(p)
     UI.shopItem:SetPoint("LEFT", itemLabel, "RIGHT", 8, 0)
     local maxLabel = text(bar, "GameFontNormal")
     maxLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 10)
-    maxLabel:SetText(L("Up to, each"))
+    maxLabel:SetText(L("Up to, each (or 80%)"))
     UI.shopMax = editbox(bar, 90)
     UI.shopMax:SetPoint("LEFT", maxLabel, "RIGHT", 8, 0)
     local qtyLabel = text(bar, "GameFontNormal")
@@ -1402,8 +1427,8 @@ function UI.createShop(p)
     UI.shopQty = editbox(bar, 50)
     UI.shopQty:SetPoint("LEFT", qtyLabel, "RIGHT", 8, 0)
     UI.shopAdd = button(bar, "Add", 90, function()
-        local max = U.parseMoney(UI.shopMax:GetText())
-        if not max or max <= 0 then
+        local max, percent = F.Shopping.parseMax(UI.shopMax:GetText())
+        if not max and not percent then
             F.Engine.notify("values")
             return
         end
@@ -1414,7 +1439,7 @@ function UI.createShop(p)
                 F.Engine.notify(message)
                 return
             end
-            F.Shopping.add(key, max, qty, name)
+            F.Shopping.add(key, max, qty, name, nil, percent)
             UI.shopItem:SetText("")
             F.Engine.notify("saved")
         end)
@@ -1445,6 +1470,18 @@ function UI.createShop(p)
         end
     end)
     UI.shopRemove:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
+    UI.shopExport = button(bar, "Export", 80, function()
+        UI.showText(L("Shopping list as text: press Ctrl+C to copy."), F.Shopping.export())
+    end)
+    UI.shopExport:SetPoint("BOTTOMRIGHT", UI.shopRemove, "TOPRIGHT", 0, 4)
+    UI.shopImport = button(bar, "Import", 80, function()
+        UI.showText(L("Paste a shopping list (Ctrl+V), then press Import."), "", function(value)
+            local taken, skipped = F.Shopping.import(value)
+            F.Engine.notify(string.format(L("%d items added, %d left out (no item ID or price)."), taken, skipped))
+            return taken > 0
+        end)
+    end)
+    UI.shopImport:SetPoint("RIGHT", UI.shopExport, "LEFT", -6, 0)
     F.Compat.onInsertLink(function(link)
         if UI.shopItem and UI.shopItem.HasFocus and UI.shopItem:HasFocus() then
             UI.shopItem:SetText(link)
@@ -1457,7 +1494,8 @@ function UI.refreshShop()
     local rows = {}
     for _, key in ipairs(F.Shopping.keys()) do
         local e = F.Shopping.saved(key)
-        rows[#rows + 1] = { key = key, name = e.name, max = e.max, qty = e.qty }
+        local max = F.Shopping.maxOf(e, key)
+        rows[#rows + 1] = { key = key, name = e.name, max = max, qty = e.qty, percent = e.percent }
     end
     for _, b in ipairs(F.Shopping.blockedKeys()) do
         rows[#rows + 1] = { key = b.key, name = b.name, blocked = true }
@@ -1482,7 +1520,8 @@ function UI.refreshShop()
             r.key = e.key
             r.icon:SetTexture(icon(item and item.id))
             r.name:SetText(e.name or nameOf(e.key))
-            r.cols[1]:SetText(e.max and U.money(e.max) or "-")
+            local max = e.max and e.max > 0 and U.money(e.max) or "-"
+            r.cols[1]:SetText(e.percent and e.percent .. "% " .. max or max)
             r.cols[2]:SetText(e.qty or (e.blocked and "" or L("any")))
             r.cols[3]:SetText(e.cheap and U.money(e.cheap) or "-")
             r.cols[4]:SetText(

@@ -20,7 +20,7 @@ class QuoteTests(unittest.TestCase):
 
     def test_tooltip_price_box_and_best_column_agree(self):
         out = run(self.SETUP + """local q = T.quote('i:30', 30)
-        assert(q.why == 'undercut' and q.live and q.post == 4400, tostring(q.post))
+        assert(q.why == 'undercut' and q.live and q.post == 4499, tostring(q.post))
         assert(q.net == F.Market.net(q.post, 1) - q.lost, 'net = post - cut - lost deposits')
         assert(q.profit == q.net - 3000, 'profit against what the stock cost')
         UI.show('sell'); UI.refresh()
@@ -56,7 +56,7 @@ class QuoteTests(unittest.TestCase):
     def test_post_never_goes_below_break_even(self):
         run(self.SETUP + """T.prices['i:30'] = { rows = { { unit = 2000, qty = 1 } }, at = now }
         local q = T.quote('i:30', 30)
-        assert(q.belowFloor and q.market == 1900, tostring(q.market))
+        assert(q.belowFloor and q.market == 1999, tostring(q.market))
         assert(q.post >= q.breakEven and q.post == q.floor, q.post .. ' ' .. tostring(q.floor))""")
 
 

@@ -13,9 +13,9 @@ local journal = analytics.subs[3]
 
 
 class JournalNavigationTests(unittest.TestCase):
-    def test_journal_opens_seven_children_and_selects_all_by_default(self):
+    def test_journal_opens_eight_children_and_selects_all_by_default(self):
         run(NAV + '''UI.show('journal')
-        assert(#journal.kids == 7 and journal.selected:IsShown())
+        assert(#journal.kids == 8 and journal.selected:IsShown())
         for i, kid in ipairs(journal.kids) do
             assert(kid:IsShown())
             assert(kid.selected:IsShown() == (i == 1))

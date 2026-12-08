@@ -218,8 +218,8 @@ function A.lotKind(lot)
     if lot.bid then
         return "bid"
     end
-    if lot.strategy == "median" then
-        return "median"
+    if lot.strategy == "median" or lot.strategy == "transfer" then
+        return lot.strategy
     end
     if lot.mode == "disenchant" then
         return "disenchant"
@@ -560,7 +560,7 @@ function A.calibration(now)
                     sold = sold + (s.qty or 0)
                 end
             end
-            records[#records + 1] = { p = e.sure, ok = sold >= (e.qty or 1) }
+            records[#records + 1] = { p = e.sure, ok = sold >= (e.sureOne and 1 or e.qty or 1) }
         end
     end
     if #records < A.CALIBRATION_MIN then

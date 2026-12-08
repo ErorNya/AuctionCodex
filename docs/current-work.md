@@ -7,7 +7,9 @@ The TOC and `Core/Util.lua` both declare `3.4.0`, and so does the Sync helper's 
 CurseForge, Wago and WoWInterface.
 
 On `main` and not released yet: see [Unreleased](../CHANGELOG.md) (one set of figures on every
-page, a login without the freeze, a faster Check all, gear names of other languages left out).
+page, a login without the freeze, a faster Check all, gear names of other languages left out; sales
+from searches, market warnings, crafted materials, merchant reagent estimates, mail items as stock,
+chat lines about own auctions; and the work from the Goldwright audit).
 
 ## Current priorities
 
@@ -20,12 +22,16 @@ page, a login without the freeze, a faster Check all, gear names of other langua
   C_Calendar on WoW Forever: not checked.
 - Check in game, before the next release: Full scan, Quick scan, Check all, a paused quick scan on
   Selling, and that login and `/reload` no longer freeze.
-- **Language-independent gear keys** (not started beyond the probe). A gear key holds the item's
-  translated name, which splits prices by client language. Seen in the saved data: browse item keys
-  carry a version number (`itemSuffix`, e.g. 14307), while item links name the ending by a bonus ID
-  (12727), so the two must be paired. Next: run `/ff probe` after a full scan, then `/reload`; the
-  links land in `ForeverFlipData.probe`. Only then the new key, a migration, a share format and
-  Sync/aggregator changes.
+- Check in game the new work from the ForeverTrading audit ([checks T33–T36](testing.md#in-game-checklist)):
+  whether searches tell the time left, mail attachments are read, the merchant reagent estimates and
+  the cooldown recipe IDs left out of crafted materials are right. None of this was tried in game.
+- Check in game the work from the Goldwright audit ([checks T37–T44](testing.md#in-game-checklist)):
+  copper prices, the new gear keys, shopping percent and import, levelling, the chart and order book,
+  the buttons and options, the controller and ElvUI/EllesmereUI. None of it was tried in game.
+- Check simple mode, the welcome page and Between houses in game (T45, T46), the layout above all:
+  they were only drawn by the simulated client. The first Home page was rejected and removed.
+- Gear keys now hold the ending's number. Sync and the aggregator are unchanged: the addon maps the
+  names they send on import. The game client was 1.60.1.71309 on 8 December 2026.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it
   after changes to scans, keys or saved data.
 - Official prices: run `python tools/probe_official.py` with a develop.battle.net client, then

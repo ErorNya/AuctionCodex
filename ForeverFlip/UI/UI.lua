@@ -67,12 +67,40 @@ F.Engine.screenReader = function()
     local f = UI.frame
     screen.frame = f and true or false
     screen.shown = f and f.IsShown and f:IsShown() and true or false
+    -- `covers`: our tab stands over the game's pages; the simple window beside them does not.
+    screen.covers, screen.simple = screen.shown, false
+    if not screen.covers and UI.simpleScreen and UI.simpleScreen(screen) then
+        return screen
+    end
     screen.section, screen.filter, screen.selected = UI.section, UI.filter, UI.selected
     screen.selectedAt, screen.buyHoverKey, screen.vendorOrder = UI.selectedAt, UI.buyHoverKey, UI.vendorOrder
     screen.order = UI.order
     -- The pointer over the window, its top bar (40 above) and edge included.
     screen.pointer = screen.shown and f.IsMouseOver and f:IsMouseOver(40, -10, -10, 10) and true or false
     return screen
+end
+
+-- The scan button of both windows. It stops a scan it started: it reads Stop scan while one runs.
+-- Scan.stop says what became of the request (the answer may still come and be read on reopening).
+function UI.scanClick()
+    if F.Scan.busy() then
+        F.Scan.stop()
+        UI.refresh()
+        return
+    end
+    if F.Sniper.stopQuick() then
+        UI.refresh()
+        return
+    end
+    -- During the full scan's 15-minute wait the button offers a quick scan (UIStatus says so).
+    if (F.Scan.cooldown() > 0 or not F.Compat.caps.fullScan) and F.Sniper.startQuick() then
+        UI.refresh()
+        return
+    end
+    local ok, why = F.Scan.request()
+    if not ok then
+        F.Engine.notify(why)
+    end
 end
 
 -- Every bulk button (Check all, Post all, Post AH-worthy, Post next bought, Check prices, Answer
@@ -182,6 +210,7 @@ local MESSAGES = {
     scan_timeout = "The server sent no full scan in 10 minutes (it is busy, or another addon or character of the account used the 15-minute window). The next try waits 5 minutes longer for each call left unanswered: an earlier call would start the server's wait again.",
     scan_unsettled = "The full scan list kept changing for 5 minutes and was not read. Next try 15 minutes after this one.",
     scan_partial = "The server sent only a part of the full scan list and stopped. A part is not used (its missing lots would read as bought): the deals and sales of the last complete scan stay. Next try 15 minutes after this one.",
+    scan_refused = "The server refused the full scan (internal auction error). Try again when the 15 minutes are over.",
     scan_dropped = "The server threw the full scan request away (too many requests). Next try in 10 seconds.",
     stopped = "Stopped: no check, scan or sale is running now.",
     scan_paused = "The auction house closed while waiting for the full scan: the wait goes on when you open it again.",
@@ -371,7 +400,7 @@ local function button(parent, label, width, onClick)
         F.Engine.input()
         return F.Log.action("click " .. tostring(self:GetText() or label), onClick, self, ...)
     end)
-    return b
+    return UI.skin("button", b)
 end
 
 local function editbox(parent, width)
@@ -384,7 +413,8 @@ local function editbox(parent, width)
     e:SetScript("OnEscapePressed", function(self)
         self:ClearFocus()
     end)
-    return e
+    UI.padBox(e)
+    return UI.skin("editbox", e)
 end
 
 local function inset(parent, atlas)
@@ -1372,6 +1402,7 @@ local function table_(parent, columns, rows, onClick, onSort)
         end
     end, wheel)
     t.bar = bar
+    UI.padList(t)
     -- A sorted copy of `list` by the chosen column. `value(entry, column)` returns a number, a
     -- string or nil; nil sorts last in both directions, equal values keep the list's order.
     function t.sort(list, value)
@@ -1609,33 +1640,16 @@ function UI.create()
     UI.applyScale()
     f:Hide()
     f:SetScript("OnShow", function()
+        -- Expert mode is on screen, however it was opened: the simple window leaves.
+        if UI.simple then
+            UI.simple:Hide()
+        end
         F.Engine.changed()
         UI.refresh()
     end)
 
     -- Top bar: scan, sniper and bulk check buttons, status text.
-    UI.scanButton = button(f, "Full scan", 150, function()
-        -- The same button stops a scan it started: it reads Stop scan while one runs. Scan.stop
-        -- says what became of the request (the answer may still come and be read on reopening).
-        if F.Scan.busy() then
-            F.Scan.stop()
-            UI.refresh()
-            return
-        end
-        if F.Sniper.stopQuick() then
-            UI.refresh()
-            return
-        end
-        -- During the full scan's 15-minute wait the button offers a quick scan (UIStatus says so).
-        if (F.Scan.cooldown() > 0 or not F.Compat.caps.fullScan) and F.Sniper.startQuick() then
-            UI.refresh()
-            return
-        end
-        local ok, why = F.Scan.request()
-        if not ok then
-            F.Engine.notify(why)
-        end
-    end)
+    UI.scanButton = button(f, "Full scan", 150, UI.scanClick)
     UI.scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 82, 35)
     UI.sniperButton = button(f, "Sniper: ON", 116, function()
         F.Deals.setSniper(not F.db.settings.sniper)
@@ -1742,6 +1756,11 @@ function UI.create()
             end
         end
     end
+    -- The switch to the small window, at the foot of the menu.
+    UI.modeButton = button(left, "Simple mode", 132, function()
+        UI.setMode("simple")
+    end)
+    UI.modeButton:SetPoint("BOTTOM", left, "BOTTOM", 0, 5)
     UI.summary = text(left, "GameFontHighlightSmall")
     UI.summary:SetSpacing(1)
 
@@ -1752,6 +1771,7 @@ function UI.create()
     UI.right = right
     UI.pages = {}
     for _, id in ipairs({
+        "transfer",
         "deals",
         "shop",
         "mybids",
@@ -1762,6 +1782,7 @@ function UI.create()
         "stats",
         "analytics",
         "crafting",
+        "levelling",
         "journal",
         "advisor",
         "settings",
@@ -1772,6 +1793,7 @@ function UI.create()
         page:Hide()
         UI.pages[id] = page
     end
+    UI.createTransfer(UI.pages.transfer)
     UI.createDeals(UI.pages.deals)
     UI.createShop(UI.pages.shop)
     UI.createBids(UI.pages.bids)
@@ -1782,6 +1804,7 @@ function UI.create()
     UI.createStats(UI.pages.stats)
     UI.createAnalytics(UI.pages.analytics)
     UI.createCrafting(UI.pages.crafting)
+    UI.createLevelling(UI.pages.levelling)
     UI.createJournal(UI.pages.journal)
     UI.createAdvisor(UI.pages.advisor)
     UI.createSettings(UI.pages.settings)
@@ -1806,7 +1829,10 @@ UI.GROUPS = {
     -- Crafting and disenchanting: both turn bought items into something else with a profession, so
     -- the group is named for both. The Disenchant page is the deals page shown with the disenchant
     -- deals (its own reasons, see refreshDeals).
-    { label = "Professions", pages = { { "crafting", "Crafting" }, { "deals:disenchant", "Disenchant" } } },
+    {
+        label = "Professions",
+        pages = { { "crafting", "Crafting" }, { "levelling", "Levelling" }, { "deals:disenchant", "Disenchant" } },
+    },
     {
         label = "Selling",
         pages = {
@@ -1890,7 +1916,7 @@ function UI.groupOf(id)
 end
 
 -- The summary under the menu: the height of a line, and the room kept for the money at the bottom.
-UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 12, 28
+UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 12, 32
 
 function UI.layoutMenu(group, id)
     local left = UI.leftPanel
@@ -2228,3 +2254,4 @@ UI.shared.atlas = atlas
 UI.shared.table_ = table_
 UI.shared.dropSelection = dropSelection
 UI.shared.footer = footer
+UI.shared.inset = inset

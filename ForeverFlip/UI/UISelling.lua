@@ -682,18 +682,15 @@ function UI.statusTargets()
             keys[#keys + 1] = item.key
         end
     elseif UI.section == "auctions" or UI.section == "undercuts" then
-        local seen = {}
-        for _, a in ipairs(F.Trade.owned or {}) do
-            if a.key and not a.sold and not seen[a.key] then
-                seen[a.key] = true
-                keys[#keys + 1] = a.key
-            end
-        end
+        keys = F.Trade.ownedKeys()
     elseif UI.section == "shop" then
         -- The items on the shopping list are checked as deals: a lot under the list's maximum
         -- price becomes a shopping deal, one no longer there is dropped.
         verifyDeals = true
         for _, key in ipairs(F.Shopping.keys()) do
+            keys[#keys + 1] = key
+        end
+        for _, key in ipairs(F.Transfer.wanted()) do
             keys[#keys + 1] = key
         end
     elseif UI.section == "bids" then
@@ -1056,6 +1053,10 @@ function UI.refreshSell()
         if not typing and (shown == "" or shown == UI.sellPriceAuto) and shown ~= suggested then
             UI.sellPrice:SetText(suggested)
             UI.sellPriceAuto = suggested
+        end
+        local decoy = F.Trade.decoy(item)
+        if decoy then
+            lines[#lines + 1] = UI.C.gold .. decoy .. "|r"
         end
         if F.Deals.pending(item.key) then
             -- A check is on the way: the price shown is the last one known.

@@ -369,16 +369,16 @@ class VersionPriceTests(unittest.TestCase):
 
 
 class SureCacheTests(unittest.TestCase):
-    """V24-e: the tooltip's two questions about one item keep their own answers."""
+    """V24-e: one Sure for an item and a price, kept between the tooltip's questions."""
 
-    def test_each_price_and_quantity_keeps_its_entry(self):
+    def test_each_price_keeps_one_entry_whatever_the_quantity(self):
         run(BASE + '''fullScan()
         local n, conf = 0, F.Market.confidence
         F.Market.confidence = function(...) n = n + 1; return conf(...) end
         for _ = 1, 3 do D.sureAt('c:10', 100, 1, now); D.sureAt('c:10', 100, 15, now) end
-        assert(n == 2, n)
+        assert(n == 1, n)
         D.sureAt('c:10', 100, 1, now + D.SURE_KEEP)
-        assert(n == 3, 'still expires')''')
+        assert(n == 2, 'still expires')''')
 
 
 class LearnTests(unittest.TestCase):

@@ -187,7 +187,7 @@ function UI.refreshCrafting()
             )
         )
     else
-        UI.craftText:SetText(L("Material prices: the cheaper of the usual auction price and a merchant's price."))
+        UI.craftText:SetText(L("Material prices: the cheapest of the auction house, a merchant and your own recipes."))
     end
     UI.craftShop:SetEnabled(s ~= nil and not s.missing)
 end
@@ -221,13 +221,15 @@ function UI.craftTooltip(owner, e)
         tip:AddLine("  " .. L("Not learned by this character: it cannot be crafted yet."), 1, 0.6, 0.3, true)
     end
     local history = F.Data.market(F.db, F.Engine.scope()).history
-    local merchant = F.db.merchantPrices or {}
+    local ctx = F.Crafting.context()
+    local SOURCE =
+        { auction = "auction", merchant = "merchant", estimate = "merchant, estimated", craft = "your recipe" }
     section("Materials")
     for _, m in ipairs(e.reagents or {}) do
         local id, qty = m[1], m[2]
         local name = U.itemInfo(id) or ("#" .. id)
-        local unit = F.Crafting.materialCost(history, id)
-        local from = unit and merchant[id] and merchant[id] <= unit and L("merchant") or L("auction")
+        local unit, source = F.Crafting.materialCost(history, id, ctx, e.out)
+        local from = source and L(SOURCE[source])
         line(
             "  " .. qty .. " x " .. name .. (unit and (" " .. grey("(" .. from .. ")")) or ""),
             unit and U.money(math.floor(unit * qty + 0.5)) or UI.C.bad .. L("no price") .. "|r",
@@ -261,9 +263,12 @@ function UI.craftTooltip(owner, e)
                 U.money(e.value)
             )
         else
-            line("  " .. L("Sells for"), L("no price yet"))
+            line("  " .. L("Sells for"), e.neverSold and L("no sales seen: not counted") or L("no price yet"))
         end
         if e.route ~= "vendor" then
+            for _, warning in ipairs(UI.warningLines(e.key and history[e.key], F.Engine.clock())) do
+                tip:AddLine("  " .. warning, 1, 0.6, 0.25, true)
+            end
             line("  " .. L("Bought a day"), e.perDay and string.format("~%.1f", e.perDay) or L("not measured yet"))
         end
         if e.profit then
@@ -278,7 +283,7 @@ function UI.craftTooltip(owner, e)
         end
     end
     tip:AddLine(
-        grey(L("Material prices: the cheaper of the usual auction price and a merchant's price.")),
+        grey(L("Material prices: the cheapest of the auction house, a merchant and your own recipes.")),
         1,
         1,
         1,
@@ -320,6 +325,12 @@ function UI.craftPlanLines(s)
                 math.min(mat.held, mat.per * plan.crafts),
                 mat.buy
             )
+            if mat.make > 0 then
+                line = line .. string.format(L(", make %d"), mat.make)
+            end
+            if mat.guessed then
+                line = line .. " " .. UI.C.gold .. L("(merchant price estimated)") .. "|r"
+            end
             if mat.buy > 0 and mat.maxPrice then
                 line = line
                     .. string.format(L(" at up to %s each, %s in all"), U.money(mat.maxPrice), U.money(mat.spend))

@@ -34,12 +34,15 @@ Every item is identified by a string key (`Util.lua`):
 |---|---|---|
 | `c:<itemID>` | commodity (stackable goods) | by quantity, with a price quote and a confirmation |
 | `i:<itemID>` | plain item (bags, recipes, ...) | one auction per purchase |
-| `g:<itemID>:<name>` | gear | one auction per purchase |
+| `g:<itemID>:#<ending>` | gear | one auction per purchase |
 
-On WoW Forever one gear item ID has several random endings ("of the Wolf", "of the Bear") that only
-the full name tells apart, so gear keys include the lower-case name.
+On WoW Forever one gear item ID has several random endings ("of the Wolf", "of the Bear"). The key
+holds the ending's number, which is the same in every client language. Where the number is not known
+yet, the key is `g:<itemID>:<lower-case name>` as before; endings are learned from lots seen, and
+saved data moves to the numbered keys at the next login.
 
-Price steps: gear and plain items are listed in **whole silver**, commodities in copper.
+Price steps: every item is priced to the copper on WoW Forever, and in **whole silver** on Retail
+(`U.priceGrid`, read from the game).
 `U.below(price, kind)` gives the highest legal price strictly below a price.
 
 ## Full scan
@@ -205,6 +208,21 @@ longer count as sales.
 ForeverFlip's [learning from searches](#learning-from-the-players-searches) also lowers today's
 cheapest price of a commodity between scans (never from your own lots).
 
+### Sales seen between searches
+
+A search answers with units per price, not auction by auction. Two complete searches of a commodity
+or item 5 minutes to 3 hours apart (`Scan.observeSearch`, `Market.lookSales`) count the units gone at
+or below the cheapest price still listed, from lots that could not have expired, less every unit
+newly listed and your own purchases. They are weighed as whole lots that vanished. A pair is dropped
+when a full scan of the item is under 3 hours old (the next scan would count the same sales) or when
+new listings hide as much as went. Gear is left out. The earlier search is kept for the session only.
+
+### Market warnings
+
+`Market.warnings`, from your own scans of the last 24 hours: **flooded** (units listed at least twice
+the median of 3 or more earlier days, and 5 more), **crowded** (sellers at least half as many again,
+and 3 more) and **fell** (the usual price at most 85% of the scan before).
+
 ## Deal evaluation
 
 `Market.evaluate`. Input: an item's listings sorted cheapest first, its kind, the vendor price, the
@@ -277,9 +295,8 @@ collecting sales data, not selling, enough stock already held, or an ignored ite
 ### Sure: how sure a resale is to pay back
 
 `Market.confidence`, shown as **Sure** on the Deals page (`Deals.sure`, live: it ages with the
-data). A number from 0 to 100%: the chance that real buyers take the deal's units at its Sells at
-price within 2 days (`M.SURE_HOURS`) while the lot is the cheapest, discounted for speculation and
-old data.
+data). A number from 0 to 100%: the chance that real buyers take a lot listed at its Sells at price
+within 2 days (`M.SURE_HOURS`), discounted for speculation and old data.
 
 | Part | What it is |
 | --- | --- |
@@ -289,13 +306,14 @@ old data.
 | m | Units per purchase at the price (sale log: units / buys, at least 1). Four units bought at once are one buyer. |
 | ahead | Units listed below the price at the last scan (`M.listedBelow`): buyers take them first. |
 | share | Buyers rivals take by undercutting later: c undercuts an hour (`M.undercutRate`) × the item's median lot (`M.medianLot`) against the units bought an hour, at most half (`M.RIVAL_SHARE`). Many undercuts are the same sellers reposting lower, not new stock. |
-| P | `P(B >= ceil((qty + ahead) / m))`, B the purchases in 48 hours: negative binomial of a `Gamma(n·real·trust·(1 − share)/m + 0.1, (h + 24) / 24 days)` rate. A quiet day is assumed until the scans show sales. |
+| P | `P(B >= ceil((1 + ahead) / m))`, B the purchases in 48 hours: negative binomial of a `Gamma(n·real·trust·(1 − share)/m + 0.1, (h + 24) / 24 days)` rate. A quiet day is assumed until the scans show sales. |
 | sweep | `1 - min(1, sweeps / pairs) / 2`: shelves cleared in one go are speculation. Both counts decay with the sales (3-day half-life), so old sweeps fade. A pair is a sweep when its units an hour pass 3 × the median rate of the last 12 pairs (rates, not counts: pairs differ in length). |
 | fresh | `0.5 ^ (max(0, age - 6 h) / 48 h)`: sales data loses half its weight every 2 days after 6 hours. |
 
-`Sure = P × sweep × fresh`. A vendor deal is 100% (a merchant pays at once). The item has one Sure:
-qty is the units to sell (`Deals.sellQty`: a resale's units plus those held, else the units in the
-bags) and the price the recommended one, on the tooltip, Deals and Selling alike. The tooltip's
+`Sure = P × sweep × fresh`. A vendor deal is 100% (a merchant pays at once). An item has one Sure
+for a price, whatever the quantity (`Deals.sureAt`), on the tooltip, Deals and Selling alike; a
+higher price never reads surer than a lower one. A deal's expected money is still weighed on all its
+units. The tooltip's
 Recommendation ranks the auction house by net × Sure and never recommends it under 10%
 (`M.SURE_UNLIKELY`): with no other route it says to hold. Before two full
 scans have tracked the item's lots, only the older measure is there: units that disappeared near
@@ -303,7 +321,7 @@ the price (`h.flow`), which also counts expired, cancelled and reposted lots. Su
 from those with every unit counted as a whole lot (real = 1/2) and capped at 50%
 (`M.FLOW_SURE_MAX`): a disappearance is no purchase seen. Examples (one unit
 unless said): no sale seen at the price, 7%; one whole lot vanished in 1.5 hours, about 47%; one lot
-bought in part, about 69%; ten sales in a day, 5 units, about 91%. Green from 70%, yellow from 40%,
+bought in part, about 69%; ten sales in a day, about 91% or more. Green from 70%, yellow from 40%,
 red below.
 
 ### Shopping deal
@@ -342,6 +360,17 @@ are booked with mode `disenchant` and are kept out of Post next bought.
 
 An ignored item (Ignore item, kept in `F.db.ignored`) never becomes a deal, a sniper candidate, a bid
 candidate or part of Post all.
+
+### Between houses
+
+The faction's own auction house and the neutral one (goblin towns) have separate listings, so an item
+can be bought at one and sold at the other. Both directions are planned from your own full scans of
+both houses (the buying price seen within a day). A line needs at least 25% return after the selling
+house's cut (neutral 15%) and deposit (neutral five times the faction's), and sales of at least one a
+day there. Quantity is what that house sells in half a day, less what is already listed. A trip takes
+lines by total profit, within the money one deal may use (`spendShare`, per item `itemShare`) and the
+free bag slots. **The risk is the buyers:** a neutral house has few, and an unsold auction costs the
+larger deposit.
 
 ## Money limits
 
@@ -508,7 +537,7 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
     4. 1.5 × the vendor price.
 
     The last two are guesses (`T.GUESSES`) that the posting queues never post;
-  - **minimum:** 1 silver for items and 1 copper for commodities.
+  - **minimum:** one price step (1 copper on WoW Forever).
 - **Floor** (`T.floorFor`), the highest of:
   - the break-even price of the stock plus the selling margin (`sellMinReturn`, 5%): the price
     that returns the real unit cost × 1.05 after the cut (`Market.breakEven`). The real cost is the
@@ -671,17 +700,19 @@ Every merchant price seen is remembered (`F.db.merchantPrices`) as a material pr
 1. **Learning.** When a profession window opens (`TRADE_SKILL_SHOW`, `TRADE_SKILL_LIST_UPDATE`: at
    once at most every 2 seconds, and half a second after the last event of a burst), every recipe is read through `C_TradeSkillUI.GetRecipeSchematic`: the
    product, units made and required materials. The recipes are saved per character.
-2. **Material cost.** Each material costs the cheaper of:
+2. **Material cost.** Each material costs the cheapest of:
    - its usual auction price (for a material ForeverFlip has not seen, the usual price from
      `AuxForeverAPI` if auxForever is installed);
-   - the price a merchant asked.
+   - the price a merchant asked, or for listed reagents (`Crafting.VENDOR_REAGENTS`) not seen yet
+     four times what a merchant pays;
+   - making it with a learned recipe, two steps deep, recipes with a long cooldown left out.
 3. **Product value.** The higher of:
    - `net(usual price, units) − deposit` on the auction house;
    - the vendor price × units.
 4. **Profit** = value − materials, with the product's measured sales per day.
 
 **Shop materials** adds each material to the shopping list at its current price, for one day of
-crafts.
+crafts. A material cheaper to make is replaced by its own materials.
 
 ## Bids
 
@@ -790,8 +821,9 @@ Facts other Forever addons recorded on the live server, used since 1.2 (sources 
 - Since launch the answer to a full scan can take more than 5 minutes (auxForever); ForeverFlip waits
   up to 10; ForeverFlip waits 5. A full scan refused by the 15-minute account limit is never
   answered (Price Scanner).
-- Gear and other items are listed in whole silver; the server refuses a copper buyout on them
-  (auxForever, ForeverForge). A buyout equal to the starting bid gives "Internal auction error".
+- Until mid-November 2026 gear and single items were listed in whole silver only (auxForever,
+  ForeverForge); since then the server takes copper on them too: 78,145 of 119,769 gear buyouts in a
+  full scan of 8 December had copper. A buyout equal to the starting bid gives "Internal auction error".
 - Green weapons of item level 21-30 give Greater Magic Essence, never an astral one (ForeverForge,
   from logged disenchants).
 - Hardcore realms are told apart with `C_GameRules.IsGameRuleActive(Enum.GameRule.HardcoreRuleset)`

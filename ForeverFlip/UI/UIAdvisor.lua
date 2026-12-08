@@ -48,7 +48,7 @@ local VIEWS = {
         { "Price", 80, nil, "The usual price of one unit." },
         { "Est./day", 70, nil, "Units the market takes a day." },
         { "Market a day", 100, nil, "Gold a day the market pays for it: more than it is worth to gather is not sold." },
-        { "You have", 70, nil, "Units in your bags and bank." },
+        { "You have", 70, nil, "Units in your bags, bank and mail." },
         { "Long price", 80, nil, "The price over the last weeks (30-day average)." },
     },
     houses = {
@@ -59,6 +59,12 @@ local VIEWS = {
         { "Sells at", 72, nil, "The usual price there (its cut is taken off the gain)." },
         { "Gain", 50, nil, "Return after that house's cut." },
         { "Est./day", 64, nil, "Units the house you sell in takes a day." },
+        {
+            "Carry",
+            56,
+            nil,
+            "How many to take: what that house sells in half a day to a day, less what is already listed there.",
+        },
         { "Seen", 70, nil, "How long ago the buy price was seen. Grey: more than a day ago, it may be gone." },
     },
     rivals = {
@@ -70,7 +76,7 @@ local VIEWS = {
         { "Advice", 92, "LEFT", "Whether to fight them for the price." },
     },
     chars = {
-        { "Name", nil, nil, "What your characters of this realm hold, in bags and bank." },
+        { "Name", nil, nil, "What your characters of this realm hold, in bags, bank and mail." },
         { "Characters", 180, "LEFT", "Which character holds it; with several, how many each." },
         { "Units", 60, nil, "All of them together." },
         { "Value", 100, nil, "At the usual price." },
@@ -248,6 +254,20 @@ function UI.createAdvisor(p)
         if #items > 5 then
             GameTooltip:AddLine(string.format(L("and %d more"), #items - 5), 0.7, 0.7, 0.7)
         end
+        GameTooltip:Show()
+        return true
+    end
+    -- A house row tells what carrying it takes.
+    UI.advisorTables.houses.rowTooltip = function(row)
+        local e = row.house
+        if type(e) ~= "table" then
+            return false
+        end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetText(row.name:GetText() or "", 1, 1, 1)
+        UI.tipPair(GameTooltip, L("Listed there"), tostring(e.listed or "?"), 1, 0.82, 0)
+        UI.tipPair(GameTooltip, L("Bag slots for the most"), tostring(e.slots), 1, 0.82, 0)
+        UI.tipPair(GameTooltip, L("Cost of the most"), money(e.buy * e.carryMost), 1, 0.82, 0)
         GameTooltip:Show()
         return true
     end
@@ -561,7 +581,7 @@ end
 function refresh.houses(t)
     local all, scopes = F.Advisor.houses()
     local list = t.sort(all, function(e, column)
-        return ({ e.name, e.from, e.buy, e.to, e.sell, e.gain, e.perDay, e.at })[column]
+        return ({ e.name, e.from, e.buy, e.to, e.sell, e.gain, e.perDay, e.carryMost, e.at })[column]
     end)
     fillRows(t, list, function(r, e)
         local item = U.parseKey(e.key)
@@ -574,7 +594,12 @@ function refresh.houses(t)
         r.cols[4]:SetText(money(e.sell))
         r.cols[5]:SetText(UI.pctText(e.gain))
         r.cols[6]:SetText(string.format("%.0f", e.perDay))
-        r.cols[7]:SetText(e.fresh and ago(e.at) or UI.C.dim .. ago(e.at) .. "|r")
+        r.house = e
+        local carry = e.carryMost < 1 and "0"
+            or e.carry < e.carryMost and e.carry .. "-" .. e.carryMost
+            or tostring(e.carryMost)
+        r.cols[7]:SetText(carry)
+        r.cols[8]:SetText(e.fresh and ago(e.at) or UI.C.dim .. ago(e.at) .. "|r")
     end)
     t.empty:SetText(
         scopes < 2
@@ -670,7 +695,9 @@ function refresh.chars(t)
         r.cols[2]:SetText(e.total)
         r.cols[3]:SetText(money(e.value))
     end)
-    t.empty:SetText(L("Nothing recorded yet: each character's bags are read as they change, the bank when it opens."))
+    t.empty:SetText(
+        L("Nothing recorded yet: each character's bags are read as they change, the bank and the mail when they open.")
+    )
     t.empty:SetShown(#all == 0)
 end
 

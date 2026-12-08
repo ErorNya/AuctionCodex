@@ -62,6 +62,16 @@ local function hasEndings(id, base)
     return false
 end
 
+-- Whether a result lot is the item asked for: gear by its ending. A key whose name is not known
+-- here ("") matches no lot.
+local function sameEnding(item, link)
+    return item.kind ~= "gear" or item.name ~= "" and string.lower(U.linkName(link) or "") == item.name
+end
+
+-- "id:name" of the links already read for their ending's number: a full scan has some 120,000 gear
+-- lots, and a number learned this session is only known to U.endingNumber after the next login.
+local readEndings = {}
+
 function A.keyFor(id, link)
     local kind = A.kindOf(id)
     if not kind then
@@ -75,6 +85,13 @@ function A.keyFor(id, link)
                 if base then
                     endings[id] = string.lower(name) ~= string.lower(base)
                 end
+            end
+            local lower = string.lower(name)
+            local read = id .. ":" .. lower
+            if not readEndings[read] and not U.endingNumber(id, lower) then
+                U.learnEnding(id, U.endingFromLink(id, link), name)
+                -- Without the item's own name "no ending" cannot be told yet: read again then.
+                readEndings[read] = U.itemInfo(id) ~= nil or nil
             end
             return U.key(kind, id, name), kind
         end
@@ -529,7 +546,7 @@ end
 -- each scan and when the auction house opens): this runs for every row of a full scan.
 local myName, myFullName
 local mySurnamed
--- Whether commodity prices may carry copper (U.commodityStep). A client without the call is WoW
+-- Whether prices may carry copper (U.priceGrid). A client without the call is WoW
 -- Forever's kind, which takes copper. Retail (interface 100000 and up) lists whole silver only even
 -- when SupportsCopperValues() does not say false: its server dropped a post of 299 copper without
 -- an answer, and every price on its market is whole silver.
@@ -543,11 +560,11 @@ function A.readPriceStep()
         return AH.SupportsCopperValues()
     end)
     local retail, interface = A.isRetail()
-    U.commodityStep = ((ok and copper == false) or retail) and 100 or 1
+    U.priceGrid = ((ok and copper == false) or retail) and 100 or 1
     F.Log.devTrace(
         "post.step",
-        "commodity step %d (SupportsCopperValues %s %s, interface %s)",
-        U.commodityStep,
+        "price step %d (SupportsCopperValues %s %s, interface %s)",
+        U.priceGrid,
         tostring(ok),
         tostring(copper),
         tostring(interface)
@@ -749,7 +766,7 @@ function A.hookBrowse()
         if A.ownBrowse or A.ownSearch then
             return
         end
-        if F.Engine.screen().shown then
+        if F.Engine.screen().covers then
             return -- ForeverFlip's page is shown, not the Buy tab: another addon searched
         end
         A.playerAt = F.Engine.clock()
@@ -789,6 +806,70 @@ function A.hookBrowse()
         end)
     end
 end
+-- Every auction request sent, ForeverFlip's, the game's or another addon's: how many, and who made
+-- the last A.REQUESTS_KEPT. Scan asks the count to tell whether a server error can only be about its
+-- full scan (S.onError); the bug report lists the callers. The hooks only listen.
+A.REQUEST_NAMES = {
+    "SendBrowseQuery",
+    "SearchForItemKeys",
+    "SearchForFavorites",
+    "SendSearchQuery",
+    "SendSellSearchQuery",
+    "RequestMoreBrowseResults",
+    "RequestMoreItemSearchResults",
+    "RequestMoreCommoditySearchResults",
+    "RefreshItemSearchResults",
+    "RefreshCommoditySearchResults",
+    "QueryOwnedAuctions",
+    "QueryBids",
+    "StartCommoditiesPurchase",
+    "ConfirmCommoditiesPurchase",
+    "PlaceBid",
+    "PostItem",
+    "PostCommodity",
+    "ConfirmPostItem",
+    "ConfirmPostCommodity",
+    "CancelAuction",
+}
+A.REQUESTS_KEPT = 40
+A.requestLog = {}
+A.requests = 0
+
+-- The addon the call came from: the first one in the stack that is not this one, else this one.
+local function caller()
+    if not debugstack then
+        return "?"
+    end
+    local found = "?"
+    for name in tostring(debugstack(2, 8, 0)):gmatch("AddOns[/\\]([^/\\]+)") do
+        if name ~= "ForeverFlip" then
+            return name
+        end
+        found = name
+    end
+    return found
+end
+
+function A.requestCount()
+    return A.requests
+end
+
+function A.hookRequests()
+    if A.requestsHooked or not hooksecurefunc then
+        return
+    end
+    A.requestsHooked = true
+    for _, name in ipairs(A.REQUEST_NAMES) do
+        if AH[name] then
+            hooksecurefunc(AH, name, function()
+                A.requests = A.requests + 1
+                table.insert(A.requestLog, 1, { at = F.Engine.clock(), name = name, by = caller() })
+                A.requestLog[A.REQUESTS_KEPT + 1] = nil
+            end)
+        end
+    end
+end
+
 -- True when somebody else sent a browse a moment ago: its answer may still be on the way, and would
 -- arrive after (and be read as) the answer to a browse sent now.
 A.FOREIGN_WAIT = 10
@@ -918,6 +999,9 @@ function A.versionRows(searchKey)
         end
     end
     if link and name ~= "" and not mixed then
+        if (searchKey.itemSuffix or 0) ~= 0 then
+            U.learnEnding(searchKey.itemID, searchKey.itemSuffix, name)
+        end
         A.rememberKey(searchKey, link)
         local e = F.db and type(F.db.itemKeys) == "table" and F.db.itemKeys[searchKey.itemID]
         for _, v in ipairs(type(e) == "table" and type(e.list) == "table" and e.list or {}) do
@@ -986,14 +1070,16 @@ function A.playerUse()
         return "purchase"
     end
     local browse = page("BrowseResultsFrame")
-    if browse and browse:IsShown() then
+    -- The Buy tab behind the simple window is only a backdrop until the player searches there.
+    local searched = A.playerAt and F.Engine.clock() - A.playerAt < A.PLAYER_IDLE
+    if browse and browse:IsShown() and (searched or not F.Engine.screen().simple) then
         return "buy"
     end
     if anyShown(SELL) then
         return "sell"
     end
     if A.playerAt and F.Engine.clock() - A.playerAt < A.PLAYER_IDLE then
-        if F.Engine.screen().shown then
+        if F.Engine.screen().covers then
             return nil -- back on ForeverFlip's page
         end
         if browse then
@@ -1045,7 +1131,14 @@ function A.more(item)
         AH.RequestMoreItemSearchResults(plainKey(item.id))
     end
 end
--- Listings of other players, cheapest first: {unit, qty, auctionID}. Returns rows, complete, and
+-- The time-left band (M.BAND_MIN) of a commodity result, which tells seconds.
+local function bandOf(seconds)
+    if not U.finite(seconds) then
+        return nil
+    end
+    return seconds >= 43200 and 3 or seconds >= 7200 and 2 or seconds >= 1800 and 1 or 0
+end
+-- Listings of other players, cheapest first: {unit, qty, auctionID, band}. Returns rows, complete, and
 -- the number of results the answer holds so far, those left out included (the player's own lots,
 -- bids, other endings): a next page of only those adds no row, yet it is the page asked for.
 function A.rows(item, searchKey)
@@ -1059,7 +1152,13 @@ function A.rows(item, searchKey)
             if r and qty > 0 and (r.unitPrice or 0) > 0 then
                 -- The seller's name (the first of the lot's owners), for the Advisor's rivals.
                 local owner = type(r.owners) == "table" and r.owners[1] or nil
-                rows[#rows + 1] = { unit = r.unitPrice, qty = qty, auctionID = r.auctionID, owner = owner }
+                rows[#rows + 1] = {
+                    unit = r.unitPrice,
+                    qty = qty,
+                    auctionID = r.auctionID,
+                    owner = owner,
+                    band = bandOf(r.timeLeftSeconds),
+                }
             end
         end
     else
@@ -1074,7 +1173,7 @@ function A.rows(item, searchKey)
                 and (r.quantity or 0) > 0
                 and not r.containsOwnerItem
                 and not r.containsAccountItem
-                and (item.kind ~= "gear" or string.lower(U.linkName(r.itemLink) or "") == item.name)
+                and sameEnding(item, r.itemLink)
             then
                 rows[#rows + 1] = {
                     unit = r.buyoutAmount,
@@ -1082,6 +1181,7 @@ function A.rows(item, searchKey)
                     auctionID = r.auctionID,
                     link = r.itemLink,
                     owner = type(r.owners) == "table" and r.owners[1] or nil,
+                    band = r.timeLeft,
                 }
             end
         end
@@ -1116,6 +1216,12 @@ function A.nameBrowse(text)
     if not ok then
         error(err, 0)
     end
+end
+-- A search the player asked for by name: the game's Buy tab lists the answer itself. Not marked as
+-- ForeverFlip's own, so background work gives way to it as to a search typed there.
+function A.playerBrowse(text)
+    local ok = pcall(AH.SendBrowseQuery, { searchString = text, sorts = sorts(), filters = {}, itemClassFilters = {} })
+    return ok
 end
 -- The browse results as { id, name, kind }, and true while a row's name has not arrived yet.
 function A.browseNames()
@@ -1247,7 +1353,7 @@ function A.bidRows(item, searchKey)
             and (r.minBid or 0) > 0
             and not r.containsOwnerItem
             and not r.containsAccountItem
-            and (item.kind ~= "gear" or string.lower(U.linkName(r.itemLink) or "") == item.name)
+            and sameEnding(item, r.itemLink)
         then
             out[#out + 1] = { auctionID = r.auctionID, bid = r.minBid, qty = 1 }
         end

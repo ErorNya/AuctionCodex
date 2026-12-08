@@ -33,7 +33,7 @@ class CraftTooltipTests(unittest.TestCase):
         for part in ('Materials', '2 x Linen Cloth (auction) = ', 'Materials of one craft = ', 'Product',
                      '1 x Bolt of Linen Cloth', 'Sells for (after the cut and the deposit) = ',
                      'Bought a day = ', 'Profit per craft = ',
-                     "Material prices: the cheaper of the usual auction price and a merchant's price."):
+                     "Material prices: the cheapest of the auction house, a merchant and your own recipes."):
             self.assertIn(part, text)
 
     def test_the_figures_are_the_rows_and_are_not_repeated(self):

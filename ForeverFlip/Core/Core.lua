@@ -549,6 +549,7 @@ function E.handle(event, ...)
             E.noSavedData = type(ForeverFlipData) ~= "table"
             ForeverFlipData = F.Data.open(ForeverFlipData)
             F.db = ForeverFlipData
+            F.Data.adoptEndings(F.db)
             -- Before the dialog below: its text and buttons are translated when it is built.
             F.Locale.apply(F.db.settings.language)
             if E.noSavedData and F.UI and F.UI.noSavedData then
@@ -564,6 +565,7 @@ function E.handle(event, ...)
             end
             E.hookReplicate()
             F.AH.hookBrowse()
+            F.AH.hookRequests()
             E.rehome()
             E.applyCut()
             F.Mail.hook()
@@ -605,6 +607,7 @@ function E.handle(event, ...)
         F.Scan.resume(scope)
         if F.UI then
             F.UI.attach()
+            F.UI.auctionHouseShown()
         end
         F.Trade.ownedDue = 0
     elseif event == "AUCTION_HOUSE_CLOSED" then
@@ -619,6 +622,9 @@ function E.handle(event, ...)
         F.Trade.cancel()
         E.house = nil
         E.applyCut()
+        if F.UI then
+            F.UI.auctionHouseClosed()
+        end
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
         F.Scan.onReplicate()
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" or event == "COMMODITY_SEARCH_RESULTS_ADDED" then
@@ -640,6 +646,7 @@ function E.handle(event, ...)
         F.Trade.onItemBought(...)
     elseif event == "AUCTION_HOUSE_SHOW_ERROR" then
         F.Trade.onError(...)
+        F.Scan.onError(...)
     elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
         E.changed() -- the posting buttons follow the game's restriction (AH.restricted)
     elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
@@ -717,8 +724,21 @@ function E.handle(event, ...)
             F.AH.readPriceStep() -- the Sell page prices posts before the auction house opens
             F.Trade.readDurations()
             F.Log.entered()
+            if F.UI and F.UI.enteredWorld then
+                F.UI.enteredWorld()
+            end
             F.Advisor.login()
             F.Advisor.bagsChanged()
+            if not F.Shopping.checked then
+                F.Shopping.checked = true
+                -- A little later, so the line is not lost among the login messages.
+                F.Share.later(8, function()
+                    local line = F.Shopping.loginCheck()
+                    if line then
+                        F.Log.say("ForeverFlip: " .. line)
+                    end
+                end, "shopping")
+            end
         end
         if event == "PLAYER_ENTERING_WORLD" and not F.Share.joined then
             -- The game joins its own channels first; joining ours a few seconds later keeps their order.
@@ -747,11 +767,22 @@ function E.handle(event, ...)
         if event ~= "MAIL_INBOX_UPDATE" then
             F.Mail.open = event == "MAIL_SHOW"
         end
+        if event == "MAIL_SHOW" then
+            F.Advisor.mailOpened()
+        end
         if event == "MAIL_CLOSED" then
             F.Mail.stop()
+            local line = F.Advisor.mailClosed()
+            if line then
+                F.Log.say("ForeverFlip: " .. line)
+            end
             F.Advisor.report()
         else
             F.Mail.snapshot()
+            -- Not at MAIL_SHOW: the inbox is still empty then.
+            if event == "MAIL_INBOX_UPDATE" and F.Mail.open then
+                F.Advisor.mailbox()
+            end
         end
         if F.UI and F.UI.mail then
             F.UI.mail(F.Mail.open)
@@ -774,6 +805,7 @@ function E.handle(event, ...)
         F.Advisor.bank(event == "BANKFRAME_OPENED")
     elseif event == "BAG_UPDATE_DELAYED" then
         F.Advisor.bagsChanged()
+        F.Trade.onBags()
         F.Merchant.settle() -- merchant purchases are booked as their units arrive
         -- Items sold to a merchant leave the bags a moment after the click: the merchant lists
         -- are built again once the bags settled, not on the next click.
@@ -884,6 +916,10 @@ end
 -- "shown" flag inside the auction house frame after the auction house closes. Frames without a real
 -- IsVisible (the tests' fakes) answer nil, and IsShown is asked then.
 local function onScreen()
+    local simple = F.UI and F.UI.simple
+    if simple and simple:IsShown() then
+        return true
+    end
     local f = F.UI and F.UI.frame
     if not f then
         return false
@@ -960,6 +996,16 @@ frame:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
+-- The deal the buy keys act on: the one highlighted in the simple window when that is on screen on
+-- its Buy list, else the tab's.
+local function keySelection()
+    local screen = E.screen()
+    if screen.simple and screen.section == "deals" then
+        return screen.selected
+    end
+    return F.UI and F.UI.selected
+end
+
 -- Key bindings (Bindings.xml). A key press is a hardware event like a click.
 -- Buy the next deal: the best deal ready to buy is selected (checked first when it needs it), and
 -- each press moves it one step: check, buy, confirm.
@@ -968,7 +1014,8 @@ function E.keyBuyNext()
     local T, UI = F.Trade, F.UI
     -- Only the To-vendor page on screen takes the key for its run: a hidden window keeps the page
     -- it showed last, and the key then buys the best deal like on any other page.
-    if UI and UI.section == "deals" and UI.filter == "vendor" and onScreen() then
+    local screen = E.screen()
+    if UI and screen.section == "deals" and screen.filter == "vendor" and onScreen() then
         local ok, why = T.runClick()
         if not ok then
             E.notify(why)
@@ -982,7 +1029,8 @@ function E.keyBuyNext()
         T.confirm()
         return
     end
-    local current = UI and UI.selected and F.Deals.fitWallet(F.Deals.get(UI.selected))
+    local selected = keySelection()
+    local current = selected and F.Deals.fitWallet(F.Deals.get(selected))
     local stuck = current and (current.cost > F.Engine.wallet() or T.overLimit(current.cost))
     if not current or T.busy() or stuck then
         local best = F.Deals.best()
@@ -996,6 +1044,7 @@ function E.keyBuyNext()
         elseif UI then
             UI.selected = best.key
         end
+        E.emit("select", best.key) -- the simple window highlights it too
         local d = F.Deals.get(best.key)
         if not d or not d.verified or E.clock() - d.verified > F.Deals.FRESH then
             return
@@ -1006,14 +1055,17 @@ end
 
 function E.keyBuy()
     E.input()
-    local T, UI = F.Trade, F.UI
+    local T = F.Trade
     if T.op and T.op.state == "quoted" then
         T.confirm()
-    elseif UI and UI.selected then
-        local ok, why = T.buy(UI.selected)
+        return
+    end
+    local selected = keySelection()
+    if selected then
+        local ok, why = T.buy(selected)
         if not ok then
             if why == "verify_first" then
-                F.Deals.verify(UI.selected)
+                F.Deals.verify(selected)
             end
             E.notify(why)
         end
@@ -1154,6 +1206,12 @@ SlashCmdList.FOREVERFLIP = function(msg)
             E.changed()
         else
             say("ForeverFlip: " .. L("No earlier sales statistics are kept for this auction house."))
+        end
+        return
+    end
+    if msg == "bug" then
+        if F.UI and F.UI.showReport then
+            F.UI.showReport()
         end
         return
     end
@@ -1332,7 +1390,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
             .. U.brand(F.version)
             .. ": "
             .. L("open the auction house and use the ForeverFlip tab.")
-            .. " /ff log, /ff diag, /ff trace"
+            .. " /ff log, /ff diag, /ff bug, /ff trace"
     )
 end
 

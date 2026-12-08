@@ -112,6 +112,7 @@ end
 
 -- Every frame: sends the waiting lookup when the way is free, and gives up after a while.
 function S.step()
+    S.stepImport()
     local p = S.lookup
     if not p then
         return
@@ -158,15 +159,52 @@ function S.onBrowseFailure()
     return true
 end
 
--- entry = { max = copper per unit, qty = units wanted (nil: any), name }
+-- entry = { max = copper per unit, or percent = of the item's normal price, qty = units wanted
+-- (nil: any), name }
 -- `resell` (optional): the price the units are resold at (a buy out against an undercut, from
 -- Selling -> Undercuts). Such an entry counts down as units are bought and goes when done.
-function S.add(key, max, qty, name, resell)
-    if not U.parseKey(key) or not U.finite(max) or max <= 0 then
+S.PERCENT_MAX = 1000
+
+-- "80%" -> nil, 80; "1g 50s" -> 15000; nil when it is neither.
+function S.parseMax(text)
+    local percent = tostring(text or ""):match("^%s*(%d+)%s*%%%s*$")
+    if percent then
+        percent = tonumber(percent)
+        if percent >= 1 and percent <= S.PERCENT_MAX then
+            return nil, percent
+        end
+        return nil
+    end
+    local max = U.parseMoney(text)
+    return max and max > 0 and max or nil
+end
+
+-- What the entry buys up to, each, today: a percentage follows the normal price at this auction
+-- house, and buys nothing while there is none.
+function S.maxOf(e, key)
+    if not e.percent then
+        return e.max
+    end
+    local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    local usual = h and F.Market.usual(h)
+    return U.finite(usual) and math.floor(usual * e.percent / 100) or 0
+end
+
+local function resolved(key, e)
+    if not e or not e.percent then
+        return e
+    end
+    return { max = S.maxOf(e, key), percent = e.percent, qty = e.qty, name = e.name }
+end
+
+function S.add(key, max, qty, name, resell, percent)
+    percent = U.finite(percent) and percent >= 1 and math.min(math.floor(percent), S.PERCENT_MAX) or nil
+    if not U.parseKey(key) or not percent and (not U.finite(max) or max <= 0) then
         return false
     end
     list()[key] = {
-        max = math.floor(max),
+        max = not percent and math.floor(max) or nil,
+        percent = percent,
         qty = U.finite(qty) and qty > 0 and math.floor(qty) or nil,
         name = name,
         resell = U.finite(resell) and resell > 0 and math.floor(resell) or nil,
@@ -175,8 +213,12 @@ function S.add(key, max, qty, name, resell)
     return true
 end
 
--- Units of the item were bought: a buy-out entry counts them down.
-function S.bought(key, qty)
+-- Units of the item were bought: a buy-out entry counts them down. `strategy`: the purchase's; only
+-- one made for a trip between houses counts toward the trip.
+function S.bought(key, qty, strategy)
+    if strategy == "transfer" then
+        return F.Transfer.bought(key, qty)
+    end
     local e = S.orders[key] or F.db and list()[key]
     if not e or not e.resell or not e.qty then
         return
@@ -212,7 +254,7 @@ function S.order(key, max, qty, name, resell)
     return true
 end
 function S.entry(key)
-    return S.orders[key] or F.db and list()[key]
+    return S.orders[key] or F.db and (F.Transfer.order(key) or resolved(key, list()[key])) or nil
 end
 
 -- The rule the player saved for the item, never a session order: what the list page shows and
@@ -223,7 +265,7 @@ end
 
 function S.maxPrice(key)
     local e = F.db and list()[key]
-    return e and e.max
+    return e and S.maxOf(e, key)
 end
 
 function S.keys()
@@ -267,6 +309,188 @@ function S.blockedKeys()
     return out
 end
 
+-- The list as text ---------------------------------------------------------------------------------
+-- One line: "ForeverFlip^Linen Cloth;id=2589;max=80%;qty=20^...". The same format as Goldwright's
+-- shopping lists: several lines and lists are all read into the one list here. max in plain digits
+-- is copper; s = a gear ending's number, so a list names the same gear in another client language.
+S.IMPORT_CHARS = 100000
+S.IMPORT_MAX = 500
+
+local function clean(text)
+    return (tostring(text or ""):gsub("[%^;|`%c]", " "):match("^%s*(.-)%s*$"))
+end
+
+function S.export()
+    local parts = { "ForeverFlip" }
+    for _, key in ipairs(S.keys()) do
+        local e, item = list()[key], U.parseKey(key)
+        if item then
+            local name = clean(e.name or U.itemInfo(item.id) or ("item:" .. item.id))
+            local fields = { name, "id=" .. item.id }
+            if item.suffix then
+                fields[#fields + 1] = "s=" .. item.suffix
+            end
+            fields[#fields + 1] = "max=" .. (e.percent and e.percent .. "%" or e.max)
+            if e.qty then
+                fields[#fields + 1] = "qty=" .. e.qty
+            end
+            parts[#parts + 1] = table.concat(fields, ";")
+        end
+    end
+    return table.concat(parts, "^")
+end
+
+local function whole(v)
+    local n = v:match("^%d+$") and #v <= 11 and tonumber(v)
+    return n and n >= 1 and n or nil
+end
+
+local function parseEntry(piece)
+    local e, first = {}, true
+    for field in (piece .. ";"):gmatch("([^;]*);") do
+        if first then
+            first = false
+            e.name = clean(field:sub(1, 100):gsub('^%s*"(.*)"%s*$', "%1"))
+        else
+            local k, v = field:match("^%s*(%a+)%s*=%s*(.-)%s*$")
+            k = k and k:lower()
+            if k == "id" then
+                e.id = whole(v)
+            elseif k == "s" then
+                e.suffix = tonumber(v:match("^%d+$"))
+            elseif k == "qty" then
+                e.qty = whole(v)
+            elseif k == "max" then
+                if v:match("^%d+$") then
+                    e.max = whole(v)
+                else
+                    e.max, e.percent = S.parseMax(v)
+                end
+            end
+        end
+    end
+    return e
+end
+
+-- Puts a material on the list, widening an entry already there (the player's own, another recipe's):
+-- its "any quantity", a larger quantity, a higher price and a price kept as a percentage stay.
+function S.widen(key, max, qty, name)
+    local e = type(F.db.shopping) == "table" and F.db.shopping[key]
+    local percent
+    if type(e) == "table" then
+        max = math.max(max, U.finite(e.max) and e.max or 0)
+        qty = U.finite(e.qty) and math.max(e.qty, qty) or nil
+        name = name or e.name
+        percent = e.percent
+    end
+    return S.add(key, max, qty, name, nil, percent)
+end
+
+-- Entries whose item's kind the game has not told yet wait here (S.stepImport).
+S.importing = nil
+
+local function addImported(e)
+    local kind = F.AH.kindOf(e.id)
+    if not kind then
+        return false
+    end
+    -- The client's own name wins, so a pasted list cannot show one item and buy another.
+    local name, key = U.itemInfo(e.id), nil
+    if kind == "gear" then
+        if e.suffix then
+            key = "g:" .. e.id .. ":#" .. e.suffix
+            name = U.endingName(e.id, e.suffix) or e.name
+        else
+            name = e.name ~= "" and e.name or name
+            key = U.key(kind, e.id, name)
+        end
+    else
+        key = U.key(kind, e.id)
+        if not name then
+            return false
+        end
+    end
+    S.add(key, e.max, e.qty, name, nil, e.percent)
+    return true
+end
+
+-- Returns how many entries were taken and how many lines had no item ID or price.
+function S.import(text)
+    text = type(text) == "string" and text:sub(1, S.IMPORT_CHARS) or ""
+    local taken, skipped, waiting = 0, 0, {}
+    for line in text:gmatch("[^\r\n]+") do
+        local first = true
+        for piece in (line .. "^"):gmatch("([^%^]*)%^") do
+            if first then
+                first = false -- the list's name
+            elseif taken < S.IMPORT_MAX then
+                local e = parseEntry(piece)
+                if e.id and (e.max or e.percent) then
+                    taken = taken + 1
+                    if not addImported(e) then
+                        waiting[#waiting + 1] = e
+                    end
+                else
+                    skipped = skipped + 1
+                end
+            end
+        end
+    end
+    if #waiting > 0 then
+        S.importing = { list = waiting, at = F.Engine.clock() }
+    end
+    return taken, skipped
+end
+
+function S.stepImport()
+    local job = S.importing
+    if not job then
+        return
+    end
+    local left = {}
+    for _, e in ipairs(job.list) do
+        if not addImported(e) then
+            left[#left + 1] = e
+        end
+    end
+    job.list = left
+    if #left == 0 or F.Engine.clock() - job.at > S.LOOKUP_TIMEOUT then
+        S.importing = nil
+        if #left > 0 then
+            local note = F.Locale.text("%d items of the pasted list are unknown to the game and were left out.")
+            F.Engine.notify(string.format(note, #left))
+        end
+    end
+end
+
+-- Login: which wanted items the data of the last day already shows at or below their price.
+S.CHECK_NAMED = 3
+function S.loginCheck()
+    if not F.db then
+        return nil
+    end
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local today = math.floor(F.Engine.clock() / 86400)
+    local hits = {}
+    for _, key in ipairs(S.keys()) do
+        local h = history[key]
+        local last = h and h.days and h.days[#h.days]
+        local max = S.maxOf(list()[key], key)
+        if last and last.min and today - (last.d or 0) <= 1 and max and last.min <= max then
+            hits[#hits + 1] = list()[key].name or U.itemInfo((U.parseKey(key) or {}).id or 0) or key
+        end
+    end
+    if #hits == 0 then
+        return nil
+    end
+    local named = {}
+    for i = 1, math.min(S.CHECK_NAMED, #hits) do
+        named[i] = hits[i]
+    end
+    local text = F.Locale.text("Shopping list: %d wanted items were at or below your price in the latest data (%s).")
+    return string.format(text, #hits, table.concat(named, ", ") .. (#hits > #named and ", …" or ""))
+end
+
 -- A shopping deal from listings sorted cheapest first: every unit at or below the wanted price,
 -- up to the wanted quantity and the budget. "Profit" is the saving against the wanted price.
 function S.evaluate(rows, key, budget)
@@ -300,7 +524,9 @@ function S.evaluate(rows, key, budget)
         return nil
     end
     local profit = saving
-    if e.resell then
+    if e.transfer then
+        profit = e.net * qty - cost -- the other house's cut and deposit
+    elseif e.resell then
         profit = F.Market.net(e.resell, qty) - cost
     end
     return {
@@ -313,6 +539,7 @@ function S.evaluate(rows, key, budget)
         maxUnit = used[#used].unit,
         lots = used,
         resell = e.resell,
+        transfer = e.transfer,
         wanted = e.qty,
     }
 end

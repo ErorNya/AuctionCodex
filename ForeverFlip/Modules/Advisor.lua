@@ -544,9 +544,34 @@ end
 -- and posts.
 A.HOUSE_GAIN, A.HOUSE_PER_DAY = 0.2, 1
 A.HOUSE_FRESH = 86400 -- a buy price seen longer ago may be gone: listed last, shown grey
+-- Sales from shared scans alone count here only with half a day watched and several units gone,
+-- and never for gear: one lot of it cancelled reads as a sale, at whatever price it asked (two
+-- hours of data offered a trip worth 255 gold from one such lot).
+A.HOUSE_SHARED_HOURS, A.HOUSE_SHARED_SOLD = 12, 5
+local function sharedRate(key, h, usual)
+    local c = type(h) == "table" and h.community
+    if key:sub(1, 2) == "g:" or type(c) ~= "table" then
+        return nil
+    end
+    if (c.h or 0) < A.HOUSE_SHARED_HOURS or (c.s or 0) < A.HOUSE_SHARED_SOLD then
+        return nil
+    end
+    return F.Deals.communityRate(h, usual)
+end
+-- A shared scan of the house newer than the player's own, or nil.
+local function newerShared(h)
+    local shared = type(h) == "table" and type(h.shared) == "table" and h.shared or nil
+    if shared and U.finite(shared.at) and shared.at > (type(h.scan) == "table" and h.scan.at or 0) then
+        return shared
+    end
+end
 local function lowOf(h)
     if type(h) ~= "table" then
         return nil
+    end
+    local shared = newerShared(h)
+    if shared and U.finite(shared.min) and shared.min > 0 then
+        return shared.min, shared.at
     end
     local low = type(h.scan) == "table" and h.scan.low or nil
     local at = U.finite(low) and h.scan.at or nil
@@ -597,15 +622,29 @@ function A.compareHouses()
                     local usual, perDay
                     if buy and toHistory[key] then
                         usual, perDay = A.estimate(key, toHistory)
+                        -- A house the player never scanned twice: the shared scans' sales.
+                        if usual and not perDay then
+                            perDay = sharedRate(key, toHistory[key], usual)
+                        end
                     end
                     if usual and perDay and perDay >= A.HOUSE_PER_DAY then
                         local item = U.parseKey(key)
                         local sell = usual * (1 - cut) - depositAt(to, item, key, usual)
                         local gain = (sell - buy) / buy
                         if gain >= A.HOUSE_GAIN then
+                            local shared = newerShared(toHistory[key])
+                            local listed = shared and shared.n or toHistory[key].units
+                            local carry, most = F.Market.carry(perDay, listed)
+                            local stack = item.kind ~= "gear" and select(8, U.itemInfo(item.id)) or 1
+                            stack = math.max(1, tonumber(stack) or 1)
                             out[#out + 1] = {
                                 key = key,
                                 name = nameOf(key),
+                                carry = carry,
+                                carryMost = most,
+                                slots = math.ceil(most / stack),
+                                stack = stack,
+                                listed = listed,
                                 from = from,
                                 to = to,
                                 buy = buy,
@@ -764,8 +803,8 @@ function A.rivalOn(key)
 end
 
 -- Stock of every character -------------------------------------------------------------------------
--- What is not bound in the bags (and the bank while it is open) of each character, by item ID: char().stock = { bags,
--- bank, at }.
+-- What is not bound in the bags (and the bank while it is open) of each character, and what waited in
+-- its mailbox when last open, by item ID: char().stock = { bags, bank, mail, at }.
 local function readBags(list)
     local out = {}
     for _, bag in ipairs(list) do
@@ -811,6 +850,17 @@ function A.snapshot(bank)
     cache.warehouse = nil
 end
 
+-- MAIL_INBOX_UPDATE: the mailbox can be read only while it is open.
+function A.mailbox()
+    if not F.db then
+        return
+    end
+    local c = char()
+    c.stock = type(c.stock) == "table" and c.stock or {}
+    c.stock.mail = F.Mail.stock()
+    cache.warehouse = nil
+end
+
 -- Every item held by any character of the realm: { id, name, owners = { name = units }, total, value }.
 function A.warehouse()
     return cached("warehouse", A.countWarehouse)
@@ -823,7 +873,7 @@ function A.countWarehouse()
     for owner, c in pairs(F.db.chars or {}) do
         if type(owner) == "string" and owner:sub(1, #realm + 1) == realm .. "-" and type(c.stock) == "table" then
             local who = owner:sub(#realm + 2)
-            for _, place in ipairs({ "bags", "bank" }) do
+            for _, place in ipairs({ "bags", "bank", "mail" }) do
                 for id, n in pairs(c.stock[place] or {}) do
                     local e = items[id] or { id = id, owners = {}, total = 0 }
                     items[id] = e
@@ -1186,6 +1236,42 @@ function A.report()
         F.Log.add("info", text)
     end
     return text
+end
+
+-- One chat line for what a mailbox visit booked: MAIL_SHOW marks the journal's end, MAIL_CLOSED
+-- says what came after it.
+local mailMark
+function A.mailOpened()
+    local journal = F.db and char().journal
+    mailMark = journal and (journal[#journal] or true) or nil
+end
+
+function A.mailClosed()
+    local mark = mailMark
+    mailMark = nil
+    if not mark then
+        return nil
+    end
+    local sold, money, bought, back = 0, 0, 0, 0
+    local journal = char().journal
+    for i = #journal, 1, -1 do
+        local e = journal[i]
+        if e == mark then
+            break
+        end
+        if e.kind == "sell" then
+            sold, money = sold + (e.qty or 0), money + (e.amount or 0)
+        elseif e.kind == "buy" then
+            bought = bought + (e.qty or 0)
+        elseif e.kind == "expired" or e.kind == "cancel" or e.kind == "return" then
+            back = back + 1
+        end
+    end
+    if sold == 0 and bought == 0 and back == 0 then
+        return nil
+    end
+    local text = F.Locale.text("Mail: %d sold for %s, %d bought, %d auctions came back.")
+    return string.format(text, sold, U.money(money), bought, back)
 end
 
 function A.reportText(sold, money, expired)

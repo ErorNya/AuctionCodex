@@ -19,7 +19,7 @@ class NoSellerTests(unittest.TestCase):
         run(NONE + '''T.checkPrice('i:70');run(1.1);answer()
         assert(T.prices['i:70'] and #T.prices['i:70'].rows==0,'the empty result is remembered')
         local price,_,cheapest,why=T.suggest(item())
-        assert(price==100 and cheapest==nil and why=='vendor',tostring(price)..' '..tostring(why))''')
+        assert(price==37 and cheapest==nil and why=='vendor',tostring(price)..' '..tostring(why))''')
 
     def test_sell_page_explains_and_fills_the_price(self):
         run(NONE + '''UI.show('sell');for _,r in ipairs(UI.sellTable.rows) do if r.key=='i:70' then r:Click() end end
@@ -42,7 +42,7 @@ class NoSellerTests(unittest.TestCase):
 
     def test_item_missing_from_a_fresh_scan_gets_a_price_without_a_check(self):
         run(NONE + '''assert(F.Scan.notListed('i:70') and not F.Scan.notListed('c:10'))
-        local price,_,_,why=T.suggest(item());assert(price==100 and why=='vendor',why)
+        local price,_,_,why=T.suggest(item());assert(price==37 and why=='vendor',why)
         UI.show('sell');for _,r in ipairs(UI.sellTable.rows) do if r.key=='i:70' then UI.sellSelected=r.item end end
         UI.refresh();assert(UI.sellText:GetText():find('last full scan',1,true),UI.sellText:GetText())
         assert(UI.sellPrice:GetText()~='')''')
@@ -52,7 +52,7 @@ class NoSellerTests(unittest.TestCase):
         assert(not F.Scan.notListed('i:70') and T.suggest(item())==nil)
         T.checkPrice('i:70');run(1.1);assert(F.Deals.search);run(11)
         assert(T.noAnswer['i:70'] and not T.prices['i:70'])
-        local price,_,_,why=T.suggest(item());assert(price==100 and why=='vendor',why)
+        local price,_,_,why=T.suggest(item());assert(price==37 and why=='vendor',why)
         UI.show('sell');for _,r in ipairs(UI.sellTable.rows) do if r.key=='i:70' then UI.sellSelected=r.item end end
         UI.refresh();assert(UI.sellText:GetText():find('did not answer',1,true),UI.sellText:GetText())''')
 
@@ -69,7 +69,7 @@ class NoSellerTests(unittest.TestCase):
     def test_aux_price_is_preferred_over_a_guess(self):
         run(NONE + '''AuxForeverAPI={IsReady=function() return true end,GetUsualPrice=function(id) return id==70 and 54321 or nil end}
         T.checkPrice('i:70');run(1.1);answer()
-        local price,_,_,why=T.suggest(item());assert(price==54300 and why=='aux',why)''')
+        local price,_,_,why=T.suggest(item());assert(price==54321 and why=='aux',why)''')
 
 
 if __name__ == '__main__':

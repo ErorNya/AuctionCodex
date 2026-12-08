@@ -13,6 +13,7 @@ F.STRATEGIES = {
     { id = "vendor", label = "To vendor", note = "vendor deal", page = "deals:vendor" },
     { id = "craft", label = "Crafting", note = "crafting" },
     { id = "disenchant", label = "Disenchant", note = "disenchant" },
+    { id = "transfer", label = "Between houses", note = "between houses", page = "transfer" },
 }
 F.STRATEGY = {}
 for i, st in ipairs(F.STRATEGIES) do
@@ -138,8 +139,11 @@ end
 -- Item keys are strings:
 --   "c:<itemID>"          commodity (stackable goods, bought by quantity)
 --   "i:<itemID>"          plain item (bags, recipes, ...), one auction per purchase
---   "g:<itemID>:<name>"   gear: on WoW Forever one item ID has several endings ("of the Wolf")
---                         that only the full name tells apart; the name is stored in lower case.
+--   "g:<itemID>:#<n>"     gear: on WoW Forever one item ID has several endings ("of the Wolf");
+--                         <n> is the game's number of the ending (itemSuffix, 0 for none), the same
+--                         in every client language.
+--   "g:<itemID>:<name>"   gear whose ending number is not known yet: the full name in lower case.
+--                         It moves to the numbered key once the number is learned (D.adoptEndings).
 -- A Lua pattern for one of the game's message templates ("You won an auction for %s"): the %s
 -- becomes a capture, everything else matches literally. nil when the template is missing.
 function U.globalPattern(template)
@@ -163,13 +167,107 @@ function U.fold(text)
     return text
 end
 
+-- Which ending number goes with a name of this client's language: F.db.gearEndings[id][n] = name
+-- (lower case), the pairs in use; F.db.gearPending the pairs learned since D.adoptEndings last ran.
+-- The reverse (name -> number) is built per item when first asked.
+local reverse, reverseOf = {}, nil
+local function numbersOf(id)
+    local all = F.db and F.db.gearEndings
+    if type(all) ~= "table" then
+        return nil
+    end
+    if reverseOf ~= all then
+        reverse, reverseOf = {}, all
+    end
+    local r = reverse[id]
+    if r == nil then
+        r = {}
+        for n, name in pairs(type(all[id]) == "table" and all[id] or {}) do
+            r[name] = n
+        end
+        reverse[id] = r
+    end
+    return r
+end
+
+function U.endingNumber(id, name)
+    local r = numbersOf(id)
+    return r and r[name]
+end
+
+function U.endingName(id, number)
+    local all = F.db and F.db.gearEndings
+    local e = type(all) == "table" and all[id]
+    return type(e) == "table" and e[number] or nil
+end
+
+-- After D.adoptEndings changed the pairs.
+function U.endingsChanged()
+    reverseOf = nil
+end
+
+-- The ending number an item link tells: one of its bonus IDs is in the table of endings
+-- (F.Static.suffixOf); a link with none that carries the item's plain name has no ending (0).
+function U.endingFromLink(id, link)
+    local body = type(link) == "string" and link:match("item:([%-%d:]+)")
+    if not body then
+        return nil
+    end
+    local fields, n = {}, 0
+    for field in (body .. ":"):gmatch("([^:]*):") do
+        n = n + 1
+        fields[n] = field
+    end
+    local table_ = F.Static and F.Static.suffixOf
+    for i = 14, 13 + (tonumber(fields[13]) or 0) do
+        local number = table_ and table_[tonumber(fields[i]) or 0]
+        if number then
+            return number
+        end
+    end
+    local name, base = U.linkName(link), U.itemInfo(id)
+    if name and base and string.lower(name) == string.lower(base) then
+        return 0
+    end
+    return nil
+end
+
+function U.learnEnding(id, number, name)
+    if not F.db or not number or type(name) ~= "string" or name == "" then
+        return
+    end
+    name = string.lower(name)
+    if U.endingNumber(id, name) then
+        return
+    end
+    F.db.gearPending = type(F.db.gearPending) == "table" and F.db.gearPending or {}
+    F.db.gearPending[id] = F.db.gearPending[id] or {}
+    F.db.gearPending[id][number] = name
+end
+
 function U.key(kind, id, name)
     if kind == "commodity" then
         return "c:" .. id
     elseif kind == "gear" then
-        return "g:" .. id .. ":" .. string.lower(name or "")
+        name = string.lower(name or "")
+        local number = U.endingNumber(id, name)
+        return "g:" .. id .. ":" .. (number and "#" .. number or name)
     end
     return "i:" .. id
+end
+
+-- A numbered gear key, whatever this client knows of its name.
+function U.numbered(key)
+    return type(key) == "string" and key:find("^g:%d+:#%d+$") ~= nil
+end
+
+-- A key written by name (a shared scan, an old string) as this client writes it now.
+function U.currentKey(key)
+    local id, name = tostring(key):match("^g:(%d+):([^#].*)$")
+    if id then
+        return U.key("gear", tonumber(id), name)
+    end
+    return key
 end
 
 function U.parseKey(key)
@@ -185,7 +283,18 @@ function U.parseKey(key)
     if not kind then
         return nil
     end
-    return { kind = kind, id = id, name = kind == "gear" and rest or nil }
+    local item = { kind = kind, id = id }
+    if kind == "gear" then
+        local number = tonumber(rest:match("^#(%d+)$"))
+        item.suffix = number
+        -- A numbered key whose name this client has not seen yet matches no lot: "".
+        if number then
+            item.name = U.endingName(id, number) or ""
+        else
+            item.name = rest
+        end
+    end
+    return item
 end
 
 -- A gear key carries the item's name in the client's language. Entries written under another one (a
@@ -195,31 +304,37 @@ end
 local FAR_SCRIPT = "[\208-\211\227-\237]"
 local FAR_LOCALES = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
 function U.otherLanguage(key)
-    local name = type(key) == "string" and key:match("^g:%d+:(.+)$")
+    local id, name = tostring(key):match("^g:(%d+):(.+)$")
     if not name then
         return false
     end
+    local number = tonumber(name:match("^#(%d+)$"))
+    if number then
+        -- Not named in this client's language yet: nothing here can match it either.
+        return U.endingName(tonumber(id), number) == nil
+    end
     return (name:find(FAR_SCRIPT) ~= nil) ~= (FAR_LOCALES[GetLocale and GetLocale() or "enUS"] == true)
+end
+
+-- A day and time as the lists show them.
+function U.stamp(at)
+    return date and date("%d.%m %H:%M", at) or tostring(at)
 end
 
 function U.linkName(link)
     return type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
 end
 
--- Gear and plain items are listed in whole silver only. Commodities go to the copper on WoW Forever;
--- Retail takes whole silver for them too (told by its version, AH.readPriceStep), and
--- its server drops a copper price without an answer: the undercut post of 2g 3s 99c was never made.
--- AH.lua sets U.commodityStep from the game (AH.readPriceStep).
-U.commodityStep = 1
-local function priceStep(kind)
-    return kind == "commodity" and U.commodityStep or 100
-end
-
+-- WoW Forever lists every price to the copper, gear and single items too: until mid-November 2026
+-- it refused a copper buyout on them, since then most of them have one (78,145 of 119,769 gear
+-- buyouts in a full scan of 8 December). Retail takes whole silver only (told by its version,
+-- AH.readPriceStep): its server drops a copper price without an answer.
+U.priceGrid = 1
 function U.stepDown(price, kind)
     if not U.finite(price) or price <= 0 then
         return 0
     end
-    local s = priceStep(kind)
+    local s = U.priceGrid
     return math.floor(price / s) * s
 end
 
@@ -227,13 +342,13 @@ function U.stepUp(price, kind)
     if not U.finite(price) or price <= 0 then
         return 0
     end
-    local s = priceStep(kind)
+    local s = U.priceGrid
     return math.ceil(price / s) * s
 end
 
 -- The highest legal price strictly below `price`.
 function U.below(price, kind)
-    local s = priceStep(kind)
+    local s = U.priceGrid
     return math.max(0, (math.ceil(price / s) - 1) * s)
 end
 

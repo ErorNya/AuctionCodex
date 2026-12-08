@@ -428,7 +428,11 @@ function UI.lowestFor(history, key, id, now)
     local kind = id and F.AH.kindOf(id)
     local low = kind and kind ~= "gear" and F.Sniper.low(id)
     if low and U.finite(low.price) and low.price > 0 and (not U.finite(at) or low.at >= at) then
-        price, at, own = low.price, low.at, low.own
+        price, at = low.price, low.at
+        -- The game says only that you have a lot among them: "yours" is said when it is that cheap.
+        for _, a in ipairs(low.own and F.Trade.owned or {}) do
+            own = own or a.id == id and not a.sold and a.price ~= nil and a.price <= price
+        end
     end
     return price, at, own
 end
@@ -617,7 +621,7 @@ function UI.referenceRows(ref)
         end
     end
     add(L("Your scans"), sourceText(ref.own))
-    add(L("Community"), sourceText(ref.community))
+    add(F.Raw.official(F.Engine.scope()) and "Blizzard" or L("Community"), sourceText(ref.community))
     add(L("External: not available (Undermine Exchange has no documented API for WoW Forever)"), "")
     local parts = {}
     for _, t in ipairs(ref.trends) do
@@ -683,6 +687,17 @@ end
 -- How many items the tooltip is for: the game's own Sell Price line is for the whole stack
 -- (tooltip data, read only); 1 when there is none.
 local SELL_PRICE_LINE = 11 -- Enum.TooltipDataLineType.SellPrice
+-- The newest sale of the item in the character's journal (its last 500 entries).
+local function lastSale(key)
+    local journal = F.Engine.char().journal
+    for i = #journal, 1, -1 do
+        local e = journal[i]
+        if e.kind == "sell" and e.key == key and (e.qty or 0) > 0 and (e.amount or 0) > 0 then
+            return e
+        end
+    end
+end
+
 local function stackOf(data, id)
     -- A row of My items shows the units it holds, as the bag's own tooltip of the stack does.
     if U.finite(UI.tooltipCount) and UI.tooltipCount > 1 then
@@ -786,7 +801,8 @@ local function tooltipLines(tooltip, data)
     -- The same sum as the Sell page and its Best column (F.Trade.quote).
     local quote = F.Trade.quote(key, id)
     local advice = quote and quote.best and quote or nil
-    if not usual and not position and onSale == 0 and not advice then
+    local lastSold = lastSale(key)
+    if not usual and not position and onSale == 0 and not advice and not lastSold then
         return
     end
     local now = F.Engine.clock()
@@ -817,6 +833,8 @@ local function tooltipLines(tooltip, data)
     local house, colour = UI.houseName()
 
     section("Selling")
+    -- The units under the mouse: a bag stack, or 1.
+    local stack = stackOf(data, id)
     local vendor, vendorHow = advice and advice.vendor, advice and advice.vendorHow
     -- The item data prices some items no merchant buys (Retail's unread Fated Fortune Card, or one
     -- a merchant was seen refusing): AH.vendorPrice says so, and the tooltip with it.
@@ -834,15 +852,14 @@ local function tooltipLines(tooltip, data)
         -- was seen paying another price for it.
         local client = vendorHow == "seen" and F.AH.clientVendorPrice(id)
         -- For the whole stack, as the game's Sell Price line.
-        local count = stackOf(data, id)
         local notes = {}
-        if count > 1 then
-            notes[#notes + 1] = string.format("%d x %s", count, U.money(vendor))
+        if stack > 1 then
+            notes[#notes + 1] = string.format("%d x %s", stack, U.money(vendor))
         end
         if client and client ~= vendor then
             notes[#notes + 1] = string.format(L("a merchant paid this; item data says %s"), U.money(client))
         end
-        line("Vendor price", U.money(vendor * count), #notes > 0 and table.concat(notes, ", ") or nil)
+        line("Vendor price", U.money(vendor * stack), #notes > 0 and table.concat(notes, ", ") or nil)
     end
     local low, lowAt, lowOwn = UI.lowestFor(market.history, key, id, now)
     if low then
@@ -854,6 +871,9 @@ local function tooltipLines(tooltip, data)
             U.money(usual),
             UI.age(usualAt) .. (sharer and (", " .. L("shared by") .. " " .. sharer) or "")
         )
+        if stack > 1 then
+            line("Whole stack", U.money(usual * stack), string.format("%d x %s", stack, U.money(usual)))
+        end
         -- What buyers really paid, when it is well under the asking prices: a resale on Deals
         -- counts on this one (Deals.resaleCap), not on the median.
         local cap = F.Market.saleCap(h)
@@ -863,6 +883,9 @@ local function tooltipLines(tooltip, data)
     elseif advice and advice.why == "similar" and U.finite(advice.post) then
         -- No price of its own: the one its other versions sell at, as the Sell page suggests.
         line("Median AH price", U.money(advice.post), L("other versions"))
+    end
+    for _, warning in ipairs(UI.warningLines(h, now)) do
+        tipLine(tooltip, "  " .. warning, "", 1, 0.6, 0.25)
     end
     local crafts = UI.craftRoutes(id, 3, now)
     if #crafts > 0 then
@@ -923,6 +946,20 @@ local function tooltipLines(tooltip, data)
     end
     local sellQty = F.Deals.sellQty(flip, key)
     local best, _, bestRoute, bestEntry, close = recommendation(UI.chainFor(key, id, chainAdvice, now, sellQty))
+    if deal and U.finite(deal.cost) and (deal.qty or 0) > 0 then
+        -- The price of one unit of the lots the deal buys: its count and profit are on the row, and
+        -- the one Sure is under Demand.
+        local each = math.floor(deal.cost / deal.qty + 0.5)
+        local dearest = U.finite(deal.maxUnit) and deal.maxUnit > each and deal.maxUnit or nil
+        tipLine(
+            tooltip,
+            "  " .. L("Deal lots, price each"),
+            U.money(each) .. (dearest and " " .. grey(string.format(L("(dearest %s)"), U.money(dearest))) or ""),
+            0.25,
+            1,
+            0.25
+        )
+    end
     if best then
         -- "Auction at 5g"; the reason only when another route pays nearly as much.
         tipLine(tooltip, "  " .. L("Recommendation"), UI.C.gold .. best .. "|r", 1, 0.82, 0)
@@ -946,32 +983,6 @@ local function tooltipLines(tooltip, data)
             true
         )
     end
-    if deal then
-        -- T17: this Sure is for every unit the deal leaves you holding (bought now plus held) at
-        -- the deal's exit price (Deals.sure); the Demand one is for one unit at the post price.
-        local sure = F.Deals.sure(deal, now)
-        local right = ""
-        if sure and deal.mode == "flip" then
-            local held = F.Engine.char().positions[key]
-            right = string.format(
-                L("Sure %s to sell all %d at %s"),
-                UI.sureText(sure),
-                (deal.qty or 1) + (held and held.qty or 0),
-                U.money(deal.exit)
-            )
-        elseif sure then
-            right = L("Sure") .. " " .. UI.sureText(sure)
-        end
-        tipLine(
-            tooltip,
-            "  " .. string.format(L("Deal now: buy %d, profit %s"), deal.qty or 1, U.money(deal.profit)),
-            right,
-            0.25,
-            1,
-            0.25
-        )
-    end
-
     if h and not bound then
         section("Demand")
         line("Your last scan", U.finite(market.scannedAt) and UI.age(market.scannedAt) or L("none yet"))
@@ -998,7 +1009,7 @@ local function tooltipLines(tooltip, data)
                 "Recent sales",
                 e and string.format(L("%d (%d units)"), e.buys, math.floor(e.units + 0.5)) or L("none seen")
             )
-            -- The one Sure of the item: the units to sell (Deals.sellQty) at the recommended price.
+            -- The one Sure of the item at the recommended price (Deals.sureAt).
             local sure, approx = F.Deals.sureOf(key, at, sellQty, now)
             local text = L("Sure unknown")
             if sure then
@@ -1109,8 +1120,25 @@ local function tooltipLines(tooltip, data)
             end
         end
     end
-    if (position and position.qty > 0) or onSale > 0 then
+    local sale = lastSold
+    if (position and position.qty > 0) or onSale > 0 or sale then
         section("Yours")
+        if sale then
+            tipLine(
+                tooltip,
+                "  " .. L("Your last sale"),
+                UI.C.dim
+                    .. "("
+                    .. UI.age(sale.at)
+                    .. ", "
+                    .. L("after the cut")
+                    .. ")|r  "
+                    .. string.format(L("%s each"), U.money(math.floor(sale.amount / sale.qty))),
+                0.5,
+                0.8,
+                1
+            )
+        end
         if position and position.qty > 0 then
             tipLine(
                 tooltip,
@@ -1139,6 +1167,22 @@ local function tooltipLines(tooltip, data)
     end
     UI.tipCache = { key = cacheKey, at = moment, calls = tooltip.calls, house = house, colour = colour }
     UI.tipBlock(target, tooltip.calls, house, colour)
+end
+
+-- The market warnings of an item (F.Market.warnings) as lines of a tooltip.
+function UI.warningLines(h, now)
+    local w, lines = F.Market.warnings(h, now), {}
+    if w.flood then
+        lines[#lines + 1] = string.format(L("Flooded: %d listed, usually %d"), w.flood.units, w.flood.usual)
+    end
+    if w.crowd then
+        lines[#lines + 1] = string.format(L("%d sellers, usually %d: expect undercuts"), w.crowd.sellers, w.crowd.usual)
+    end
+    if w.drop then
+        lines[#lines + 1] =
+            string.format(L("Price fell %d%% since the scan before"), UI.pct(1 - w.drop.now / w.drop.was))
+    end
+    return lines
 end
 
 function UI.tooltips()

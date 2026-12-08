@@ -70,6 +70,35 @@ ForeverFlip remembers the last page you opened, and each entry opens the tab you
 At a neutral auction house (Booty Bay, Gadgetzan, Everlook) ForeverFlip keeps a separate price
 history, because the listings are separate, and counts the 15% cut.
 
+## Simple and expert mode
+
+The first time you open the auction house, a welcome page says what ForeverFlip does and asks how you
+want to work. You can switch at any time.
+
+- **Simple mode** is a window beside the auction house, as tall as it (drag it by its top):
+  **Full scan**, a progress bar (it fills while the next full scan recharges), and three tabs, **Buy**, **Sell** and **My auctions**, each with one big button. Pick a deal and press
+  **Buy**; on **Sell** the prices are read as the tab opens, and each click posts the next item the auction
+  house pays more for than a vendor. The game allows one post per press, so to get through a bag
+  quickly roll the mouse wheel over that button: one item per notch;
+  on **My auctions** each click cancels one undercut auction. **Expert mode** at the bottom switches.
+  **Shift-click** an item to search for it in the game's **Buy** tab (while you are typing in chat, it
+  puts the link there instead).
+- **Expert mode** is the ForeverFlip tab described below, with every page and setting. **Simple mode**
+  at the foot of its menu switches back and opens the game's **Buy** tab. Opening the ForeverFlip
+  tab always closes the simple window.
+
+## Between houses
+
+**Deals → Between houses** plans what to buy at your faction's auction house and sell at a neutral
+one, or back (**Other direction**). Scan both houses first, unless shared data newer than your scans
+covers them.
+
+1. **Take this trip.** Its items become shopping deals at the house you buy in.
+2. There, press **Check prices** and buy the deals.
+3. Walk to the other house and post from **Selling**. Until you are there, **Post next** and
+   **Post all** leave these items alone.
+4. **End the trip** when done. Ending it earlier makes the bought items ordinary stock again.
+
 ## Top bar
 
 | Control | What it does |
@@ -166,7 +195,7 @@ weapons and armor priced below the expected value of their materials.
 | Sells at | The price to sell one unit at: list it at this price (a vendor deal: what a merchant pays for one). For a resale it is worked out from the market: just below the next other seller, at most the usual price and at most what a quarter of the sales seen reached; only as many units are bought as sell in a day at that price, and your own unsold stock of the item lowers the estimate. `*` when no sales were seen yet (the price is then only the asking price), or for a vendor deal when the safety margin is set. |
 | Profit | The whole deal's profit: what selling all the units brings after the 5% cut and the deposits, minus what buying them costs. For a shopping deal: the saving against your price. For a disenchant deal: the material value minus the cost. |
 | Est./day | For a resale: units per day that disappear near the Sells at price (how popular it is at that price). For other deals: the kind of deal. Hover the header for what it counts. |
-| Sure | How sure the deal is to pay back at its Sells at price: the chance that real buyers take its units at that price within 2 days. Few sales give a low number even when they came fast; lots that vanished whole (often other resellers), shelves cleared in one go, a rival who undercuts often and old data lower it. Green from 70%, yellow from 40%, red below; vendor deals 100%. Select a deal to see what the number is made of. |
+| Sure | How sure its Sells at price is: the chance that real buyers take a lot listed at that price within 2 days. It depends on the price alone, not on how many you hold or buy (see Est./day for that), and a higher price is never surer than a lower one. Few sales give a low number even when they came fast; lots that vanished whole (often other resellers), shelves cleared in one go, a rival who undercuts often and old data lower it. Green from 70%, yellow from 40%, red below; vendor deals 100%. Select a deal to see what the number is made of. |
 | Status | See below. |
 
 Click a column header to sort by it, and click it again to reverse the order. Use **<** and **>** to
@@ -271,6 +300,10 @@ The **Shopping list** page holds items you want to buy and the most you pay for 
   Post next bought.
 
 **Ignore item** next to the Item field puts that item on the ignore list at once.
+
+**Up to, each** also takes a share of the usual price (`80%`), which then follows the market.
+**Export** gives the list as one line of text and **Import** reads such a line (Goldwright's lists
+too). A few seconds after login a chat line says which items of the list are listed cheap enough.
 
 The table shows each entry's price, quantity, the cheapest price seen today and its status
 (**watching** or **for sale now**). **Ignored items** are listed on the same page. Select a row and
@@ -387,7 +420,7 @@ explanation above the posting controls shows three lines; use its scrollbar or m
 read the remaining warnings without covering the price and quantity fields.
 
 The **suggested price** is one legal step below the cheapest other seller, or the **Undercut %**
-from Settings. Gear and plain items are listed in whole silver; commodities may use copper.
+from Settings. Prices go to the copper on WoW Forever, gear too.
 
 - **No other seller,** or the cheapest one asks more than the maximum: the normal price is used
   (the rule's normal price, else the usual price from the scans).
@@ -545,17 +578,34 @@ character. The **Crafting** page then prices every recipe:
 
 | Column | Meaning |
 |---|---|
-| Materials | Cost of the materials. Each material costs the cheaper of its usual auction price and the price a merchant asked (remembered from merchant windows). |
+| Materials | Cost of the materials. Each material costs the cheapest of its usual auction price, a merchant's price and making it with a recipe you have learned. |
 | Product | What one craft brings: the usual auction price of the product after the cut and the deposit, or its vendor price, whichever is higher. |
 | Profit | Product minus materials. |
 | Est./day | Measured sales of the product per day. |
 | Sell to | Auction or vendor. |
+
+A merchant's price is the one you saw in a merchant window. Profession supplies sold in any quantity
+(threads, vials, flux, dyes) have the game's price built in; other merchant reagents not seen yet are
+estimated and marked so. Transmutes and Mooncloth are never
+counted as a way to get a material: their cooldown cannot supply a run of crafts.
+
+Item and recipe tooltips warn when the market is flooded (twice the usual units listed), has more
+sellers than usual, or fell 15% since the scan before. The warnings come from your own full scans of
+the last day.
 
 If a material has no price yet, the row shows `?`: it needs a full scan or a merchant that sells it.
 If auxForever is installed, its prices fill in materials ForeverFlip has not seen.
 
 **Shop materials** puts the materials for one day of crafts (the product's sales per day, at least
 one craft) on the shopping list, each at its current price.
+
+## Levelling a profession
+
+**Professions → Levelling**: choose the profession, a route (cheapest, balanced or fastest) and a
+target skill, then **Plan**. It lists what to craft for each stretch of skill, what to learn on the
+way and what the materials cost at today's prices; **Materials** shows what to buy and **Shop
+materials** puts it on the shopping list. Crafts are averages; the number in brackets is enough 49
+times in 50. Scan the auction house first.
 
 ## Journal and profit
 
@@ -581,6 +631,11 @@ Right-click an item in any table. The window shows up to 14 days:
 - **yellow bars:** the usual price of each day;
 - **blue bars:** the cheapest price seen that day;
 - **green bars below:** units sold that day.
+
+Moving the mouse over the line chart reads a scan or day; the green band is the normal range. Under
+the title, **Best time to post** appears once scans were made at different times. On the right, the
+order book lists what is for sale by price; a click puts the units up to that price on the shopping
+list.
 
 The line under the chart gives the usual price, the median price of the sales seen, the units sold
 per day and the price at the top of the chart. Close the window with **X**.
@@ -726,6 +781,19 @@ How a scan is sent and received:
 
 ## Outside the auction house
 
+### Buttons, options and bug reports
+
+The add-on compartment (or a minimap button) opens the ForeverFlip tab at the auction house, else
+the options; the game's **Options → AddOns → ForeverFlip** page has the common switches. `/ff bug` gives one block of text to copy into a bug report.
+Reading the mailbox ends with one chat line of what it brought.
+
+### Controller and other interfaces
+
+With the game's gamepad interface the price history, welcome and copy windows join the controller's
+windows: B closes them, the D-pad scrolls lists past the last row, and A on a number or price box
+lets left and right change it (A keeps, B undoes). With ElvUI or EllesmereUI, ForeverFlip's own
+windows and buttons take their look.
+
 ### Saved data that was not read
 
 If the game hands ForeverFlip no saved data at login, a window asks what to do. On a first install
@@ -766,7 +834,7 @@ stay.
 | **cheapest / dearest time** | When the time-of-week pattern is known. |
 | **You hold** | Stock you bought (through ForeverFlip, a bid, or elsewhere) and what it cost each. |
 | **On sale by you** | Your auctions of the item now, and the lowest price among them. |
-| **Deal now** | The profit of the item's current deal, and how sure it is to sell every unit it leaves you holding at its exit price. The **Sure** under Demand is for one unit at the post price. |
+| **Deal lots, price each** | What one unit of the lots in the item's current deal costs (the average, and the dearest when it differs). The count and the profit are on the deal's row. |
 | **Vendor pays** | What a merchant pays: the game's Sell Price, marked `*` only when the safety margin is set. |
 | **Auction house, after the cut and N deposits** | One unit's money from the auction house: the usual (or sale) price after the cut, less the deposits of the posts expected to expire first: (1 − s) / s, s = the chance one post sells (your own share of posts that sold, else from the units sold a day over the post's duration; at most 20). Commodities pay the deposit of a stack of 20, per unit. The deposit is for the duration the item's post would go for (the Duration setting, or Auto's choice for the item). |
 | **Disenchant** | The materials' value after the cut, for a character who can disenchant. |

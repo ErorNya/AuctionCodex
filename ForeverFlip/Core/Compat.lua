@@ -173,6 +173,13 @@ function C.insertLink(link)
     return ChatEdit_InsertLink and ChatEdit_InsertLink(link) or false
 end
 
+-- Whether a chat line is being typed: a Shift-click then belongs to it.
+function C.typingChat()
+    local util = ChatFrameUtil
+    local active = util and util.GetActiveWindow or ChatEdit_GetActiveWindow
+    return active ~= nil and active() ~= nil
+end
+
 function C.onInsertLink(fn)
     if not hooksecurefunc then
         return
@@ -185,6 +192,33 @@ function C.onInsertLink(fn)
 end
 
 -- Items -------------------------------------------------------------------------------------------
+-- A spell's name in the client's language, or nil.
+function C.spellName(spell)
+    if C_Spell then
+        return C_Spell.GetSpellName and C_Spell.GetSpellName(spell) or nil
+    end
+    return GetSpellInfo and GetSpellInfo(spell) or nil
+end
+
+-- The names of the other add-ons that are loaded, for the bug report.
+function C.loadedAddons()
+    local api = C_AddOns or {}
+    local count = api.GetNumAddOns or GetNumAddOns
+    local info = api.GetAddOnInfo or GetAddOnInfo
+    local loaded = api.IsAddOnLoaded or IsAddOnLoaded
+    local out = {}
+    if not (count and info and loaded) then
+        return out
+    end
+    for i = 1, count() do
+        local name = info(i)
+        if name and name ~= "ForeverFlip" and not name:find("^Blizzard_") and loaded(i) then
+            out[#out + 1] = name
+        end
+    end
+    return out
+end
+
 -- GetItemInfo moved to C_Item on the WoW Forever client; the global may be missing. The last three
 -- (subclass, bind type, expansion) are Retail's: the expansion decides what an item disenchants into.
 function C.itemInfo(id)

@@ -162,7 +162,19 @@ class DisenchantTests(unittest.TestCase):
         run('''local DE=ForeverFlip.Disenchant
         local o=DE.outcomes(2,12,4);assert(o[1][1]==10940 and math.abs(o[1][2]-1.2)<1e-9 and o[2][1]==10938)
         local w=DE.outcomes(2,12,2);assert(math.abs(w[1][2]-0.3)<1e-9,'weapons give essence more often')
-        assert(DE.outcomes(3,60,4)[2][1]==20725 and DE.outcomes(2,12,7)==nil and DE.outcomes(4,60,4)==nil)''')
+        assert(DE.outcomes(3,60,4)[2][1]==20725 and DE.outcomes(2,12,7)==nil)''')
+
+    def test_epics_and_the_levels_the_old_table_left_out(self):
+        run('''local DE=ForeverFlip.Disenchant
+        local e=DE.outcomes(4,60,4);assert(#e==1 and e[1][1]==20725 and e[1][2]==1)
+        assert(DE.outcomes(4,42,2)[1][2]==3 and DE.outcomes(4,39,2)==nil,'epics from item level 40')
+        assert(DE.outcomes(3,8,4)[1][1]==10978 and DE.outcomes(3,70,4)[1][1]==14344)
+        assert(DE.outcomes(2,70,4)[1][1]==16204)''')
+
+    def test_an_item_the_game_refuses_has_no_disenchant_value(self):
+        run('''local F=ForeverFlip;local DE=F.Disenchant
+        assert(DE.never(11287) and DE.never(272716) and not DE.never(60) and not DE.never(7520))
+        assert(DE.refuses(11287) and not DE.refuses(60))''')
 
     def test_cheap_green_is_a_disenchant_deal(self):
         run(DE + '''fullScan();local v=DE.value(60);assert(v and v>1000,v)

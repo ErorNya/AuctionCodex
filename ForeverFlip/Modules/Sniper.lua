@@ -348,6 +348,9 @@ local function shoppingGear()
     for key in pairs(F.Shopping.orders or {}) do
         keys[#keys + 1] = key
     end
+    for _, key in ipairs(F.Transfer.wanted()) do
+        keys[#keys + 1] = key
+    end
     for _, key in ipairs(keys) do
         local item = U.parseKey(key)
         if item and item.kind == "gear" and not listed(gearFor(item.id), key) and not listed(out[item.id], key) then

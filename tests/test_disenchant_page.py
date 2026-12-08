@@ -19,7 +19,8 @@ class MenuTests(unittest.TestCase):
     def test_crafting_has_the_crafting_and_disenchant_pages(self):
         run(SETUP + '''local UI=ForeverFlip.UI
         local g=UI.groupOf('deals:disenchant')
-        assert(g.label=='Professions' and g.pages[1][1]=='crafting' and g.pages[2][1]=='deals:disenchant')
+        assert(g.label=='Professions' and g.pages[1][1]=='crafting' and g.pages[2][1]=='levelling')
+        assert(g.pages[3][1]=='deals:disenchant')
         assert(UI.groupOf('crafting')==g)
         for _,e in ipairs(UI.groupOf('deals:all').pages) do assert(e[1]~='deals:disenchant') end
         UI.show('deals:disenchant')

@@ -35,7 +35,8 @@ def runtime(open_ah=True):
     lua.execute("for k,v in pairs(ForeverFlip.Data.PRESETS.balanced) do ForeverFlip.db.settings[k]=v end")
     # The tests were written before the whole-deal vendor minimum and with the sniper off on a new
     # profile; both have their own tests (test_advisor.py).
-    lua.execute("local s=ForeverFlip.db.settings;s.vendorMinDeal=0;s.vendorMinROI=0;s.sniper=false")
+    lua.execute("local s=ForeverFlip.db.settings;s.vendorMinDeal=0;s.vendorMinROI=0;s.sniper=false;s.mode='expert'")
+    lua.execute("ForeverFlip.db.introSeen=true")
     # Money as letters (1g 20s 5c): the texts compared in the tests; the coins have their own test.
     lua.execute("ForeverFlip.Util.coins=false")
     if open_ah:
@@ -52,7 +53,7 @@ class MarketTests(unittest.TestCase):
         run('''local U=ForeverFlip.Util
         assert(U.parseMoney('1g 20s 5c')==12005 and U.parseMoney('20s')==2000 and U.parseMoney('15')==1500)
         assert(U.parseMoney(U.plainMoney(12345))==12345)
-        assert(U.below(900,'gear')==800 and U.below(950,'gear')==900 and U.below(950,'commodity')==949)
+        assert(U.below(900,'gear')==899 and U.below(950,'gear')==949 and U.below(950,'commodity')==949)
         assert(U.key('gear',2078,'Northern Shortsword of Healing')=='g:2078:northern shortsword of healing')
         local k=U.parseKey('g:2078:northern shortsword of healing');assert(k.kind=='gear' and k.id==2078 and k.name=='northern shortsword of healing')''')
 
@@ -89,7 +90,7 @@ class MarketTests(unittest.TestCase):
 
     def test_break_even_covers_the_cut(self):
         run('''local M=ForeverFlip.Market
-        local p=M.breakEven(1000,1,'gear');assert(p==1100 and M.net(p,1)>=1000)
+        local p=M.breakEven(1000,1,'gear');assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)
         p=M.breakEven(1000,1,'commodity');assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)''')
 
 
@@ -249,7 +250,7 @@ class TradeTests(unittest.TestCase):
         local item=ForeverFlip.AH.bagItems()[1];assert(item.key=='i:30')
         assert(ForeverFlip.Trade.checkPrice('i:30'));answer()
         local price,floor,cheapest=ForeverFlip.Trade.suggest(item)
-        assert(cheapest==30000 and price==29900 and floor==ForeverFlip.Market.breakEven(20000*1.05,1,'item'))
+        assert(cheapest==30000 and price==29999 and floor==ForeverFlip.Market.breakEven(20000*1.05,1,'item'))
         local ok,why=ForeverFlip.Trade.post(item,1,29900,3);assert(ok and why=='post_sent')
         assert(lastCall('PostItem')[6]==29900)
         assert(#c.listings==0,'booked when the game creates the auction');fire('AUCTION_HOUSE_AUCTION_CREATED',777)
@@ -353,9 +354,9 @@ class ToolsTests(unittest.TestCase):
         local rows={{unit=900,qty=2},{unit=999,qty=1},{unit=7800,qty=16}}
         local h={flow={hours=24,sold={30,30,30,30},pairs=4,at=now,market=7800}}
         local ctx={kind='gear',vendor=800,budget=1000000,history=h,market=7800,now=now,settings={minProfit=100,minROI=0.2}}
-        local d=M.evaluate(rows,ctx);assert(d and d.qty==3 and d.exit==7700)
+        local d=M.evaluate(rows,ctx);assert(d and d.qty==3 and d.exit==7799)
         -- three gear posts, one deposit each, for the duration posts go for (24 h: 4 x 15% of 800)
-        assert(d.profit==M.net(7700,3)-2799-3*M.deposit(800,1,3),d.profit)
+        assert(d.profit==M.net(7799,3)-2799-3*M.deposit(800,1,3),d.profit)
         ctx.held=29;local d2,why=M.evaluate(rows,ctx);assert(not d2 and why=='enough_stock',why)''')
 
     def test_one_item_cannot_take_more_than_its_share_of_money(self):
@@ -506,7 +507,7 @@ class FeatureTests(unittest.TestCase):
         putBag(0,1,30,1);putBag(0,2,10,15)
         local T=ForeverFlip.Trade;assert(#T.toPost()==1,'vendor deals are not posted')
         local ok,why=T.postNext();assert(ok and why=='checking');answer()
-        ok,why=T.postNext();assert(ok and why=='post_sent' and lastCall('PostItem')[6]==29900)
+        ok,why=T.postNext();assert(ok and why=='post_sent' and lastCall('PostItem')[6]==29999)
         c.positions['i:30'].cost=40000;T.prices['i:30'].at=now;postNeedsConfirm=false
         fire('AUCTION_HOUSE_AUCTION_CREATED',9);assert(#T.toPost()==0,'listed items are not posted twice')''')
 

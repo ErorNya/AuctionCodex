@@ -44,9 +44,10 @@ purchase `m`, the queue ahead (units listed below the price at the last scan, `M
 that scan is under 24 h old); rivals' later undercuts take a share of the buyers,
 `share = min(M.RIVAL_SHARE = 1/2, undercuts an hour × median lot / units bought an hour)`, so the
 rate is × (1 − share); a negative binomial tail on the purchase rate (prior 0.1 over 24 h), × sweep
-factor × freshness `0.5^((age − 6 h)/48 h)`. One Sure for the item: the units to sell
-(`Deals.sellQty`: a resale's units plus those held, else the units in the bags) at the recommended
-price, the same on the tooltip, Deals and Selling. The 80% limits are not shown any more.
+factor × freshness `0.5^((age − 6 h)/48 h)`. One Sure for an item and a price, whatever the
+quantity: the chance a lot listed at that price sells (`Deals.sureAt` asks for one unit), the same
+on the tooltip, Deals and Selling; the quantity is Est./day's to say. Deals still weigh all their
+units when judging the money (expected profit, "not selling"). The 80% limits are not shown any more.
 Earlier the undercuts were queued as whole lots for 48 hours: Silver Ore, selling about 290 a day
 with 7.8 undercuts an hour, got about 1,000 units ahead and Sure 0% at every price.
 Fallback on `h.flow`, capped at 0.5, with the same listed-below queue.
@@ -55,7 +56,9 @@ Why Sure falls as the price rises: with `n(p)` the units bought at ≥ 0.95·p a
 listed below p, `n` never grows and `L` never shrinks as p rises, so the purchases needed,
 `ceil((qty + L(p) + c·H·lot) / m)`, never fall while the rate behind them never rises, and the
 tail `P(B ≥ k)` is monotone in both. Before the queue counted `L(p)`, a price above the cheapest
-lots kept the same queue, and Sure barely moved between prices with the same sales above 95%.
+lots kept the same queue, and Sure barely moved between prices with the same sales above 95%. The purchase size
+`m` is read from the purchases near p and could break this, so `M.confidence` also takes the lowest
+Sure among the prices below p where that set of purchases changes.
 
 ## 3. Biases found
 
