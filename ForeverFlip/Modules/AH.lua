@@ -393,6 +393,42 @@ function A.vendorJunk(id)
     return A.VENDOR_JUNK[id] == true
 end
 
+-- WoW Forever's item data prices some items no merchant buys, while the game's own tooltip gives
+-- them no sell price (Blinding Powder: GetItemInfo 125, no price in the tooltip; Linen Cloth: 13 in
+-- both; seen in game 8 December). So a missing line means no merchant takes it. Believed only once
+-- the client has shown such a line this session, and never against a price a merchant really paid.
+A.sellLines = {} -- id -> true (has a price line), or when it was found missing
+A.sellLineWorks = false
+A.SELL_LINE_AGAIN = 60
+function A.noSellLine(id)
+    if not id then
+        return false
+    end
+    local seen = F.db and F.db.vendorSeen and F.db.vendorSeen[id]
+    if type(seen) == "table" and U.finite(seen.p) and seen.p > 0 then
+        return false
+    end
+    local was, now = A.sellLines[id], F.Engine.clock()
+    if was == true then
+        return false
+    end
+    if was and now - was < A.SELL_LINE_AGAIN then
+        return true
+    end
+    local name, _, _, _, _, _, _, _, _, _, price = U.itemInfo(id)
+    if not name or not price or price <= 0 then
+        return false
+    end
+    local has = F.Compat.tooltipSellLine(id)
+    if has then
+        A.sellLines[id], A.sellLineWorks = true, true
+    elseif has == false and A.sellLineWorks then
+        A.sellLines[id] = now
+        return true
+    end
+    return false
+end
+
 -- What a merchant pays for one, and how it is known:
 --  "client"   the client's item data (the game's own "Sell Price" line): what merchants pay. Of 115
 --             items sold by hand and read back from the buyback list (17 November), 113 were paid
@@ -419,6 +455,9 @@ function A.vendorPrice(id, raw)
     end
     if not price then
         return nil
+    end
+    if A.noSellLine(id) then
+        return nil, "seen"
     end
     local margin = not raw and F.db and tonumber(F.db.settings.vendorMargin) or 0
     if margin > 0 then
@@ -1362,11 +1401,12 @@ function A.refusedItems()
     return F.db and F.db.refused or {}
 end
 
--- Whether the client may know that a merchant will not buy the item: it was proved refused, or the
--- bag entry carries the game's own "hasNoValue" flag. False: nothing says so.
+-- Whether the client may know that a merchant will not buy the item: it was proved refused, its
+-- tooltip has no sell price, or the bag entry carries the game's own "hasNoValue" flag. False:
+-- nothing says so.
 function A.refusedByMerchant(info)
     local id = info and (info.id or info.itemID)
-    if (id and (A.NO_MERCHANT[id] or A.refusedItems()[id])) or (info and info.hasNoValue) then
+    if (id and (A.NO_MERCHANT[id] or A.refusedItems()[id] or A.noSellLine(id))) or (info and info.hasNoValue) then
         return true
     end
     return false

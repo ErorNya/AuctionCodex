@@ -18,7 +18,8 @@ All notable changes are listed here. The format follows
   Powder at 1s 25c), and the tooltip and deals went on advising to buy them for a merchant. The
   refusal is now learned from your own right-click on the merchant's "doesn't want that item" as
   well as from **Sell to vendor**, it counts everywhere (tooltip, deals, Selling, Advisor), and
-  Blinding Powder is known from the start.
+  Blinding Powder is known from the start. Most are now spotted before any try: the game's own
+  tooltip gives such an item no sell price, though its item data does.
 
 ### Development
 

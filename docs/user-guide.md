@@ -137,8 +137,9 @@ the 150 items most often near a deal, one per second.
 - **To vendor:** lots priced below what a vendor pays. You buy them and sell them to any merchant.
   Profit is certain as long as the lot is still there and the vendor price is confirmed (a yellow
   `*` marks a vendor price not yet seen at a merchant, see [Settings](#settings), Safety). Item data
-  prices some items a merchant refuses (a rogue's poisons, Blinding Powder): the game has no call that
-  says so before the sale, so the refusal is learned from your own right-click that the merchant
+  prices some items a merchant refuses (a rogue's poisons, Blinding Powder). An item whose own game
+  tooltip has no sell price is treated as not bought by merchants. A refusal is also
+  learned from your own right-click that the merchant
   answers with "doesn't want that item", or from a stack **Sell to vendor** cannot sell (three
   tries, with the merchant open). From then on the item has no vendor price anywhere and no scan puts
   its deals back, also after a reload; a later sale to any merchant takes the refusal back. `/ff refused` lists what has been learned and `/ff refused clear` forgets it,

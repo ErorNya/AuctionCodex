@@ -310,6 +310,29 @@ function C.onUseBagItem(fn)
     return true
 end
 
+-- Whether the game's own tooltip of the item has a sell price: true, false, or nil when the client
+-- cannot say. Asked only of a loaded item: an unloaded one's tooltip has no price either.
+function C.tooltipSellLine(id)
+    if not C_TooltipInfo or not C_TooltipInfo.GetItemByID then
+        return nil
+    end
+    local ok, found = pcall(function()
+        local data = C_TooltipInfo.GetItemByID(id)
+        if not data or not data.lines or #data.lines == 0 then
+            return nil
+        end
+        for _, line in ipairs(data.lines) do
+            if type(line.price) == "number" then
+                return true
+            end
+        end
+        return false
+    end)
+    if ok then
+        return found
+    end
+end
+
 -- Calendar ----------------------------------------------------------------------------------------
 -- The game's calendar loads its events after OpenCalendar; nothing without C_Calendar.
 function C.openCalendar()
