@@ -486,7 +486,6 @@ DOC_FIELDS = {
     "checklist": {
         "docs/testing.md": [
             r"призначені для \*\*ForeverFlip і ForeverFlip Sync " + _V + r"\*\*",
-            r"\[випуску " + _V + _TAG,
             r"Архів `ForeverFlip-" + _V + r"\.zip`",
             r"Установіть " + _V + r" \(START-1\)",
             r"У чаті видно версію " + _V + r"\.",

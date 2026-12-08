@@ -43,7 +43,7 @@ class TesterWorkbookTests(unittest.TestCase):
         self.assertTrue(changed[0].startswith("Перевірки!F2"), changed)
         for row in book["Як почати"].iter_rows():
             for cell in row:
-                if cell.hyperlink and tool.RELEASES in str(cell.hyperlink.target):
+                if cell.hyperlink and str(cell.hyperlink.target) == tool.LATEST:
                     cell.hyperlink = tool.RELEASES + "0.0.1"
         self.assertGreater(len(tool.compare(tool.content(book), want)), 1, "the release link is read too")
 

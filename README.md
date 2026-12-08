@@ -6,7 +6,7 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/ForeverFlip?label=release&color=f5b52e" alt="Latest release" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/ForeverFlip?display_name=release&label=release&color=f5b52e" alt="Latest release" /></a>
   <a href="https://github.com/ErorNya/ForeverFlip/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ErorNya/ForeverFlip/ci.yml?branch=main&label=tests" alt="Tests" /></a>
   <a href="https://github.com/ErorNya/ForeverFlip/releases"><img src="https://img.shields.io/github/downloads/ErorNya/ForeverFlip/total?color=2ea44f" alt="Downloads" /></a>
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>

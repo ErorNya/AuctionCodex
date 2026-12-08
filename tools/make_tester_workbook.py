@@ -28,6 +28,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "testing.md"
 BOOK = ROOT / "docs" / "tester-checklist.uk.xlsx"
 RELEASES = "https://github.com/ErorNya/ForeverFlip/releases/tag/v"
+# The cards' own release is no longer published: the workbook links the newest one.
+LATEST = "https://github.com/ErorNya/ForeverFlip/releases/latest"
 
 MUST, MAYBE = "Обов’язково", "За можливості"
 RESULTS = ["⬜ Не перевірено", "✅ Пройдено", "❌ Не пройдено", "⏭ Пропущено"]
@@ -168,11 +170,12 @@ def fill_start(ws, ver: str, last: int, total: int, must: int) -> None:
                 value = re.sub(r"\d+\.\d+\.\d+(?:-beta\.\d+)?", ver, cell.value) if (
                     "версії" in cell.value or "ForeverFlip-" in cell.value or RELEASES in cell.value
                 ) else cell.value
+                value = re.sub(re.escape(RELEASES) + r"[0-9A-Za-z.\-]+", LATEST, value)
                 value = re.sub(r"'Перевірки'!\$([A-Z])\$2:\$\1\$\d+", lambda m: f"'Перевірки'!${m.group(1)}$2:${m.group(1)}${last}", value)
                 if value != cell.value:
                     cell.value = value
                 if cell.hyperlink and RELEASES in str(cell.hyperlink.target):
-                    cell.hyperlink = RELEASES + ver
+                    cell.hyperlink = LATEST
 
 
 def build() -> bytes:

@@ -1,7 +1,7 @@
 # ForeverFlip 3.1.0 — release validation matrix
 
-**Baseline:** [v3.1.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.1.0),
-published 17 November 2026. Compare the working copy with the tagged release before using
+**Baseline:** [3.1.0](https://github.com/ErorNya/ForeverFlip/commit/49e522cffe),
+published 17 November 2026. Compare the working copy with that commit before using
 this checklist. The addon declares `3.1.0` in `ForeverFlip/ForeverFlip.toc` and
 `ForeverFlip/Core/Util.lua`. The 3.1.0 helper executable still reports `2.1.0-beta.2`; from the
 next release `sync/foreverflip_sync.py` carries the release version too.
