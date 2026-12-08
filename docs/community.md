@@ -83,10 +83,10 @@ it kept `2.1.0-beta.2`, whatever release it came with.
 
 Download **ForeverFlipSync.exe** from the
 [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest), alongside the addon ZIP.
-The window shows its version as a short name (3.4.0 is **0xAB**). Close the old helper before
-replacing the file. The helper's addon updater updates the game addon only; it does not replace its
-own executable. Your game choice, sign-in and sharing preferences remain in
-`%APPDATA%\ForeverFlipSync`.
+The window shows its version as a short name (3.4.0 is **0xAB**). A packaged helper also updates
+itself: when a newer one is out, the window offers it, checks the download against the SHA-256 GitHub
+publishes, and the new build runs from the next start. Your game choice, sign-in and sharing
+preferences remain in the helper's folder under `%APPDATA%`.
 
 The helper can update the addon and publish the available release version through the shared-data
 addon; the game itself cannot query GitHub. **Show activity** shows upload submissions and the

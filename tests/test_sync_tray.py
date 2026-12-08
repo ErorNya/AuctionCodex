@@ -49,10 +49,12 @@ class TrayWindowTests(unittest.TestCase):
         w = self.window
         with patch.object(self.root, 'winfo_viewable', return_value=True), patch.object(self.root, 'after'):
             w.set_busy(True)
-            first = w.bg.itemcget('spinner', 'image')
+            # A picture with Pillow, a plain arc without it (as on CI).
+            moves = 'image' if w.bg.type('spinner') == 'image' else 'start'
+            first = w.bg.itemcget('spinner', moves)
             w.spin()
             w.spin()
-            self.assertNotEqual(w.bg.itemcget('spinner', 'image'), first, 'the arc moved')
+            self.assertNotEqual(w.bg.itemcget('spinner', moves), first, 'the arc moved')
             w.set_busy(False)
             w.tone('ok')
             w.spin()
