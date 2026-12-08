@@ -12,7 +12,6 @@
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>
   <a href="https://www.lua.org/manual/5.1/"><img src="https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white" alt="Lua 5.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ErorNya/ForeverFlip?color=blue" alt="MIT license" /></a>
-  <a href="https://discord.gg/4GCQkCXE2S"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Discord" /></a>
 </p>
 
 <p align="center">
@@ -24,7 +23,6 @@
 </h3>
 
 <p align="center">
-  <a href="https://discord.gg/4GCQkCXE2S">Discord · EN / UA</a> ·
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/how-it-works.md">How it works</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·

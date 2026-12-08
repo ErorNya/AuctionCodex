@@ -2168,6 +2168,6 @@ First public release.
 [1.2.0-beta.6]: ../../compare/d05ade9f6d...00647f2790
 [1.2.0-beta.5]: ../../compare/318997a01c...d05ade9f6d
 [1.2.0-beta.4]: ../../compare/a4a9e06781...318997a01c
-[1.2.0]: ../../compare/v1.1.0...v1.2.0
+[1.2.0]: ../../compare/v1.1.0...3f5ecb777f
 [1.1.0]: ../../releases/tag/v1.1.0
 [1.0.0]: ../../releases/tag/v1.0.0
