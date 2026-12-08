@@ -1185,6 +1185,32 @@ SlashCmdList.FOREVERFLIP = function(msg)
         end
         return
     end
+    if msg == "probe" then
+        -- Which numbers name a gear version without its translated name: the links of the last full
+        -- scan's auctions are saved for the developer (F.db.probe), with the time reading them took.
+        local n = F.AH.replicateCount()
+        if n <= 0 then
+            say("ForeverFlip: " .. L("Run a full scan first, then /ff probe with the auction house still open."))
+            return
+        end
+        local links, found, sampled = {}, 0, 0
+        local start = debugprofilestop and debugprofilestop()
+        for i = 0, n - 1, math.max(1, math.ceil(n / 20000)) do
+            local _, link = F.AH.replicateLink(i)
+            local body, name = string.match(link or "", "|H(item:[^|]*)|h%[(.-)%]")
+            sampled = sampled + 1
+            if body and found < 4000 and not links[body] then
+                links[body], found = name, found + 1
+            end
+        end
+        local ms = start and math.floor(debugprofilestop() - start) or 0
+        F.db.probe = { at = F.Engine.clock(), auctions = n, sampled = sampled, ms = ms, links = links }
+        say(
+            "ForeverFlip: "
+                .. string.format(L("%d auctions read in %d ms, %d links saved. Now type /reload."), sampled, ms, found)
+        )
+        return
+    end
     if msg == "diag" then
         local blocked = F.db and type(F.db.blockedActions) == "table" and F.db.blockedActions or {}
         if #blocked == 0 then

@@ -648,6 +648,11 @@ local function replicateRead(i, raw)
     fields.bid, fields.band, fields.own, fields.link = bidAmount, band, A.isPlayer(owner), link
     return row, fields
 end
+-- The item and link of one auction of the full scan, for the gear key probe (/ff probe).
+function A.replicateLink(i)
+    local id = select(17, AH.GetReplicateItemInfo(i))
+    return id, id and AH.GetReplicateItemLink and AH.GetReplicateItemLink(i) or nil
+end
 function A.replicateRow(i)
     return (replicateRead(i, false))
 end

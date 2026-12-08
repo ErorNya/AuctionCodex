@@ -48,6 +48,8 @@ All notable changes are listed here. The format follows
 
 ### Development
 
+- `/ff probe` saves the item links of the last full scan, for gear prices that do not depend on the
+  client's language.
 - **A check on real saved data**: `python tools/check_savedata.py` loads your own data into the
   simulated client and tells of names in another language, deals without prices and a slow login or
   logout. The tests' made-up data could not show the first.

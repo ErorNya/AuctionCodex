@@ -181,6 +181,7 @@ with the auction house open).
 |---|---|
 | `/ff` | Version and a short hint |
 | `/ff diag` | Statistics of the last full scan |
+| `/ff probe` | After a full scan: save item links for work on language-independent gear prices |
 | `/ff rescan` | Allow a full scan right away after the server did not answer |
 | `/ff export` | The journal as CSV, ready to copy |
 | `/ff trace` | Show the recent trace and slow-operation diagnostics |
