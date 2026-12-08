@@ -14,6 +14,14 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Deals that all vanished at their check.** Equipment prices saved under another client language
+  (a scan on an English client) match nothing on this one, yet the quick scan made finds of them:
+  150 of 188 deals in one Check all. They are now left out.
+- **Check all is faster on equipment.** The versions' prices of the items waiting are asked in one
+  query, not one an item.
+- **A quick scan stuck at 0 items** after Check all, until it was stopped and started again.
+- **A paused quick scan says why** (your mouse on a Selling page, a deal ready to buy, the game's
+  own tabs), and the pause no longer counts towards its 3-minute limit.
 - **One item, one set of figures.** A quick scan listed resales of equipment from a price that
   could belong to any version of it, under one version's asking price (Sells at 99g, while hovering
   the same row said 2g 89s for other versions). It now lists only what a merchant pays at once; a

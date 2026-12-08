@@ -449,7 +449,7 @@ local function siblingKeys(item)
         siblingIndex, siblingStamp, siblingOf = {}, stamp, history
         for k in pairs(history) do
             local id = type(k) == "string" and k:match("^g:(%d+):")
-            if id then
+            if id and not U.otherLanguage(k) then
                 id = tonumber(id)
                 local list = siblingIndex[id] or {}
                 list[#list + 1] = k
@@ -525,7 +525,7 @@ function D.peerEstimate(price, qty, now)
             if n >= D.PEER_SAMPLE then
                 break
             end
-            if type(k) == "string" and k:sub(1, 2) == "g:" then
+            if type(k) == "string" and k:sub(1, 2) == "g:" and not U.otherLanguage(k) then
                 local usual = F.Market.usual(h)
                 if U.finite(usual) and usual >= low and usual <= high then
                     local sale = F.Market.saleability(h, usual, now)
@@ -802,7 +802,9 @@ function D.replace(deals, scope)
     D.list = {}
     D.listAt, D.quickDone = clock(), nil
     for _, d in ipairs(deals) do
-        D.list[#D.list + 1] = keep[d.key] or d
+        if not U.otherLanguage(d.key) then
+            D.list[#D.list + 1] = keep[d.key] or d
+        end
         keep[d.key] = nil
     end
     for _, d in pairs(keep) do
@@ -813,7 +815,7 @@ function D.replace(deals, scope)
 end
 
 function D.add(deal, scope)
-    if scope ~= D.scope then
+    if scope ~= D.scope or U.otherLanguage(deal.key) then
         return
     end
     for i, d in ipairs(D.list) do
@@ -1374,6 +1376,73 @@ local function browseForeign(id)
 end
 
 local nextGearKey -- below: the next version of a gear search
+local keepVersions -- below: the versions of a gear search worth reading
+
+-- Check all asks the versions' prices of the gear items waiting in one query, not one an item: each
+-- query costs a turn of the server's throttle (half a second and more). An answer stands for
+-- D.VERSION_FRESH seconds, for the versions it asked about.
+D.VERSION_FRESH = 15
+D.VERSION_KEYS = 40 -- versions in one query, few enough for one page of answer
+D.versionSeen = {} -- id -> { at, scope, asked = { "level:suffix" }, prices }
+
+local function versionName(k)
+    return (k.itemLevel or 0) .. ":" .. (k.itemSuffix or 0)
+end
+
+-- The prices known for every one of `keys`, or nil.
+local function seenPrices(id, keys)
+    local seen = D.versionSeen[id]
+    if not (D.batch and D.batch.active and seen) then
+        return nil
+    end
+    if seen.scope ~= F.Engine.scope() or clock() - seen.at >= D.VERSION_FRESH then
+        return nil
+    end
+    for _, k in ipairs(keys) do
+        if not seen.asked[versionName(k)] then
+            return nil
+        end
+    end
+    return seen.prices
+end
+
+-- The keys to ask for request `r` and, in a Check all, for the gear waiting behind it. Returns the
+-- keys and, by item ID, the versions among them.
+local function versionQuery(r, keys)
+    local query, asked = {}, {}
+    local function add(id, list)
+        asked[id] = asked[id] or {}
+        for _, k in ipairs(list) do
+            if not asked[id][versionName(k)] then
+                asked[id][versionName(k)] = true
+                query[#query + 1] = k
+            end
+        end
+    end
+    add(r.item.id, keys)
+    local behind = false
+    for _, key in ipairs(D.batch and D.batch.active and D.batch.keys or {}) do
+        local item = behind and U.parseKey(key)
+        local list = item and item.kind ~= "commodity" and F.AH.cachedKeys(item)
+        if list and #list >= D.VERSION_QUERY and #query + #list <= D.VERSION_KEYS then
+            add(item.id, list)
+        end
+        behind = behind or key == r.key
+    end
+    return query, asked
+end
+
+local function rememberVersions(s)
+    if s.foreign or not F.AH.browseFull() then
+        return
+    end
+    for id, asked in pairs(s.asked or {}) do
+        local prices = F.AH.versionPrices(id)
+        if next(prices) ~= nil then
+            D.versionSeen[id] = { at = clock(), scope = F.Engine.scope(), asked = asked, prices = prices }
+        end
+    end
+end
 
 -- Why request `r` cannot be sent now, or nil. The order is the order the gates are asked in: the
 -- throttle last (AH.ready lets one message through a stuck throttle).
@@ -1488,13 +1557,21 @@ local function startRequest(r)
         -- (a deal check: only those within its reach). A ring of 35 versions took 25 s of My
         -- auctions' Check prices, one version after another, all but one of them empty.
         if #cached >= D.VERSION_QUERY and not (r.dealCheck and not D.get(r.key)) then
-            r.phase, r.foreign = "prices", browseForeign(r.item.id)
-            F.Sniper.yield()
-            if pcall(F.AH.searchVersions, cached) then
-                F.Engine.changed()
-                return true
+            local known = seenPrices(r.item.id, cached)
+            if known then
+                r.foreign = nil
+                keepVersions(r, known)
+            else
+                r.phase, r.foreign = "prices", browseForeign(r.item.id)
+                F.Sniper.yield()
+                local query
+                query, r.asked = versionQuery(r, cached)
+                if pcall(F.AH.searchVersions, query) then
+                    F.Engine.changed()
+                    return true
+                end
+                r.phase = "keys"
             end
-            r.phase = "keys"
         end
         nextGearKey(r)
         F.Engine.changed()
@@ -1776,8 +1853,8 @@ end
 -- decided by (D.VERSION_REACH), from the lowest price of each version. Nothing kept: nobody sells
 -- the item now (a deal check: the deal's lot is gone). No price read (a foreign or partial
 -- answer): all stay.
-local function keepVersions(s)
-    if s.item.kind == "commodity" or s.foreign or not F.AH.browseFull() then
+function keepVersions(s, known)
+    if s.item.kind == "commodity" or s.foreign or not (known or F.AH.browseFull()) then
         return
     end
     local limit = math.huge
@@ -1788,7 +1865,7 @@ local function keepVersions(s)
         end
         limit = d.exit * D.VERSION_REACH
     end
-    local prices = F.AH.versionPrices(s.item.id)
+    local prices = known or F.AH.versionPrices(s.item.id)
     if next(prices) == nil then
         return
     end
@@ -1810,6 +1887,7 @@ function D.onBrowse()
     if s and s.phase == "prices" then
         -- The answer to a deal check's query of its versions' prices: only the versions kept.
         s.phase = "keys"
+        rememberVersions(s)
         keepVersions(s)
         nextGearKey(s)
         return true

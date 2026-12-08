@@ -296,7 +296,7 @@ A.SYNC = 200
 -- h.scan.at (Market.recordFlow); nil when there is none to tell.
 local function rowOf(key, h, now, lastAt)
     local market = type(h) == "table" and type(h.scan) == "table" and h.scan.market
-    if U.finite(market) and market > 0 then
+    if U.finite(market) and market > 0 and not U.otherLanguage(key) then
         local s = F.Market.saleability(h, market, now)
         local days = type(h.days) == "table" and h.days or {}
         local today = days[#days]

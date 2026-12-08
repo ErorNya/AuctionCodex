@@ -188,6 +188,20 @@ function U.parseKey(key)
     return { kind = kind, id = id, name = kind == "gear" and rest or nil }
 end
 
+-- A gear key carries the item's name in the client's language. Entries written under another one (a
+-- scan on an English client, a shared scan from a player's) match no lot here: their finds were all
+-- gone at their check (150 of 188 in one Check all). Told by the script: Cyrillic and CJK clients
+-- name every item in it, the others never do.
+local FAR_SCRIPT = "[\208-\211\227-\237]"
+local FAR_LOCALES = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
+function U.otherLanguage(key)
+    local name = type(key) == "string" and key:match("^g:%d+:(.+)$")
+    if not name then
+        return false
+    end
+    return (name:find(FAR_SCRIPT) ~= nil) ~= (FAR_LOCALES[GetLocale and GetLocale() or "enUS"] == true)
+end
+
 function U.linkName(link)
     return type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
 end

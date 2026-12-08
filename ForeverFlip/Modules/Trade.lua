@@ -1138,7 +1138,7 @@ local function similarPrice(key, id)
         sameItem.history, sameItem.at, sameItem.byId = history, clock(), {}
         for k in pairs(history) do
             local it = U.parseKey(k)
-            if it and it.id then
+            if it and it.id and not U.otherLanguage(k) then
                 local list = sameItem.byId[it.id]
                 if not list then
                     list = {}

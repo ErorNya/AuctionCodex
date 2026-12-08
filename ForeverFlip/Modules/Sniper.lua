@@ -134,7 +134,7 @@ local function gearFor(id)
         gearKeys, gearStamp = {}, stamp
         for key in pairs(F.Data.market(F.db, F.Engine.scope()).history) do
             local item = U.parseKey(key)
-            if item and item.kind == "gear" then
+            if item and item.kind == "gear" and not U.otherLanguage(key) then
                 gearKeys[item.id] = gearKeys[item.id] or {}
                 table.insert(gearKeys[item.id], key)
             end
@@ -445,7 +445,9 @@ local function idle()
         and #D.requests == 0
         and not D.backgroundRetry
         and #S.backlog == 0
-        and (#S.candidates == 0 or S.roundAt ~= nil and now() - S.roundAt >= S.BETWEEN)
+        -- A quick scan on its own checks nothing until its round is read (D.snipe): waiting here
+        -- for candidates other queries left (Check all's) held it at 0 items for good.
+        and (S.quick and not S.quick.done and not F.db.settings.sniper or #S.candidates == 0 or S.roundAt ~= nil and now() - S.roundAt >= S.BETWEEN)
         and not D.holding()
         -- The game's own Buy or Sell page is shown: a browse now would replace what it shows
         -- (D.holding is false once ForeverFlip's frame is hidden for it).
@@ -518,16 +520,32 @@ local PAUSED = {
     selling = "Sniper paused while your mouse is on a Selling page",
     deal = "Sniper paused while your mouse is on a deal ready to buy",
 }
-function S.paused()
+local QUICK_PAUSED = {
+    purchase = "paused: a purchase page is open",
+    buy = "paused: you are using the Buy tab",
+    sell = "paused: you are using the Sell tab",
+    selling = "paused while your mouse is on a Selling page",
+    deal = "paused while your mouse is on a deal ready to buy",
+}
+local function pauseKey()
     if not S.active() or not F.AH.isOpen() then
         return nil
     end
     local why = F.AH.playerUse and F.AH.playerUse()
     if why and PAUSED[why] then
-        return PAUSED[why]
+        return why
     end
     -- It rests while the pointer is over a Selling page too (Deals.holding): said, or it looks broken.
-    return F.Deals.sellHolding() and PAUSED.selling or F.Deals.dealHolding() and PAUSED.deal or nil
+    return F.Deals.sellHolding() and "selling" or F.Deals.dealHolding() and "deal" or nil
+end
+function S.paused()
+    local why = pauseKey()
+    return why and PAUSED[why] or nil
+end
+-- The same reason, as the end of a quick scan's status line.
+function S.quickPaused()
+    local why = S.quick and pauseKey()
+    return why and QUICK_PAUSED[why] or nil
 end
 
 -- A gear search needs the browse: the round in flight gives way and starts again after a pause.
@@ -573,6 +591,10 @@ function S.step()
     local t = now()
     local quick = S.quick
     if quick then
+        if pauseKey() then
+            quick.at = quick.at + t - (quick.seen or t) -- the player holds it: not its own time
+        end
+        quick.seen = t
         -- Done once the last candidate's check is answered too: the end of a quick scan says
         -- its deals are checked.
         if quick.done and #S.backlog == 0 and #S.candidates == 0 and not F.Deals.search and #F.Deals.requests == 0 then

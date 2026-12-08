@@ -65,7 +65,7 @@ end
 function A.estimate(key, history)
     history = history or historyOf()
     local h = key and history[key]
-    local usual = h and F.Market.usual(h)
+    local usual = h and not U.otherLanguage(key) and F.Market.usual(h)
     if not U.finite(usual) or usual <= 0 then
         return nil
     end
