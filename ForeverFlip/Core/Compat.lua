@@ -236,9 +236,82 @@ function C.bagItem(bag, slot)
     return C_Container and C_Container.GetContainerItemInfo(bag, slot)
 end
 
+-- The bags a character carries: the backpack, bags 1-4 and the reagent bag where the client has one
+-- (Enum.BagIndex.ReagentBag, 5 on WoW Forever).
+function C.bagIndexes()
+    local list = { 0, 1, 2, 3, 4 }
+    local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    if reagent and reagent > 4 then
+        list[#list + 1] = reagent
+    end
+    return list
+end
+
+-- The bank's containers, readable while it is open. WoW Forever and Retail number them by
+-- Enum.BagIndex: the bank's own slots are Characterbanktab (-2), its bags CharacterBankTab_1-9
+-- (6-14); -1 is the keyring there and 5 the reagent bag. An older client without that enum keeps
+-- the classic layout: BANK_CONTAINER (-1) and the bags after the carried ones. The warband bank
+-- (Accountbanktab) is left out: it is not one character's.
+function C.bankIndexes()
+    local index = Enum and Enum.BagIndex
+    if index and index.CharacterBankTab_1 then
+        local list = {}
+        if index.Characterbanktab then
+            list[1] = index.Characterbanktab
+        end
+        for b = index.CharacterBankTab_1, index.CharacterBankTab_9 or index.CharacterBankTab_1 + 8 do
+            list[#list + 1] = b
+        end
+        return list
+    end
+    local list = { BANK_CONTAINER or -1 }
+    local first = (NUM_BAG_SLOTS or 4) + 1
+    for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do
+        list[#list + 1] = b
+    end
+    return list
+end
+
 -- Uses the item in a slot: sells it while a merchant is open.
 function C.useBagItem(bag, slot)
     C_Container.UseContainerItem(bag, slot)
+end
+
+-- Calendar ----------------------------------------------------------------------------------------
+-- The game's calendar loads its events after OpenCalendar; nothing without C_Calendar.
+function C.openCalendar()
+    if C_Calendar and C_Calendar.OpenCalendar then
+        pcall(C_Calendar.OpenCalendar)
+    end
+end
+
+-- Holidays of the next `days` days: { { title, day = days from today } }, each title once. Month
+-- offsets count from the month the calendar shows (GetMonthInfo(0)), which is not changed here.
+function C.holidays(days)
+    local cal = C_Calendar
+    if not cal or not cal.GetNumDayEvents or not cal.GetDayEvent or not cal.GetMonthInfo or not date then
+        return {}
+    end
+    local ok, shown = pcall(cal.GetMonthInfo, 0)
+    if not ok or type(shown) ~= "table" or not shown.month or not shown.year then
+        return {}
+    end
+    local out, seen = {}, {}
+    local now = time and time() or 0
+    for i = 0, (days or 14) do
+        local t = date("*t", now + i * 86400)
+        local offset = (t.year - shown.year) * 12 + (t.month - shown.month)
+        local okCount, n = pcall(cal.GetNumDayEvents, offset, t.day)
+        for e = 1, (okCount and n or 0) do
+            local okEvent, ev = pcall(cal.GetDayEvent, offset, t.day, e)
+            local title = okEvent and type(ev) == "table" and ev.title
+            if title and ev.calendarType == "HOLIDAY" and not seen[title] then
+                seen[title] = true
+                out[#out + 1] = { title = title, day = i }
+            end
+        end
+    end
+    return out
 end
 
 -- Merchants ---------------------------------------------------------------------------------------

@@ -8,6 +8,15 @@ without changing the addon release number.
 
 ## Current priorities
 
+- Check the `[Unreleased]` Advisor in game (installed 28 November, not released): every page draws
+  and fits in English and Ukrainian; Plan's rows lead to their pages; the sniper's catch counts after
+  10 minutes; Stock review's verdicts match the market; Rivals fill after Check prices on My items;
+  Warehouse fills as bags change and the bank opens (29 November: the bank is now read as `Characterbanktab` and tabs 6-14, not the keyring and bags 5-12; check one item in a bank tab counts once); a merchant with limited stock is recorded;
+  Crafting → Queue and a cast counting down; the login report after a relog; Learning prices on a
+  much-sold item; a group rule on My items. The holidays need C_Calendar on WoW Forever: not checked.
+- The house "-Alliance" and the character "-Lasqa" of 21 November (empty realm name) stay in the
+  saved data, apart from their history; the fix stops new ones.
+
 - Run the [3.1.0 release verification checklist](release-3.1.0-validation.md)
   in WoW Forever 1.60.1 (Alliance, Horde, neutral houses, English and Ukrainian).
 - Verify Retail 12.x capability-dependent features in a live client before claiming

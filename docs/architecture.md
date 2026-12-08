@@ -35,7 +35,7 @@ namespace, here written as `F`.
 | File | Namespace | Responsibility |
 |---|---|---|
 | `Util.lua` | `F.Util` | Creates `ForeverFlip`, `F.version`, item keys, legal price steps, money formatting and parsing, safe `itemInfo`. |
-| `Compat.lua` | `F.Compat` | **Client capabilities:** `caps` (fullScan, commodities, replicateCooldown, spellBook, item, container, tradeSkill, merchantFrame, addonMessages; read live) and the wrappers whose calls differ between clients (spells, item info, item count and icon, bags, merchant items). The documented `C_*` function first, the bare deprecated global only when its namespace is missing. Never calls `C_AuctionHouse`, only asks whether its functions exist. |
+| `Compat.lua` | `F.Compat` | **Client capabilities:** `caps` (fullScan, commodities, replicateCooldown, spellBook, item, container, tradeSkill, merchantFrame, addonMessages; read live) and the wrappers whose calls differ between clients (spells, item info, item count and icon, bags and the bag and bank numbers of the client, merchant items, calendar holidays). The documented `C_*` function first, the bare deprecated global only when its namespace is missing. Never calls `C_AuctionHouse`, only asks whether its functions exist. |
 | `Locale.lua` | `F.Locale` | English is the code text; Ukrainian translation table; language selection. |
 | `Log.lua` | `F.Log` | Messages in the ForeverFlip chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
 | `Market.lua` | `F.Market` | **Pure maths:** price histogram, usual price, sales between scans, demand, time-of-week pattern, deposit, cut, break-even, deal evaluation, the Sure maths (`saleChances`, `expectedSold`; `Trade` keeps the names as aliases). Calls no game API and no game-facing module: what it needs from them (item kind, vendor price, deposit, sale rate, durations, disenchant value, clock) comes through `M.env`, which `Core` sets with `M.use` (`Engine.wireMarket`). Unwired, it answers with defaults. |
@@ -53,6 +53,7 @@ namespace, here written as `F`.
 | `Crafting.lua` | `F.Crafting` | Recipes from profession windows, merchant prices, recipe profits, materials to the shopping list. |
 | `Bids.lua` | `F.Bids` | Bid candidates, checks, placing bids, won and outbid bids. |
 | `Share.lua` | `F.Share` | Shared scans: snapshot, text form, addon messages, the realm channel (ask / have / request), receiving and merging. |
+| `Advisor.lua` | `F.Advisor` | What to do next: the plan (gold a minute), turnover of deals, the stock review (sell now / wait / hold), the sniper's catch (`sniperStats`), prices that learn from sell-through, what to gather, other houses of the realm, rivals named by price checks, every character's stock, limited merchants, the craft queue, the login report. Calls no game API but `Compat`'s. |
 | `Raw.lua` | `F.Raw` | Full scans auction by auction for the Sync helper; import of community data. |
 | `Core.lua` | `F.Engine` | Wiring (`wireMarket`), events between services and UI (`emit`/`listen`, the `screen()` reader), event frame, event dispatch, the per-frame update loop, scope and cut, error reporting, key binding actions, `ForeverFlipAPI`, slash commands. |
 | `UI.lua` | `F.UI` | The window: widgets (`text`, `button`, `table_`, ...), main frame, menu, page switching, status messages; `UI.shared` holds the locals the page files use. |
@@ -61,6 +62,7 @@ namespace, here written as `F`.
 | `UIAnalytics.lua` | `F.UI` | Statistics, Analytics and KPI pages. |
 | `UICrafting.lua` | `F.UI` | Crafting page. |
 | `UIJournal.lua` | `F.UI` | Journal page. |
+| `UIAdvisor.lua` | `F.UI` | Advisor pages: Plan, Stock review, Gathering, Houses, Rivals, Warehouse. |
 | `UISettings.lua` | `F.UI` | Settings pages. |
 | `UIStatus.lua` | `F.UI` | Status line, `UI.refresh`, Buy tab marks, price history window. |
 | `UITab.lua` | `F.UI` | Auction house tab and attach, best-price text, mailbox button, age text. |
@@ -78,7 +80,7 @@ A new UI file needs a game restart, not a `/reload`, to be loaded.
 2. **Storage:** `Data` (layout, schema version, migrations), `Raw`.
 3. **Adapters:** `AH` (auction house) and `Compat` (client capabilities).
 4. **Services:** `Scan`, `Deals`, `Sniper`, `Trade`, `Bids`, `Mail`, `Crafting`, `Disenchant`,
-   `Merchant`, `Analytics`, `Share`. They never use `F.UI`: they read what the window shows through
+   `Merchant`, `Analytics`, `Share`, `Advisor`. They never use `F.UI`: they read what the window shows through
    `F.Engine.screen()` (frame, shown, section, filter, selected, selectedAt, buyHoverKey,
    vendorOrder) and ask it to act through `F.Engine.emit` (`"select"`, key). `Core` still calls
    `F.UI` as the wiring layer.
@@ -222,6 +224,8 @@ flight or queued and no candidate is waiting.
    | Bids | 2 days |
    | Raw full scans | 8; uploaded older scans removed |
    | Item-key versions | 14 days without the item |
+   | Rivals (Advisor) | 30 days without seeing the seller |
+   | Time at the auction house (Advisor) | 30 days |
 
 Full-scan working groups expire after five minutes; the lightweight listed-unit snapshot remains
 available for its twenty-minute no-seller check. Market analytics refreshes its cache each minute.

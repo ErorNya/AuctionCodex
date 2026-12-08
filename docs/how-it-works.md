@@ -259,6 +259,13 @@ Try every prefix of the cheapest listings, up to 40 auctions. For a prefix that 
      is only one scan pair, the cap is **2 units**.
 4. **Thresholds.** Profit ≥ **Minimum profit of a resale** and return (`profit / cost`) ≥
    **Minimum resale return**.
+5. **Peak.** Every item with daily records keeps a long price (`h.lp`): its usual price averaged
+   with a 30-day half-life. Once that is a week old (`h.lpAt`), `Market.longTrend` compares: the
+   usual price 30% or more above it is a **peak**, 25% or more below it a **dip**. On a peak an exit
+   above 1.3 × the long price counts as only 60% as sure (`M.PEAK_SURE`), and 1.3 × the long price is
+   tried as an exit of its own (`exitWhy = "long"`); the exit expected to bring the most still
+   wins. A peak passes, and the long price is where the market comes back to. A dip changes no
+   deal: the tooltip only says so.
 
 The prefix with the highest profit wins. If both a vendor deal and a resale exist, the one with the
 higher profit is shown.
@@ -346,7 +353,7 @@ candidate or part of Post all.
 (`C_AuctionHouse.SendSearchQuery`) reads the item's current listings and the deal is evaluated again
 with them, using the same rules.
 
-- While the Selling page is open, or a selected deal is ready (its check is fresh, `D.FRESH`), the
+- While the mouse is over a Selling page (My items, My auctions, Undercuts), or over the Deals page with a selected deal that is ready (its check is fresh, `D.FRESH`), the
   sniper and the automatic checks wait (`Deals.holding`): a purchase or a post sent while their
   messages are in flight is often thrown away by the server.
 - Buy (and Post) is enabled only while no search waits for its answer and the server is ready: the

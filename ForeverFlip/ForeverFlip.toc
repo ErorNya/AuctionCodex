@@ -37,6 +37,7 @@ Modules\Disenchant.lua
 Modules\Crafting.lua
 Modules\Bids.lua
 Modules\Share.lua
+Modules\Advisor.lua
 Core\Raw.lua
 Core\Core.lua
 UI\UI.lua
@@ -45,6 +46,7 @@ UI\UISelling.lua
 UI\UIAnalytics.lua
 UI\UICrafting.lua
 UI\UIJournal.lua
+UI\UIAdvisor.lua
 UI\UISettings.lua
 UI\UIStatus.lua
 UI\UITab.lua

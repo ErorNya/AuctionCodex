@@ -239,12 +239,22 @@ function R.importCommunity()
         scopes[scope] = scopes[scope] or { scans = 0, merged = 0, own = 0, newest = 0 }
         return scopes[scope]
     end
+    local series = {} -- scope -> { { at, units = { key = n } } }, for the community's sales
     for _, text in ipairs(data.scans) do
         local snap = F.Share.decode(text)
         local info = snap and house(tostring(snap.scope))
         if info then
             info.scans = info.scans + 1
             info.newest = math.max(info.newest, tonumber(snap.at) or 0)
+            local units = {}
+            for _, it in ipairs(snap.items or {}) do
+                if it.key and U.finite(it.n) then
+                    units[it.key] = it.n
+                end
+            end
+            local list = series[tostring(snap.scope)] or {}
+            series[tostring(snap.scope)] = list
+            list[#list + 1] = { at = tonumber(snap.at) or 0, units = units }
         end
         if snap and sent[tostring(snap.scope) .. "@" .. tostring(snap.at)] then
             info.own = info.own + 1
@@ -282,8 +292,42 @@ function R.importCommunity()
             end
         end
     end
+    for scope, list in pairs(series) do
+        R.communitySales(F.Data.market(F.db, scope).history, list)
+    end
     R.community = { generated = data.generated, scans = #data.scans, merged = merged, scopes = scopes }
     return merged
+end
+
+-- The community's sales of each item (h.community = { s, h }): units listed fewer in a scan than in
+-- the one before, when the two are at most R.PAIR_GAP apart, summed with the hours between them.
+-- Many players' scans of one house watch it every few minutes, where one player's own scans see it
+-- only while that player stands at the auction house. Rebuilt from the scans Sync brought each time.
+R.PAIR_GAP = 2 * 3600
+function R.communitySales(history, list)
+    table.sort(list, function(a, b)
+        return a.at < b.at
+    end)
+    local sold, hours = {}, {}
+    for i = 2, #list do
+        local a, b = list[i - 1], list[i]
+        local dt = b.at - a.at
+        if dt >= 120 and dt <= R.PAIR_GAP then
+            for key, n in pairs(a.units) do
+                local after = b.units[key] or 0
+                sold[key] = (sold[key] or 0) + math.max(0, n - after)
+                hours[key] = (hours[key] or 0) + dt / 3600
+            end
+        end
+    end
+    for key, entry in pairs(history) do
+        -- Rebuilt, not added to: an item no pair of these scans watched loses an older import's
+        -- figure. Only items seen selling are kept: the saved file has a limit (Data.fitSave).
+        if type(entry) == "table" then
+            local h, s = hours[key], sold[key] or 0
+            entry.community = h and s > 0 and { s = s, h = math.floor(h * 10 + 0.5) / 10 } or nil
+        end
+    end
 end
 
 -- Reading the raw scans back (T32: the derived sales statistics are rebuilt from them) -----------

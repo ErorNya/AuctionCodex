@@ -111,8 +111,18 @@ function B.current()
     return B.candidates
 end
 
--- The order of candidates: more profit first, then by key.
+-- The chance a bid holds until the auction ends, by its time band: under 30 minutes few others come
+-- to outbid it; up to 2 hours many do; a longer band is a coin toss.
+B.WIN = { [0] = 1, [1] = 0.7 }
+local function score(c)
+    return (c.profit or 0) * (B.WIN[c.band] or 0.5)
+end
+-- The order of candidates: profit times that chance first, then more profit, then by key.
 local function ahead(a, b)
+    local x, y = score(a), score(b)
+    if x ~= y then
+        return x > y
+    end
     if a.profit ~= b.profit then
         return a.profit > b.profit
     end

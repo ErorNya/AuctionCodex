@@ -633,13 +633,37 @@ function D.saleability(key, h, price, now, qty, history)
         local q = F.Market.quality(h, price, now)
         if not q.reliable then
             local other = D.siblingEstimate(key, qty or 1, now)
+            local community = D.communityRate(h, price)
             if other and U.finite(other.perDay) and other.perDay > 0 then
                 sale.perDay = F.Market.withPrior(sale.perDay, sale.hours, other.perDay)
                 sale.prior, sale.priorN, sale.priorPeers = other.perDay, other.n, other.peers
+            elseif community then
+                -- The community's scans in a row (Raw.importCommunity): many players scanning
+                -- watch the item more often than one does.
+                sale.perDay = F.Market.withPrior(sale.perDay, sale.hours, community)
+                sale.prior, sale.priorCommunity = community, true
             end
         end
     end
     return sale
+end
+
+-- Units a day the community's scans saw leave the item's listings (h.community = { s, h }: units
+-- gone between scans in a row and the hours they covered, Raw.importCommunity). Half of them count:
+-- a lot that vanished may have been cancelled or expired. Nil under 2 hours watched; never more
+-- than at the usual price when asked for a dearer one.
+D.COMMUNITY_SHARE, D.COMMUNITY_HOURS = 0.5, 2
+function D.communityRate(h, price)
+    local c = type(h) == "table" and h.community
+    if type(c) ~= "table" or not U.finite(c.s) or not U.finite(c.h) or c.h < D.COMMUNITY_HOURS then
+        return nil
+    end
+    local rate = c.s / c.h * 24 * D.COMMUNITY_SHARE
+    local usual = F.Market.usual(h)
+    if U.finite(usual) and U.finite(price) and price > usual and price > 0 then
+        rate = rate * usual / price
+    end
+    return rate > 0 and rate or nil
 end
 
 -- T32: how good the sales sample of an item is at `price` (Market.quality).
@@ -917,6 +941,13 @@ end
 -- only their own checks run (D.batchPaused).
 D.SELLING = { sell = true, auctions = true, undercuts = true }
 
+-- Whether the player is at one of them with the pointer over the window, about to click. With the
+-- pointer elsewhere the background work goes on there too.
+function D.sellHolding()
+    local ui = F.Engine.screen()
+    return ui.frame and ui.shown and ui.pointer and D.SELLING[ui.section] or false
+end
+
 -- Check all of another page rests while the player posts or cancels (the Selling pages) or works in
 -- the game's own Buy or Sell page: every search of it held the way to the server, and the Post
 -- button then found the auction house busy (seen in game with 28 of 159 deals checked). It goes
@@ -939,12 +970,27 @@ function D.batchPaused()
     return D.SELLING[ui.section] and not D.SELLING[batch.scope] or false
 end
 
+-- Whether the pointer is over the window with a checked deal selected: Buy stays ready instead of
+-- turning to "queued" with every message of the sniper. Check all goes on (D.buyHolding).
+function D.dealHolding()
+    local ui = F.Engine.screen()
+    if not (ui.frame and ui.shown and ui.pointer and ui.section == "deals") then
+        return false
+    end
+    local d = D.get(ui.selected)
+    return d ~= nil and d.verified ~= nil and clock() - d.verified <= D.FRESH
+end
+
 -- Background work (the sniper, automatic checks) waits while the player is about to buy or post:
 -- a freshly checked deal is selected (D.SELECTED_HOLD seconds), or the Selling page is open. A purchase or
 -- a post sent while the sniper's messages are in flight is often thrown away by the server, and
 -- the throttle stays busy.
 function D.holding()
-    if F.Engine.interacting() then
+    if D.dealHolding() then
+        return true
+    end
+    -- A clicked full scan waits for the way (Scan.request).
+    if F.Scan.wanted or F.Engine.interacting() then
         return true
     end
     if clock() < (D.holdUntil or 0) or F.Trade.run then
@@ -956,7 +1002,7 @@ function D.holding()
     end
     -- The Undercuts page too: its answers cancel auctions, and a cancel sent while a search of
     -- the sniper waited found the way busy (Answer next took three clicks in game).
-    if D.SELLING[ui.section] then
+    if D.sellHolding() then
         return true
     end
     return ui.section == "deals" and selectedHold(ui)
@@ -2839,6 +2885,10 @@ function D.step()
             why = "posting"
         elseif priority(s) ~= 0 and D.buyHolding(s.key) then
             why = "buy_hold"
+        elseif (s.source == "sniper" or s.source == "auto") and (D.sellHolding() or D.dealHolding()) then
+            -- A gear check begun before the player opened a Selling page sends no more versions:
+            -- each one closed the way to a Post or Cancel click for a moment, for ten seconds.
+            why = "selling_page"
         elseif not F.AH.ready() then
             why = "throttle"
         end
@@ -2953,6 +3003,13 @@ function D.step()
     D.snipe()
 end
 
+-- Whether checking the item sends a browse (gear, and items found by name), which replaces the
+-- list of any browse before it.
+function D.needsBrowse(key)
+    local item = U.parseKey(key)
+    return item ~= nil and (item.kind == "gear" or D.byName[item.id] == true) and F.AH.canSearchGear() and true or false
+end
+
 -- Sniper: exact checks of candidates found by browse rounds. Without browse support, cycle through
 -- hot items from the last full scan, with at most one search per second.
 function D.snipe()
@@ -3006,6 +3063,10 @@ end
 D.alerted = {}
 function D.alert(d)
     local s = settings()
+    -- A deal that can be bought now: the Advisor counts what the sniper and the checks find.
+    if F.Advisor then
+        F.Advisor.onFound(d)
+    end
     if not s.alerts or d.profit < s.alertMinProfit then
         return false
     end
@@ -3017,7 +3078,7 @@ function D.alert(d)
     local L = F.Locale.text
     local name = d.link or d.key
     local msg = string.format(
-        L("ForeverFlip: deal %s · profit %s (%s)"),
+        L("ForeverFlip: deal %s • profit %s (%s)"),
         name,
         U.money(d.profit),
         L(d.mode == "vendor" and "vendor" or "resale")

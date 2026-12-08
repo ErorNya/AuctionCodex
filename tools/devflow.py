@@ -44,11 +44,11 @@ Settings (environment variables or `git config`):
                               other usual places); install is skipped when none is found
     FF_RETAIL / ff.retail     the Retail folder (default: C:\\WOW\\World of Warcraft\\_retail_ and
                               other usual places); the addon is installed there too when found
-    FF_STYLUA / ff.stylua     the StyLua executable (default: C:\\FF\\.tools\\stylua\\stylua.exe or
+    FF_STYLUA / ff.stylua     the StyLua executable (default: ..\\..\\.tools\\stylua\\stylua.exe or
                               stylua on PATH); the style check is skipped when none is found
     FF_NO_PUSH=1              commit without pushing
     FF_NO_INSTALL=1           commit without installing into the game
-    FF_BACKUPS / ff.backups   where install keeps its copies (default: C:\\FF\\backups); before it
+    FF_BACKUPS / ff.backups   where install keeps its copies (default: ..\\..\\backups); before it
                               replaces files it copies the installed addon and the ForeverFlip
                               SavedVariables into auto-install-<time>, and keeps the last 5
 """
@@ -80,7 +80,7 @@ RETAIL_PATHS = [
     r"C:\Program Files\World of Warcraft\_retail_",
     r"D:\World of Warcraft\_retail_",
 ]
-STYLUA_PATHS = [r"C:\FF\.tools\stylua\stylua.exe"]
+STYLUA_PATHS = [str(ROOT.parents[1] / ".tools" / "stylua" / "stylua.exe")]
 PAPERS = ("LICENSE", "README.md", "CHANGELOG.md")
 CODE = ("ForeverFlip/", "sync/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
 

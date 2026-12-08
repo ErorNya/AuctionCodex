@@ -97,6 +97,10 @@ end
 function methods:Hide()
     self.shown = false
 end
+-- The pointer is over the addon's window unless a test says it is away.
+function methods:IsMouseOver()
+    return not pointerAway
+end
 function methods:IsShown()
     return self.shown
 end
@@ -459,7 +463,7 @@ function commodityRows(id)
             local unit = a.buyout / a.count
             local t = tiers[unit]
             if not t then
-                t = { itemID = id, unitPrice = unit, quantity = 0, numOwnerItems = 0, auctionID = a.id }
+                t = { itemID = id, unitPrice = unit, quantity = 0, numOwnerItems = 0, auctionID = a.id, owners = { a.owner } }
                 tiers[unit] = t
                 out[#out + 1] = t
             end
@@ -491,6 +495,7 @@ function itemRows(id)
                     auctionID = a.id,
                     containsOwnerItem = a.owner == "Me",
                     minBid = a.minBid,
+                    owners = { a.owner },
                 }
                 buckets[k] = b
                 out[#out + 1] = b
@@ -604,6 +609,7 @@ end
 
 -- Mailbox -------------------------------------------------------------------------------------------
 MailFrame = CreateFrame("Frame")
+InboxFrame = CreateFrame("Frame", nil, MailFrame)
 AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
 AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
 inbox = {} -- { sender, subject, money, cod, items, invoice }

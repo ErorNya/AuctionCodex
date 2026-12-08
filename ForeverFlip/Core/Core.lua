@@ -75,9 +75,28 @@ function E.hardcore()
     return hcActive
 end
 
+-- The realm's name. The client once answered "" (21 November, WoW Forever 1.60.1): the scans and
+-- the character's journal went to a new house "-Alliance" and a new character "-Name", away from
+-- their history. The last name the client gave is kept (F.db.realmName) and stands in for an
+-- empty answer.
+function E.realmName()
+    local name = GetRealmName and GetRealmName()
+    if type(name) == "string" and name ~= "" then
+        if F.db then
+            F.db.realmName = name
+        end
+        return name
+    end
+    if F.db and type(F.db.realmName) == "string" then
+        return F.db.realmName
+    end
+    local short = GetNormalizedRealmName and GetNormalizedRealmName()
+    return type(short) == "string" and short ~= "" and short or "?"
+end
+
 -- The realm part of a scope: the realm name, marked on hardcore realms.
 function E.realm()
-    return tostring(GetRealmName and GetRealmName() or "?") .. (E.hardcore() and " (HC)" or "")
+    return E.realmName() .. (E.hardcore() and " (HC)" or "")
 end
 
 -- The auction houses of a realm, by the side part of their scope:
@@ -122,7 +141,7 @@ end
 local memo = {}
 function E.scope()
     E.counts.scope = E.counts.scope + 1
-    local realm = GetRealmName and GetRealmName() or "?"
+    local realm = E.realmName()
     local hc = E.hardcore()
     local side = E.side()
     if memo.scope and memo.realm == realm and memo.hc == hc and memo.side == side then
@@ -189,7 +208,7 @@ end
 E.wireMarket()
 
 function E.owner()
-    return tostring(GetRealmName and GetRealmName() or "?") .. "-" .. tostring(UnitName and UnitName("player") or "?")
+    return E.realmName() .. "-" .. tostring(UnitName and UnitName("player") or "?")
 end
 
 function E.notify(message)
@@ -313,6 +332,7 @@ local events = {
     "PLAYER_MONEY",
     "CHAT_MSG_ADDON",
     "PLAYER_ENTERING_WORLD",
+    "BANKFRAME_OPENED", -- the Advisor keeps the bank's stock of each character
     -- The game names the addon and the function it blocked (E.onBlocked).
     "ADDON_ACTION_FORBIDDEN",
     "ADDON_ACTION_BLOCKED",
@@ -614,18 +634,24 @@ function E.handle(event, ...)
             F.AH.readPriceStep() -- the Sell page prices posts before the auction house opens
             F.Trade.readDurations()
             F.Log.entered()
+            F.Advisor.login()
+            F.Advisor.bagsChanged()
         end
         if event == "PLAYER_ENTERING_WORLD" and not F.Share.joined then
             -- The game joins its own channels first; joining ours a few seconds later keeps their order.
             F.Share.later(8, F.Share.join, "join")
         end
     elseif event == "PLAYER_LOGOUT" then
+        -- Left at every logout and reload: a channel the client remembers comes back before the
+        -- game's own and takes slot 1.
+        F.Share.leave()
         if F.resetPending then
             -- The player asked for a clean start (F.resetAll): only the settings are written.
             ForeverFlipData, ForeverFlipRaw = F.Data.reset(F.db), nil
             return
         end
         F.Analytics.recordGold()
+        F.Advisor.logout()
         -- Saves checks and vendor deals found since the scan (SavedVariables are written next).
         F.Scan.save()
         -- Last: a file the client cannot read loses everything at the next logout (D.fitSave).
@@ -659,7 +685,10 @@ function E.handle(event, ...)
     elseif event == "MERCHANT_UPDATE" then
         F.Merchant.watchBuyback(false)
         F.Merchant.learnBuyback()
+    elseif event == "BANKFRAME_OPENED" then
+        F.Advisor.snapshot(true)
     elseif event == "BAG_UPDATE_DELAYED" then
+        F.Advisor.bagsChanged()
         F.Merchant.settle() -- merchant purchases are booked as their units arrive
         -- Items sold to a merchant leave the bags a moment after the click: the merchant lists
         -- are built again once the bags settled, not on the next click.
@@ -688,6 +717,7 @@ function E.handle(event, ...)
         if event == "MERCHANT_SHOW" then
             F.Merchant.watchBuyback(true)
             F.Merchant.learnBuyback()
+            F.Merchant.learnLimited()
         else
             F.Merchant.settle(true)
         end
@@ -803,6 +833,7 @@ function E.update(elapsed)
     part("Mail.step", F.Mail.step, now)
     part("Share.step", F.Share.step, now)
     part("Analytics.step", F.Analytics.step)
+    part("Advisor.tick", F.Advisor.tick, elapsed)
     if E.recipesDue and now >= E.recipesDue then
         E.recipesAt, E.recipesDue = now, nil
         part("Crafting.learn", F.Crafting.learn)
@@ -1077,7 +1108,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
             -- name and the function name that the game gave are left as they are.
             say(
                 string.format(
-                    "ForeverFlip %s: %s %s, %s ago; %s",
+                    "ForeverFlip %s: %s %s, %s; %s",
                     tostring(b.version),
                     E.blockedKindText(b.event),
                     tostring(b.func),
@@ -1148,27 +1179,27 @@ SlashCmdList.FOREVERFLIP = function(msg)
         return
     end
     if msg == "refused" or msg:match("^refused%s") then
-        -- The session's merchant refusals (AH.refused): what is left off Sell to vendor and To
+        -- The merchant refusals (db.refused): what is left off Sell to vendor and To
         -- vendor. A wrong one (a sale the server was too busy to take) keeps a good item off both
-        -- lists until the UI is reloaded, so "clear" forgets them all.
+        -- lists, so "clear" forgets them all.
         local count = 0
-        for _ in pairs(F.AH.refused or {}) do
+        for _ in pairs(F.AH.refusedItems()) do
             count = count + 1
         end
         if msg:match("^refused%s+clear") then
-            for id in pairs(F.AH.refused or {}) do
-                F.AH.refused[id] = nil
+            for id in pairs(F.AH.refusedItems()) do
+                F.AH.refusedItems()[id] = nil
             end
             say(string.format("ForeverFlip: " .. L("%d merchant refusals forgotten."), count))
             F.Engine.changed()
             return
         end
         local list = {}
-        for id in pairs(F.AH.refused or {}) do
+        for id in pairs(F.AH.refusedItems()) do
             list[#list + 1] = id
         end
         table.sort(list)
-        say(string.format("ForeverFlip: " .. L("%d items a merchant refused this session."), #list))
+        say(string.format("ForeverFlip: " .. L("%d items a merchant refused."), #list))
         for i = 1, math.min(20, #list) do
             say("  " .. (U.itemInfo(list[i]) or "item") .. " (" .. list[i] .. ")")
         end

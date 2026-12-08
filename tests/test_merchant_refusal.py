@@ -23,7 +23,7 @@ class RefusedByMerchantTests(unittest.TestCase):
         assert(#T.vendorSellList()==1,'offered while nothing is known')
         T.sellAllToVendor()
         for _=1,200 do run(0.1);if not T.sellingToVendor() then break end end
-        assert(F.AH.refused[2930],'the refusal is learned')
+        assert(F.AH.refusedItems()[2930],'the refusal is learned')
         assert(#T.vendorSellList()==0,'no longer offered')
         local last=ForeverFlip.Log.last('trade')
         assert(last:find('does not buy',1,true),last)''')
@@ -37,7 +37,7 @@ class RefusedByMerchantTests(unittest.TestCase):
         assert(D.get('c:2930'))
         AH.noteRefused(2930)
         assert(not D.get('c:2930'),'the deal goes when the merchant refuses')
-        -- The refusal lasts the session: a scan (or a check) that evaluates the item again
+        -- The refusal is kept: a scan (or a check) that evaluates the item again
         -- returns no deal at all, so D.replace/D.add cannot put it back on the list.
         local again,why=D.evaluate(g,28,{},now)
         assert(not again and why=='refused','a rescan finds no vendor deal: '..tostring(why))
@@ -49,7 +49,7 @@ class RefusedByMerchantTests(unittest.TestCase):
         local g={key='c:2930',kind='commodity',id=2930,rows={{unit=10,qty=20}}}
         AH.noteRefused(2930)
         assert(not D.evaluate(g,28,{},now))
-        AH.refused[2930]=nil -- /ff refused clear
+        AH.refusedItems()[2930]=nil -- /ff refused clear
         local d=D.evaluate(g,28,{},now)
         assert(d and d.mode=='vendor' and not d.refused,'a forgotten refusal lists it again')''')
 
@@ -57,7 +57,7 @@ class RefusedByMerchantTests(unittest.TestCase):
         run(BASE + '''local AH=F.AH
         -- onGiveUp with closing=true is a sale the window ended, not a refusal; the guard in
         -- sendStack only asks noteRefused while the merchant is open and the slot still holds it.
-        assert(not AH.refused[2930],'nothing is refused before a sale is tried')''')
+        assert(not AH.refusedItems()[2930],'nothing is refused before a sale is tried')''')
 
     def test_the_deal_lines_say_the_merchant_refuses_it(self):
         run(BASE + '''local AH=F.AH
@@ -78,7 +78,7 @@ class RefusedByMerchantTests(unittest.TestCase):
 
 
 class RefusedCommandTests(unittest.TestCase):
-    """/ff refused names the session's refusals and can forget them."""
+    """/ff refused names the saved refusals and can forget them."""
 
     def test_the_command_lists_and_clears(self):
         run(BASE + '''F.AH.noteRefused(2930);F.AH.noteRefused(2589)
@@ -87,8 +87,15 @@ class RefusedCommandTests(unittest.TestCase):
         local text=table.concat(printed,' | ')
         assert(text:find('2',1,true),text)
         SlashCmdList.FOREVERFLIP('refused clear')
-        assert(F.AH.refused[2930]==nil and F.AH.refused[2589]==nil,'both are forgotten')
+        assert(F.AH.refusedItems()[2930]==nil and F.AH.refusedItems()[2589]==nil,'both are forgotten')
         ''')
+
+    def test_a_refusal_outlives_a_reload(self):
+        run(BASE + '''F.AH.noteRefused(2930)
+        F.db=F.Data.open(F.db) -- what the next login does with the saved file
+        MerchantFrame:Show()
+        assert(F.db.refused[2930],'saved')
+        assert(#T.vendorSellList()==0,'still not offered')''')
 
     def test_a_forgotten_refusal_lists_the_item_again(self):
         run(BASE + '''local T=F.Trade

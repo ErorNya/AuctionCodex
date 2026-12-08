@@ -288,6 +288,9 @@ function C.onCast(spellID)
     if type(r) ~= "table" or type(r.r) ~= "table" or not r.out then
         return nil
     end
+    if F.Advisor then
+        F.Advisor.crafted(spellID)
+    end
     local char = F.Data.char(F.db, F.Engine.owner())
     local inputs = {}
     for _, m in ipairs(r.r) do

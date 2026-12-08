@@ -131,7 +131,7 @@ the 150 items most often near a deal, one per second.
   prices some items a merchant refuses (a rogue's poisons): the game has no call that says so before
   the sale, so the refusal is learned from a stack the merchant does not take (three tries, with the
   merchant open). From then on the item is left off **Sell to vendor** and no scan puts its deals
-  back. `/ff refused` lists what has been learned this session and `/ff refused clear` forgets it,
+  back, also after a reload. `/ff refused` lists what has been learned and `/ff refused clear` forgets it,
   for the rare case of a sale the server was too busy to take.
 - **Resale:** lots priced well below the next seller, for items that are measured to sell at the
   resale price. You buy them and post them again on the auction house.
@@ -567,6 +567,36 @@ Right-click an item in any table. The window shows up to 14 days:
 The line under the chart gives the usual price, the median price of the sales seen, the units sold
 per day and the price at the top of the chart. Close the window with **X**.
 
+## Advisor
+
+The Advisor says what to do next with your money, your stock and your time. It buys, posts and
+cancels nothing: each line leads to the page where you do it.
+
+- **Plan.** What to do now, the most gold a minute first: buy the deals found, post your items, sell
+  junk to a merchant, repost undercut auctions, sell stock that loses value, craft the queue. Under
+  them, the deals that turn your money over fastest (their return a day). The footer shows your money
+  on hand and in stock, what your money size is best spent on (under 50 gold, 50 to 250, more), what
+  the sniper finds an hour and how much of it you bought, your gold an hour at the auction house over
+  7 days, a holiday coming, and the craft queue. Buttons: the sniper, **Learning prices** (posts of
+  an item that nearly always sells go up to 10% above the cheapest seller, never above the usual
+  price), the Hardcore limits on a hardcore realm, and buying the queue's materials.
+- **Stock review.** Every unit you bought and still hold, against the market now: where it sells
+  (one step under the cheapest lot), what that brings or loses, the days the market needs to take it,
+  and what to do: **Sell now** (below its cost and slow, or nothing sold for 3 days), **To a
+  merchant**, **Slow: price lower**, **Wait** or **Hold**.
+- **Gathering.** The materials of mining, herbalism, skinning and cloth: price, units the market
+  takes a day and the gold a day that is, what you have, and the long price. Under it, your recipes
+  made of them against selling the materials.
+- **Houses.** Items cheap in one auction house of your realm and selling in another by 20% or more,
+  after the cut of the house you sell in. Scan the neutral house of a goblin town too to fill it.
+- **Rivals.** Sellers who were the cheapest when you checked the price of your items, and how often
+  they were under your last price. One who undercut you 5 times or more is marked **Do not fight**.
+- **Warehouse.** What all your characters of the realm hold (bags as they change, the bank when it
+  opens), and merchants that sell an item a few at a time with what a visit brings.
+
+Crafting has a **Queue** button: the plan's crafts go to the Advisor's queue, and each craft takes
+one off. On My items, a posting rule can be given a **group** name: items of one group share it.
+
 ## Settings
 
 The Settings page has four tabs: **General** (the table below), **Key bindings**, **Sharing** and
@@ -708,6 +738,7 @@ stay.
 | **Auction house, after the cut and N deposits** | One unit's money from the auction house: the usual (or sale) price after the cut, less the deposits of the posts expected to expire first: (1 − s) / s, s = the chance one post sells (your own share of posts that sold, else from the units sold a day over the post's duration; at most 20). Commodities pay the deposit of a stack of 20, per unit. The deposit is for the duration the item's post would go for (the Duration setting, or Auto's choice for the item). |
 | **Disenchant** | The materials' value after the cut, for a character who can disenchant. |
 | **Best: …** | Which of these pays the most. |
+| **30-day price** | The item's long price (its usual price averaged over about a month) and how far today's usual price is from it, once a week of scans kept it. 30% or more above it, the tooltip warns of a **peak** (buying to resell is riskier, and resales count that); 25% or more below it, a **dip** (cheap to buy, sell without hurry). |
 
 ### Marks in the Buy tab
 
@@ -801,7 +832,7 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 | `/ff diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
 | `/ff rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
 | `/ff bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |
-| `/ff refused` | Lists the items a merchant refused this session (left off **Sell to vendor** and **To vendor**). `/ff refused clear` forgets them, for a sale the server was too busy to take. |
+| `/ff refused` | Lists the items a merchant refused (saved; left off **Sell to vendor** and **To vendor**). `/ff refused clear` forgets them, for a sale the server was too busy to take. |
 | `/ff export` | Opens the journal as CSV. |
 | `/ff log` | Opens ForeverFlip's own message window. |
 | `/ff trace` | Prints timing statistics, ten slowest searches and the last 20 trace lines. |

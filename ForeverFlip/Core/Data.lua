@@ -61,7 +61,19 @@ D.DEFAULTS = {
     soundOutbid = true, -- an alarm when another player outbids the player
     windowScale = 1, -- the size of ForeverFlip's window (Settings, Display)
     logTabMade = false, -- the tab was made once; a closed tab is not made again by itself
+    -- A whole vendor deal must bring 10 silver and 5% (Market.THRESHOLDS): smaller ones cost more
+    -- clicks than they pay.
+    vendorMinDeal = 1000,
+    vendorMinROI = 0.05,
+    -- Advisor: posts of an item that nearly always sells go up to 10% above the cheapest other
+    -- seller (never above the usual price). Off until the player turns it on (Advisor -> Plan).
+    adaptivePrice = false,
 }
+
+-- A brand-new profile (no saved file) also starts with the sniper on: the cheap lots of a full scan
+-- were gone within the hour in game (71% of their profit after 25 minutes), and the sniper reads
+-- the whole house every ten seconds or so. An existing profile keeps its own choice.
+D.NEW_INSTALL = { sniper = true }
 
 -- Presets set the money and profit thresholds in one click (Settings). Balanced is D.DEFAULTS.
 -- Careful's vendor deal minimum is 15 copper (T27): 50 left out most vendor deals, which are
@@ -91,6 +103,16 @@ D.PRESETS = {
         itemShare = 0.5,
         alertMinProfit = 20,
     },
+    -- A hardcore realm: one death loses the character and the gold it carries, so less of the money
+    -- goes out at once and only clearer deals are bought (Advisor -> Plan offers it on such a realm).
+    hardcore = {
+        minROI = 0.3,
+        minProfit = 200,
+        vendorMinProfit = 15,
+        spendShare = 0.4,
+        itemShare = 0.15,
+        alertMinProfit = 100,
+    },
 }
 -- A brand-new profile (no saved file) starts on Careful; a profile that exists keeps every value
 -- the player has, so an update never changes thresholds behind the player's back.
@@ -105,6 +127,11 @@ function D.open(saved)
             db.settings[k] = v
         end
     end
+    if fresh then
+        for k, v in pairs(D.NEW_INSTALL) do
+            db.settings[k] = v
+        end
+    end
     for k, v in pairs(D.DEFAULTS) do
         if db.settings[k] == nil then
             -- A table default is copied: a profile changing it must not change the default.
@@ -115,6 +142,7 @@ function D.open(saved)
     db.vendorSeen = type(db.vendorSeen) == "table" and db.vendorSeen or {}
     db.sellable = type(db.sellable) == "table" and db.sellable or {}
     db.deSeen = type(db.deSeen) == "table" and db.deSeen or {}
+    db.refused = type(db.refused) == "table" and db.refused or {}
     db.markets = type(db.markets) == "table" and db.markets or {}
     db.chars = type(db.chars) == "table" and db.chars or {}
     D.migrate(db)

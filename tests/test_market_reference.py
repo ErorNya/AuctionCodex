@@ -157,10 +157,21 @@ class TooltipTests(unittest.TestCase):
         h.shared = { at = now - 3600, m = 100, min = 90, n = 12, from = 'community' }
         F.UI.referenceCache = {}''' + TIP))
         self.assertIn('References', text)
-        self.assertIn('Community data = median 1s 00c · 7 d', text)
+        self.assertIn('Community data = median 1s 00c • 7 d', text)
         self.assertIn('14-day median / mean = 1s 00c / 1s 00c', text)
         self.assertIn('Trend 3d / 7d / 14d = +0% / +0% / +0%', text)
         self.assertNotIn('available now', text)
+        self.assertNotIn('30-day price', text, 'no long price yet')
+
+    def test_the_tooltip_tells_a_peak_against_the_30_day_price(self):
+        text = clean(run(BASE + '''fullScan()
+        local h = F.Data.market(F.db, F.Engine.scope()).history['c:10']
+        h.days = days(7, 100, true, true)
+        h.shared = { at = now - 60, m = 100, min = 90, n = 12, from = 'community' }
+        h.lp, h.lpAt = 40, now - 8 * 86400
+        F.UI.referenceCache = {}''' + TIP))
+        self.assertIn('30-day price = 40c', text)
+        self.assertIn('50% above its 30-day price: a peak', text)
 
     def test_other_houses_are_ignored(self):
         text = clean(run(BASE + '''fullScan()

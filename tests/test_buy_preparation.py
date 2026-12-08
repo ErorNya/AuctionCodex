@@ -66,6 +66,7 @@ class BuyPreparationTests(unittest.TestCase):
         run(D.SELECTED_HOLD+3)
         assert(D.holding() and not D.search,'background must not replace the lot while the cursor is on Buy')
         UI.buyButton.scripts.OnLeave(UI.buyButton)
+        pointerAway=true -- off the window too (D.dealHolding)
         assert(not D.holding(),'background resumes after the cursor leaves')
         ''')
 

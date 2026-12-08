@@ -42,6 +42,13 @@ jobs:
           WAGO_PROJECT_ID: ${{ vars.WAGO_PROJECT_ID }}
           WOWI_PROJECT_ID: ${{ vars.WOWI_PROJECT_ID }}
         run: |
+          # A misspelled or comma-separated name would otherwise skip its site without a word.
+          for site in $SITES; do
+            case "$site" in
+              curseforge | wago | wowinterface) ;;
+              *) echo "Unknown site \"$site\": use any of curseforge wago wowinterface, separated by spaces." >&2; exit 1 ;;
+            esac
+          done
           # The zip players got from the GitHub release, not a new build of it.
           gh release download "v$VERSION" --pattern "ForeverFlip-$VERSION.zip" --dir dist
           python tools/release_notes.py --version "$VERSION" --repository "$GITHUB_REPOSITORY" \
@@ -62,6 +69,23 @@ jobs:
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
 
-      - uses: BigWigsMods/packager@v2
+      - uses: actions/checkout@v7
         with:
-          args: ${{ steps.catalogs.outputs.args }}
+          repository: BigWigsMods/packager
+          ref: v2
+          path: .packager
+
+      - name: Upload to the addon sites
+        env:
+          ARGS: ${{ steps.catalogs.outputs.args }}
+        run: |
+          # A site left out of the list gets no token, so a project ID in the TOC cannot send it there.
+          wants() { case " $SITES " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+          wants curseforge || unset CF_API_KEY
+          wants wago || unset WAGO_API_TOKEN
+          wants wowinterface || unset WOWI_API_TOKEN
+          # The packager skips a tagged commit when GITHUB_REF is a branch, as a release still to come,
+          # and a manual run's GITHUB_REF is the branch it was started from. The runner does not let an
+          # action's env change GITHUB_REF, so release.sh runs here with the tag being uploaded.
+          GITHUB_REF="refs/tags/v$VERSION" GITHUB_REF_NAME="v$VERSION" GITHUB_REF_TYPE=tag \
+            bash .packager/release.sh $ARGS

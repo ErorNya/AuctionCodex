@@ -81,6 +81,11 @@ M.THRESHOLDS = {
     minProfit = 100, -- copper per resale deal
     minROI = 0.2, -- resale return on the money spent
     vendorMinProfit = 10, -- copper per unit of a vendor deal
+    -- A whole vendor deal must bring this much and this return. 0 here (unwired): Data.DEFAULTS
+    -- gives a profile 10 silver and 5%. In one scan 4,077 of 4,093 lots under the vendor price
+    -- earned under 10 copper each, and the list showed 64 purchases for 3.85 silver.
+    vendorMinDeal = 0,
+    vendorMinROI = 0,
 }
 function M.thresholds(s)
     s = s or {}
@@ -89,7 +94,72 @@ function M.thresholds(s)
         minProfit = s.minProfit or d.minProfit,
         minROI = s.minROI or d.minROI,
         vendorMinProfit = s.vendorMinProfit or d.vendorMinProfit,
+        vendorMinDeal = s.vendorMinDeal or d.vendorMinDeal,
+        vendorMinROI = s.vendorMinROI or d.vendorMinROI,
     }
+end
+
+-- The long price of an item: an average of its usual prices with a 30-day half-life, one number
+-- (h.lp) kept for items traded often enough to have daily records. A usual price far above it is a
+-- market at its peak; far below, a dip. Its time is the scan's (h.scan.at) before the new one.
+M.LONG_HALF_LIFE = 30 * 86400
+function M.recordLong(h, market, now, before)
+    if type(h) ~= "table" or not U.finite(market) or market <= 0 or type(h.days) ~= "table" then
+        return
+    end
+    -- h.lpAt: since when the long price is kept (one kept before lpAt existed counts from now).
+    if not U.finite(h.lp) or h.lp <= 0 or not U.finite(before) then
+        h.lp, h.lpAt = market, now
+        return
+    end
+    h.lpAt = U.finite(h.lpAt) and h.lpAt or now
+    local weight = 1 - 0.5 ^ (math.max(0, now - before) / M.LONG_HALF_LIFE)
+    h.lp = h.lp + (market - h.lp) * weight
+end
+
+-- The usual price against the long one: "peak" at 30% or more above it, "dip" at 25% or more below,
+-- else "normal"; with the ratio and the long price. Nil until the long price is a week old: a
+-- younger one is little more than the usual price itself. A peak passes (the long price is where
+-- the market comes back to), so a resale on a peak is less sure to sell above it (M.evaluate).
+M.LONG_MIN_DAYS, M.PEAK_RATIO, M.DIP_RATIO, M.PEAK_SURE = 7, 1.3, 0.75, 0.6
+function M.longTrend(h, now)
+    if type(h) ~= "table" or not U.finite(h.lp) or h.lp <= 0 or not U.finite(h.lpAt) then
+        return nil
+    end
+    now = now or M.env.clock()
+    if not U.finite(now) or now - h.lpAt < M.LONG_MIN_DAYS * 86400 then
+        return nil
+    end
+    local usual = M.usual(h)
+    if not U.finite(usual) or usual <= 0 then
+        return nil
+    end
+    local ratio = usual / h.lp
+    local state = ratio >= M.PEAK_RATIO and "peak" or ratio <= M.DIP_RATIO and "dip" or "normal"
+    return state, ratio, h.lp
+end
+
+-- The gap rule: listings cheapest first ({unit, qty}); once 15% of the units are passed, a lot
+-- dearer than the one before by more than half is where the real market ends and the asking
+-- prices nobody pays begin. Returns the last price before that jump, or nil without one.
+M.GAP_SHARE, M.GAP_RATIO = 0.15, 1.5
+function M.gapPrice(rows)
+    local total = 0
+    for _, r in ipairs(rows or {}) do
+        total = total + (r.qty or 0)
+    end
+    if total <= 0 then
+        return nil
+    end
+    local seen = 0
+    for i, r in ipairs(rows) do
+        local prev = rows[i - 1]
+        if prev and seen >= total * M.GAP_SHARE and r.unit > prev.unit * M.GAP_RATIO then
+            return prev.unit
+        end
+        seen = seen + (r.qty or 0)
+    end
+    return nil
 end
 
 -- The most to pay for what is worth `value` once bought (money it brings: a merchant's price, the
@@ -178,6 +248,7 @@ function M.recordFlow(h, buckets, market, now, sold)
     for i, level in ipairs(M.LEVELS) do
         above[i] = U.finite(market) and qtyAbove(buckets, level * market) or 0
     end
+    M.recordLong(h, market, now, type(h.scan) == "table" and h.scan.at or nil)
     h.scan = { at = now, market = market, above = above }
 end
 
@@ -2090,6 +2161,12 @@ function M.evaluateMedian(rows, ctx)
     if paidCap then
         target = paid
     end
+    -- The gap rule: lots far dearer than the cheap ones are asking prices nobody pays, and a usual
+    -- price drawn up by them is no price to relist at. Sales seen above the jump prove it wrong.
+    local gap = M.gapPrice(rows)
+    if U.finite(gap) and gap > 0 and gap < target and not (U.finite(paid) and paid > gap) then
+        target = gap
+    end
     local exit = U.stepDown(target, kind)
     if not U.finite(exit) or exit <= 0 then
         return nil, "no_median"
@@ -2476,6 +2553,11 @@ function M.evaluate(rows, ctx)
         elseif below then
             reason = "small"
         end
+        -- The whole offer must be worth the clicks: each lot is a purchase and a confirmation.
+        local t = M.thresholds(s)
+        if best and (offer.profit < t.vendorMinDeal or offer.roi < t.vendorMinROI) then
+            best, reason = nil, "small"
+        end
     end
 
     -- A deal is returned alone: `best and nil or reason` is always `reason`.
@@ -2500,6 +2582,10 @@ function M.evaluate(rows, ctx)
     local market = ctx.market
     local held = ctx.held or 0
     local flipBudget = math.min(budget, ctx.itemBudget or budget)
+    -- On a peak (M.longTrend) an exit above the top of the long price's band is less sure to sell,
+    -- and that top is tried as an exit of its own: the surer price wins when it brings more.
+    local trend, trendRatio, long = M.longTrend(ctx.history, ctx.now)
+    local peakTop = trend == "peak" and U.stepDown(long * M.PEAK_RATIO, kind) or nil
     local flip
     local qty, cost, used = 0, 0, {}
     for i, r in ipairs(rows) do
@@ -2548,6 +2634,9 @@ function M.evaluate(rows, ctx)
         if U.finite(top) then
             if U.finite(ctx.saleCap) and ctx.saleCap > 0 and U.stepDown(ctx.saleCap, kind) < top then
                 add(U.stepDown(ctx.saleCap, kind), "sales")
+            end
+            if U.finite(peakTop) and peakTop < top then
+                add(peakTop, "long")
             end
         end
         local risk = M.depositRisk(kind, ctx.depositVendor or ctx.vendor, qty, ctx.deposit, ctx.duration)
@@ -2598,6 +2687,9 @@ function M.evaluate(rows, ctx)
                         local paid = U.finite(ctx.saleCap) and ctx.saleCap > 0 and ctx.saleCap or nil
                         sure = (not paid or exit <= paid) and 1 or 0
                     end
+                    if U.finite(peakTop) and exit > peakTop then
+                        sure = sure * M.PEAK_SURE
+                    end
                     local expected = sure * M.net(exit, qty) - cost - risk
                     if not flip or expected > flip.expected then
                         flip = {
@@ -2617,6 +2709,9 @@ function M.evaluate(rows, ctx)
                             -- the tooltip say why): the next lot left on sale, or what sells.
                             exitNext = nextUnit,
                             exitWhy = exitWhy,
+                            -- The usual price against the long one, on a peak (the UI warns).
+                            peak = trend == "peak" and trendRatio or nil,
+                            long = trend == "peak" and long or nil,
                         }
                     end
                 else

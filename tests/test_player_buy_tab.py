@@ -100,6 +100,10 @@ class PlayerBuyTabTests(unittest.TestCase):
           if D.searching() then answer() elseif browsePendingNow() then browseAnswer() end
           run(0.2);guard=guard+1;assert(guard<300,'round never ends')
         end
+        -- The gear found waits for the end of the round (Sniper.next): not what is tested here.
+        Sn.candidates={}
+        while D.searching() do answer();run(0.2) end
+        Sn.candidates={}
         Sn.nextRound=GetTime()+60;run(1.1)
         assert(lastCall('SearchForItemKeys'),'a key batch')
         browseAnswer()

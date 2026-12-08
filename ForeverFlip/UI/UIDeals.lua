@@ -754,7 +754,7 @@ function UI.saleEvidenceLine(h, floor)
         return seen .. " " .. L("No purchase seen at this price yet.")
     end
     local line = string.format(
-        L("%s %d purchases, %d units (%d from lots bought in part, %d whole lots)  ·  paid %s - %s, median %s"),
+        L("%s %d purchases, %d units (%d from lots bought in part, %d whole lots)  •  paid %s - %s, median %s"),
         seen,
         e.buys,
         math.floor(e.units + 0.5),
@@ -844,7 +844,7 @@ function UI.checkLines(c)
             U.money(c.net)
         )
     if c.profit then
-        line = line .. L("  ·  ") .. L("Profit") .. " " .. UI.signed(math.floor(c.profit + 0.5))
+        line = line .. L("  •  ") .. L("Profit") .. " " .. UI.signed(math.floor(c.profit + 0.5))
     end
     local lines = { line }
     if unreliable then
@@ -856,7 +856,7 @@ function UI.checkLines(c)
             shown[#shown + 1] = UI.sureLimitsText(c.sure)
         end
         shown[#shown + 1] = UI.sampleLine(q)
-        lines[#lines + 1] = UI.C.dim .. table.concat(shown, "  ·  ") .. "|r"
+        lines[#lines + 1] = UI.C.dim .. table.concat(shown, "  •  ") .. "|r"
     end
     if c.thin then
         lines[#lines + 1] = UI.C.warn
@@ -892,7 +892,7 @@ function UI.expectedLine(d, perDay)
     local daily, days = F.Market.dayReturn(d.ev, d.cost, d.qty, perDay)
     if daily then
         line = line
-            .. "  ·  "
+            .. "  •  "
             .. string.format(
                 L("%s%% a day on the money over %s"),
                 string.format("%.1f", daily * 100),
@@ -907,7 +907,7 @@ end
 function UI.medianDetail(d, roi, each)
     local lines = {
         string.format(
-            L("%s %d x %s = %s  ·  %s at %s each (usual price of %d days)"),
+            L("%s %d x %s = %s  •  %s at %s each (usual price of %d days)"),
             gold("Buy"),
             d.qty,
             U.money(each),
@@ -943,7 +943,7 @@ function UI.medianDetail(d, roi, each)
     end
     local limits = UI.estimateLimits(d.quality)
     if limits then
-        risk = risk .. "  ·  " .. limits
+        risk = risk .. "  •  " .. limits
     end
     lines[#lines + 1] = risk
     if d.quality then
@@ -977,7 +977,7 @@ function UI.dealDetail(d, estimate, h, now)
         local offer = d.offer or d
         local lines = {
             string.format(
-                L("%s %d x %s = %s  ·  %s %s each  ·  %s %s (%d%%), no risk"),
+                L("%s %d x %s = %s  •  %s %s each  •  %s %s (%d%%), no risk"),
                 gold("Offer"),
                 offer.qty or 0,
                 U.money(math.floor((offer.cost or 0) / math.max(1, offer.qty or 1) + 0.5)),
@@ -1023,7 +1023,7 @@ function UI.dealDetail(d, estimate, h, now)
     end
     local lines = {
         string.format(
-            L("%s %d x %s = %s  ·  %s at %s each  ·  %s %s (%d%%) after the %d%% cut"),
+            L("%s %d x %s = %s  •  %s at %s each  •  %s %s (%d%%) after the %d%% cut"),
             gold("Buy"),
             d.qty,
             U.money(each),
@@ -1055,12 +1055,12 @@ function UI.dealDetail(d, estimate, h, now)
         )
         if estimate.perDay > 0 then
             line = line
-                .. "  ·  "
+                .. "  •  "
                 .. string.format(L("%d sell in about %s"), d.qty, UI.duration(d.qty / estimate.perDay * 86400))
         end
         if estimate.age then
             line = line
-                .. "  ·  "
+                .. "  •  "
                 .. string.format(L("data %s old"), UI.duration(estimate.age))
                 .. (estimate.stale and L(" (old data)") or "")
         end
@@ -1089,7 +1089,7 @@ function UI.dealDetail(d, estimate, h, now)
             shown[#shown + 1] = UI.sureLimitsText(s)
         end
         shown[#shown + 1] = UI.sampleLine(q)
-        lines[#lines + 1] = UI.C.dim .. table.concat(shown, "  ·  ") .. "|r"
+        lines[#lines + 1] = UI.C.dim .. table.concat(shown, "  •  ") .. "|r"
     end
     return lines
 end
@@ -1177,6 +1177,14 @@ function UI.refreshDeals()
     if UI.dealPage == 1 then
         view.offset, UI.dealPage = 0, nil -- a new filter or sort starts at the top
     end
+    if UI.revealDeal then
+        for i, d in ipairs(list) do
+            if d.key == UI.revealDeal then
+                view.offset = i - 1 -- view.window keeps it within the list
+            end
+        end
+        UI.revealDeal = nil
+    end
     -- Check Sure: the selected resale at a price of the player's own. The check is kept by key, so
     -- it stays through a sort and a refresh; it goes with the selection, or when the deal is gone.
     local check
@@ -1254,7 +1262,7 @@ function UI.refreshDeals()
     end
     local totals = ""
     if #list > 0 then
-        totals = L("  ·  ") .. string.format(L("all: cost %s, profit %s"), U.money(cost), U.money(profit))
+        totals = L("  •  ") .. string.format(L("all: cost %s, profit %s"), U.money(cost), U.money(profit))
         if not vendor and math.floor(expected) < profit then
             totals = totals
                 .. string.format(

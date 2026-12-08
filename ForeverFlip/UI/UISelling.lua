@@ -136,6 +136,7 @@ function UI.createSell(p)
                 UI.ruleMin:SetText(rule.min and U.plainMoney(rule.min) or "")
                 UI.ruleMax:SetText(rule.max and U.plainMoney(rule.max) or "")
                 UI.ruleKeep:SetText(rule.keep and tostring(rule.keep) or "")
+                UI.ruleGroup:SetText(F.Trade.groupOf(row.item.key) or "")
             end
             F.Engine.changed()
             UI.refresh()
@@ -258,19 +259,37 @@ function UI.createSell(p)
     keepLabel:SetText(L("keep"))
     UI.ruleKeep = editbox(panel, 40)
     UI.ruleKeep:SetPoint("LEFT", keepLabel, "RIGHT", 8, 0)
+    -- A group name: the rule is the group's, and every item of the group posts by it.
+    local groupLabel = text(panel, "GameFontNormal")
+    groupLabel:SetPoint("LEFT", UI.ruleKeep, "RIGHT", 10, 0)
+    groupLabel:SetText(L("group"))
+    UI.ruleGroup = editbox(panel, 80)
+    UI.ruleGroup:SetPoint("LEFT", groupLabel, "RIGHT", 8, 0)
+    hint(
+        UI.ruleGroup,
+        "group",
+        "Items with the same group name share one rule: saving it here sets it for all of them. Empty: the item's own rule."
+    )
     UI.ruleSave = button(panel, "Save rule", 95, function()
         local item = UI.sellSelected
         if item then
-            F.Trade.setRule(item.key, {
+            local rule = {
                 min = U.parseMoney(UI.ruleMin:GetText()),
                 max = U.parseMoney(UI.ruleMax:GetText()),
                 keep = tonumber(UI.ruleKeep:GetText()),
-            })
+            }
+            local group = UI.ruleGroup:GetText() or ""
+            if group:match("%S") then
+                F.Trade.setGroup(item.key, group, rule)
+            else
+                F.Trade.setGroup(item.key, "")
+                F.Trade.setRule(item.key, rule)
+            end
             F.Engine.notify("saved")
             panel:Hide()
         end
     end)
-    UI.ruleSave:SetPoint("LEFT", UI.ruleKeep, "RIGHT", 10, 0)
+    UI.ruleSave:SetPoint("LEFT", UI.ruleGroup, "RIGHT", 10, 0)
     UI.ruleToggle = button(p, "Rule", 64, function()
         if panel:IsShown() then
             panel:Hide()
@@ -1304,7 +1323,7 @@ local function optionLines(plan, o)
         end
         return {
             head .. "  " .. string.format(
-                L("expected %s  ·  %s chance all sell in the %s left"),
+                L("expected %s  •  %s chance all sell in the %s left"),
                 value,
                 percent(o.p),
                 UI.duration(a.timeLeft or 0)
@@ -1328,7 +1347,7 @@ local function optionLines(plan, o)
         end
         return {
             head .. "  " .. string.format(
-                L("expected %s  ·  %s chance to sell  ·  %s a rival answers first"),
+                L("expected %s  •  %s chance to sell  •  %s a rival answers first"),
                 value,
                 percent(o.p),
                 percent(o.answered)
@@ -1360,7 +1379,7 @@ local function optionLines(plan, o)
         end
         return {
             head .. "  " .. string.format(
-                L("expected %s with yours  ·  %s on the bought units once sold"),
+                L("expected %s with yours  •  %s on the bought units once sold"),
                 value,
                 UI.signed(F.Market.net(price, o.units) - o.cost)
             ) .. advised,
@@ -1377,7 +1396,7 @@ local function optionLines(plan, o)
         return {
             head
                 .. "  "
-                .. string.format(L("expected %s  ·  %s chance all sell in a day"), value, percent(o.p))
+                .. string.format(L("expected %s  •  %s chance all sell in a day"), value, percent(o.p))
                 .. advised,
             detail(
                 string.format(
@@ -1402,7 +1421,7 @@ local function situationLines(plan)
     local a = plan.auction
     local lines = {
         string.format(
-            L("%s %d at %s, %s left  ·  %d cheaper units ahead, the cheapest at %s"),
+            L("%s %d at %s, %s left  •  %d cheaper units ahead, the cheapest at %s"),
             gold("Your auction"),
             a.qty or 1,
             U.money(a.price or 0),
@@ -1418,7 +1437,7 @@ local function situationLines(plan)
             plan.rate,
             plan.sold or 0,
             math.floor(plan.hours or 0),
-            plan.thin and ("  ·  " .. L("few seen, chances kept wide")) or ""
+            plan.thin and ("  •  " .. L("few seen, chances kept wide")) or ""
         )
     else
         lines[#lines + 1] = gold("Sales") .. " " .. L("none measured yet: two full scans measure them")
@@ -1550,7 +1569,7 @@ function UI.refreshUndercuts()
                 .. "|r"
         end
     elseif #plans > 0 then
-        lines[1] = string.format(L("|cffffd100Undercut:|r %d of your auctions  ·  acting pays on %d"), #plans, act)
+        lines[1] = string.format(L("|cffffd100Undercut:|r %d of your auctions  •  acting pays on %d"), #plans, act)
         lines[2] = L("Click a row: every way out is priced (wait, undercut, buy out, raise, a merchant),")
         lines[3] = L("the best is advised, and you choose. Answer next takes the advised step for you.")
     else
@@ -1708,7 +1727,7 @@ function UI.refreshAuctions()
         local cost = F.AH.cancelCost(selected.auctionID)
         lines[#lines + 1] = string.format(L("Cancel cost besides the deposit: %s."), U.money(cost or 0))
     end
-    UI.auctionText:SetText(table.concat(lines, "  ·  "))
+    UI.auctionText:SetText(table.concat(lines, "  •  "))
     UI.searchOwned:SetEnabled(searchable and not F.Deals.pending(selected.key) or false)
     UI.cancelAuction:SetEnabled(selected ~= nil and not selected.sold and F.Trade.wayReady())
     UI.checkOwned:SetEnabled(#owned > 0 and queue == 0)

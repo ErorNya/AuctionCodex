@@ -740,7 +740,8 @@ function UI.mail(open)
         return
     end
     if not UI.mailButton then
-        UI.mailButton = button(MailFrame, "Take auction mail", 190, function()
+        -- A child of the inbox, so the Send Mail tab hides it with the list.
+        UI.mailButton = button(InboxFrame or MailFrame, "Take auction mail", 190, function()
             F.Mail.start()
             UI.mail(true)
         end)

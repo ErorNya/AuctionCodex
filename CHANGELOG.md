@@ -7,6 +7,110 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The Advisor: what to do next with your money, stock and time.** A new menu entry with six pages.
+  Measured on a real save, the cheap lots of a full scan were gone within the hour, a small
+  character earned nearly all its profit from its own loot, and half its money sat in stock that did
+  not sell; the Advisor is built around that.
+  - **Plan** ranks what to do by gold a minute (buy, post, sell junk, repost, sell losing stock,
+    craft the queue), lists the deals that turn money over fastest, says what your money size is
+    best spent on, and measures what the sniper finds an hour and how much of it you buy.
+  - **Stock review** sets every unit you hold against today's market: sell now, wait, hold, or take
+    it to a merchant.
+  - **Gathering** shows what the market pays for each material of mining, herbalism, skinning and
+    cloth, and whether your recipes beat selling the materials (smelting mostly did not).
+  - **Houses** finds items cheap in one auction house of the realm that sell in another.
+  - **Rivals** names who undercuts you, from your own price checks, and who is not worth fighting.
+  - **Warehouse** adds up every character's bags and bank, and keeps merchants that sell an item a
+    few at a time.
+- **Learning prices** (Advisor → Plan, off by default): an item whose posts nearly always sold is
+  posted up to 10% above the cheapest seller, never above its usual price.
+- **Posting groups**: items with the same group name on My items share one rule.
+- **A craft queue**: Crafting → Queue; its materials are bought from the Plan, each craft takes one
+  off.
+- **A report at login** of what sold and came back while you were away, and **holidays** of the
+  next two weeks on the Plan.
+- **A hardcore preset**, offered on the Plan on a hardcore realm.
+
+### Changed
+
+- **A vendor deal must be worth the clicks:** the whole deal now brings at least 10 silver and 5%.
+  In one scan 4,077 of 4,093 lots under the vendor price earned under 10 copper each, and the list
+  showed 64 purchases for 3.85 silver.
+- **A new profile starts with the sniper on.** The sniper reads the whole house every ten seconds
+  or so; deals from a full scan alone came too late. Existing profiles keep their choice.
+- **A market reset no longer relists at asking prices nobody pays:** when the cheap lots end in a
+  jump of more than half, and no sale was seen above it, the reset relists under the jump.
+- **Est./day of an item with few own sales leans on the community's scans in a row** (units gone
+  between scans at most two hours apart, half counted), and every item keeps a long 30-day price.
+- **A market at a peak is named.** Once an item's 30-day price is a week old, the tooltip shows it
+  and warns when today's usual price is 30% or more above it (a peak) or 25% or more below it (a
+  dip). A resale on a peak counts a sale above that band as less sure and tries a price near the
+  30-day one too, so fewer items are bought at the top of a spike to be resold there.
+- **Bids ending within 30 minutes come before those ending within 2 hours** at the same profit:
+  fewer players come to outbid them.
+
+### Fixed
+
+- **Item tooltips in a dungeon no longer raise a "secret number value" error** (thanks to
+  boktai1000). The game keeps some tooltip values from addons there; they now count as unreadable.
+- **Fewer ways for the game to block its own windows in the addon's name.** Hiding the price channel
+  wrote into the game's chat windows; it now uses the client's own function. A report of the guild
+  window's Discord tab being blocked is not yet confirmed fixed.
+- **A Quick turnover row of the Plan goes to its deal.** It opened the deals at the top of the list,
+  and the item had to be found and clicked again; it is now scrolled to, selected and checked.
+- **The sniper reads the whole house again where gear is often cheap.** Checking an item with many
+  versions took the place of the list the sniper was paging through, so it began again at the first
+  page, over and over, and never finished a round. Such checks now wait for the end of the round, and
+  checks hold the next page 10 seconds and the next round 30 seconds at most.
+- **Full scan can be started while the sniper runs.** The click was nearly always answered with
+  "Wait for the current action": it now waits for the check in flight, holds the sniper and scans.
+- **Post and Cancel answer the first click after a sniper gear check.** A check begun before a
+  Selling page was opened went on through the item's versions, and a click landing on one of them was
+  lost. It now waits while a Selling page is shown.
+- **The sniper goes on at a Selling page while the mouse is elsewhere.** It rested there for as long
+  as the page was open, saying nothing, so that Post and Cancel find the way free. It now rests only
+  while the pointer is over the window, and the status says so.
+- **Buy no longer flickers between Buy and "queued" while the sniper runs.** With a checked deal
+  selected and the mouse over the window, the sniper now waits.
+- **`/ff diag` no longer says "ago ago".**
+- **Merchant refusals survive a reload.** An item a merchant did not take came back on Sell to
+  vendor and in the deals after every reload. `/ff refused clear` still forgets them.
+- **The dot between figures shows on Russian clients** (reported by lansman): their font lacks the
+  middle dot, so a bullet is used.
+- **The hidden price channel no longer takes chat slot 1** (reported by lansman). The client keeps
+  the numbers of the game's channels, so the join took the free first one and General stayed at 3.
+  The channel now moves behind all the others, which keep their order and move up.
+- **Take auction mail no longer shows on the Send Mail tab** (reported by lansman).
+- **An empty realm name from a client never seen before** falls back to its short realm name, and
+  Sync says why it does not share a scan with no realm.
+- **An empty realm name no longer starts a new house and a new character.** On 21 November the
+  client answered no realm name once; the scan went to a house "-Alliance" and the journal to a
+  character "-Name", away from their history. The last known name now stands in.
+- **Warehouse counts the bank of WoW Forever.** It read the keyring and bags 5-12, as on an old
+  client: the reagent bag counted twice, the bank's own slots and its last two tabs not at all. The
+  bank is now read by the client's own bank numbers (its slots and tabs 1-9).
+- **Houses and Warehouse no longer slow the window down.** They compared every item of every house
+  up to four times a second while the page was open; their lists are now kept for 30 seconds.
+- **Saved data stays bounded:** a rival not seen for 30 days is forgotten, days of time at the auction
+  house older than 30 days go even when the Plan is never opened, and a new community import
+  replaces the old sales figures instead of keeping those of items it no longer watched.
+
+### Development
+
+- **The bag and bank numbers live in `Compat` (`bagIndexes`, `bankIndexes`),** shared by `AH` and
+  the Advisor; an item's rule and a group's rule are cleaned by one function; unused locals of five
+  UI files are gone (LuaLS reported them).
+- **`tools/backtest.py` replays resale and Market reset on saved full scans** at several minimum
+  returns and tells what later scans saw sold and what stayed unsold.
+
+- **A released version can be sent to the addon sites later.** Actions → Upload to the addon
+  sites takes a version and a list of sites and uploads the zip from its GitHub release, so a site
+  set up after a release gets that version without a new tag, and a site that already has it or
+  whose token is broken does not stop the others.
+- **The Discord release draft says "1 fix", not "1 fixes".**
+
 ## [3.3.0] - 2026-11-18
 
 ### Added

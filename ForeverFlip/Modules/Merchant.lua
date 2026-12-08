@@ -373,6 +373,31 @@ function V.watchBuyback(first)
     return booked
 end
 
+-- Merchants with limited stock (Advisor -> Stock): an item a merchant sells only a few of at a
+-- time, with the merchant, the zone, the price and how many were there, so a visit can be planned
+-- when it pays on the auction house. F.db.limited[itemID] = { name, npc, zone, price, avail, at,
+-- full, fullAt }: `full` the most seen at once and when (a restock).
+function V.learnLimited(now)
+    now = now or F.Engine.clock()
+    F.db.limited = type(F.db.limited) == "table" and F.db.limited or {}
+    local npc = UnitName and UnitName("npc") or nil
+    local zone = GetRealZoneText and GetRealZoneText() or nil
+    for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
+        local name, price, quantity, available, _, extended = merchantInfo(i)
+        local link = GetMerchantItemLink and GetMerchantItemLink(i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if id and not extended and (available or -1) >= 0 and (price or 0) > 0 then
+            local e = F.db.limited[id] or {}
+            e.name, e.npc, e.zone = name or e.name, npc or e.npc, zone or e.zone
+            e.price, e.avail, e.at = price / math.max(1, quantity or 1), available, now
+            if not e.full or available >= e.full then
+                e.full, e.fullAt = available, now
+            end
+            F.db.limited[id] = e
+        end
+    end
+end
+
 function V.learnBuyback(now)
     local seen = F.db and F.db.vendorSeen
     if not seen or not GetNumBuybackItems or not GetBuybackItemLink then

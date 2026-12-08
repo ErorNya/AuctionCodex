@@ -39,6 +39,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `toVendor` | table | `toVendor[key]` = time an item was marked by the anti-undercut plan for a merchant sale. A mark counts for 3 days and is cleared when the item is sold or posted. |
 | `shopping` | table | `shopping[key]` = shopping list entry `{ max, qty, name }`. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
+| `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/ff refused clear` empties it. |
 | `blockedActions` | list | The last game reports of "ForeverFlip has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/ff diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
 | `merchantPrices` | table | `merchantPrices[itemID]` = price per unit a merchant asked. |
 | `gold` | table | `gold[owner][day]` = the character's money on that day (day = Unix time / 86400), kept 60 days. |
@@ -48,6 +49,11 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `traceStats` | table | Measurements by kind: `{ [kind] = { n, total, max, maxAt } }`; values are milliseconds unless the kind specifies seconds. |
 | `traceSlow` | array | Up to 25 slowest searches, sorted by duration: `{ ms, key, name, why, at }`. |
 | `tipSkew` | table | Per-font tooltip width correction (`tipSkew[font]`), learned from rendered tooltips; observations are bounded to ±20 pixels. |
+| `realmName` | string | The last realm name the client gave; it stands in when the client answers an empty name, so the house and the character keep their data. |
+| `sniperStats` | table | Advisor: `{ since, seconds, found, foundProfit, bought, boughtProfit }`, what became buyable while the sniper ran and what of it was bought. |
+| `rivals` | table | Advisor: `rivals[scope][seller] = { under, cheapest, items = { key = true }, at, lastUnder }`, from price checks of the player's items. |
+| `limited` | table | Advisor: `limited[itemID] = { name, npc, zone, price, avail, at, full, fullAt }`, merchants that sell an item a few at a time. |
+| `groupOf`, `groupRules` | table | Posting groups: `groupOf[key]` = group name, `groupRules[name]` = the group's rule `{ min, normal, max, keep }`; an item's own rule comes first. |
 
 ## `settings`
 
@@ -92,6 +98,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `soundOutbid` | `true` | Play a sound when outbid. |
 | `windowScale` | `1` | UI scale on Settings → Display. |
 | `logTabMade` | `false` | Whether the private chat tab has already been created. |
+| `vendorMinDeal` | `1000` | The least a whole vendor deal must bring (copper). |
+| `vendorMinROI` | `0.05` | The least return a whole vendor deal must bring. |
+| `adaptivePrice` | `false` | Posts of an item that nearly always sells go up to 10% above the cheapest seller (Advisor -> Plan). |
 | `trace` | enabled unless `false` | Collect bounded trace records. `/ff trace on` enables; `/ff trace off` disables. |
 | `dev` | off unless `true` | Include detailed actions, events, pages and frame timings in the trace. `/ff dev` toggles this mode. |
 
@@ -121,6 +130,9 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `lotOwners` | Parallel comma-separated seller tags for `lots`; tags avoid storing seller names. |
 | `pending`, `pendingAt` | Whole lots awaiting another scan to distinguish a sale from a repost; derived sales-model data. |
 | `shared` | The newest shared scan of the item: `{ at, m = usual price, min = cheapest, n = units, from = sharer }`. |
+| `community` | Units the community's scans saw leave the item's listings and the hours they covered, `{ s, h }` (scans at most 2 hours apart); half of it leans a thin Est./day. Kept only for items seen selling. |
+| `lp` | The long price: the usual price averaged with a 30-day half-life (items with daily records only). |
+| `lpAt` | Since when `lp` is kept; a peak or dip is told once it is a week old (`Market.longTrend`). |
 | `sales` | Lot-tracked sales: `{ hours, pairs, at, b = price histogram of sold units, watched, soldAt }`, decayed with a 3-day half-life; `watched` counts the hours watched without decay and `soldAt` when units last sold at each price (up to 8). The histogram is flat: `b[2k]` = units, `b[2k+1]` = cheapest price of 2% bucket k. |
 | `t` | Time-of-week pattern: `{ b = baseline, w = {7}, wn = {7}, p = {4}, pn = {4} }`, with factors and observation counts per weekday (`w`, Sunday first) and per part of the day (`p`). |
 
@@ -139,6 +151,10 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `invoices` | The latest 200 sale invoices `{ at, item, qty, net, cut }`. |
 | `rates` | `rates[lower-case item name]` = `{ sold, failed }` posts, from auction mail. |
 | `recipes` | `recipes[recipeID]` = `{ name, out = itemID, n = units made, r = { { itemID, count }, ... } }`, read from profession windows. |
+| `stock` | Advisor: the character's `{ bags = { [itemID] = units }, bank = {...}, at }` (the bank as seen last time it was open). |
+| `activity` | Advisor: seconds at the auction house by day, kept 30 days. |
+| `craftQueue` | Advisor: `craftQueue[recipeID]` = crafts still to make. |
+| `lastSeen` | Advisor: the time of the last logout, for the report at the next login. |
 | `bids` | `bids[auctionID]` = open bid `{ key, name, qty, amount, value, at }`; a bid first seen in the game's own window may also keep `id` and `link` until its key is known, and `missed` marks a bid the game's bids list never showed. |
 
 ## `ForeverFlipRaw`

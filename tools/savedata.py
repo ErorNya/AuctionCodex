@@ -5,13 +5,13 @@ client can read back (Data.fitSave), and a second copy in it would double that. 
 copy of the file, made here:
 
     python tools/savedata.py backup [label]   copy the saved data of every account into
-                                              C:\\FF\\backups\\savedata-<date>-<time>[-label]
+                                              ..\\..\\backups\\savedata-<date>-<time>[-label]
     python tools/savedata.py list             the copies, newest first, with their size
     python tools/savedata.py restore <name>   put a copy back (the game must be closed: it writes the
                                               file at logout and would overwrite it); what is there
                                               now is copied first, as savedata-...-before-restore
 
-Settings: FF_GAME / ff.game (the game folder, as devflow.py), FF_BACKUPS (default C:\\FF\\backups).
+Settings: FF_GAME / ff.game (the game folder, as devflow.py), FF_BACKUPS (default ..\\..\\backups).
 """
 
 from __future__ import annotations

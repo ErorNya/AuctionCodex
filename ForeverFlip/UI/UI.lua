@@ -70,6 +70,8 @@ F.Engine.screenReader = function()
     screen.section, screen.filter, screen.selected = UI.section, UI.filter, UI.selected
     screen.selectedAt, screen.buyHoverKey, screen.vendorOrder = UI.selectedAt, UI.buyHoverKey, UI.vendorOrder
     screen.order = UI.order
+    -- The pointer over the window, its top bar (40 above) and edge included.
+    screen.pointer = screen.shown and f.IsMouseOver and f:IsMouseOver(40, -10, -10, 10) and true or false
     return screen
 end
 
@@ -208,11 +210,13 @@ local MESSAGES = {
     post_restricted = 'The auction house answered "That action is currently restricted" and did not post. The game reports no combat or other addon restriction: try the same item from the game\'s Sell tab.',
     craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
     craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
+    craft_queued = "The crafts are in the queue (Advisor -> Plan): its materials can be bought from there.",
     post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
     sold = "Sale recorded.",
     verify_first = "Checking the current price first...",
     no_money = "Not enough money.",
     busy = "Wait for the current action.",
+    scan_queued = "The full scan starts as soon as the current check ends.",
     rebuilding = "ForeverFlip is rebuilding its sales statistics from the kept scans: a full scan waits until it ends.",
     closed = "Open the auction house.",
     cooldown = "A full scan is allowed once per 15 minutes.",
@@ -1609,7 +1613,7 @@ function UI.create()
             UI.refresh()
             return
         end
-        local ok, why = F.Scan.start()
+        local ok, why = F.Scan.request()
         if not ok then
             F.Engine.notify(why)
         end
@@ -1741,6 +1745,7 @@ function UI.create()
         "analytics",
         "crafting",
         "journal",
+        "advisor",
         "settings",
     }) do
         local page = CreateFrame("Frame", nil, right)
@@ -1760,6 +1765,7 @@ function UI.create()
     UI.createAnalytics(UI.pages.analytics)
     UI.createCrafting(UI.pages.crafting)
     UI.createJournal(UI.pages.journal)
+    UI.createAdvisor(UI.pages.advisor)
     UI.createSettings(UI.pages.settings)
     UI.show(F.db.ui and F.db.ui.section or "deals:all")
 end
@@ -1802,6 +1808,18 @@ UI.GROUPS = {
                 "Journal and profit",
                 kids = {}, -- All, then every strategy of F.STRATEGIES (below)
             },
+        },
+    },
+    -- The Advisor: what to do next with the money, the stock and the time (UIAdvisor.lua).
+    {
+        label = "Advisor",
+        pages = {
+            { "advisor:plan", "Plan" },
+            { "advisor:positions", "Stock review" },
+            { "advisor:gather", "Gathering" },
+            { "advisor:houses", "Houses" },
+            { "advisor:rivals", "Rivals" },
+            { "advisor:stock", "Warehouse" },
         },
     },
     {
@@ -1967,6 +1985,9 @@ function UI.show(id)
     end
     if page == "settings" then
         UI.setSettingsFrame(filter ~= "" and filter or "general")
+    end
+    if page == "advisor" then
+        UI.advisorView = filter ~= "" and filter or "plan"
     end
     if page == "journal" then
         UI.journalFilter = filter ~= "" and filter or "all"

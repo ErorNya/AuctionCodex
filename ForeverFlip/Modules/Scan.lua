@@ -150,6 +150,50 @@ function S.canStart()
     return true
 end
 
+-- Whether only background work stands between a click and the full scan: a check or a round of the
+-- sniper, or an automatic check. With the sniper on, something of it is nearly always in flight.
+function S.behindBackground()
+    local ok, why = S.canStart()
+    if ok or why ~= "busy" and why ~= "throttled" or S.job or F.Trade.busy() or F.Trade.postingNow() then
+        return false
+    end
+    local search = F.Deals.search
+    if search then
+        return search.source == "sniper" or search.source == "auto"
+    end
+    return F.Sniper.inFlight() or why == "throttled" and F.db.settings.sniper and true or false
+end
+
+S.WANT = 20 -- seconds a clicked full scan waits for the background work in flight
+
+-- The Full scan button: sent at once, or as soon as the background work in flight ends. Meanwhile
+-- nothing new of it starts (Deals.holding).
+function S.request()
+    local behind = S.behindBackground()
+    local ok, why = S.start()
+    if ok or not behind then
+        return ok, why
+    end
+    S.wanted = clock() + S.WANT
+    F.Engine.changed()
+    return false, "scan_queued"
+end
+
+local function sendWanted()
+    if not F.AH.isOpen() or clock() > S.wanted then
+        S.wanted = nil
+    elseif S.canStart() then
+        S.wanted = nil
+        local ok, why = S.start()
+        if not ok then
+            F.Engine.notify(why)
+        end
+    else
+        return
+    end
+    F.Engine.changed()
+end
+
 function S.start()
     if S.rebuild then
         return false, "rebuilding"
@@ -1429,6 +1473,9 @@ function S.rebuildStep(done)
 end
 
 function S.step()
+    if S.wanted then
+        sendWanted()
+    end
     if not S.rebuildChecked and F.db then
         S.planRebuild(clock())
     end

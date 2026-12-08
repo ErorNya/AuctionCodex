@@ -132,7 +132,7 @@ class MergedSettingsTests(unittest.TestCase):
     def test_reset_settings_keeps_the_language_and_the_data(self):
         run(BASE + r'''local s = F.db.settings
         s.language = 'uk'; s.minROI = 0.9; s.autoScan = true; s.belowMin = 'hold'; s.medianDayGold = 1
-        F.Deals.setSniper(true)
+        F.Deals.setSniper(false)
         F.db.markets.keep = { marker = true }
         UI.show('settings:data')
         UI.resetSettings()
@@ -140,7 +140,7 @@ class MergedSettingsTests(unittest.TestCase):
         local careful = F.Data.PRESETS.careful
         assert(s.language == 'uk', 'the language stays')
         assert(math.abs(s.minROI - careful.minROI) < 1e-9 and s.autoScan == false and s.belowMin == 'min')
-        assert(s.medianDayGold == F.Data.DEFAULTS.medianDayGold and s.sniper == false)
+        assert(s.medianDayGold == F.Data.DEFAULTS.medianDayGold and s.sniper == F.Data.NEW_INSTALL.sniper, 'a new profile starts with the sniper on')
         assert(F.db.markets.keep and F.db.markets.keep.marker, 'the data stays')
         local box = boxes()
         assert(box.minROI:GetText() == string.format('%g', careful.minROI * 100), 'the boxes show it')''')

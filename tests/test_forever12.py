@@ -362,9 +362,9 @@ class OtherTests(unittest.TestCase):
         a = M.advice(30, 'i:30', h['i:30'])
         assert(a.best == 'auction' and a.auction < 50000)''')
 
-    def test_six_menu_entries_and_the_open_groups_pages_under_it(self):
+    def test_seven_menu_entries_and_the_open_groups_pages_under_it(self):
         run(SETUP + '''local UI = ForeverFlip.UI
-        assert(#UI.categories == 6, #UI.categories)
+        assert(#UI.categories == 7, #UI.categories) -- Deals ... Analytics, Advisor, Settings
         UI.show('bids')
         local deals = UI.categories[1]
         assert(deals.selected:IsShown(), 'bids belong to Deals')

@@ -632,7 +632,14 @@ local function stepOutbox(now)
     end
     local m = table.remove(S.outbox, 1)
     S.nextSend = now + S.PACE
-    local how = outcome(pcall(C_ChatInfo.SendAddonMessage, S.PREFIX, m.text, m.channel, m.target))
+    -- A channel's number can change while a message waits (S.toBack): the old one may be General's now.
+    local target, how = m.target, "failed"
+    if m.channel == "CHANNEL" then
+        target = S.channelID()
+    end
+    if m.channel ~= "CHANNEL" or target then
+        how = outcome(pcall(C_ChatInfo.SendAddonMessage, S.PREFIX, m.text, m.channel, target))
+    end
     local transfer = m.transfer
     if how == "wait" then
         table.insert(S.outbox, 1, m) -- first again once the allowance is back
@@ -812,7 +819,28 @@ function S.channelID()
         return nil
     end
     local id = GetChannelName(S.CHANNEL)
-    return id and id > 0 and id or nil
+    return not F.Util.secret(id) and id and id > 0 and id or nil
+end
+
+-- The client keeps the numbers of the game's channels (General may be saved as 3), so a join takes
+-- the first free one, often 1: ours then changes places with each channel after it until it is the
+-- last. The others keep their order and each moves up.
+function S.toBack()
+    local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
+    local current = S.channelID()
+    if not S.joined or not swap or not current or not GetChannelList then
+        return
+    end
+    local list = { GetChannelList() } -- number, name, disabled; by number
+    for i = 1, #list, 3 do
+        local after = list[i]
+        if not F.Util.secret(after) and type(after) == "number" and after > current then
+            if not pcall(swap, current, after) or S.channelID() ~= after then
+                return
+            end
+            current = after
+        end
+    end
 end
 
 local function ownChannel(...)
@@ -827,14 +855,11 @@ end
 
 -- The channel never shows in a chat window, and its join and leave notices stay out of chat.
 function S.hide()
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do
-        local frame = _G["ChatFrame" .. i]
-        if frame then
-            if ChatFrame_RemoveChannel then
-                pcall(ChatFrame_RemoveChannel, frame, S.CHANNEL)
-            elseif frame.RemoveChannel then
-                pcall(frame.RemoveChannel, frame, S.CHANNEL)
-            end
+    -- The client's own function, not the chat frame's RemoveChannel: that method writes into the
+    -- game's table from addon code, and the game may then block its own calls in the addon's name.
+    if RemoveChatWindowChannel then
+        for i = 1, (NUM_CHAT_WINDOWS or 10) do
+            pcall(RemoveChatWindowChannel, i, S.CHANNEL)
         end
     end
     if not S.filtered then
@@ -851,12 +876,21 @@ function S.hide()
     end
 end
 
+S.JOIN_TRIES = 12
+
 -- Joins the channel (setting shareChannel) and asks who has a newer scan.
 function S.join()
     if not F.db or not F.db.settings.shareChannel or not S.canSend() then
         return false
     end
     if not S.channelID() then
+        -- Joined before the game's own channels, ours takes slot 1 and /1 is no longer General:
+        -- wait for another channel, a minute at most (a player may have left them all).
+        if GetChannelList and not GetChannelList() and (S.joinTries or 0) < S.JOIN_TRIES then
+            S.joinTries = (S.joinTries or 0) + 1
+            S.later(5, S.join, "join")
+            return false
+        end
         local join = JoinTemporaryChannel or JoinChannelByName
         if not join then
             return false
@@ -866,6 +900,7 @@ function S.join()
     S.hide()
     S.joined = true
     S.later(3, function()
+        S.toBack()
         S.ask()
     end)
     return true
@@ -879,7 +914,10 @@ function S.leave()
 end
 
 -- CHAT_MSG_CHANNEL_NOTICE: the game re-adds a joined channel to the chat windows.
-function S.onChannelNotice(_, _, _, name)
+function S.onChannelNotice(notice, _, _, name)
+    if S.joined and not F.Util.secret(notice) and (notice == "YOU_JOINED" or notice == "YOU_CHANGED") then
+        S.later(2, S.toBack, "toBack") -- a channel of the game joined after ours
+    end
     if not F.Util.secret(name) and type(name) == "string" and ownChannel(name) then
         S.hide()
     end

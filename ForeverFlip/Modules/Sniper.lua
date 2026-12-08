@@ -15,6 +15,8 @@ F.Sniper = S
 S.PAUSE = 2.5 -- seconds between two rounds of the whole house
 S.KEYS = 100 -- items per key query
 S.TIMEOUT = 10 -- seconds without an answer before a query is given up
+S.CHECK_WAIT = 10 -- seconds the next page of a round waits for the checks of what it found
+S.BETWEEN = 30 -- seconds of checks between two rounds, before the next one starts anyway
 S.REJUDGE = 120 -- seconds before an unchanged lowest price is judged again
 S.BUDGET = 3 -- milliseconds of browse rows read per frame
 S.PER_FRAME = 300 -- browse rows read per frame where the game has no profiler to time them
@@ -359,10 +361,42 @@ function S.read(rows)
     end
 end
 
--- The next candidate for an exact check (F.Deals.snipe).
+-- Whether a candidate may be checked while a round is open: a check that browses (gear) would take
+-- the place of the round's list, and the round began again at its first page, for good while gear
+-- kept being found. Those wait for the end of the round.
+local function fits(c, open)
+    return not (open and F.Deals.needsBrowse(c.key))
+end
+
+local function anyFits(open)
+    for _, c in ipairs(S.candidates) do
+        if fits(c, open) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The next candidate for an exact check (F.Deals.snipe). None once the next page, or the next
+-- round, has waited long enough: the check in flight ends and the browse goes.
 function S.next()
-    local c = table.remove(S.candidates, 1)
-    return c and c.key
+    local q = S.query
+    local open = q ~= nil and q.kind == "browse"
+    if not S.quick then
+        local t = now()
+        if open and q.more and t - q.at >= S.CHECK_WAIT then
+            return nil
+        end
+        if not q and S.roundAt and t - S.roundAt >= S.BETWEEN then
+            return nil
+        end
+    end
+    for i, c in ipairs(S.candidates) do
+        if fits(c, open) then
+            table.remove(S.candidates, i)
+            return c.key
+        end
+    end
 end
 
 -- A candidate whose search could not start (the request budget): first again next time.
@@ -380,7 +414,7 @@ local function idle()
         and #D.requests == 0
         and not D.backgroundRetry
         and #S.backlog == 0
-        and #S.candidates == 0
+        and (#S.candidates == 0 or S.roundAt ~= nil and now() - S.roundAt >= S.BETWEEN)
         and not D.holding()
         -- The game's own Buy or Sell page is shown: a browse now would replace what it shows
         -- (D.holding is false once ForeverFlip's frame is hidden for it).
@@ -450,13 +484,19 @@ local PAUSED = {
     purchase = "Sniper paused: a purchase page is open",
     buy = "Sniper paused: you are using the Buy tab",
     sell = "Sniper paused: you are using the Sell tab",
+    selling = "Sniper paused while your mouse is on a Selling page",
+    deal = "Sniper paused while your mouse is on a deal ready to buy",
 }
 function S.paused()
     if not S.active() or not F.AH.isOpen() then
         return nil
     end
     local why = F.AH.playerUse and F.AH.playerUse()
-    return why and PAUSED[why] or nil
+    if why and PAUSED[why] then
+        return PAUSED[why]
+    end
+    -- It rests while the pointer is over a Selling page too (Deals.holding): said, or it looks broken.
+    return F.Deals.sellHolding() and PAUSED.selling or F.Deals.dealHolding() and PAUSED.deal or nil
 end
 
 -- A gear search needs the browse: the round in flight gives way and starts again after a pause.
@@ -517,7 +557,8 @@ function S.step()
         return
     end
     local q = S.query
-    if q and t - q.at > S.TIMEOUT then
+    -- A round waiting to ask for its next page is not waiting for an answer.
+    if q and not q.more and t - q.at > S.TIMEOUT then
         S.query, q = nil, nil
         S.nextRound = t + S.PAUSE
     end
@@ -534,7 +575,7 @@ function S.step()
             and not F.Trade.postingNow()
             -- A quick scan reads every page first and checks its candidates after (D.snipe holds
             -- them): checking each page's before asking for the next made the round crawl.
-            and (#S.candidates == 0 or quick and not quick.done)
+            and (not anyFits(true) or quick and not quick.done or t - q.at >= S.CHECK_WAIT)
             and not F.Deals.holding()
             and not F.Scan.blocking()
             and not (F.AH.nativeShown and F.AH.nativeShown())
@@ -611,6 +652,7 @@ function S.onResults(first, rows, whole)
     end
     if q.kind == "browse" then
         S.rounds = S.rounds + 1
+        S.roundAt = now()
         S.nextRound = now() + S.PAUSE
         if S.quick and S.quick.after == q then
             S.quick.after = nil
@@ -659,6 +701,6 @@ end
 -- The auction house closed or the sniper was switched off.
 function S.reset()
     S.quick = nil
-    S.query, S.candidates, S.nextRound = nil, {}, nil
+    S.query, S.candidates, S.nextRound, S.roundAt = nil, {}, nil, nil
     S.backlog, S.backlogAt, S.outsideRead = {}, 1, 0
 end

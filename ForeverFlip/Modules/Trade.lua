@@ -570,6 +570,9 @@ local function bought(op, line)
         T.op = nil
     end
     F.Engine.notify("bought")
+    if F.Advisor then
+        F.Advisor.onBought(op)
+    end
     F.Shopping.bought(op.key, op.qty)
     -- Gear and items are bought one auction per click: the deal is worked out again from the lots
     -- already read, without the lot just bought, so the next click buys the next lot at once.
@@ -859,6 +862,9 @@ local function rememberPrice(k, rows)
     if rows then
         T.prices[k] = { rows = rows, at = clock() }
         T.noAnswer[k] = nil
+        if F.Advisor then
+            F.Advisor.noteRival(k, rows)
+        end
     else
         T.noAnswer[k] = clock()
     end
@@ -956,13 +962,9 @@ end
 -- others ask too much, max = above it the cheapest other seller is ignored, keep = units that stay
 -- in the bags. Settings give the defaults: undercut (one legal step or a percent), a minimum and a
 -- maximum as a percent of the usual price, and what to do below the minimum (hold or post at it).
-function T.rule(key)
-    local r = F.db.rules and F.db.rules[key]
-    return type(r) == "table" and r or nil
-end
-
-function T.setRule(key, rule)
-    F.db.rules = F.db.rules or {}
+-- A rule as saved: whole positive numbers only, nil when nothing is left (one form for an item's rule
+-- and a group's).
+local function cleanRule(rule)
     local clean = {}
     for _, field in ipairs({ "min", "normal", "max", "keep" }) do
         local v = rule and rule[field]
@@ -970,7 +972,63 @@ function T.setRule(key, rule)
             clean[field] = math.floor(v)
         end
     end
-    F.db.rules[key] = next(clean) and clean or nil
+    return next(clean) and clean or nil
+end
+
+function T.rule(key)
+    local r = F.db.rules and F.db.rules[key]
+    if type(r) == "table" then
+        return r
+    end
+    -- Groups: items of one group share its rule (F.db.groupRules[name]) unless they have their own.
+    local group = T.groupOf(key)
+    local g = group and F.db.groupRules and F.db.groupRules[group]
+    return type(g) == "table" and g or nil
+end
+
+-- The group an item is in (F.db.groupOf[key] = name), or nil.
+function T.groupOf(key)
+    local g = key and type(F.db.groupOf) == "table" and F.db.groupOf[key]
+    return type(g) == "string" and g ~= "" and g or nil
+end
+
+-- Puts an item into a group (an empty name takes it out) and, with `rule`, gives the group that
+-- rule: every item of the group posts by it. The item's own rule is dropped, so the group's counts.
+function T.setGroup(key, name, rule)
+    if not key then
+        return
+    end
+    name = type(name) == "string" and name:match("^%s*(.-)%s*$") or ""
+    F.db.groupOf = type(F.db.groupOf) == "table" and F.db.groupOf or {}
+    if name == "" then
+        F.db.groupOf[key] = nil
+        F.Engine.changed()
+        return
+    end
+    F.db.groupOf[key] = name
+    if rule then
+        F.db.groupRules = type(F.db.groupRules) == "table" and F.db.groupRules or {}
+        F.db.groupRules[name] = cleanRule(rule)
+        if F.db.rules then
+            F.db.rules[key] = nil
+        end
+    end
+    F.Engine.changed()
+end
+
+-- Every group by name, with the keys of its items.
+function T.groups()
+    local out = {}
+    for key, name in pairs(type(F.db.groupOf) == "table" and F.db.groupOf or {}) do
+        out[name] = out[name] or {}
+        table.insert(out[name], key)
+    end
+    return out
+end
+
+function T.setRule(key, rule)
+    F.db.rules = F.db.rules or {}
+    F.db.rules[key] = cleanRule(rule)
     F.Engine.changed()
 end
 
@@ -1227,6 +1285,13 @@ function T.suggest(item)
     end
     if why == "usual" then
         why = "normal"
+    end
+    -- Advisor: an item whose posts nearly always sold goes a little above the cheapest seller.
+    if price and why == "undercut" and F.db.settings.adaptivePrice and F.Advisor then
+        local up = F.Advisor.adaptivePrice(item, price, cheapest, normal)
+        if up then
+            price, why = up, "adaptive"
+        end
     end
     if not price then
         local fallback, source = T.fallbackPrice(item)
@@ -3639,7 +3704,7 @@ local function sendStack(job, v)
                 -- deals go with it, so it is not bought again for a merchant that refuses it.
                 -- Only while the merchant is open: a sale cut short by the window closing or by a
                 -- throttled UseContainerItem says nothing about what the merchant buys, and a wrong
-                -- verdict would keep a good item off the list until the UI is reloaded.
+                -- verdict would keep a good item off the list until /ff refused clear.
                 if MerchantFrame and MerchantFrame:IsShown() and slotHolds(v) then
                     F.AH.noteRefused(v.id)
                     job.refused = true

@@ -1016,7 +1016,9 @@ function A.rows(item, searchKey)
             local r = AH.GetCommoditySearchResultInfo(item.id, i)
             local qty = r and (r.quantity - (r.numOwnerItems or 0)) or 0
             if r and qty > 0 and (r.unitPrice or 0) > 0 then
-                rows[#rows + 1] = { unit = r.unitPrice, qty = qty, auctionID = r.auctionID }
+                -- The seller's name (the first of the lot's owners), for the Advisor's rivals.
+                local owner = type(r.owners) == "table" and r.owners[1] or nil
+                rows[#rows + 1] = { unit = r.unitPrice, qty = qty, auctionID = r.auctionID, owner = owner }
             end
         end
     else
@@ -1033,8 +1035,13 @@ function A.rows(item, searchKey)
                 and not r.containsAccountItem
                 and (item.kind ~= "gear" or string.lower(U.linkName(r.itemLink) or "") == item.name)
             then
-                rows[#rows + 1] =
-                    { unit = r.buyoutAmount, qty = r.quantity, auctionID = r.auctionID, link = r.itemLink }
+                rows[#rows + 1] = {
+                    unit = r.buyoutAmount,
+                    qty = r.quantity,
+                    auctionID = r.auctionID,
+                    link = r.itemLink,
+                    owner = type(r.owners) == "table" and r.owners[1] or nil,
+                }
             end
         end
     end
@@ -1263,12 +1270,7 @@ end
 
 -- Bags 0-4, and the reagent bag (herbs, ore, cloth) when the client has one.
 local function bagList()
-    local list = { 0, 1, 2, 3, 4 }
-    local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
-    if reagent and reagent > 4 then
-        list[#list + 1] = reagent
-    end
-    return list
+    return F.Compat.bagIndexes()
 end
 
 -- Free slots of the general bags (bags 0-4 of bag family 0) for a mail item or a merchant purchase.
@@ -1323,14 +1325,17 @@ end
 
 -- Items a merchant took back, as { id = true }. Selling is the only way to learn them: item data
 -- gives a sell price for consumables such as poisons that can be made but not sold, so a merchant
--- deal on those looked as sure as any. Kept for the session; one sale is proof.
-A.refused = {}
+-- deal on those looked as sure as any. Saved (db.refused): one sale is proof, and a reload must not
+-- offer the item again. /ff refused clear forgets them.
+function A.refusedItems()
+    return F.db and F.db.refused or {}
+end
 
 -- Whether the client may know that a merchant will not buy the item: it was proved refused, or the
 -- bag entry carries the game's own "hasNoValue" flag. False: nothing says so.
 function A.refusedByMerchant(info)
     local id = info and (info.id or info.itemID)
-    if (id and A.refused[id]) or (info and info.hasNoValue) then
+    if (id and A.refusedItems()[id]) or (info and info.hasNoValue) then
         return true
     end
     return false
@@ -1344,12 +1349,13 @@ function A.accepts(item)
 end
 
 -- A merchant was sent one and the slot still holds it: it does not buy the item. Its deals go and it
--- is not offered again this session.
+-- is not offered again.
 function A.noteRefused(id)
-    if not id or A.refused[id] then
+    local refused = A.refusedItems()
+    if not id or refused[id] then
         return
     end
-    A.refused[id] = true
+    refused[id] = true
     if F.Deals and F.Deals.refused then
         F.Deals.refused(id)
     end

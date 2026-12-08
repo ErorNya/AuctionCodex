@@ -6,7 +6,6 @@ local S = UI.shared
 local F = S.F
 local U = S.U
 local L = S.L
-local text = S.text
 local slotName = S.slotName
 
 local QUOTE_WHY = {
@@ -21,6 +20,7 @@ local QUOTE_WHY = {
     similar = "the usual price of other versions of the item",
     cost = "guess: your cost plus 25%",
     vendor = "guess: 1.5 x the vendor price",
+    adaptive = "above the cheapest seller %s: your posts of it nearly always sell",
 }
 -- "Why <price>: <reason>", grey: the one argument for a sell price, on the tooltip and the Resale
 -- panel alike. how: Market.postPrice's reason ("undercut", "sales", "usual"; "normal" and
@@ -40,6 +40,18 @@ function UI.priceWhy(price, how, cheapest, h)
             U.money(price),
             U.money(cap),
             U.money(usual)
+        )
+    elseif how == "adaptive" and U.finite(cheapest) then
+        text = string.format(
+            L("Why %s: your posts of it nearly always sell, so it goes above the cheapest seller (%s)."),
+            U.money(price),
+            U.money(cheapest)
+        )
+    elseif how == "long" and U.finite(h and h.lp) then
+        text = string.format(
+            L("Why %s: the market is at a peak; a price near its 30-day price %s is surer to sell."),
+            U.money(price),
+            U.money(h.lp)
         )
     elseif how == "sales" and cap then
         text = string.format(L("Why %s: what buyers really paid lately reaches %s."), U.money(price), U.money(cap))
@@ -190,7 +202,9 @@ local function shownWidth(tooltip)
     local name = tooltip.GetName and tooltip:GetName()
     local count = tooltip.NumLines and tooltip:NumLines()
     local widest = 0
-    if type(name) ~= "string" or type(count) ~= "number" then
+    -- In an instance the game may keep the line count, a line's text or its width secret: what
+    -- cannot be read is left out of the measure, never compared.
+    if type(name) ~= "string" or not U.finite(count) then
         return widest
     end
     for i = 1, count do
@@ -201,10 +215,13 @@ local function shownWidth(tooltip)
         -- the screen. The same for any line wider than a tooltip ever is.
         local wraps = left and left.CanWordWrap and left:CanWordWrap()
         if left and left:IsShown() and not wraps then
-            w = tonumber(left:GetStringWidth()) or 0
+            local lw = left:GetStringWidth()
+            w = U.finite(lw) and lw or 0
         end
-        if not wraps and right and right:IsShown() and (right:GetText() or "") ~= "" then
-            w = w + UI.TIP_PAIR_GAP + (tonumber(right:GetStringWidth()) or 0)
+        local rightText = right and right:GetText()
+        if not wraps and right and right:IsShown() and not F.Compat.secret(rightText) and (rightText or "") ~= "" then
+            local rw = right:GetStringWidth()
+            w = w + UI.TIP_PAIR_GAP + (U.finite(rw) and rw or 0)
         end
         if w <= UI.TIP_WIDTH_MAX then
             widest = math.max(widest, w)
@@ -267,6 +284,10 @@ local function useFontOf(tooltip)
     if not ok or type(font) ~= "string" or type(size) ~= "number" then
         return
     end
+    -- In an instance the font of the game's lines may be secret: the meter keeps the font it has.
+    if F.Compat.secret(font) or F.Compat.secret(size) or F.Compat.secret(flags) then
+        return
+    end
     UI.tipTextWidth("") -- the meter exists
     local id = font .. ":" .. size .. ":" .. tostring(flags or "")
     if UI.tipFont ~= id and pcall(UI.tipMeter.SetFont, UI.tipMeter, font, size, flags) then
@@ -276,7 +297,7 @@ end
 -- The drawn width of the tooltip's last line, or nil.
 local function lastWidth(tooltip)
     local n = tooltip.NumLines and tooltip:NumLines()
-    local line = type(n) == "number" and lineOf(tooltip, n)
+    local line = U.finite(n) and lineOf(tooltip, n)
     local w = line and line.GetStringWidth and line:GetStringWidth()
     return U.finite(w) and w or nil
 end
@@ -589,7 +610,7 @@ local function sourceText(s)
         return s.seen and string.format(L("no daily prices yet, seen %s"), UI.age(s.seen)) or L("no data")
     end
     return string.format(
-        L("median %s · mean %s · %d d · seen %s"),
+        L("median %s • mean %s • %d d • seen %s"),
         U.money(s.median),
         U.money(s.mean),
         s.n,
@@ -613,7 +634,7 @@ function UI.referenceRows(ref)
     if c then
         local right = U.money(c.price)
         if c.units then
-            right = right .. " · " .. string.format(L("%d listed"), c.units)
+            right = right .. " • " .. string.format(L("%d listed"), c.units)
         end
         add(string.format(L("Cheapest in your last scan (%s)"), UI.age(c.at)), right, 0.85, 0.85, 0.85)
         if c.vsMedian then
@@ -627,7 +648,7 @@ function UI.referenceRows(ref)
     for _, t in ipairs(ref.trends) do
         parts[#parts + 1] = string.format(L("%d d %s (%d)"), t.span, t.change and refPercent(t.change) or "-", t.n or 0)
     end
-    add(L("Trend (days with a price)"), table.concat(parts, " · "))
+    add(L("Trend (days with a price)"), table.concat(parts, " • "))
     if ref.disagree then
         add(
             string.format(L("Your scans and the community differ by %d%%: the median is uncertain"), UI.pct(ref.gap)),
@@ -705,7 +726,14 @@ local function stackOf(data, id)
     end
     local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice or SELL_PRICE_LINE
     for _, l in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
-        if type(l) == "table" and l.type == kind and U.finite(l.price) and l.price > 0 then
+        -- In an instance the Sell Price line's price may be secret: the stack then counts as one item.
+        if
+            type(l) == "table"
+            and not F.Compat.secret(l.type)
+            and l.type == kind
+            and U.finite(l.price)
+            and l.price > 0
+        then
             local unit = F.AH.clientVendorPrice(id) or select(11, U.itemInfo(id))
             if U.finite(unit) and unit > 0 then
                 return math.max(1, math.floor(l.price / unit + 0.5))
@@ -1005,7 +1033,7 @@ local function tooltipLines(tooltip, data)
         local c = ref.community
         line(
             "Community data",
-            (c.n or 0) > 0 and string.format(L("median %s · %d d"), U.money(c.median), c.n) or L("no data")
+            (c.n or 0) > 0 and string.format(L("median %s • %d d"), U.money(c.median), c.n) or L("no data")
         )
         local all = ref.combined
         if (all.n or 0) > 0 then
@@ -1016,6 +1044,38 @@ local function tooltipLines(tooltip, data)
             parts[#parts + 1] = t.change and refPercent(t.change) or "-"
         end
         line("Trend 3d / 7d / 14d", table.concat(parts, " / "))
+        -- The usual price against the long 30-day one (Market.longTrend), once it is a week old.
+        local trend, ratio, long = F.Market.longTrend(h, now)
+        if trend then
+            line("30-day price", U.money(long) .. "  " .. grey(refPercent(ratio - 1)))
+        end
+        if trend == "peak" then
+            tipLine(
+                tooltip,
+                "  "
+                    .. string.format(
+                        L("%d%% above its 30-day price: a peak, buying to resell is riskier"),
+                        UI.pct(ratio - 1)
+                    ),
+                "",
+                1,
+                0.6,
+                0.25
+            )
+        elseif trend == "dip" then
+            tipLine(
+                tooltip,
+                "  "
+                    .. string.format(
+                        L("%d%% below its 30-day price: a dip, cheap to buy, sell without hurry"),
+                        UI.pct(1 - ratio)
+                    ),
+                "",
+                0.25,
+                1,
+                0.25
+            )
+        end
         if ref.disagree then
             tipLine(
                 tooltip,

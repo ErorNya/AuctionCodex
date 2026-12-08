@@ -506,7 +506,7 @@ end
 -- Characters of this realm: gold now and `back` days ago, stock at cost.
 function A.realm(back, now)
     now = now or F.Engine.clock()
-    local realm = tostring(GetRealmName and GetRealmName() or "?")
+    local realm = F.Engine.realmName()
     local today = math.floor(now / DAY)
     local out = { gold = 0, before = 0, stock = 0, chars = 0 }
     for owner, days in pairs(F.db.gold or {}) do

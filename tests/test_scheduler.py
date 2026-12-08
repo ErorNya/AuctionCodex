@@ -122,6 +122,7 @@ class SchedulerTests(unittest.TestCase):
         local UI=ForeverFlip.UI;UI.selected='c:10';D.verify('c:10');answer()
         ForeverFlip.db.settings.autoVerify=true;ForeverFlip.db.settings.sniper=true
         run(2);assert(not D.search and T.canBuy(D.get('c:10')),'background must leave time to click Buy')
+        pointerAway=true -- over the window a checked deal keeps holding (D.dealHolding)
         run(D.SELECTED_HOLD);assert(D.search,'background resumes: a deal only looked at does not stop it')''')
 
     def test_replace_keeps_pending_foreground_requests(self):

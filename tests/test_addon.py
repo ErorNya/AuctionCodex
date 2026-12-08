@@ -33,6 +33,9 @@ def runtime(open_ah=True):
     # A new profile starts on Careful (test_new_profile_preset.py); the tests were written for the
     # Balanced thresholds, which are the defaults every existing profile has.
     lua.execute("for k,v in pairs(ForeverFlip.Data.PRESETS.balanced) do ForeverFlip.db.settings[k]=v end")
+    # The tests were written before the whole-deal vendor minimum and with the sniper off on a new
+    # profile; both have their own tests (test_advisor.py).
+    lua.execute("local s=ForeverFlip.db.settings;s.vendorMinDeal=0;s.vendorMinROI=0;s.sniper=false")
     # Money as letters (1g 20s 5c): the texts compared in the tests; the coins have their own test.
     lua.execute("ForeverFlip.Util.coins=false")
     if open_ah:
