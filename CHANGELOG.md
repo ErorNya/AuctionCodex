@@ -35,6 +35,7 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- Updated Pillow to 13.0.0 in the Windows Sync helper that loads the tray icon.
 - **A vendor deal must be worth the clicks:** the whole deal now brings at least 10 silver and 5%.
   In one scan 4,077 of 4,093 lots under the vendor price earned under 10 copper each, and the list
   showed 64 purchases for 3.85 silver.
