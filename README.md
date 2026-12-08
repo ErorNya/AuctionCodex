@@ -19,6 +19,7 @@
 </h3>
 
 <p align="center">
+  <a href="https://discord.gg/4GCQkCXE2S">Discord · EN / UA</a> ·
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/how-it-works.md">How it works</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
@@ -277,6 +278,16 @@ python tools/savedata.py backup       # copy the saved data out of the game (`li
 
 `tools/build.py` checks the TOC and the version, runs the tests, writes `dist/ForeverFlip-<version>.zip`
 and prints its SHA-256.
+
+## Community Discord
+
+**EN**
+
+Join the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S) for help, auction strategies, shared scans and beta feedback.
+
+**UA**
+
+Приєднуйся до [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
 
 ## 🤝 Contributing
 
