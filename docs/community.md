@@ -1,5 +1,13 @@
 # Community scans
 
+**EN**
+
+Find scan partners and get help in the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S).
+
+**UA**
+
+Знаходь партнерів для сканування й отримуй допомогу в [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S).
+
 ForeverFlip users can pool their full auction house scans through GitHub. Everyone gets the prices of
 many scans, and the full scans themselves are archived for any later use.
 
