@@ -14,6 +14,9 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- **Less saved data**: gear prices shared by players whose client is in another language are no
+  longer stored (about 8% of the shared equipment rows here). They matched nothing, and the ones
+  already stored leave by themselves after 14 days.
 - **One sale price and one Est./day everywhere.** The sniper looks for deals at the price the Deals
   page sells at (it could pass over lots a full scan listed), and the price history window,
   Analytics, Crafting and merchant goods show the same figures as the tooltip.

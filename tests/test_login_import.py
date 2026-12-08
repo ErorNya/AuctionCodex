@@ -38,6 +38,14 @@ class LoginImportTests(unittest.TestCase):
         assert(not F.db.sharedSeen[ident] and not R.job)
         assert(R.importCommunity()==2,'taken whole next time')''')
 
+    def test_gear_named_in_another_language_is_not_stored(self):
+        run(BASE + '''ForeverFlipShared.scans={ 'FF1|'..scope..'|'..S.enc(now-300)..'|'
+            ..'g:7:iron sword,'..S.enc(100)..','..S.enc(90)..',1;g:7:8888819],'
+            ..S.enc(100)..','..S.enc(90)..',1' }
+        R.importCommunity()
+        assert(history['g:7:iron sword'],'this client reads it')
+        assert(not history['g:7:8888819]'],'a Russian name on an English client')''')
+
 
 if __name__ == '__main__':
     unittest.main()

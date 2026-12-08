@@ -379,7 +379,9 @@ function S.mergeSome(ctx, done)
                 days[#days + 1] = { o = d.o, m = d.m, min = min, n = d.n, s = sold(d) }
             end
         end
-        if current or #days > 0 then
+        -- Gear named in another language matches no lot here (U.otherLanguage): shared scans from
+        -- such clients filled the saved data with entries nothing reads.
+        if (current or #days > 0) and not U.otherLanguage(it.key) then
             local h = history[it.key]
             if type(h) ~= "table" then
                 h = {}
