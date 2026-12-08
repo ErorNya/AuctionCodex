@@ -113,7 +113,8 @@ def main() -> None:
         run_tests()
     archive = package(version, files, ROOT / args.output)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    print(f"{archive.relative_to(ROOT)}  sha256 {digest}")
+    shown = archive.relative_to(ROOT) if archive.is_relative_to(ROOT) else archive
+    print(f"{shown}  sha256 {digest}")
 
 
 if __name__ == "__main__":

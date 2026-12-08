@@ -679,6 +679,7 @@ T.uk = {
     ["The auction house brings %s more for it."] = "Аукціон дає за нього на %s більше.",
     ["Vendor price less the safety margin of Settings → Safety."] = "Ціна торговця мінус запас безпеки з Налаштування → Безпека.",
     ["The market is below your minimum: wait, change the rule, or choose another route."] = "Ринок нижчий за ваш мінімум: зачекайте, змініть правило або виберіть інший шлях.",
+    ["%s: merchants do not buy it, so it is not offered as a vendor sale any more."] = "%s: торговці це не купують, тому предмет більше не пропонується для продажу торговцю.",
     ["%d items a merchant refused."] = "Предметів, від яких торговець відмовився: %d.",
     ["%d merchant refusals forgotten."] = "Забуто відмов торговця: %d.",
     ["/ff refused clear forgets them."] = "/ff refused clear забуває їх.",

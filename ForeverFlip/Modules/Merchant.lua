@@ -214,6 +214,52 @@ function V.buy(offer)
     return true, qty
 end
 
+-- Refused by hand -------------------------------------------------------------------------------------
+-- The item data prices some items no merchant buys, and only a try tells. The player's own
+-- right-click is one: the item used at an open merchant, and then the game's "the merchant doesn't
+-- want that item". The error names no item, so it is the one used just before that is still in its
+-- slot; with two such items nothing is learned.
+V.REFUSE_WINDOW = 3
+V.used = {}
+
+function V.onUse(bag, slot)
+    -- A Sell all job sends several stacks at once and judges its own (T.stepVendor).
+    if F.Trade.vendorJob or not MerchantFrame or not MerchantFrame:IsShown() then
+        return
+    end
+    local info = F.Compat.bagItem(bag, slot)
+    if info and info.itemID then
+        V.used[#V.used + 1] = { bag = bag, slot = slot, id = info.itemID, at = preciseNow() }
+    end
+end
+
+function V.onError(message)
+    if #V.used == 0 or not ERR_VENDOR_NOT_INTERESTED or message ~= ERR_VENDOR_NOT_INTERESTED then
+        return
+    end
+    local now, id, link, several = preciseNow(), nil, nil, false
+    local recent = {}
+    for _, u in ipairs(V.used) do
+        local info = now - u.at <= V.REFUSE_WINDOW and F.Compat.bagItem(u.bag, u.slot)
+        if info and info.itemID == u.id then
+            recent[#recent + 1] = u
+            several = several or id ~= nil and id ~= u.id
+            id, link = u.id, info.hyperlink
+        end
+    end
+    V.used = recent
+    if id and not several and F.AH.noteRefused(id) then
+        local text = F.Locale.text("%s: merchants do not buy it, so it is not offered as a vendor sale any more.")
+        F.Log.add("trade", string.format(text, link or U.itemInfo(id) or ("item:" .. id)))
+    end
+end
+
+function V.hook()
+    if not V.hooked then
+        V.hooked = F.Compat.onUseBagItem(V.onUse)
+    end
+end
+
 -- What merchants really pay ---------------------------------------------------------------------------
 -- WoW Forever's server pays less than the client's item data says for some items. The buyback list
 -- shows what was paid for each of the last things sold, so every price there is remembered for the
@@ -414,6 +460,7 @@ function V.learnBuyback(now)
             local each = math.floor(price / quantity)
             local client = F.AH.clientVendorPrice(id)
             local old = seen[id]
+            F.AH.refusedItems()[id] = nil -- a merchant bought it: an earlier refusal was wrong
             local keep = type(old) == "table"
                 and F.AH.kindOf(id) == "gear"
                 and old.c == client

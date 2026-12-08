@@ -12,6 +12,14 @@ All notable changes are listed here. The format follows
 - **Ignore an item without a deal of it**: type or Shift-click it on the Shopping list and click
   **Ignore item** (asked for by whirlfire).
 
+### Fixed
+
+- **"Sell to a vendor" for items no merchant buys.** The item data prices some of them (Blinding
+  Powder at 1s 25c), and the tooltip and deals went on advising to buy them for a merchant. The
+  refusal is now learned from your own right-click on the merchant's "doesn't want that item" as
+  well as from **Sell to vendor**, it counts everywhere (tooltip, deals, Selling, Advisor), and
+  Blinding Powder is known from the start.
+
 ### Development
 
 - **Only what is used is kept.** The testing guide describes the current release instead of the

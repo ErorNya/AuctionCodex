@@ -3523,7 +3523,7 @@ function T.vendorSellList()
                     price = price * b.count,
                 }
             end
-        elseif price and price > 0 and not F.AH.accepts(b) then
+        elseif not F.AH.accepts(b) and (F.AH.clientVendorPrice(b.id) or 0) > 0 then
             -- Priced by the item data, but a merchant was seen to refuse it: the one case the page
             -- explains (a hidden item or a keep rule needs no line).
             refused = refused + 1

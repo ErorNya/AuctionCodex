@@ -6,13 +6,14 @@ The TOC and `Core/Util.lua` both declare `3.4.0`, and so does the Sync helper's 
 (a release writes all three). Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub,
 CurseForge, Wago and WoWInterface.
 
-On `main` and not released yet: **Ignore item** on the Shopping list.
+On `main` and not released yet: **Ignore item** on the Shopping list, and the fix for items
+advised as vendor sales although no merchant buys them (Blinding Powder).
 
 ## Current priorities
 
-- Check in game, since 3.4.0 was released without it: the shopping list by name and Shift-click,
-  Sniper ignores equipment, the data under "EU Normal", and Ignore item
-  ([in-game checks](testing.md#in-game-checklist)).
+- Check in game what 3.4.0 was released without checking: the shopping list by name and
+  Shift-click, Sniper ignores equipment, the data under "EU Normal"; and, before the next release,
+  Ignore item ([in-game checks](testing.md#in-game-checklist)).
 - Check the Advisor in game: every page fits in English and Ukrainian; Plan's rows lead to their
   pages; the sniper's catch counts after 10 minutes; Rivals fill after Check prices; Warehouse counts
   a bank tab once; Crafting → Queue; the login report; a group rule on My items. The holidays need

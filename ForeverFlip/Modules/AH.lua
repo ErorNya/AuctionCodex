@@ -378,8 +378,9 @@ function A.clientVendorPrice(id)
 end
 
 -- Items the item data prices but no merchant buys, whatever the client says. Retail's unread Fated
--- Fortune Card (194829) shows a 23g sell price and is refused: it goes to the auction house.
-A.NO_MERCHANT = { [194829] = true }
+-- Fortune Card (194829) shows a 23g sell price and is refused: it goes to the auction house. So is
+-- Blinding Powder (5530) on WoW Forever, priced 1s 25c (seen in game 8 December).
+A.NO_MERCHANT = { [194829] = true, [5530] = true }
 -- Bound items a merchant is the only use for: Sell all takes them although they are bound. The
 -- read Fated Fortune Cards (a card from 194829 once flipped): soulbound, a merchant pays for them.
 A.VENDOR_JUNK = {}
@@ -401,9 +402,11 @@ end
 --             wear), unless the client has none;
 --  "estimate" the client's price less the safety margin (setting vendorMargin, percent, 0 by
 --             default), for deals.
--- nil when the vendor does not buy the item or its data has not loaded.
+-- nil when the vendor does not buy the item or its data has not loaded. A refused item is nil
+-- everywhere: the tooltip and the Sell page went on advising "Vendor" for it when only the lists
+-- asked about the refusal.
 function A.vendorPrice(id, raw)
-    if A.NO_MERCHANT[id] then
+    if A.NO_MERCHANT[id] or A.refusedItems()[id] then
         return nil, "seen"
     end
     local seen = F.db and F.db.vendorSeen and F.db.vendorSeen[id]
@@ -1363,7 +1366,7 @@ end
 -- bag entry carries the game's own "hasNoValue" flag. False: nothing says so.
 function A.refusedByMerchant(info)
     local id = info and (info.id or info.itemID)
-    if (id and A.refusedItems()[id]) or (info and info.hasNoValue) then
+    if (id and (A.NO_MERCHANT[id] or A.refusedItems()[id])) or (info and info.hasNoValue) then
         return true
     end
     return false
@@ -1377,7 +1380,7 @@ function A.accepts(item)
 end
 
 -- A merchant was sent one and the slot still holds it: it does not buy the item. Its deals go and it
--- is not offered again.
+-- is not offered again. True the first time.
 function A.noteRefused(id)
     local refused = A.refusedItems()
     if not id or refused[id] then
@@ -1387,6 +1390,8 @@ function A.noteRefused(id)
     if F.Deals and F.Deals.refused then
         F.Deals.refused(id)
     end
+    F.Engine.changed()
+    return true
 end
 
 -- The bags are read once per frame: a page refresh asks for them several times (counts, queues,

@@ -300,6 +300,16 @@ function C.useBagItem(bag, slot)
     C_Container.UseContainerItem(bag, slot)
 end
 
+-- fn(bag, slot) after every use of a bag item, the player's right-click too. A post-hook: the call
+-- itself is the game's own.
+function C.onUseBagItem(fn)
+    if not hooksecurefunc or not C_Container or not C_Container.UseContainerItem then
+        return false
+    end
+    hooksecurefunc(C_Container, "UseContainerItem", fn)
+    return true
+end
+
 -- Calendar ----------------------------------------------------------------------------------------
 -- The game's calendar loads its events after OpenCalendar; nothing without C_Calendar.
 function C.openCalendar()

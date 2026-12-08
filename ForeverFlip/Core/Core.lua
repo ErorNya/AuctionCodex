@@ -383,6 +383,7 @@ local events = {
     "TRADE_SKILL_SHOW",
     "TRADE_SKILL_LIST_UPDATE",
     "MERCHANT_CLOSED",
+    "UI_ERROR_MESSAGE",
     "PLAYER_LOGOUT",
     "PLAYER_MONEY",
     "CHAT_MSG_ADDON",
@@ -566,6 +567,7 @@ function E.handle(event, ...)
             E.rehome()
             E.applyCut()
             F.Mail.hook()
+            F.Merchant.hook()
             F.Share.register()
             F.Raw.importCommunity()
             F.Raw.announceUpdate()
@@ -698,6 +700,9 @@ function E.handle(event, ...)
     elseif event == "CHAT_MSG_ADDON" then
         F.Share.onMessage(...)
         return
+    elseif event == "UI_ERROR_MESSAGE" then
+        F.Merchant.onError(select(2, ...))
+        return -- every "not enough energy" arrives here: nothing to redraw
     elseif event == "PLAYER_MONEY" or event == "PLAYER_ENTERING_WORLD" then
         if event == "PLAYER_MONEY" then
             F.Trade.onMoney()
