@@ -190,7 +190,7 @@ end
 
 -- A gear key carries the item's name in the client's language. Entries written under another one (a
 -- scan on an English client, a shared scan from a player's) match no lot here: their finds were all
--- gone at their check (150 of 188 in one Check all). Told by the script: Cyrillic and CJK clients
+-- gone at their check (65 of 72 checks of one Check all). Told by the script: Cyrillic and CJK clients
 -- name every item in it, the others never do.
 local FAR_SCRIPT = "[\208-\211\227-\237]"
 local FAR_LOCALES = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
