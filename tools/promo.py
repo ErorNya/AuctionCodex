@@ -71,6 +71,7 @@ def post(changelog: str, version: str, channel: str, repository: str = REPO) -> 
         lines += [f"Завантажити: {release}", "Аддон перекладено українською."]
     else:
         raise ValueError(f"unknown channel {channel}; one of {', '.join(CHANNELS)}")
+    lines += ["", "Discord community (EN / UA): https://discord.gg/4GCQkCXE2S"]
     return "\n".join(lines) + "\n"
 
 
