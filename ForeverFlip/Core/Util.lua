@@ -67,12 +67,16 @@ function U.parseVersion(text)
 end
 
 -- True when version `a` is newer than version `b` (false when either is not a version).
--- The version as players see it, from 3.4 on: 3.4.0 is "0x34", 3.4.1-beta.2 is "0x34.1-beta.2",
--- up to "0x99". The numbers stay underneath: updaters compare them.
+-- The version as players see it, from 3.4 on: 3.4.0 is "0x34", up to "0x99". A beta ends in "b":
+-- 3.5.0-beta.1 is "0x35b", the next one "0x35b2". The numbers stay underneath: updaters compare them.
 function U.brand(version)
     local major, minor, patch, rest = tostring(version):match("^(%d)%.(%d)%.(%d+)(.*)$")
     if not major or major * 10 + minor < 34 then
         return tostring(version)
+    end
+    local beta = rest:match("^%-beta%.(%d+)$")
+    if beta then
+        rest = beta == "1" and "b" or "b" .. beta
     end
     return "0x" .. major .. minor .. (patch ~= "0" and "." .. patch or "") .. rest
 end

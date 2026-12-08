@@ -9,7 +9,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import addon_update  # noqa: E402
 
 NAMES = (('3.4.0', '0x34', '0xAB'), ('3.5.0', '0x35', '0xAC'), ('3.4.1', '0x34.1', '0xAB.1'),
-         ('4.0.0-beta.2', '0x40-beta.2', '0xAH-beta.2'), ('9.9.0', '0x99', '0xCO'), ('3.3.0', '3.3.0', '3.3.0'))
+         ('4.0.0-beta.2', '0x40b2', '0xAHb2'),
+         ('3.5.0-beta.1', '0x35b', '0xACb'), ('9.9.0', '0x99', '0xCO'), ('3.3.0', '3.3.0', '3.3.0'))
 
 
 class BrandTests(unittest.TestCase):

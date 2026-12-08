@@ -7,6 +7,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+Players see this beta as **0x35b** (ForeverFlip Sync: **0xACb**). Underneath it is 3.5.0-beta.1, so
+the updaters still compare it as a version.
+
 ### Added
 
 - **Blizzard's auction data** read from a `ForeverFlip_Official` data addon when one is installed
