@@ -14,6 +14,9 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- **One sale price and one Est./day everywhere.** The sniper looks for deals at the price the Deals
+  page sells at (it could pass over lots a full scan listed), and the price history window,
+  Analytics, Crafting and merchant goods show the same figures as the tooltip.
 - **Login and `/reload` no longer freeze for the shared scans.** Reading and merging them took about
   3 seconds in one go; it now takes a few milliseconds of each frame and about a third less in all.
 

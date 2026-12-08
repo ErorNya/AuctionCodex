@@ -51,7 +51,7 @@ function V.offers(now)
                 local exit = U.below(reference, item.kind)
                 local unit = price / quantity
                 local each = M.unitNet(id, item.kind, key, exit) - unit
-                local d = M.saleability(h, exit, now)
+                local d = F.Deals.saleability(key, h, exit, now)
                 -- As a resale on the auction house: the sales times the item's trust factor, and
                 -- at most one day of them held, the stock already held included. Offered without
                 -- it, every click (or visit) bought one more day of sales.

@@ -228,7 +228,7 @@ function C.profits(countUnlearned)
                 local auction, perDay, deposit
                 local key = F.AH.keyFor(r.out)
                 if price then
-                    local s = F.Market.saleability(h, price, now)
+                    local s = key and F.Deals.saleability(key, h, price, now, r.n, history) or {}
                     perDay = s.known and s.perDay or nil
                     local kind = key and U.parseKey(key)
                     local left, _, paid = F.Market.auctionNet(r.out, kind and kind.kind, key, price, r.n)

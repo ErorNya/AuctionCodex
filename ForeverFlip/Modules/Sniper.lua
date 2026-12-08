@@ -143,8 +143,11 @@ local function gearFor(id)
     return gearKeys[id]
 end
 
--- The part of a threshold that comes from the item's history alone: the exit price (sale price,
--- else usual price, a legal step) and whether 0.5 units a day sell there. Every browse row asked
+-- The part of a threshold that comes from the item's history alone: the exit price and whether 0.5
+-- units a day sell there. The exit is the deals' own (Market.postPrice without a lot to undercut:
+-- the usual price, at most what buyers paid); where too little sells there, the typical sale price,
+-- which a deal tries too. With the typical price alone the sniper passed over lots a full scan
+-- listed as deals. Every browse row asked
 -- for it again (at every known ending, for gear) though it changes only with the history: kept per
 -- history entry until a full scan writes a new h.scan or moves h.sales.at or h.flow.at, a shared
 -- scan writes a new h.shared, or the sales model reset drops them. Weak keys: an entry goes with
@@ -171,9 +174,16 @@ local function exitOf(h, kind)
     local exit, sells = nil, false
     local market = F.Market.usual(h)
     if U.finite(market) and market > 0 then
-        exit = U.stepDown(F.Market.salePrice(h) or market, kind)
-        local d = F.Market.saleability(h, exit, F.Engine.clock())
-        sells = d.known and d.perDay >= 0.5
+        local function sellsAt(price)
+            local d = F.Market.saleability(h, price, F.Engine.clock())
+            return d.known and d.perDay >= 0.5
+        end
+        exit = U.stepDown(math.min(market, F.Market.saleCap(h) or market), kind)
+        sells = sellsAt(exit)
+        if not sells then
+            exit = U.stepDown(F.Market.salePrice(h) or market, kind)
+            sells = sellsAt(exit)
+        end
     end
     exits[h] = { scan, shared, sales, flow, salesAt, flowAt, exit, sells }
     return exit, sells

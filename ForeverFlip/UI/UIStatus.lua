@@ -632,8 +632,9 @@ function UI.showHistory(key, link)
             bar.label:SetText("")
         end
     end
-    local sale = F.Market.salePrice(h)
-    local s = h and h.scan and F.Market.saleability(h, h.scan.market, F.Engine.clock()) or {}
+    -- "Sells at" and the sales a day as the Deals page and the tooltip count them.
+    local sale = h and F.Market.saleCap(h) and F.Deals.sellPriceOf(key)
+    local s = h and h.scan and F.Deals.rateOf(key, h, h.scan.market, F.Engine.clock()) or {}
     w.summary:SetText(
         #days == 0 and L("No history yet: the item has not been seen in a full scan.")
             or string.format(

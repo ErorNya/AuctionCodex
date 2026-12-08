@@ -281,18 +281,18 @@ class SniperThresholdTests(unittest.TestCase):
     def test_the_history_part_is_worked_out_once_per_change(self):
         lua = runtime()
         lua.execute(self.GEM + '''
-        local n,salePrice=0,M.salePrice
-        M.salePrice=function(...) n=n+1;return salePrice(...) end
+        local n,saleCap=0,M.saleCap
+        M.saleCap=function(...) n=n+1;return saleCap(...) end
         local a=Sn.threshold('c:40',40,hist)
         local b=Sn.threshold('c:40',40,hist)
         assert(n==1 and a==b and a>30000,'worked out '..n..' times: '..tostring(a))
-        M.recordSales(h,{[30000]=400},900,now+900) -- the next full scan saw more sold cheaper
+        M.recordSales(h,{[30000]=4000},900,now+900) -- the next full scan saw far more sold cheaper
         local c=Sn.threshold('c:40',40,hist)
         assert(n==2 and c<a,'again after the history changed: '..tostring(c))
         h.shared={at=now+1000,m=20000,min=20000,n=5,from='Friend'}
         local d=Sn.threshold('c:40',40,hist)
         assert(n==3,'a shared scan changes the history too')
-        M.salePrice=salePrice''')
+        M.saleCap=saleCap''')
 
     def test_settings_and_prices_outside_the_history_count_at_once(self):
         lua = runtime()

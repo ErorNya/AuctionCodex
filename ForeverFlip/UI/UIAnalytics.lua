@@ -629,7 +629,11 @@ function UI.refreshAnalytics()
                 row.cols[2]:SetText(e.cheap and U.money(e.cheap) or "-")
                 row.cols[3]:SetText(percent(e.change))
             end
-            row.cols[4]:SetText(e.perDay and string.format("~%.1f", e.perDay) or "-")
+            -- The list is ranked by the item's own sales; the figure shown is every page's.
+            local h = F.Data.market(F.db, F.Engine.scope()).history[e.key]
+            local sale = h and F.Deals.rateOf(e.key, h, e.market, F.Engine.clock())
+            local perDay = sale and sale.known and sale.perDay or e.perDay
+            row.cols[4]:SetText(perDay and string.format("~%.1f", perDay) or "-")
             row.selected:Hide()
             row:Show()
         else
