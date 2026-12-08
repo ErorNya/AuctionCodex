@@ -76,8 +76,13 @@ jobs:
         run: |
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.exe $prerelease \
-            --title "ForeverFlip $(python -c 'import sys; sys.path.insert(0, "sync"); import addon_update as u; v = sys.argv[1]; print(u.brand(v), "+ Sync", u.sync_brand(v))' "$GITHUB_REF_NAME")" \
+          read -r addon sync <<< "$(python -c 'import sys; sys.path.insert(0, "sync"); import addon_update as u; v = sys.argv[1]; print(u.brand(v), u.sync_brand(v))' "$GITHUB_REF_NAME")"
+          # The page shows the short names (the label after "#"); the files keep their numbered
+          # names, which every installed Sync looks for.
+          gh release create "$GITHUB_REF_NAME" $prerelease \
+            "dist/ForeverFlip-${GITHUB_REF_NAME#v}.zip#ForeverFlip-$addon.zip" \
+            "dist/ForeverFlipSync.exe#ForeverFlipSync-$sync.exe" \
+            --title "ForeverFlip $addon + Sync $sync" \
             --notes-file release-notes.md
 
       - name: Stage the addon for CurseForge, Wago and WoWInterface
