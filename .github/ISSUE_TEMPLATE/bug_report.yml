@@ -11,7 +11,7 @@ body:
     attributes:
       label: ForeverFlip version
       description: Type `/ff` in game.
-      placeholder: 0x34 (3.4.0)
+      placeholder: 0x35b (3.5.0-beta.1)
     validations:
       required: true
   - type: dropdown

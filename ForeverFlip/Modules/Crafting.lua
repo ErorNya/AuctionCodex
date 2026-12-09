@@ -71,6 +71,7 @@ local function learned(id)
 end
 
 function C.learn()
+    C.kept = nil
     local T = C_TradeSkillUI
     if not F.db or not T or not T.GetAllRecipeIDs or not T.GetRecipeSchematic then
         return 0
@@ -108,6 +109,7 @@ end
 
 -- Prices merchants ask, remembered from merchant windows (per unit).
 function C.rememberMerchantPrice(id, unit)
+    C.kept = nil
     if F.db and U.finite(unit) and unit > 0 then
         F.db.merchantPrices = F.db.merchantPrices or {}
         F.db.merchantPrices[id] = math.floor(unit + 0.5)
@@ -373,7 +375,39 @@ end
 -- of the toggle shows).
 function C.profits(countUnlearned)
     local now = F.Engine.clock()
+    -- Item tooltips ask for these rows twice each, and the page on every redraw; with some hundreds of
+    -- recipes one pass takes several milliseconds. The rows are kept while nothing changed (E.version),
+    -- the prices are the same table and at most 5 seconds have passed (the spell book changes unseen).
     local history = F.Data.market(F.db, F.Engine.scope()).history
+    local want = countUnlearned and true or false
+    local hide = F.db.settings.hideUnlearned and true or false
+    local kept = C.kept
+    if
+        kept
+        and kept.version == F.Engine.version
+        and kept.history == history
+        and kept.count == want
+        and kept.hide == hide
+        and kept.owner == F.Engine.owner()
+        and now - kept.at >= 0
+        and now - kept.at < 5
+    then
+        return kept.rows
+    end
+    local rows = C.computeProfits(countUnlearned, now, history)
+    C.kept = {
+        version = F.Engine.version,
+        history = history,
+        count = want,
+        hide = hide,
+        owner = F.Engine.owner(),
+        at = now,
+        rows = rows,
+    }
+    return rows
+end
+
+function C.computeProfits(countUnlearned, now, history)
     local out = {}
     local learnedMap = C.learnedMap()
     local ctx = C.context()

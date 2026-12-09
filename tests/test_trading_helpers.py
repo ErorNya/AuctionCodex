@@ -59,8 +59,17 @@ class CraftedMaterialTests(unittest.TestCase):
         local function shirt() for _, p in ipairs(C.profits()) do if p.id==2 then return p end end end
         history['c:60'].sales={pairs=1,hours=0.25}
         assert(not shirt().neverSold, 'a quarter of an hour proves nothing')
-        history['c:60'].sales.hours=M.WATCHED_HOURS
+        history['c:60'].sales.hours=M.WATCHED_HOURS;F.Engine.changed() -- the rows are kept until something changes
         assert(shirt().neverSold)''')
+
+    def test_the_profit_rows_are_kept_until_something_changes(self):
+        run(CRAFTS + '''local first = C.profits()
+        assert(C.profits() == first, 'asked again: the same rows')
+        F.Engine.changed();assert(C.profits() ~= first, 'a change makes new rows')
+        local second = C.profits();C.rememberMerchantPrice(10, 7)
+        assert(C.profits() ~= second, 'a merchant price makes new rows')
+        local third = C.profits();F.db.settings.hideUnlearned = true
+        assert(C.profits() ~= third, 'the setting makes new rows')''')
 
     def test_unlearned_and_cooldown_recipes_supply_nothing(self):
         run(CRAFTS + '''c.recipes[1].learned=false

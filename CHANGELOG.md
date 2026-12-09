@@ -33,6 +33,8 @@ All notable changes are listed here. The format follows
   inside the game's own merchant code.
 - **My items opens with fewer bag reads.** The page read every bag slot up to three times per redraw;
   it now reads them once for the view shown (the Hidden view took 178 ms the first time in a trace).
+- **Item tooltips no longer recompute every recipe.** With 400 saved recipes one pass took about 8 ms
+  and a tooltip made two; the rows are now kept until prices, stock or settings change (about 0.4 ms).
 - **No hitch from a full trace.** Once the trace held 2000 lines, every new line copied them all; it
   now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
 
