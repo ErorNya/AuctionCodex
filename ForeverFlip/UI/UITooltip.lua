@@ -878,7 +878,7 @@ local function tooltipLines(tooltip, data)
         -- counts on this one (Deals.resaleCap), not on the median.
         local cap = F.Market.saleCap(h)
         if cap and cap < usual * 0.9 then
-            line("Sales reach", U.money(cap), L("what buyers paid; asking prices are higher"))
+            line("Sales reach", U.money(cap), L("buyers paid less than asked"))
         end
     elseif advice and advice.why == "similar" and U.finite(advice.post) then
         -- No price of its own: the one its other versions sell at, as the Sell page suggests.
