@@ -223,8 +223,8 @@ end
 
 -- A rule: `middle` between "=" signs, as near `target` pixels as the font allows. Signs come in
 -- whole widths: the same count on both sides moved the width two signs at a time, so the header and
--- the footer ("X" is narrower than the house name) came out up to a sign apart. Now the right side
--- may hold one sign more than the left, and up to UI.TIP_RULE_PAD spaces around the middle take
+-- the footer ("X" is narrower than the house name) came out up to a sign apart. Now the left side
+-- may hold one sign more than the right, and up to UI.TIP_RULE_PAD spaces around the middle take
 -- up what a sign cannot. Returns the "=" on the left and right, the spaces before and after the
 -- middle, and the width it measures.
 UI.TIP_RULE_PAD = 4
@@ -243,7 +243,7 @@ local function rule(middle, target, eq)
     -- An even number of them, as many before the middle as after it: a space on one side only showed.
     for pad = 0, UI.TIP_RULE_PAD, 2 do
         for n = math.max(min, base - 2), base + 2 do
-            local l = math.floor(n / 2)
+            local l = math.ceil(n / 2) -- an odd sign goes to the left: a rule short on the left showed
             local before = math.floor(pad / 2)
             local text = string.rep("=", l)
                 .. string.rep(" ", before)

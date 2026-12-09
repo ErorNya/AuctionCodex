@@ -91,7 +91,7 @@ class HeaderTests(unittest.TestCase):
                 for rule, middle in ((first, first.strip('=').strip()), (last, 'X')):
                     left = len(rule) - len(rule.lstrip('='))
                     right = len(rule) - len(rule.rstrip('='))
-                    self.assertIn(right - left, (0, 1), rule)  # one sign more on the right at most
+                    self.assertIn(left - right, (0, 1), rule)  # one sign more on the left at most
                     self.assertGreaterEqual(left, 3, rule)
                     self.assertEqual(rule[left:len(rule) - right].strip(), middle, rule)
                 widest = max(len(x.replace(' = ', ' ' * 7)) for x in lines[1:-1])

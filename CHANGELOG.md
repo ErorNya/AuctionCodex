@@ -39,7 +39,7 @@ All notable changes are listed here. The format follows
   counts down each second) and the header and X lines were fitted again each time, moving by a pixel or
   two; the same block of the same item now keeps its rules.
 - **The tooltip's header and X lines pad both sides alike.** A space was added only to the right of the
-  middle when the rule needed one, which showed next to the X; spaces now come in pairs, one on each side.
+  middle when the rule needed one, which showed next to the X; spaces now come in pairs, one on each side, and a spare "=" goes to the left (the header looked a sign short there).
 - **No hitch from a full trace.** Once the trace held 2000 lines, every new line copied them all; it
   now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
 
