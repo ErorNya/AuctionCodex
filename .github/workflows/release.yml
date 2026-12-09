@@ -92,45 +92,7 @@ jobs:
         env:
           DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         run: |
-          python - <<'PY'
-          import json, os, re, sys, urllib.parse, urllib.request, urllib.error
-          webhook = os.environ.get('DISCORD_RELEASE_WEBHOOK', '')
-          if not webhook:
-              print('Discord announcement skipped: webhook secret is not configured.')
-              sys.exit(0)
-          url = urllib.parse.urlsplit(webhook)
-          if (url.scheme != 'https' or url.hostname != 'discord.com' or url.username
-                  or url.password or url.port is not None or url.query or url.fragment
-                  or not re.fullmatch(r'/api/webhooks/[0-9]+/[A-Za-z0-9_-]+', url.path)):
-              sys.exit('Invalid Discord webhook configuration.')
-          tag = os.environ['GITHUB_REF_NAME']
-          repo = os.environ['GITHUB_REPOSITORY']
-          beta = '-' in tag
-          release_url = 'https://github.com/' + repo + '/releases/tag/' + urllib.parse.quote(tag, safe='')
-          payload = {
-              'username': 'ForeverFlip Releases',
-              'allowed_mentions': {'parse': []},
-              'embeds': [{
-                  'title': ('ForeverFlip beta ' if beta else 'ForeverFlip release ') + tag,
-                  'url': release_url,
-                  'description': '**EN** Official release files and changelog.\n\n**UA** Офіційні файли релізу та список змін.',
-                  'color': 11836671 if beta else 16102702,
-                  'footer': {'text': 'ForeverFlip · GitHub Releases'},
-              }],
-          }
-          request = urllib.request.Request(webhook, data=json.dumps(payload).encode('utf-8'),
-              headers={'Content-Type': 'application/json', 'User-Agent': 'ForeverFlip-Release/1.0'}, method='POST')
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-          try:
-              with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as response:
-                  print('Discord announcement sent:', response.status)
-          except urllib.error.HTTPError as error:
-              sys.exit(f'Discord announcement failed: HTTP {error.code}')
-          except (urllib.error.URLError, TimeoutError, OSError):
-              sys.exit('Discord announcement failed: connection error')
-          PY
+          python tools/discord_announce.py --version "${GITHUB_REF_NAME#v}" --repository "$GITHUB_REPOSITORY"
 
       - name: Stage the addon for CurseForge, Wago and WoWInterface
         id: catalogs

@@ -7,6 +7,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Development
+
+- The Discord release post is a card like the community's own: what is new in English and Ukrainian,
+  the date, and buttons for the download, notes, all releases, guide and previous version. Highlights
+  can be written in `.github/announcements/<version>.md`.
+
 ## [3.5.0-beta.1] - 2026-12-09
 
 Players see this beta as **0x35b** (ForeverFlip Sync: **0xACb**). Underneath it is 3.5.0-beta.1, so
