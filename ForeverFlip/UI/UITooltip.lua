@@ -240,7 +240,8 @@ local function rule(middle, target, eq)
     local base = math.max(min, math.floor((target - plain) / eq))
     local best, gap
     -- Fewer spaces first: they fill only what the signs leave.
-    for pad = 0, UI.TIP_RULE_PAD do
+    -- An even number of them, as many before the middle as after it: a space on one side only showed.
+    for pad = 0, UI.TIP_RULE_PAD, 2 do
         for n = math.max(min, base - 2), base + 2 do
             local l = math.floor(n / 2)
             local before = math.floor(pad / 2)
