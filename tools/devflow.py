@@ -65,6 +65,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "sync"))
+from addon_update import brand  # noqa: E402
 ADDON = ROOT / "ForeverFlip"
 BRANCH = "main"
 GAME_PATHS = [
@@ -473,24 +475,28 @@ def version_key(version: str) -> tuple:
 # A version written anywhere else in the text counts for nothing: the old check asked only whether
 # the version was somewhere in a file, and a sentence about a fix passed for an outdated release link.
 _V = r"(\d+\.\d+\.\d+(?:-beta\.\d+)?)"
+# The text of a link names the release as players see it (0x34); the address keeps the tag (v3.4.0).
+_B = r"(?P<b>0x[0-9A-Z]+(?:\.\d+)?|" + _V[1:-1] + r")"
 _TAG = r"\]\(https://github\.com/ErorNya/ForeverFlip/releases/tag/v" + _V + r"\)"
 DOC_FIELDS = {
     # Where the guides name the current stable release: a stable release writes it, a beta leaves it.
-    "README.md": [r"Current stable release: \[" + _V + _TAG],
-    "docs/testing.md": [r"## Поточна версія: " + _V + "$", r"\[ForeverFlip " + _V + _TAG],
-    "docs/current-work.md": [r"\[ForeverFlip " + _V + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
+    "README.md": [r"Current stable release: \[" + _B + _TAG],
+    "docs/testing.md": [r"## Поточна версія: " + _B + "$", r"\[ForeverFlip " + _B + _TAG],
+    "docs/current-work.md": [r"\[ForeverFlip " + _B + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
 }
 
 
-def doc_versions(root: pathlib.Path | None = None) -> dict:
-    """{"file: 'words'": [every version its matches name]}; an empty list is a field that is gone."""
+def doc_versions(root: pathlib.Path | None = None, version: str = "") -> dict:
+    """{"file: 'words'": [every version its matches name]}; an empty list is a field that is gone.
+    A link text in the game's name for `version` (0x34) counts as that version."""
     root = root or ROOT
     found = {}
     for name, patterns in DOC_FIELDS.items():
         text = (root / name).read_text(encoding="utf-8")
         for pattern in patterns:
             label = pattern.split("(")[0].replace("\\", "").strip()  # the words before the version
-            found[f"{name}: '{label}'"] = [v for m in re.finditer(pattern, text, re.M) for v in m.groups()]
+            found[f"{name}: '{label}'"] = [version if version and v == brand(version) else v
+                                           for m in re.finditer(pattern, text, re.M) for v in m.groups()]
     return found
 
 
@@ -499,7 +505,7 @@ def doc_problems(version: str, root: pathlib.Path | None = None) -> list[str]:
     problems = []
     if "-" in version:
         return problems
-    for field, versions in doc_versions(root).items():
+    for field, versions in doc_versions(root, version).items():
         if not versions:
             problems.append(f"{field}: the field is missing")
         elif set(versions) != {version}:
@@ -518,8 +524,9 @@ def set_doc_versions(version: str, root: pathlib.Path | None = None) -> None:
         for pattern in patterns:
             def put(match):
                 out, at = [], match.start()
+                shown = {i for name, i in match.re.groupindex.items() if name == "b"}
                 for i in range(1, len(match.groups()) + 1):
-                    out.append(match.string[at:match.start(i)] + version)
+                    out.append(match.string[at:match.start(i)] + (brand(version) if i in shown else version))
                     at = match.end(i)
                 return "".join(out) + match.string[at:match.end()]
             text = re.sub(pattern, put, text, flags=re.M)

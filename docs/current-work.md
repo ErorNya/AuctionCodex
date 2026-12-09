@@ -1,7 +1,7 @@
 # Current development status
 
 Updated: 9 December 2026. The latest published stable release is
-[ForeverFlip 3.4.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
+[ForeverFlip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
 Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub, CurseForge, Wago and
 WoWInterface.
 

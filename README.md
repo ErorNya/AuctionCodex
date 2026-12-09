@@ -141,13 +141,13 @@
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
-> **Current stable release: [3.4.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
+> **Current stable release: [0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
 > shown as **0x34** in game; ForeverFlip Sync is **0xAB**.
 > The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
 > ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
 > one price history and share scans again. Login and `/reload` are faster, and Sync is smoother, runs
 > once and links the community Discord.
-> See the [3.4.0 changelog](CHANGELOG.md#340---2026-12-08).
+> See the [0x34 changelog](CHANGELOG.md#340---2026-12-08).
 
 > [!TIP]
 > To update, replace the `ForeverFlip` folder, or let the

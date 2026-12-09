@@ -158,7 +158,7 @@ class ReleaseCommandTests(unittest.TestCase):
             self.assertEqual(len(flow.doc_problems('9.9.0', root)), fields, 'a mention is not a field')
             flow.set_doc_versions('9.9.0', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [])
-            self.assertIn('[9.9.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v9.9.0)',
+            self.assertIn('[0x99](https://github.com/ErorNya/ForeverFlip/releases/tag/v9.9.0)',
                           readme.read_text(encoding='utf-8'))
             flow.set_doc_versions('10.0.0-beta.1', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [], 'a beta writes nothing')
