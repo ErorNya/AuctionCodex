@@ -106,6 +106,9 @@ jobs:
             --notes release-notes.md --out "$RUNNER_TEMP/stage")
           # A site without its token or its project ID is skipped, not failed.
           args="-t $top"
+          # The sites list the file under the name players know (0x35b), not the tag.
+          label=$(python -c 'import sys; sys.path.insert(0, "sync"); import addon_update as u; print(u.brand(sys.argv[1]))' "${GITHUB_REF_NAME#v}")
+          args="$args -n ForeverFlip-$label"
           if [ -n "$CF_API_KEY" ] && [ -n "$CF_PROJECT_ID" ]; then args="$args -p $CF_PROJECT_ID"; else args="$args -L"; fi
           if [ -n "$WAGO_API_TOKEN" ] && [ -n "$WAGO_PROJECT_ID" ]; then args="$args -a $WAGO_PROJECT_ID"; fi
           if [ -n "$WOWI_API_TOKEN" ] && [ -n "$WOWI_PROJECT_ID" ]; then args="$args -w $WOWI_PROJECT_ID"; fi
