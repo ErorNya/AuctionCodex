@@ -37,8 +37,8 @@ Files, tags and the TOC keep the numbers (`ForeverFlip-3.4.0.zip`, `v3.4.0`). Th
 ## The ForeverFlip tab
 
 When you open the auction house, a **ForeverFlip** tab appears next to the game's own tabs (Buy,
-Sell, Auctions). If [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) is installed, the tab
-is created through it so it sits next to the tabs of other addons.
+Sell, Auctions). The tab is created with the [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) library that ships inside the
+addon (the same one Auctionator and TradeSkillMaster use), so it sits next to the tabs of other addons.
 
 Shift-click a row to put the item's link into the chat line. The window has three parts. Tables longer than their rows scroll with the mouse wheel; the first
 column's header then shows which entries are on screen, for example `Name (5-15 / 15)`. The deals
@@ -46,19 +46,20 @@ have pages instead (Previous / Next).
 
 - **Top bar:** scan and sniper buttons and a status line. A thin yellow bar along the top edge shows
   the progress of the current task.
-- **Left column:** six entries and, below them, a short summary of the last scan and of the sniper
+- **Left column:** seven entries and, below them, a short summary of the last scan and of the sniper
   (rounds, prices read, candidates, checks).
 - **Right side:** the selected page. An entry with several pages opens them under it in the menu, indented, as the Buy tab opens the subcategories of Weapons.
   Most pages have a table on top and an explanation and buttons at the bottom.
 
 | Entry | Tabs |
 |---|---|
-| **Deals** | All · Resale · To vendor · Bids |
-| **Shopping list** | My list · Deals from the list |
-| **Crafting** | |
+| **Deals** | All · Resale · Market reset · Bids · To vendor · Between houses |
+| **Shopping list** | My list · My bids |
+| **Professions** | Crafting · Levelling · Disenchant |
 | **Selling** | My items (the Sell my items page) · My auctions · Undercuts (anti-undercut) |
 | **Analytics** | Overview · By item (Statistics by item) · Journal and profit |
-| **Settings** | General · Key bindings · Sharing · Safety |
+| **Advisor** | Plan · Stock review · Gathering · Houses · Rivals · Warehouse |
+| **Settings** | General · Automation · Display · Key bindings · Sharing · Messages · Data |
 
 ForeverFlip remembers the last page you opened, and each entry opens the tab you used last.
 
@@ -164,12 +165,12 @@ the 150 items most often near a deal, one per second.
 
 ## Deals pages
 
-**Deals** has five tabs; the first four list deals:
+The tabs of **Deals** that list deals ([Between houses](#between-houses) has its own section):
 
 - **All:** every deal, best first.
 - **To vendor:** lots priced below what a vendor pays. You buy them and sell them to any merchant.
   Profit is certain as long as the lot is still there and the vendor price is confirmed (a yellow
-  `*` marks a vendor price not yet seen at a merchant, see [Settings](#settings), Safety). Item data
+  `*` marks a vendor price not yet seen at a merchant, see [Settings](#settings), Limits). Item data
   prices some items a merchant refuses (a rogue's poisons, Blinding Powder). An item whose own game
   tooltip has no sell price is treated as not bought by merchants. A refusal is also
   learned from your own right-click that the merchant
@@ -179,7 +180,7 @@ the 150 items most often near a deal, one per second.
   for the rare case of a sale the server was too busy to take.
 - **Resale:** lots priced well below the next seller, for items that are measured to sell at the
   resale price. You buy them and post them again on the auction house.
-- **Deals from the list** (under Shopping list): lots at or below the price on your [shopping list](#shopping-list-and-ignored-items).
+- **Shopping list deals** (with the list itself): lots at or below the price on your [shopping list](#shopping-list-and-ignored-items).
 - **Bids:** see [Bids](#bids).
 
 **Disenchant** deals appear under All for a character who knows Disenchant: green and blue
@@ -687,8 +688,14 @@ one off. On My items, a posting rule can be given a **group** name: items of one
 
 ## Settings
 
-The Settings page has four tabs: **General** (the table below), **Key bindings**, **Sharing** and
-**Safety**.
+The Settings page has seven tabs:
+
+- **General:** the table below, with the [limits](#limits) and the Market reset's money;
+- **Automation:** what runs by itself while the auction house is open, and the notices;
+- **Display:** what ForeverFlip adds to the game's own windows and how its lists look;
+- **Key bindings** and **Sharing**, described below;
+- **Messages:** ForeverFlip's chat tab, and which kinds of message also go to the general chat;
+- **Data:** what was learned (merchant prices, your disenchants) and the two resets.
 
 **Key bindings:**
 
@@ -700,17 +707,7 @@ The Settings page has four tabs: **General** (the table below), **Key bindings**
 
 **Sharing** is described in [Sharing scans](#sharing-scans).
 
-**Safety:**
-
-| Setting | Default | Meaning |
-|---|---|---|
-| Vendor prices of deals count less by this safety margin, % | 0 | A safety margin for vendor deals. The game's Sell Price is what merchants pay (113 of 115 items sold by hand matched it; the other two were worn gear), so it is off. Set it if Safety lists items a merchant paid less for. A vendor deal on a price with the margin shows a yellow `*`. |
-| Gold one auction house visit may spend on deals | 0 | 0 = no limit. Otherwise buying stops for the visit once this much gold was spent. |
-| Cheap units of a vendor deal left for other buyers | 0 | The priciest of the cheap units stay listed, so you do not empty the market. |
-
-The tab also lists the vendor prices learned at merchants that differ from the game's data, how many
-of your own disenchants were recorded, what you spent this visit, and how often the auction house
-throttle got stuck.
+**General:**
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -743,6 +740,20 @@ throttle got stuck.
 
 Money fields accept `1g 20s 5c`, `20s`, `1.5g` or a bare number of silver. Click **Save** to apply
 them. **Save** is off while no box was changed (check boxes and presets are saved at once).
+
+### Limits
+
+A section of **General**:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Vendor prices of deals count less by this safety margin, % | 0 | A safety margin for vendor deals. The game's Sell Price is what merchants pay (113 of 115 items sold by hand matched it; the other two were worn gear), so it is off. Set it if **Data** lists items a merchant paid less for. A vendor deal on a price with the margin shows a yellow `*`. |
+| Gold one auction house visit may spend on deals | 0 | 0 = no limit. Otherwise buying stops for the visit once this much gold was spent. |
+| Cheap units of a vendor deal left for other buyers | 0 | The priciest of the cheap units stay listed, so you do not empty the market. |
+
+The **Data** tab lists the vendor prices learned at merchants that differ from the game's data, how many
+of your own disenchants were recorded, what you spent this visit, and how often the auction house
+throttle got stuck.
 
 ## Sharing scans
 
@@ -950,7 +961,7 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 | Message | Meaning |
 |---|---|
 | A full scan is allowed once per 15 minutes. | Wait for the countdown on the Full scan button. |
-| The auction house did not answer the full scan in 5 minutes ... | Another addon may have used the 15-minute window. ForeverFlip tries again 15 minutes after that call; do not press Full scan sooner. |
+| The server sent no full scan in 10 minutes ... | It is busy, or another addon or character of the account used the 15-minute window. Each unanswered call makes the next try wait 5 minutes longer; do not press Full scan sooner. |
 | The auction house returned an empty scan. | Try again later. |
 | The auction house is busy. | The server is throttling requests. Try again in a moment. |
 | Checking the current price first... | Buy was clicked on a deal that is not freshly checked. It is being checked now. |
@@ -965,7 +976,7 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 | Bid placed. / Auction won. | See [Bids](#bids). |
 | Not enough money. | The deal costs more than you carry. |
 | Wait for the current action. | A purchase or post is still running. |
-| The spending limit of this auction house visit is reached. | Settings → Safety: raise the limit, or close and reopen the auction house for a new visit. |
+| The spending limit of this auction house visit is reached. | Settings → General: raise the limit, or close and reopen the auction house for a new visit. |
 | No deal to buy right now. | The Buy next key found no deal you can afford. |
 
 Errors inside the addon are printed once in chat, as `ForeverFlip error: ...`. The latest 20 are

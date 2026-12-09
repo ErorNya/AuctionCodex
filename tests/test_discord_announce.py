@@ -35,19 +35,20 @@ class DiscordAnnounceTest(unittest.TestCase):
     def test_stable_release_card(self):
         payload = announce.message(CHANGELOG, "3.5.0", {})
         embed = payload["embeds"][0]
-        self.assertEqual(embed["title"], "ForeverFlip 0x35 + Sync 0xAC · v3.5.0")
+        self.assertEqual(embed["title"], "ForeverFlip 0x35 + Sync 0xAC")
         self.assertIn("• A new page", embed["description"])
         self.assertIn("UA · Стабільний реліз", embed["description"])
         self.assertIn("2026-12-20", embed["footer"]["text"])
-        self.assertTrue(buttons(payload)["Download v3.5.0"].endswith("/v3.5.0/ForeverFlip-3.5.0.zip"))
-        self.assertIn("Previous v3.4.0", buttons(payload))
+        self.assertTrue(buttons(payload)["Download 0x35"].endswith("/v3.5.0/ForeverFlip-3.5.0.zip"))
+        self.assertIn("Previous 0x34", buttons(payload))
 
     def test_beta_uses_written_highlights(self):
         written = announce.highlights("## EN\n- One\n## UA\n- Один\n")
         payload = announce.message(CHANGELOG, "3.5.0-beta.1", written)
         self.assertIn("• Один", payload["embeds"][0]["description"])
         self.assertEqual(payload["embeds"][0]["color"], announce.BETA_COLOR)
-        self.assertIn("Previous v3.4.0", buttons(payload))
+        self.assertIn("Previous 0x34", buttons(payload))
+        self.assertEqual(payload["embeds"][0]["footer"]["text"], "Beta / Бета · 2026-12-09 · GitHub 0x35b")
 
     def test_only_a_discord_webhook_is_used(self):
         with self.assertRaises(ValueError):

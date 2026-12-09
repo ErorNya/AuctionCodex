@@ -2113,7 +2113,7 @@ local NO_RESALE = {
 -- named the rules but never which one stopped this house's items).
 local NO_MEDIAN = {
     no_median = "%d have no known price yet (a full scan gives one)",
-    no_gap = "%d have no lot cheap enough: under the usual price after the 5%% cut",
+    no_gap = "%d have no lot cheap enough: under the usual price after the auction cut",
     small = "%d would earn less than your minimum (%s and %d%% return, Settings)",
     budget = "%d cost more than the money left for this page (%s; per item %s)",
     not_selling = "%d are not bought at their usual price",
@@ -2127,7 +2127,7 @@ function UI.noMedianText(stats)
     local s = F.db.settings
     if F.Deals.medianOff() then
         return L(
-            "Market reset is off: its Per day or % of gold below the list is 0. Set both above 0: items whose every lot under the usual price (its median of the last 7 days, or its last market price) can be bought are offered, to relist alone at that price."
+            "Market reset is off: its Per day or % of gold is 0 (Settings → General). Set both above 0: items whose every lot under the usual price (its median of the last 7 days, or its last market price) can be bought are offered, to relist alone at that price."
         )
     end
     local lines = {}

@@ -65,6 +65,8 @@ def check_sources(version: str, files: list[str]) -> None:
     listed = {name.lower() for name in files}
     for path in ADDON.rglob("*.lua"):
         rel = path.relative_to(ADDON).as_posix()
+        if rel.startswith("Libs/"):
+            continue  # embedded libraries, loaded by Libs/Libs.xml
         if rel.lower() not in listed:
             fail(f"{rel} is not listed in the TOC")
     util = UTIL.read_text(encoding="utf-8")
@@ -91,6 +93,7 @@ def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Pat
     entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + EXTRA_FILES
     # The icon of the AddOns list (## IconTexture), kept in its own folder.
     entries += sorted((ADDON / "Media").glob("*.tga"))
+    entries += sorted(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in entries:
             inner = path.relative_to(ADDON).as_posix() if ADDON in path.parents else path.name

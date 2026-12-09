@@ -1,15 +1,13 @@
 # Current development status
 
-Updated: 8 December 2026. The latest published stable release is
+Updated: 9 December 2026. The latest published stable release is
 [ForeverFlip 3.4.0](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
-The TOC and `Core/Util.lua` both declare `3.4.0`, and so does the Sync helper's `VERSION`
-(a release writes all three). Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub,
-CurseForge, Wago and WoWInterface.
+Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub, CurseForge, Wago and
+WoWInterface.
 
-On `main` and not released yet: see [Unreleased](../CHANGELOG.md) (one set of figures on every
-page, a login without the freeze, a faster Check all, gear names of other languages left out; sales
-from searches, market warnings, crafted materials, merchant reagent estimates, mail items as stock,
-chat lines about own auctions; and the work from the Goldwright audit).
+The TOC and `Core/Util.lua` both declare `3.5.0-beta.1`, and so does the Sync helper's `VERSION`
+(a release writes all three), shown as **0x35b**: see its [changelog section](../CHANGELOG.md). Work
+on `main` after it is under Unreleased there.
 
 ## Current priorities
 

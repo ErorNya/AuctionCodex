@@ -225,8 +225,8 @@ function UI.attach()
             return
         end
     end
-    -- Without LibAHTab (it comes with Auctionator or TSM) the tab is built the way LibAHTab builds
-    -- it: the button sits on a plain frame after the game's last tab, not on AuctionHouseFrame.
+    -- Without the library (it is embedded in Libs/, so only if it failed to load) the tab is built the
+    -- way LibAHTab builds it: the button sits on a plain frame after the game's last tab, not on AuctionHouseFrame.
     -- Any step that fails falls back to a plain button, so the page stays reachable.
     local tabs = AuctionHouseFrame.Tabs
     local root = CreateFrame("Frame", nil, AuctionHouseFrame)
@@ -302,10 +302,6 @@ end
 
 -- The Best column of the Sell page: where one unit brings the most, and how much.
 local BEST = { vendor = "Vendor", auction = "AH", disenchant = "Disenchant" }
--- Why the Best column says what it says: the two routes read side by side for one unit, so the
--- choice is visible instead of trusted. A vendor pays at once with no cut and no deposit; the
--- auction house pays after its cut and after the deposits a lot is expected to lose. Prices that
--- are only an estimate are marked, and a route that cannot be taken says why.
 -- Why the Best column says what it says, in the Undercuts page's shape: a verdict led by its
 -- subject, then each route in two lines, the chosen one first and marked: what one unit brings,
 -- then in grey how. The same sums as the column and its hover (F.Trade.quote).
@@ -691,7 +687,7 @@ function UI.bestTooltip(cell, w, name)
     end
     -- Only a price lowered by the safety margin is a guess, as the Sell page's * says.
     if vendor and how == "estimate" then
-        GameTooltip:AddLine(L("Vendor price less the safety margin of Settings → Safety."), 1, 0.82, 0, true)
+        GameTooltip:AddLine(L("Vendor price less the safety margin of Settings → General."), 1, 0.82, 0, true)
     end
     if q.belowFloor then
         GameTooltip:AddLine(
@@ -747,5 +743,3 @@ function UI.age(at)
     end
     return string.format(L("%d d ago"), math.floor(s / 86400))
 end
-
--- One way to say where a post price (F.Trade.quote) comes from, on the tooltip and the Sell page.

@@ -1547,6 +1547,7 @@ function S.rebuildStep(done)
         if job.market then
             job.market.statsError = tostring(err)
         end
+        F.Engine.report("Scan.rebuild: " .. tostring(err))
         job.scope, job.scan = nil, nil
     end
 end
@@ -1738,7 +1739,10 @@ function S.step()
         -- here: the game writes saved data only then, and copying it is the costliest end step.
         F.Engine.notify("scan_done")
         if F.Trade.afterScan then
-            pcall(F.Log.action, "scan.end.trade", F.Trade.afterScan)
+            local ok, err = pcall(F.Log.action, "scan.end.trade", F.Trade.afterScan)
+            if not ok then
+                F.Engine.report("scan.end.trade: " .. tostring(err))
+            end
         end
         F.Log.action("scan.end.share", F.Share.afterScan)
         -- Finished after its house closed (S.stop) and another one opened meanwhile, which then

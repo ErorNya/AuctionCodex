@@ -133,8 +133,9 @@ local function gearFor(id)
     if gearStamp ~= stamp then
         gearKeys, gearStamp = {}, stamp
         for key in pairs(F.Data.market(F.db, F.Engine.scope()).history) do
-            local item = U.parseKey(key)
-            if item and item.kind == "gear" and not U.otherLanguage(key) then
+            -- Gear only: parsing every key of a large history would build a table for each.
+            local item = key:sub(1, 2) == "g:" and U.parseKey(key)
+            if item and not U.otherLanguage(key) then
                 gearKeys[item.id] = gearKeys[item.id] or {}
                 table.insert(gearKeys[item.id], key)
             end

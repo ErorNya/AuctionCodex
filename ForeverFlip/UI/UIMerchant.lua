@@ -123,8 +123,8 @@ local function sellGear()
 end
 
 -- The merchant's item pages (buttons, page arrows, repair buttons) are drawn above the ForeverFlip
--- view: they are hidden while it is open and shown again when it goes (another tab, the merchant
--- closed); the game's update then hides what its tab does not use.
+-- view: they are hidden while it is open. When it goes (another tab, the merchant closed) the item
+-- frames are shown again and the game's own update decides the rest.
 local MERCHANT_PARTS = {
     "MerchantPrevPageButton",
     "MerchantNextPageButton",
@@ -136,13 +136,15 @@ local MERCHANT_PARTS = {
     "MerchantBuyBackItem",
     "MerchantSellAllJunkButton",
 }
-local function merchantPages(show, closing)
+local function merchantPages(show)
     local names = {}
     for i = 1, (MERCHANT_ITEMS_PER_PAGE or 12) do
         names[#names + 1] = "MerchantItem" .. i
     end
-    for _, name in ipairs(MERCHANT_PARTS) do
-        names[#names + 1] = name
+    if not show then
+        for _, name in ipairs(MERCHANT_PARTS) do
+            names[#names + 1] = name
+        end
     end
     for _, name in ipairs(names) do
         local f = _G[name]
@@ -154,10 +156,9 @@ local function merchantPages(show, closing)
             end
         end
     end
-    -- The game decides again what its tab shows; a closing merchant needs nothing decided now.
-    if show and not closing and MerchantFrame_Update then
-        pcall(MerchantFrame_Update)
-    end
+    -- Going back, only the item frames are shown again: the game never shows those itself. The rest
+    -- (page buttons, repair, buyback, junk) it shows or hides by its own update, which its tabs and
+    -- its own events run; ForeverFlip does not call that update.
 end
 
 function UI.merchantSelect(on, closing)
@@ -171,7 +172,7 @@ function UI.merchantSelect(on, closing)
         -- Closing on this tab shows the pages again too: the game's update shows only the item
         -- buttons inside MerchantItem1..10, never those frames, so every later merchant would
         -- open with an empty list.
-        merchantPages(true, closing)
+        merchantPages(true)
     end
     if on then
         view:Show()

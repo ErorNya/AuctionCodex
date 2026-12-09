@@ -238,14 +238,12 @@ end
 -- One purchase lot as the table shows it: profit only once every unit is sold (else what came
 -- back so far), the money its sold units brought each.
 function UI.lotRow(lot)
-    local soldEach = lot.sold > 0 and math.floor(lot.received / lot.sold + 0.5) or nil
     local closed = lot.left <= 0
     -- Units made into other items (T21) took their cost along to the chain's products.
     local profit = closed and (lot.received + (lot.convertedCost or 0) - lot.cost - (lot.lost or 0)) or nil
     return {
         sold = string.format("%d/%d", lot.sold, lot.qty),
         each = math.floor(lot.cost / math.max(lot.qty, 1) + 0.5),
-        soldEach = soldEach,
         profit = profit,
         closed = closed,
     }
@@ -359,9 +357,7 @@ function UI.refreshJournal()
             r.cols[4]:SetText(
                 (lot.lost or 0) > 0 and (UI.C.warn .. (approximate and "~" or "") .. U.money(lot.lost) .. "|r") or "-"
             )
-            r.cols[5]:SetText(
-                lot.sold > 0 and (U.money(lot.received) .. (row.soldEach and lot.sold > 1 and "" or "")) or "-"
-            )
+            r.cols[5]:SetText(lot.sold > 0 and U.money(lot.received) or "-")
             if row.profit then
                 r.cols[6]:SetText((approximate and (lot.lost or 0) > 0 and "~" or "") .. UI.signed(row.profit))
             elseif lot.reconciled then

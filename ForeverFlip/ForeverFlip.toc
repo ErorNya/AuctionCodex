@@ -18,9 +18,10 @@
 ## AddonCompartmentFunc: ForeverFlip_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: ForeverFlip_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: ForeverFlip_OnCompartmentLeave
-## OptionalDeps: LibAHTab, auxForever, ForeverFlip_Shared, ElvUI, EllesmereUI
+## OptionalDeps: auxForever, ForeverFlip_Shared, ElvUI, EllesmereUI
 ## SavedVariables: ForeverFlipData, ForeverFlipRaw
 
+Libs\Libs.xml
 Core\Util.lua
 Data\Suffixes.lua
 Data\NoDisenchant.lua

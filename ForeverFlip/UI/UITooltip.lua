@@ -61,6 +61,7 @@ function UI.priceWhy(price, how, cheapest, h)
     return text and (UI.C.dim .. text .. "|r") or nil
 end
 
+-- One way to say where a post price (F.Trade.quote) comes from, on the tooltip and the Sell page.
 function UI.quoteWhy(q)
     if q.belowFloor then
         return string.format(L("the market %s is below your minimum"), U.money(q.market))
@@ -148,7 +149,6 @@ end
 -- either side as make it as wide as the widest line of the tooltip (the game's lines read through
 -- the widget API, ours measured on a hidden font string of our own). Without a measure (no font)
 -- the fixed counts below are used.
-UI.TIP_RULE = string.rep("=", 11)
 UI.TIP_END = string.rep("=", 19) .. " X " .. string.rep("=", 18)
 UI.TIP_RULE_MIN = 3 -- "=" on each side at least
 UI.TIP_PAIR_GAP = 40 -- pixels between the two halves of a double line (TextRight is anchored 40 px

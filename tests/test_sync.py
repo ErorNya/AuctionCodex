@@ -421,6 +421,15 @@ class AggregatorTests(unittest.TestCase):
         self.assertTrue(hub.closed[2])
         self.assertEqual(list(result), [2])
 
+    def test_an_upload_that_unpacks_too_large_is_refused(self):
+        hub = FakeHub()
+        hub.add_upload(make_scan(self.now - 60, market()), 'Owner', 1)
+        with patch.object(aggregate, 'MAX_UNPACKED', 100):
+            aggregate.process(hub, self.data, self.now)
+        self.assertFalse(hub.closed[1])
+        self.assertIn('unpacks to more', hub.comments[1])
+        self.assertEqual(aggregate.load_registry(self.data), [])
+
     def run_aggregator(self, hub, data, now):
         aggregate.process(hub, data, now)
         return {e['issue']: e for e in aggregate.load_registry(data)}

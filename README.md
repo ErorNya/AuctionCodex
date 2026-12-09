@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/4GCQkCXE2S"><img src=".github/assets/discord.svg" alt="New: join the ForeverFlip Discord (EN / UA)" width="900" /></a>
+  <a href="https://discord.gg/4GCQkCXE2S"><img src=".github/assets/discord.svg" alt="Join the ForeverFlip Discord (EN / UA)" width="900" /></a>
 </p>
 
 <h3 align="center">
@@ -38,7 +38,7 @@
 > of this repository. GitHub shows the SHA-256 of every file on the release page; compare it with
 > `certutil -hashfile ForeverFlip-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
 
-## 💡 Why ForeverFlip
+## Why ForeverFlip
 
 - **Free and on its own.** No subscription, no desktop app required, no other addon needed.
 - **Tells you what a deal is worth before you buy.** Profit after the auction cut and deposits,
@@ -51,7 +51,7 @@
   scans of your auction house.
 - **Shows what really paid.** **Analytics → By strategy** books every sale against what it cost.
 
-## 📸 Screenshots
+## Screenshots
 
 <p align="center">
   <img src=".github/assets/screenshots/deals.png" width="800"
@@ -78,7 +78,7 @@
   </tr>
 </table>
 
-## ✨ Feature highlights
+## Feature highlights
 
 **Finding deals**
 
@@ -130,7 +130,7 @@
 - **Comfort:** key bindings (including "buy the next best deal"), Careful / Balanced / Aggressive
   presets, `ForeverFlipAPI` for other addons, English and Ukrainian.
 
-## 📦 Installation
+## Installation
 
 1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
 2. Unpack it into `Interface/AddOns/` of your WoW Forever client, so that the file
@@ -158,11 +158,11 @@
 | Requirement | |
 |---|---|
 | Game | WoW Forever 1.60.1 (Interface `16001`); Retail 12.0.5 (Interface `120105`) is capability-adapted, with in-game verification still recommended |
-| Dependencies | None for the addon. The optional ForeverFlip Sync desktop helper is Windows-oriented and has its own release/build version |
-| Optional | [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) puts the tab next to other addon tabs. [auxForever](https://github.com/TylerHampton/aux-forever) prices fill in materials ForeverFlip has not seen yet |
+| Dependencies | None to install: LibStub and [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) (MIT, for the tab) are inside the addon. The optional ForeverFlip Sync desktop helper is Windows-oriented and has its own release/build version |
+| Optional | [auxForever](https://github.com/TylerHampton/aux-forever) prices fill in materials ForeverFlip has not seen yet |
 | Works next to | Auctionator, TradeSkillMaster and other auction addons |
 
-## 🚀 Quick start
+## Quick start
 
 1. Open the auction house and click the **ForeverFlip** tab.
 2. Click **Full scan** and let the progress bar finish. Automatic scans and the sniper can be enabled in Settings.
@@ -175,7 +175,7 @@
 Resale deals need sales data, so they start to appear after two or three full scans (30–45 minutes
 with the auction house open).
 
-## ⌨️ Commands and key bindings
+## Commands and key bindings
 
 | Command | Action |
 |---|---|
@@ -196,7 +196,7 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 - Cancel the next undercut auction
 - Full scan
 
-## 📚 Documentation
+## Documentation
 
 | Document | What is inside |
 |---|---|
@@ -210,7 +210,7 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 | [API](docs/api.md) | `ForeverFlipAPI` for other addons |
 | [Testing](docs/testing.md) | The in-game checks and the automated tests (Ukrainian) |
 
-## ❓ Questions and answers
+## Questions and answers
 
 ### There are no deals after a scan
 
@@ -268,7 +268,7 @@ See [Safeguards](docs/community.md#safeguards).
 Questions go to [Discussions](https://github.com/ErorNya/ForeverFlip/discussions). A security
 problem is reported privately: see the [security policy](SECURITY.md).
 
-## 🛠️ Local development
+## Local development
 
 You need Python 3.12 and [StyLua](https://github.com/JohnnyMorganz/StyLua). The tests run the real
 addon code in Lua 5.1 through [lupa](https://github.com/scoder/lupa), against a simulated WoW client
@@ -296,7 +296,7 @@ Join the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S) for help, auction 
 
 Приєднуйся до [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
 
-## 🤝 Contributing
+## Contributing
 
 Bug reports, observations of how the WoW Forever server behaves, ideas and pull requests are welcome.
 
@@ -306,9 +306,10 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 - [Discussions](https://github.com/ErorNya/ForeverFlip/discussions): questions, ideas and beta
   feedback that is not a bug.
 
-## 📄 License
+## License
 
-ForeverFlip is released under the [MIT license](LICENSE).
+ForeverFlip is released under the [MIT license](LICENSE). It embeds LibStub (public domain) and LibAHTab
+(MIT, [its licence](ForeverFlip/Libs/LibAHTab/LICENSE)) in `ForeverFlip/Libs/`, unchanged.
 
 <sub>World of Warcraft is a trademark of Blizzard Entertainment. ForeverFlip is a fan-made addon and
 is not affiliated with or endorsed by Blizzard Entertainment.</sub>

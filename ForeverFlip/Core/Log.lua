@@ -24,7 +24,6 @@ Log.KEEP = 300
 Log.REPEAT_GAP = 60
 Log.SOUND_GAP = 10
 Log.TAB = "ForeverFlip"
-Log.CATEGORIES = { "error", "deal", "trade", "scan", "info" }
 -- The categories the player can also send to the general chat (Settings, Messages). Info is not one:
 -- its lines are answers to the player's slash commands, which reach the chat always (opts.chat).
 Log.ECHOED = { "error", "deal", "trade", "scan" }
@@ -381,11 +380,10 @@ function Log.trace(event, fmt, ...)
     local base = string.format("%s t=%.3f %s", stamp, GetTime and GetTime() or now, text)
     traceLast = { text = text, base = base, line = base, count = 1, at = now }
     list[#list + 1] = base
-    local extra = #list - Log.TRACE_KEEP
-    if extra > 0 then
-        -- One cut for many lines: table.remove from the front moves the whole list each time.
+    if #list > Log.TRACE_KEEP then
+        -- A tenth is cut at once: cutting one line would copy the whole list on every new line.
         local kept = {}
-        for i = extra + 1, #list do
+        for i = #list - math.floor(Log.TRACE_KEEP * 0.9) + 1, #list do
             kept[#kept + 1] = list[i]
         end
         db.trace = kept

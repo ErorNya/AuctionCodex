@@ -916,7 +916,7 @@ function UI.createGeneralSettings(p)
             2,
             "When the cheapest seller asks more than this % of the usual price, post at the usual price instead of just under them. 0 = always follow the cheapest seller.",
         },
-        -- The Market reset's own limits (also on its Deals page): sections 3 and 4, under Limits.
+        -- The Market reset's own limits: sections 3 and 4, under Limits.
         { "medianItemGold", "Per item, g", "gold", 3, "Gold one item may take in this strategy" },
         { "medianDayGold", "Per day, g", "gold", 3, "Gold this strategy may spend in a day (0 turns it off)" },
         {
@@ -1102,8 +1102,8 @@ function UI.loadSettings()
     UI.loadSafety()
 end
 
--- General shown again: the boxes nobody is typing in show the saved values (the Market reset limits
--- may have been changed on their Deals page), and the duration buttons the current one.
+-- General shown again: the boxes nobody is typing in show the saved values, and the duration
+-- buttons the current one.
 function UI.refreshGeneralSettings()
     for _, b in ipairs(UI.settingDurations or {}) do
         b:SetText(L(UI.durationLabel(b.value)))

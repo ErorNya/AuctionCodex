@@ -28,8 +28,10 @@ stylua --check ForeverFlip
 python -m pyflakes sync tools tests
 ```
 
-The `sync/` folder (the Sync helper and the community aggregator) uses only the Python standard
-library; its tests run with the others.
+The `sync/` folder (the Sync helper and the community aggregator) needs only the Python standard
+library; the tray icon and the smooth drawing of the window also use pystray and Pillow when they
+are installed (`sync/requirements-helper.txt`, bundled into the packaged helper). Its tests run with
+the others.
 
 The suite is one process per module, so it takes about half a minute instead of a minute
 (`FF_JOBS` sets how many run at once). `test_simulation` is run last and alone: it measures how long
@@ -111,16 +113,18 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
    pending (documentation too; `-m "text"` gives that commit its message), writes the version into
-   `ForeverFlip/ForeverFlip.toc` and `ForeverFlip/Core/Util.lua`, turns the `Unreleased` notes into
+   `ForeverFlip/ForeverFlip.toc`, `ForeverFlip/Core/Util.lua`, `sync/foreverflip_sync.py` and the
+   documents that name the current version, turns the `Unreleased` notes into
    a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,
    commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3` and pushes the
    tag. It stops before changing anything when the version is older than the current one, the
    tag exists, the notes are empty, or GitHub has commits this copy lacks.
 
-By hand, the same is: the version in both files (the build fails if they differ), the changelog
+By hand, the same is: the version in the TOC, `Core/Util.lua` and
+`sync/foreverflip_sync.py` (the build fails if they differ), the changelog
 heading, a commit, then `git tag v1.2.3` and `git push origin v1.2.3`.
 
-For a beta, set the version to `x.y.z-beta.N` in both files, give it its own dated changelog
+For a beta, set the version to `x.y.z-beta.N` in the same three files, give it its own dated changelog
 section and tag `vx.y.z-beta.N`. The workflow publishes it as a pre-release, using that exact
 section and links to the checklist at that tag. Only older betas without their own section fall
 back to the `x.y.z` notes. Empty or missing notes stop publication. Set the version back to

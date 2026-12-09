@@ -9,7 +9,6 @@ local L = S.L
 local text = S.text
 local button = S.button
 local editbox = S.editbox
-local hint = S.hint
 local icon = S.icon
 local nameOf = S.nameOf
 local table_ = S.table_
@@ -312,7 +311,6 @@ function UI.createDeals(p)
     UI.dealCheckLabel = text(bar, "GameFontNormalSmall")
     UI.dealCheckLabel:SetPoint("RIGHT", UI.dealCheckPrice, "LEFT", -8, 0)
     UI.dealCheckLabel:SetText(L("Sell at"))
-    UI.createMedianControls(bar)
 end
 
 -- The count and totals under the table share their line with Sell at, its box and buttons (or Buy
@@ -338,76 +336,6 @@ function UI.fitPageText()
         UI.pageCut = fs:GetText()
     else
         UI.pageCut = nil
-    end
-end
-
--- T25: Deals -> Market reset. The strategy's money limits, on the line above the footer: gold an
--- item may take, gold a day, share of the money on hand (0 in either of the last two turns it off).
--- The ordinary limits (spending share, item share, per visit) still apply.
-UI.MEDIAN_FIELDS = {
-    { "medianItemGold", "Per item, g", "Gold one item may take in this strategy", 1 },
-    { "medianDayGold", "Per day, g", "Gold this strategy may spend in a day (0 turns it off)", 1 },
-    { "medianShare", "% of gold", "Share of the money on hand this strategy may use, % (0 turns it off)", 100 },
-}
-
-local function saveMedianField(box)
-    local f = box.field
-    local value = tonumber(box:GetText() or "")
-    if value and value >= 0 and (f[4] ~= 100 or value <= 100) then
-        F.db.settings[f[1]] = value / f[4]
-        F.Engine.changed()
-    end
-    local saved = (tonumber(F.db.settings[f[1]]) or 0) * f[4]
-    box:SetText(tostring(math.floor(saved * 100 + 0.5) / 100))
-end
-
-function UI.createMedianControls(bar)
-    UI.medianWidgets, UI.medianBoxes = {}, {}
-    local right = bar
-    local anchor = "TOPRIGHT"
-    for i = #UI.MEDIAN_FIELDS, 1, -1 do
-        local f = UI.MEDIAN_FIELDS[i]
-        local e = editbox(bar, i == 3 and 36 or 50)
-        e:SetJustifyH("RIGHT")
-        e.field = f
-        if anchor == "TOPRIGHT" then
-            e:SetPoint("BOTTOMRIGHT", right, "TOPRIGHT", -8, 3)
-        else
-            e:SetPoint("RIGHT", right, "LEFT", -10, 0)
-        end
-        e:SetScript("OnEnterPressed", function(self)
-            saveMedianField(self)
-            self:ClearFocus()
-            UI.refresh()
-        end)
-        e:SetScript("OnEditFocusLost", function(self)
-            saveMedianField(self)
-        end)
-        hint(e, f[2], f[3])
-        local label = text(bar, "GameFontNormalSmall")
-        label:SetPoint("RIGHT", e, "LEFT", -6, 0)
-        label:SetText(L(f[2]))
-        UI.medianBoxes[i] = e
-        UI.medianWidgets[#UI.medianWidgets + 1] = e
-        UI.medianWidgets[#UI.medianWidgets + 1] = label
-        right, anchor = label, "LEFT"
-    end
-end
-
--- Shows the Market reset limits on their page and fills the boxes (not while one is typed in). The
--- page has no switch: 0 in "% of gold" or "Per day" turns it off (Deals.medianOff).
-function UI.refreshMedianControls(shown)
-    for _, w in ipairs(UI.medianWidgets or {}) do
-        w:SetShown(shown)
-    end
-    if not shown then
-        return
-    end
-    for _, e in ipairs(UI.medianBoxes) do
-        if not (e.HasFocus and e:HasFocus()) then
-            local saved = (tonumber(F.db.settings[e.field[1]]) or 0) * e.field[4]
-            e:SetText(tostring(math.floor(saved * 100 + 0.5) / 100))
-        end
     end
 end
 
@@ -901,11 +829,6 @@ local function gold(s)
     return UI.C.gold .. L(s) .. "|r"
 end
 
--- The selected deal under the table, one subject per line, each line led by its subject:
---   Buy / Sell / Profit   what it costs, where it goes, what it brings
---   Demand                buyers a day at the price, how long the units take, how old the data is
---   Seen                  the purchases the demand rests on
---   Sure                  how sure the resale is to pay back (UI.sureSentence)
 -- What a resale is worth on average (Market.expectedProfit: its profit times Sure, less the
 -- deposits lost when it does not sell) and the return a day on the money it ties up until its
 -- units sell at `perDay` (Market.dayReturn). nil without a Sure.
@@ -996,6 +919,11 @@ function UI.medianDetail(d, roi, each)
     return lines
 end
 
+-- The selected deal under the table, one subject per line, each line led by its subject:
+--   Buy / Sell / Profit   what it costs, where it goes, what it brings
+--   Demand                buyers a day at the price, how long the units take, how old the data is
+--   Seen                  the purchases the demand rests on
+--   Sure                  how sure the resale is to pay back (UI.sureSentence)
 function UI.dealDetail(d, estimate, h, now)
     local roi = d.cost > 0 and UI.pct(d.profit / d.cost) or 0
     local each = math.floor(d.cost / math.max(1, d.qty) + 0.5)
@@ -1037,7 +965,7 @@ function UI.dealDetail(d, estimate, h, now)
             )
         end
         if d.vendorHow == "estimate" then
-            lines[#lines + 1] = L("The vendor price counts the safety margin of Settings → Safety.")
+            lines[#lines + 1] = L("The vendor price counts the safety margin of Settings → General.")
         end
         if d.refused then
             lines[#lines + 1] = L("A merchant has refused this item before: check that it can be sold before buying.")
@@ -1364,7 +1292,6 @@ function UI.refreshDeals()
     for _, w in ipairs({ UI.dealCheckLabel, UI.dealCheckPrice, UI.dealCheckButton, UI.dealCheckReset }) do
         w:SetShown(not vendor and not disenchant)
     end
-    UI.refreshMedianControls(false)
     local typing = UI.dealCheckPrice.HasFocus and UI.dealCheckPrice:HasFocus()
     if not canCheck then
         if not typing then

@@ -78,6 +78,13 @@ class TraceTests(unittest.TestCase):
         Log.traceCommand('on');assert(F.db.settings.trace==nil)
         Log.traceCommand('clear');assert(#F.db.trace==0)''')
 
+    def test_a_full_trace_is_not_copied_for_every_new_line(self):
+        run(TRACE + '''Log.TRACE_KEEP=50
+        for i=1,51 do Log.trace('x','%d',i) end
+        local list=F.db.trace
+        assert(#list==45 and list[45]:find('x 51'),#list)
+        Log.trace('x','52');assert(F.db.trace==list and #list==46,'appended in place')''')
+
     def test_slash_command_shows_times_slowest_and_last_lines(self):
         run(TRACE + '''Log.stat('search.batch.s',2);Log.slow(6000,'c:10','why')
         Log.trace('hello')

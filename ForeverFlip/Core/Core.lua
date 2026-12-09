@@ -760,7 +760,9 @@ function E.handle(event, ...)
         F.Scan.save()
         -- Last: a file the client cannot read loses everything at the next logout (D.fitSave).
         local ok, count, dropped = pcall(F.Data.fitSave, F.db, ForeverFlipRaw)
-        if ok and dropped > 0 then
+        if not ok then
+            E.report("Data.fitSave: " .. tostring(count))
+        elseif dropped > 0 then
             F.db.fitDropped = { at = E.clock(), items = dropped, constants = count }
         end
     elseif event == "MAIL_SHOW" or event == "MAIL_CLOSED" or event == "MAIL_INBOX_UPDATE" then
@@ -973,7 +975,7 @@ function E.update(elapsed)
     marks = marks + (elapsed or 0)
     if marks >= 0.5 and F.UI and F.UI.highlightBrowse and F.AH.isOpen() then
         marks = 0
-        pcall(F.UI.highlightBrowse)
+        part("UI.highlightBrowse", F.UI.highlightBrowse)
     end
     paint = paint + (elapsed or 0)
     if E.dirty and paint >= 0.25 and F.UI and F.UI.refresh then

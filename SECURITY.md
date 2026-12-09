@@ -11,8 +11,9 @@
 ## What counts as a security problem
 
 - The **ForeverFlip Sync** helper (`ForeverFlipSync.exe`, `sync/`) leaking or misusing your GitHub
-  token, writing outside the game's `Interface/AddOns` and `%APPDATA%\ForeverFlipSync` folders, or
-  running anything it downloads.
+  token; writing outside the game's `Interface/AddOns`, `%APPDATA%\ForeverFlipSync`, its own
+  executable (when you accept its update) and its own startup entry (**Start with Windows**); or
+  running anything it downloads other than that update, checked against the SHA-256 GitHub publishes.
 - The community data pipeline ([ForeverFlip-Data](https://github.com/ErorNya/ForeverFlip-Data))
   accepting a scan it should refuse, or letting an upload change other players' data.
 - The addon sending your data anywhere except the addon messages you chose (guild, group, whisper,

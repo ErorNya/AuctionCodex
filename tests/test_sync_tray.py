@@ -2,6 +2,7 @@
 layouts that are not repeated for nothing."""
 
 import argparse
+import itertools
 import pathlib
 import sys
 import tempfile
@@ -47,7 +48,9 @@ class TrayWindowTests(unittest.TestCase):
 
     def test_the_status_ring_turns_while_busy(self):
         w = self.window
-        with patch.object(self.root, 'winfo_viewable', return_value=True), patch.object(self.root, 'after'):
+        # The ring turns by the clock: frames drawn within one 6-degree step would look unmoved.
+        clock = itertools.count(0, 0.1)
+        with patch.object(self.root, 'winfo_viewable', return_value=True), patch.object(self.root, 'after'),                 patch('time.perf_counter', lambda: next(clock)):
             w.set_busy(True)
             # A picture with Pillow, a plain arc without it (as on CI).
             moves = 'image' if w.bg.type('spinner') == 'image' else 'start'

@@ -414,7 +414,7 @@ function UI.createSell(p)
                     ),
                     lost,
                     d == choice and 0.25 or 1,
-                    d == choice and 1 or 1,
+                    1,
                     d == choice and 0.25 or 1,
                     1,
                     1,

@@ -231,6 +231,18 @@ class TradeTests(unittest.TestCase):
         local c=ForeverFlip.Data.char(ForeverFlip.db,ForeverFlip.Engine.owner())
         assert(not T.op and #c.unknown==1);T.settle(1,true);assert(c.positions['c:10'].qty==15 and #c.unknown==0)''')
 
+    def test_a_settled_purchase_keeps_the_strategy_it_was_made_with(self):
+        run(SETUP + '''fullScan();ForeverFlip.db.settings.autoVerify=false
+        local D,T=ForeverFlip.Deals,ForeverFlip.Trade
+        C_AuctionHouse.ConfirmCommoditiesPurchase=function() end
+        D.verify('c:10');answer();assert(T.buy('c:10'));fire('COMMODITY_PRICE_UPDATED',60,900)
+        T.op.strategy='median';local cost=T.op.cost
+        assert(T.confirm());run(31)
+        local c=ForeverFlip.Data.char(ForeverFlip.db,ForeverFlip.Engine.owner())
+        assert(D.medianSpent()==0);T.settle(1,true)
+        assert(c.journal[#c.journal].strategy=='median','the journal names the strategy')
+        assert(D.medianSpent()==cost,'the day limit of the market reset counts it')''')
+
     def test_vanished_deal_is_removed_after_verification(self):
         run(SETUP + '''fullScan();ForeverFlip.db.settings.autoVerify=false
         local D=ForeverFlip.Deals

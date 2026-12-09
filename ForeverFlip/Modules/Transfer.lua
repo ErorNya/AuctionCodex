@@ -6,7 +6,6 @@
 -- for. Prices come from F.Advisor.houses (the player's own scans of both houses, or newer shared
 -- ones).
 local F = ForeverFlip
-local U = F.Util
 local T = {}
 F.Transfer = T
 

@@ -141,7 +141,6 @@ function R.capture(j, r)
     add(j, line)
 end
 
--- The scan is processed: its lines become one saved entry.
 -- Scans the helper has uploaded (it lists them in the ForeverFlip_Shared addon): "scope@time".
 function R.uploaded()
     local data = ForeverFlipShared
@@ -186,6 +185,7 @@ function R.announceUpdate()
     end
 end
 
+-- The scan is processed: its lines become one saved entry.
 function R.finish(j)
     if not j.raw then
         return

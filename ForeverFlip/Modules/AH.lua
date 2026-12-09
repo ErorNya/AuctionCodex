@@ -717,6 +717,17 @@ end
 -- browse sent, ours or another addon's (the hook), replaces the results: reading starts over.
 local learnedRows = 0
 
+-- Sends a browse query of ForeverFlip's own, marked for the hooks like ownSearch above.
+local function ownBrowse(fn, ...)
+    learnedRows = 0
+    A.ownBrowse = true
+    local ok, err = pcall(fn, ...)
+    A.ownBrowse = false
+    if not ok then
+        error(err, 0)
+    end
+end
+
 -- Gear in two steps (see the top of the file). Step 1: a browse by the item's own name (without
 -- the ending), which lists its item-key versions.
 function A.canSearchGear()
@@ -724,18 +735,12 @@ function A.canSearchGear()
 end
 function A.gearBrowse(item)
     local name = U.itemInfo(item.id)
-    learnedRows = 0
-    A.ownBrowse = true
-    local ok, err = pcall(AH.SendBrowseQuery, {
+    ownBrowse(AH.SendBrowseQuery, {
         searchString = name or item.name or "",
         sorts = sorts(),
         filters = {},
         itemClassFilters = {},
     })
-    A.ownBrowse = false
-    if not ok then
-        error(err, 0)
-    end
 end
 
 -- The server sells an auction of gear or an item only from the last item search: once another item
@@ -1197,25 +1202,11 @@ function A.canBrowse()
     return AH.SendBrowseQuery ~= nil and AH.GetBrowseResults ~= nil and AH.HasFullBrowseResults ~= nil
 end
 function A.browse()
-    learnedRows = 0
-    A.ownBrowse = true
-    local ok, err =
-        pcall(AH.SendBrowseQuery, { searchString = "", sorts = sorts(), filters = {}, itemClassFilters = {} })
-    A.ownBrowse = false
-    if not ok then
-        error(err, 0)
-    end
+    ownBrowse(AH.SendBrowseQuery, { searchString = "", sorts = sorts(), filters = {}, itemClassFilters = {} })
 end
 -- A search by name, as the game's Buy tab sends it (the shopping list's lookup).
 function A.nameBrowse(text)
-    learnedRows = 0
-    A.ownBrowse = true
-    local ok, err =
-        pcall(AH.SendBrowseQuery, { searchString = text, sorts = sorts(), filters = {}, itemClassFilters = {} })
-    A.ownBrowse = false
-    if not ok then
-        error(err, 0)
-    end
+    ownBrowse(AH.SendBrowseQuery, { searchString = text, sorts = sorts(), filters = {}, itemClassFilters = {} })
 end
 -- A search the player asked for by name: the game's Buy tab lists the answer itself. Not marked as
 -- ForeverFlip's own, so background work gives way to it as to a search typed there.
@@ -1252,24 +1243,12 @@ function A.searchKeys(ids)
     for i, id in ipairs(ids) do
         keys[i] = plainKey(id)
     end
-    learnedRows = 0
-    A.ownBrowse = true
-    local ok, err = pcall(AH.SearchForItemKeys, keys, sorts())
-    A.ownBrowse = false
-    if not ok then
-        error(err, 0)
-    end
+    ownBrowse(AH.SearchForItemKeys, keys, sorts())
 end
 -- One query for the lowest price of each item-key version of a gear item (its answer is a browse
 -- answer: A.versionPrices reads it).
 function A.searchVersions(keys)
-    learnedRows = 0
-    A.ownBrowse = true
-    local ok, err = pcall(AH.SearchForItemKeys, keys, sorts())
-    A.ownBrowse = false
-    if not ok then
-        error(err, 0)
-    end
+    ownBrowse(AH.SearchForItemKeys, keys, sorts())
 end
 -- The lowest price of each version of item `id` in the browse results: "level:suffix" -> copper.
 -- It may be a bid, another ending's lot or the player's own: never above the lots of the version.

@@ -11,7 +11,7 @@ copy of the file, made here:
                                               file at logout and would overwrite it); what is there
                                               now is copied first, as savedata-...-before-restore
 
-Settings: FF_GAME / ff.game (the game folder, as devflow.py), FF_BACKUPS (default ..\\..\\backups).
+Settings: FF_GAME / ff.game (the game folder, as devflow.py), FF_BACKUPS / ff.backups (default ..\\..\\backups).
 """
 
 from __future__ import annotations
@@ -28,10 +28,6 @@ import devflow  # noqa: E402
 
 PREFIX = "savedata-"
 FILES = ("ForeverFlip.lua", "ForeverFlip.lua.bak")
-
-
-def backups_folder() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("FF_BACKUPS") or devflow.ROOT.parent.parent / "backups")
 
 
 def saved_files(game: pathlib.Path) -> list[pathlib.Path]:
@@ -63,7 +59,7 @@ def backup(game: pathlib.Path, label: str = "", now: datetime.datetime | None = 
         return None
     stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
     clean = "".join(c for c in label if c.isalnum() or c in "-_")
-    target = backups_folder() / (PREFIX + stamp + ("-" + clean if clean else ""))
+    target = devflow.backups_folder() / (PREFIX + stamp + ("-" + clean if clean else ""))
     for src in files:
         rel = src.relative_to(game / "WTF")
         dst = target / rel
@@ -75,7 +71,7 @@ def backup(game: pathlib.Path, label: str = "", now: datetime.datetime | None = 
 
 
 def copies() -> list[pathlib.Path]:
-    folder = backups_folder()
+    folder = devflow.backups_folder()
     if not folder.is_dir():
         return []
     return sorted((p for p in folder.iterdir() if p.is_dir() and p.name.startswith(PREFIX)),
@@ -85,7 +81,7 @@ def copies() -> list[pathlib.Path]:
 def list_copies() -> int:
     found = copies()
     if not found:
-        print("no copies in", backups_folder())
+        print("no copies in", devflow.backups_folder())
     for p in found:
         size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
         print(f"{p.name}  {size / 1048576:.1f} MB")
@@ -93,7 +89,7 @@ def list_copies() -> int:
 
 
 def restore(game: pathlib.Path, name: str) -> int:
-    source = backups_folder() / name
+    source = devflow.backups_folder() / name
     if not name or not source.is_dir():
         print("no such copy:", source)
         return 1

@@ -28,6 +28,25 @@ class GuiStateTests(unittest.TestCase):
         session.refresh_credentials.assert_called_once()
         session.sync.assert_called_once()
 
+    def test_signing_out_during_a_sync_does_not_break_it(self):
+        window = SimpleNamespace(busy=False, game=pathlib.Path('game'), closing=False,
+                                 share=Mock(get=Mock(return_value=False)), account=None,
+                                 status=Mock(), set_busy=Mock(), config={}, events=queue.Queue(),
+                                 core=SimpleNamespace(saved_variable_files=Mock(return_value=['save']),
+                                                      community_status=Mock(return_value={})))
+        window.session = SimpleNamespace(
+            upload=False, state={}, sync=Mock(return_value=2),
+            refresh_credentials=Mock(side_effect=lambda *a, **kw: setattr(window, 'session', None)))
+        with patch.object(sync_gui.threading, 'Thread') as thread:
+            thread.side_effect = lambda target, **kw: SimpleNamespace(start=target)
+            sync_gui.SyncWindow.start_sync(window)
+        self.assertEqual([window.events.get_nowait()[0] for _ in range(2)], ['community', 'synced'])
+
+    def test_the_hand_drawn_icon_draws(self):
+        canvas = Mock(find_all=Mock(return_value=[]))
+        sync_gui.SyncWindow.draw_app_icon(SimpleNamespace(bg=canvas), 0, 0, 48)
+        self.assertTrue(canvas.create_line.called)
+
     def test_delayed_account_wakes_automatic_sync_even_with_unchanged_save(self):
         events = queue.Queue()
         events.put(('account', ('user', 'helper')))

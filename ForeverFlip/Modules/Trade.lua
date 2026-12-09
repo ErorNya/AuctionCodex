@@ -795,6 +795,7 @@ function T.step()
             cost = op.cost,
             mode = op.mode,
             exit = op.exit,
+            strategy = op.strategy,
         }
         T.op = nil
         F.Engine.notify("buy_unknown")
@@ -863,10 +864,16 @@ function T.settle(index, wasBought)
             nil,
             u.strategy
         )
-        F.Data.log(
-            c,
-            { at = clock(), kind = "buy", key = u.key, name = u.name, qty = u.qty, amount = u.cost, mode = u.mode }
-        )
+        F.Data.log(c, {
+            at = clock(),
+            kind = "buy",
+            key = u.key,
+            name = u.name,
+            qty = u.qty,
+            amount = u.cost,
+            mode = u.mode,
+            strategy = u.strategy,
+        })
     end
     F.Engine.changed()
 end
@@ -1244,9 +1251,6 @@ function T.fallbackPrice(item)
     end
 end
 
--- Suggested price: below the cheapest other seller (by the undercut setting); the normal price when
--- nobody else sells or the cheapest asks more than the maximum; else a fallback price.
--- Returns price, floor, cheapest, why ("undercut", "normal", "sales", "last", "aux", "cost", "vendor").
 -- Nobody else sells the item for sure: the last check found no lot, or the server did not answer
 -- the check of an item the last full scan did not see, or a recent full scan did not see it at all.
 -- On WoW Forever an exact search for an item without any lot gets no answer.
@@ -1274,8 +1278,6 @@ function T.heldStrategy(key)
     end
 end
 
--- Price of the stock a strategy bought (T.heldStrategy): a market reset at the median, never
--- above the cheapest other lot (undercut). nil: the usual rule decides.
 -- The highest price stock is posted at, under the cheapest other lot: what buyers paid
 -- (M.saleCap); for Resale stock, also the price its deal chose by Sure and Est./day (the
 -- position's exit), so it is posted where it was expected to sell. Without sales seen there is no
@@ -1290,6 +1292,8 @@ function T.postCap(key, h, strategy)
     return planned and math.max(paid, planned) or paid
 end
 
+-- Price of the stock a strategy bought (T.heldStrategy): a market reset at the median, never
+-- above the cheapest other lot (undercut). nil: the usual rule decides.
 local function strategyPrice(item, h, cheapest)
     if T.heldStrategy(item.key) ~= "median" then
         return nil
@@ -1325,6 +1329,9 @@ function T.decoy(item)
 end
 T.warned = {} -- key -> the decoy sentence already shown by Post next
 
+-- Suggested price: below the cheapest other seller (by the undercut setting); the normal price when
+-- nobody else sells or the cheapest asks more than the maximum; else a fallback price.
+-- Returns price, floor, cheapest, why ("undercut", "normal", "sales", "last", "aux", "cost", "vendor").
 function T.suggest(item)
     local check = T.prices[item.key]
     local floor = T.floorFor(item)
@@ -1718,12 +1725,16 @@ function T.post(item, qty, price, duration)
     -- against what sold (Sure of the price in 2 days, Est./day at the price). `sureOne` marks that
     -- Sure as one of the price alone: older entries predicted the whole quantity.
     local okSure, sure = pcall(F.Deals.sureAt, item.key, price, qty, T.lastPost.at)
-    if okSure and U.finite(sure) then
+    if not okSure then
+        F.Engine.report("post Sure: " .. tostring(sure))
+    elseif U.finite(sure) then
         T.lastPost.sure, T.lastPost.sureOne = math.floor(sure * 1000 + 0.5) / 1000, true
     end
     local okSale, sale =
         pcall(F.Market.saleability, F.Data.market(F.db, T.lastPost.scope).history[item.key], price, T.lastPost.at)
-    if okSale and type(sale) == "table" and sale.known and U.finite(sale.perDay) then
+    if not okSale then
+        F.Engine.report("post Est./day: " .. tostring(sale))
+    elseif type(sale) == "table" and sale.known and U.finite(sale.perDay) then
         T.lastPost.perDay = math.floor(sale.perDay * 100 + 0.5) / 100
     end
     T.ownedDue = clock() + 3
@@ -2371,13 +2382,13 @@ function T.onFailedPost(name, count)
             end
         end
     end
-    if left > 0 and left < count + 1 then
+    if left > 0 then
         for k, p in pairs(c.positions) do
             if not key and string.lower(p.name or "") == lower then
                 key = k
             end
         end
-        if key and left > 0 then
+        if key then
             estimated = true
             lost = lost + (T.depositFor(key, left, 3) or 0)
         end
@@ -2475,9 +2486,6 @@ function T.toPost()
     return out
 end
 
--- One click posts the next bought item: one step below the cheapest other seller, never below
--- the break-even price. Without a fresh price the click reads the listings first; the next click
--- posts.
 -- One click of a posting queue: the first item that is not held reads its price or is posted.
 -- Below the floor an item is posted at the floor, or held (skipped) with the "hold" setting.
 T.held = {}
@@ -2532,6 +2540,9 @@ end
 
 -- One click posts the first item of the queue whose price is known; items whose search is still on
 -- the way are passed over until their answer comes.
+-- One click posts the next bought item: one step below the cheapest other seller, never below
+-- the break-even price. Without a fresh price the click reads the listings first; the next click
+-- posts.
 local function postFirst(list, quantity)
     local waiting = false
     for _, item in ipairs(list) do
@@ -2765,11 +2776,6 @@ function T.sellWay(key, id, count)
     return name, value, q, routes, false
 end
 
--- Every sellable bag item, not only purchases: vendor-deal stock, stock bought from the shopping
--- list or to disenchant (for the player's own use) and blocked items are left out, and each item's
--- "keep" rule stays in the bags. With `auctionOnly`, items a merchant pays at least as much for
--- (T.bestWay) are left out too: they are better sold to a vendor, as are items the player chose to
--- sell to one (T.sellWay); an item both routes pay for and no choice yet goes by T.bestWay.
 -- Units of each item in the bags, read once: { [key] = count }.
 local function bagCounts(bags)
     local n = {}
@@ -2779,6 +2785,11 @@ local function bagCounts(bags)
     return n
 end
 
+-- Every sellable bag item, not only purchases: vendor-deal stock, stock bought from the shopping
+-- list or to disenchant (for the player's own use) and blocked items are left out, and each item's
+-- "keep" rule stays in the bags. With `auctionOnly`, items a merchant pays at least as much for
+-- (T.bestWay) are left out too: they are better sold to a vendor, as are items the player chose to
+-- sell to one (T.sellWay); an item both routes pay for and no choice yet goes by T.bestWay.
 function T.toPostAll(auctionOnly)
     local positions = char().positions
     local out, seen = {}, {}
@@ -2935,8 +2946,6 @@ function T.stepChecks()
     end
 end
 
--- Status of one own auction: "sold", "alone" (nobody else sells it), "cheapest", "undercut" (with
--- the cheaper price), "no_answer", "pending", or nil (not checked).
 -- The items of your unsold auctions, each once: what "Check prices" covers.
 function T.ownedKeys()
     local keys, seen = {}, {}
@@ -2949,6 +2958,8 @@ function T.ownedKeys()
     return keys
 end
 
+-- Status of one own auction: "sold", "alone" (nobody else sells it), "cheapest", "undercut" (with
+-- the cheaper price), "no_answer", "pending", or nil (not checked).
 function T.ownedStatus(a)
     if a.sold then
         return "sold"

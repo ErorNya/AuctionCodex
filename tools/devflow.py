@@ -144,7 +144,7 @@ def jobs() -> int:
     return max(1, min(8, os.cpu_count() or 1))
 
 
-def one_module(name: str, pattern: str | None = None) -> subprocess.CompletedProcess[str]:
+def one_module(name: str) -> subprocess.CompletedProcess[str]:
     cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", f"{name}.py", "-q"]
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=600)
 
@@ -701,7 +701,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if current_version() != version or f'F.version = "{version}"' not in UTIL.read_text(encoding="utf-8") \
             or f'VERSION = "{version}"' not in SYNC.read_text(encoding="utf-8") or doc_problems(version):
         say("release stopped: the version was not written; check the TOC, Core/Util.lua, "
-            "sync/foreverflip_sync.py, README.md and docs/testing.md")
+            "sync/foreverflip_sync.py, README.md, docs/testing.md and docs/current-work.md")
         return 1
 
     build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist"],
@@ -709,7 +709,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if build.returncode != 0:
         sys.stdout.write(build.stdout[-2000:] + build.stderr[-2000:])
         say("release stopped: the package does not build; the version files are changed but not "
-            "committed (git checkout -- ForeverFlip CHANGELOG.md undoes them)")
+            "committed (git checkout -- ForeverFlip sync CHANGELOG.md README.md docs undoes them)")
         return build.returncode
     result = commit(f"Release {version}")
     if result != 0:

@@ -91,7 +91,6 @@ function V.offers(now)
     return out
 end
 
--- Buys the suggested quantity of one offer (a click) and books it as stock for resale.
 -- The units of one stack of the item (1 for items that do not stack).
 local function stackOf(index, id)
     local max = tonumber(GetMerchantItemMaxStack and GetMerchantItemMaxStack(index))
@@ -165,9 +164,10 @@ local function bookPurchase(w, n)
     F.Engine.changed()
 end
 
--- Buys the offer in calls of at most one stack each: one call for more than a stack ends in
--- "Internal Bag Error", and items that do not stack need a bag slot each. Never more than the
--- free slots of the general bags hold. Returns true and the units bought, or false and a reason.
+-- Buys the suggested quantity of one offer (a click) and books it as stock for resale. In calls of at
+-- most one stack each: one call for more than a stack ends in "Internal Bag Error", and items that do
+-- not stack need a bag slot each. Never more than the free slots of the general bags hold. Returns
+-- true and the units bought, or false and a reason.
 function V.buy(offer)
     if not offer or not BuyMerchantItem then
         return false

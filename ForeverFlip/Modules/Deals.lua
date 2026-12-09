@@ -88,7 +88,6 @@ function D.itemBudget()
     return math.floor(F.Engine.wallet() * (settings().itemShare or 0.3))
 end
 
--- Evaluates a scan group or live listings. `g` has key, kind, id, rows, market, link.
 -- One item may hold at most this share of the money (in stock plus the new purchase).
 local function itemRoom(key)
     local p = F.Engine.char().positions[key]
@@ -123,7 +122,6 @@ function D.ownTrust(c, key, now)
     return 1
 end
 
--- The usual asking price, capped by what sales actually reached once enough were seen.
 -- Price a resale may count on: the usual asking price, capped by what buyers really paid. An item
 -- watched for an hour or more without one confirmed sale has none (nil, second value true): its
 -- asking prices are not a price anyone pays.
@@ -205,6 +203,7 @@ function D.evaluateMedian(g, history, now)
     })
 end
 
+-- Evaluates a scan group or live listings. `g` has key, kind, id, rows, market, link.
 function D.evaluate(g, vendor, history, now)
     if F.Shopping.blocked(g.key) then
         return nil, "blocked"
@@ -503,7 +502,7 @@ function D.siblingEstimate(key, qty, now)
 end
 
 -- Gear with no ending of its own sold either (one seen once, nothing alike): judged from gear of
--- about the same usual price (D.PEER_BAND: within a factor of 2), at most D.PEER_SAMPLE of them,
+-- about the same usual price (within a factor of 2), at most D.PEER_SAMPLE of them,
 -- once per scan and price band. { perDay, sure, n, peers = true }, or nil (none with sales data).
 D.PEER_SAMPLE = 200
 local peerBands, peerStamp, peerOf = {}, nil, nil
@@ -699,7 +698,6 @@ function D.rateOf(key, h, price, now, qty)
     return e
 end
 
--- T32: how good the sales sample of an item is at `price` (Market.quality).
 -- The usual price of an item (Market.usual of its history) and the history: the one reader of
 -- Trade's floors and the pages. `history` defaults to the scope's.
 function D.usualOf(key, history)
@@ -728,6 +726,7 @@ function D.sellPriceOf(key, history)
     return price, h
 end
 
+-- T32: how good the sales sample of an item is at `price` (Market.quality).
 function D.qualityAt(key, price, now)
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
     return F.Market.quality(h, price, now or clock())
@@ -852,6 +851,9 @@ local function foundDeal(key, price, now, anyEnding)
         link = old and old.link,
     }
     local ok, deal = pcall(D.evaluate, g, F.AH.vendorPrice(item.id), history, now)
+    if not ok then
+        F.Engine.report("Deals.evaluate: " .. tostring(deal))
+    end
     if not ok or not deal then
         return nil
     end
@@ -3154,7 +3156,7 @@ function D.step()
     end
     if settings().autoVerify then
         for _, d in ipairs(D.list) do
-            if (not d.verified or now - d.verified > 300) and now - (d.tried or 0) > 120 then
+            if (not d.verified or now - d.verified > D.FRESH) and now - (d.tried or 0) > 120 then
                 if D.verify(d.key, nil, "auto") then
                     d.tried = now
                 end

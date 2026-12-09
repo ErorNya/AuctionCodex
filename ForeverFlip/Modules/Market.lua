@@ -1161,7 +1161,6 @@ function M.postPrice(o)
     return price, why
 end
 
--- Units per day sold at or above 85% of `price` from the lot-tracked sales; nil without data.
 -- Units of the sold-units histogram at or above `floor`, split into units bought out of a lot in
 -- part (sure) and units of whole lots that vanished (inferred: M.LOT_WEIGHT). Saves without the
 -- split (s.bl) count every unit as sure, as before.
@@ -1199,9 +1198,6 @@ local function lotDemand(h, price)
 end
 M.lotDemand = lotDemand
 
--- Undercuts of an item per hour: new lots posted below the cheapest lot, over the hours its lots
--- were watched (with the same prior hours as the sales, so one scan pair does not decide it).
--- { perHour, cuts, hours }; nil before the first scan pair.
 -- The median number of units of the item's lots at the last scan (1 when unknown).
 function M.medianLot(h)
     local seq = M.unpackLots(type(h) == "table" and h.lots or nil)
@@ -1471,6 +1467,9 @@ function M.confidence(h, price, qty, now, trust)
     return sure, parts
 end
 
+-- Undercuts of an item per hour: new lots posted below the cheapest lot, over the hours its lots
+-- were watched (with the same prior hours as the sales, so one scan pair does not decide it).
+-- { perHour, cuts, hours }; nil before the first scan pair.
 function M.undercutRate(h)
     local s = type(h) == "table" and h.sales
     if type(s) ~= "table" or (s.pairs or 0) < 1 or not U.finite(s.hours) then
@@ -1514,15 +1513,9 @@ function M.rateRange(units, hours, priorHours, z)
     return low, high
 end
 
--- Standard normal distribution function (Abramowitz-Stegun 7.1.26, error under 1.5e-7).
+-- Standard normal distribution function.
 local function normal(z)
-    local x = math.abs(z) / math.sqrt(2)
-    local t = 1 / (1 + 0.3275911 * x)
-    local y = 1
-        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592)
-            * t
-            * math.exp(-x * x)
-    return z >= 0 and 0.5 * (1 + y) or 0.5 * (1 - y)
+    return 0.5 * (1 + erf(z / math.sqrt(2)))
 end
 
 -- P(N >= k) for N ~ Poisson(lambda).
@@ -1674,17 +1667,6 @@ end
 
 -- Deposit of one auction: the game charges at least 1 silver (seen on WoW Forever); it is returned
 -- on a sale and lost when the auction expires. Estimated from the vendor price (Classic rule).
---
--- What one unit of an item brings, the single sum every page shows (the tooltip, the Sell page and
--- its Best column, the posting queues through F.Trade.quote):
---   auction    = post price - the house cut - the deposits expected to be lost
---   lost       = (tries - 1) x deposit per unit: the deposit comes back with the sale, so only the
---                posts that expire before it cost money
---   tries      = posts it takes to sell one unit: from your own sale rate of the item once known,
---                else from the units measured sold per day at the post price (1 a day or more: one
---                post), else M.POSTINGS
--- and compares it with the vendor price and disenchanting (a character who can).
--- { best, value, post, vendor, vendorHow, auction, tries, lost, disenchant }; nil when nothing is known.
 M.POSTINGS = 2
 M.MAX_FAILED = 20
 M.STACK = 20
@@ -1737,6 +1719,17 @@ function M.carry(perDay, listed)
     end
     return sure, most
 end
+
+-- What one unit of an item brings, the single sum every page shows (the tooltip, the Sell page and
+-- its Best column, the posting queues through F.Trade.quote):
+--   auction    = post price - the house cut - the deposits expected to be lost
+--   lost       = (tries - 1) x deposit per unit: the deposit comes back with the sale, so only the
+--                posts that expire before it cost money
+--   tries      = posts it takes to sell one unit: from your own sale rate of the item once known,
+--                else from the units measured sold per day at the post price (1 a day or more: one
+--                post), else M.POSTINGS
+-- and compares it with the vendor price and disenchanting (a character who can).
+-- { best, value, post, vendor, vendorHow, auction, tries, lost, disenchant }; nil when nothing is known.
 -- `post` (optional): the price each to post at (F.Trade.quote); without it the usual price.
 M.UNSEEN_SALES = 0.5
 function M.advice(id, key, h, post)
@@ -2519,7 +2512,7 @@ function M.evaluateMedian(rows, ctx)
         paidCap = paidCap or nil,
     }
     best.quality, best.weak = q, weak or nil
-    local sure, low, high = M.sureLimits(h, exit, best.qty + held, now, trust)
+    local sure = M.sureLimits(h, exit, best.qty + held, now, trust)
     -- Measured well and unlikely to sell in its days: the profit is only on paper.
     if q.reliable and U.finite(sure) and sure < M.SURE_UNLIKELY then
         return nil, "not_selling"

@@ -344,34 +344,26 @@ function UI.refreshHouse()
     end
 end
 
--- Which auction house the scans and prices belong to: a neutral house (goblin town) keeps its own
--- history and a 15% cut, so the player must see when ForeverFlip thinks it is open.
 -- The open auction house is named in the bottom bar (UI.houseName); the summary does not repeat it.
-function UI.houseLine()
-    return ""
-end
-
 function UI.refreshSummary()
     UI.fitSummary()
     local last = F.Scan.last
     if not last then
-        UI.summary:SetText(UI.houseLine())
+        UI.summary:SetText("")
         return
     end
     local s = last.stats
     -- One short line per figure, so none wraps in the narrow menu.
     UI.summary:SetText(
-        UI.houseLine()
-            .. string.format(
-                L("Scan: %s\nAuctions: %d\nItems: %d\nVendor price: %d\nBelow vendor: %d\nSales data: %d"),
-                UI.age(last.at),
-                last.total,
-                s.items,
-                s.vendorKnown,
-                s.belowVendor,
-                s.salesReady or 0
-            )
-            .. UI.sniperSummary()
+        string.format(
+            L("Scan: %s\nAuctions: %d\nItems: %d\nVendor price: %d\nBelow vendor: %d\nSales data: %d"),
+            UI.age(last.at),
+            last.total,
+            s.items,
+            s.vendorKnown,
+            s.belowVendor,
+            s.salesReady or 0
+        ) .. UI.sniperSummary()
     )
 end
 

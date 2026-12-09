@@ -14,7 +14,7 @@ Tests: [`tests/test_analytics_model.py`](../tests/test_analytics_model.py).
 |---|---|---|
 | Lots of the last full scan per item (`price:count:band`, owner flags) | `h.lots`, `h.lotsAt`, `h.lotOwners` | observed |
 | Listed units by price level, usual price, daily min/median | `h.scan`, `h.days[].min/m/n`, `h.units` | observed |
-| Raw full scans, one line per auction, no seller name, own flag only | `ForeverFlipRaw.scans` (at most `R.KEEP` = 8, removed once uploaded) | observed |
+| Raw full scans, one line per auction, no seller name, own flag only | `ForeverFlipRaw.scans` (at most `R.KEEP` = 3, removed once uploaded) | observed |
 | Journals, invoices, settings | `F.db.chars`, `F.db.settings` | observed, never touched |
 | Lot-tracked sales: price histogram `s.b` (part sales + whole lots), `s.bl` (whole lots only, new), sale log, `pairs`, `hours`, `sure`, `lots` | `h.sales` | derived |
 | Units that disappeared per price level | `h.flow` | derived |

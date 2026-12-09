@@ -110,7 +110,7 @@ function DE.band(quality, level, classID, expansion)
         end
         return "x" .. expansion .. ":" .. quality .. ":" .. kind
     end
-    if not U.finite(level) or level < 5 then
+    if not U.finite(level) then
         return nil
     end
     local rows = quality == 2 and UNCOMMON or quality == 3 and RARE or quality == 4 and level >= 40 and EPIC

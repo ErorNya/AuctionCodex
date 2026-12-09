@@ -16,16 +16,6 @@ local SUBJECTS = {
     "AUCTION_OUTBID_MAIL_SUBJECT",
 }
 
-local function subjectPattern(template)
-    if type(template) ~= "string" then
-        return nil
-    end
-    local s = template:gsub("%%s", "\1")
-    s = s:gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%0")
-    s = s:gsub("\1", ".+")
-    return "^" .. s .. "$"
-end
-
 -- An auction house mail without cash on delivery, with gold or items to take.
 function Mail.isAuction(i)
     local _, _, _, subject, money, cod, _, hasItem = GetInboxHeaderInfo(i)
@@ -36,7 +26,7 @@ function Mail.isAuction(i)
         return true
     end
     for _, name in ipairs(SUBJECTS) do
-        local pattern = subjectPattern(_G[name])
+        local pattern = U.globalPattern(_G[name])
         if pattern and type(subject) == "string" and subject:match(pattern) then
             return true
         end
@@ -135,9 +125,9 @@ local function subjectItem(subject, names)
         return nil
     end
     for _, name in ipairs(names) do
-        local pattern = subjectPattern(_G[name])
+        local pattern = U.globalPattern(_G[name])
         if pattern then
-            local item = subject:match(pattern:gsub("%.%+", "(.+)", 1))
+            local item = subject:match(pattern)
             if item then
                 local plain, count = item:match("^(.-)%s*%((%d+)%)$")
                 return plain or item, tonumber(count) or 1
@@ -222,7 +212,10 @@ function Mail.hook()
                 if ownTake or name ~= "TakeInboxMoney" and F.AH.freeBagSlots() == 0 then
                     return
                 end
-                pcall(Mail.record, i)
+                local ok, err = pcall(Mail.record, i)
+                if not ok then
+                    F.Engine.report("Mail.record: " .. tostring(err))
+                end
             end)
         end
     end

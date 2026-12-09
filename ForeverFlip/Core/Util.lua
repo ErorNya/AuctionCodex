@@ -66,7 +66,6 @@ function U.parseVersion(text)
     return { tonumber(a), tonumber(b), tonumber(c), STAGES[stage], n }
 end
 
--- True when version `a` is newer than version `b` (false when either is not a version).
 -- The version as players see it, from 3.4 on: 3.4.0 is "0x34", up to "0x99". A beta ends in "b":
 -- 3.5.0-beta.1 is "0x35b", the next one "0x35b2". The numbers stay underneath: updaters compare them.
 function U.brand(version)
@@ -81,6 +80,7 @@ function U.brand(version)
     return "0x" .. major .. minor .. (patch ~= "0" and "." .. patch or "") .. rest
 end
 
+-- True when version `a` is newer than version `b` (false when either is not a version).
 function U.versionNewer(a, b)
     local x, y = U.parseVersion(a), U.parseVersion(b)
     if not x or not y then
@@ -140,14 +140,6 @@ function U.clamp(n, lo, hi)
     return math.max(lo, math.min(hi, n))
 end
 
--- Item keys are strings:
---   "c:<itemID>"          commodity (stackable goods, bought by quantity)
---   "i:<itemID>"          plain item (bags, recipes, ...), one auction per purchase
---   "g:<itemID>:#<n>"     gear: on WoW Forever one item ID has several endings ("of the Wolf");
---                         <n> is the game's number of the ending (itemSuffix, 0 for none), the same
---                         in every client language.
---   "g:<itemID>:<name>"   gear whose ending number is not known yet: the full name in lower case.
---                         It moves to the numbered key once the number is learned (D.adoptEndings).
 -- A Lua pattern for one of the game's message templates ("You won an auction for %s"): the %s
 -- becomes a capture, everything else matches literally. nil when the template is missing.
 function U.globalPattern(template)
@@ -249,6 +241,14 @@ function U.learnEnding(id, number, name)
     F.db.gearPending[id][number] = name
 end
 
+-- Item keys are strings:
+--   "c:<itemID>"          commodity (stackable goods, bought by quantity)
+--   "i:<itemID>"          plain item (bags, recipes, ...), one auction per purchase
+--   "g:<itemID>:#<n>"     gear: on WoW Forever one item ID has several endings ("of the Wolf");
+--                         <n> is the game's number of the ending (itemSuffix, 0 for none), the same
+--                         in every client language.
+--   "g:<itemID>:<name>"   gear whose ending number is not known yet: the full name in lower case.
+--                         It moves to the numbered key once the number is learned (D.adoptEndings).
 function U.key(kind, id, name)
     if kind == "commodity" then
         return "c:" .. id

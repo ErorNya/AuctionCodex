@@ -7,11 +7,45 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Errors in the addon's own code are no longer swallowed.** A failure while booking taken mail,
+  after a scan, in the Buy tab marks, in a price check or in the saved-data size check at logout was
+  ignored, so sales could go missing with nothing to report. Each is now logged once.
+- **A purchase settled in the Journal keeps its strategy.** A Market reset or Between houses buy that
+  got no answer from the server was booked without it, so it was missing from Analytics by strategy
+  and did not count against the reset's daily limit.
+- **Texts point at the right place.** The vendor margin and the Market reset limits are on Settings →
+  General (not "Safety", not "below the list"), the empty Crafting page names the button it really
+  shows, and the Market reset no longer says the cut is 5% at a neutral house.
+- **Sync helper:** signing out during a sync no longer ends it with an error, and the window no longer
+  fails when its icon image is missing.
+- **Community data:** an upload that unpacks far beyond any real scan is refused instead of using up
+  the memory of the run that processes it.
+
+### Changed
+
+- **The auction house tab always uses LibAHTab.** The library (MIT) and LibStub now ship inside the
+  addon, so the tab is made the same way Auctionator and TradeSkillMaster make theirs, with or
+  without them installed. The hand-built tab stays only as a fallback if the library fails to load.
+- **The merchant's ForeverFlip tab no longer calls the game's merchant update.** Leaving it shows the
+  item frames again and lets the game redraw the rest by itself, so nothing of ForeverFlip runs
+  inside the game's own merchant code.
+- **No hitch from a full trace.** Once the trace held 2000 lines, every new line copied them all; it
+  now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
+
 ### Development
 
 - The Discord release post is a card like the community's own: what is new in English and Ukrainian,
   the date, and buttons for the download, notes, all releases, guide and previous version. Highlights
   can be written in `.github/announcements/<version>.md`.
+- Five browse queries share one helper, Mail uses the shared message pattern, and unused code, three
+  translations of removed texts and comments left above the wrong functions are cleaned up.
+- The Market reset's unused boxes on the Deals page and other code with no effect are removed.
+- `tools/savedata.py` honours `git config ff.backups` like `devflow.py`, and the release messages name
+  every file a stopped release leaves changed.
+- The guides name the real menu and settings pages, scan waits and files a release writes.
+- The Sync spinner test no longer fails at random on a fast machine.
 
 ## [3.5.0-beta.1] - 2026-12-09
 

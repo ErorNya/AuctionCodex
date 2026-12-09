@@ -85,7 +85,7 @@ namespace, here written as `F`.
 | `UIAdvisor.lua` | `F.UI` | Advisor pages: Plan, Stock review, Gathering, Houses, Rivals, Warehouse. |
 | `UISettings.lua` | `F.UI` | Settings pages. |
 | `UIStatus.lua` | `F.UI` | Status line, `UI.refresh`, Buy tab marks, price history window. |
-| `UITab.lua` | `F.UI` | Auction house tab and attach, best-price text, mailbox button, age text. |
+| `UITab.lua` | `F.UI` | Auction house tab and attach (through the embedded LibAHTab), best-price text, mailbox button, age text. |
 | `UITooltip.lua` | `F.UI` | Item tooltips and the post price reasons. |
 | `UIMerchant.lua` | `F.UI` | The ForeverFlip tab of the merchant window. |
 | `UILauncher.lua` | `F.UI` | Add-on compartment and minimap button, the page in the game's Options, bug report window. |
@@ -113,8 +113,10 @@ A new UI file needs a game restart, not a `/reload`, to be loaded.
 
 ```
 ADDON_LOADED ──► Data.open(ForeverFlipData) ─► Locale.apply (UI.noSavedData when nothing was read)
-             ─► Engine.hookReplicate ─► Engine.applyCut ─► UI.tooltips
-             ─► Mail.hook ─► Share.register ─► Raw.importCommunity (ForeverFlip_Shared) ─► Bids.prune
+             ─► Engine.hookReplicate ─► AH.hookBrowse/hookRequests ─► Engine.rehome/applyCut
+             ─► Mail.hook ─► Merchant.hook ─► Share.register
+             ─► Raw.startImport (ForeverFlip_Shared, a slice per frame) ─► Raw.announceUpdate/prune
+             ─► Bids.prune ─► UI.tooltips
 PLAYER_ENTERING_WORLD ──► Share.join (realm channel, 8 seconds later)
 AUCTION_HOUSE_SHOW ──► Engine.detectHouse ─► Engine.applyCut ─► Scan.restore(scope) ─► UI.attach
 

@@ -117,8 +117,7 @@ class MarketResetCheckTests(unittest.TestCase):
     def test_market_reset_has_check_sure_and_no_money_boxes(self):
         run(RESALE + '''UI.show('deals:median')
         assert(UI.dealCheckButton:IsShown() and UI.dealCheckReset:IsShown() and UI.dealCheckPrice:IsShown())
-        for _,e in ipairs(UI.medianBoxes) do assert(not e:IsShown(), 'the limits live on Settings') end
-        for _,w in ipairs(UI.medianWidgets) do assert(not w:IsShown()) end''')
+        assert(UI.medianBoxes == nil, 'the limits live on Settings only')''')
 
 
 class BidCheckTests(unittest.TestCase):

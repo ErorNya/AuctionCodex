@@ -119,7 +119,7 @@ function A.results(days, now)
     -- Totals from the daily records (they outlive the 500-entry journal); the best and worst items
     -- from the journal, which is all that names them.
     local daily = days == 1 and {} or F.Data.daily(c)
-    for i, d in ipairs(r.days) do
+    for _, d in ipairs(r.days) do
         local t = daily[d.day]
         if t then
             r.spent, r.buys = r.spent + t.spent, r.buys + t.buys
@@ -128,7 +128,6 @@ function A.results(days, now)
             r.vendor, r.auction = r.vendor + t.vendor, r.auction + t.auction
             d.profit, d.earned, d.spent = t.profit, t.earned, t.spent
         end
-        r.days[i] = d
     end
     local byItem = {}
     for _, e in ipairs(c.journal) do

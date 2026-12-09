@@ -134,7 +134,13 @@ class MerchantPageTests(unittest.TestCase):
         updates = 0
         fire('MERCHANT_CLOSED'); MerchantFrame:Hide()
         assert(shown() == 10, 'the item frames are back for the next merchant: ' .. shown())
-        assert(updates == 0, 'nothing of the closing merchant is redrawn')''')
+        assert(updates == 0, 'nothing of the closing merchant is redrawn')
+        UI.merchantTab:Click(); fire('MERCHANT_SHOW')
+        _G.MerchantRepairAllButton = CreateFrame('Frame', 'MerchantRepairAllButton', MerchantFrame)
+        UI.merchantSelect(true); assert(not MerchantRepairAllButton:IsShown(), 'the pages are hidden under the view')
+        UI.merchantSelect(false)
+        assert(shown() == 10 and not MerchantRepairAllButton:IsShown() and updates == 0,
+            'ForeverFlip shows the item frames and leaves the rest and the update to the game')''')
 
 
 class RefreshTests(unittest.TestCase):

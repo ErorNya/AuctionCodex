@@ -177,58 +177,56 @@ end
 
 -- The answer of a candidate's search: its best bid, or the candidate is dropped.
 function B.read(k)
-    do
-        local c = B.get(k)
-        local item = U.parseKey(k)
-        -- Gear was searched version by version: read the bids of every version searched (also
-        -- versions whose auctions are all bid-only).
-        local keys = F.Deals.versions or {}
-        local ok, rows = true, {}
-        if #keys == 0 then
-            ok, rows = pcall(F.AH.bidRows, item)
-        else
-            for _, sk in ipairs(keys) do
-                local got, part = pcall(F.AH.bidRows, item, sk)
-                ok = ok and got
-                for _, r in ipairs(got and part or {}) do
-                    rows[#rows + 1] = r
-                end
+    local c = B.get(k)
+    local item = U.parseKey(k)
+    -- Gear was searched version by version: read the bids of every version searched (also
+    -- versions whose auctions are all bid-only).
+    local keys = F.Deals.versions or {}
+    local ok, rows = true, {}
+    if #keys == 0 then
+        ok, rows = pcall(F.AH.bidRows, item)
+    else
+        for _, sk in ipairs(keys) do
+            local got, part = pcall(F.AH.bidRows, item, sk)
+            ok = ok and got
+            for _, r in ipairs(got and part or {}) do
+                rows[#rows + 1] = r
             end
         end
-        B.offers[k] = nil
-        if not ok or not c then
-            return
-        end
-        local unitValue = c.value / c.count
-        local mine = char().bids or {}
-        local best
-        for _, r in ipairs(rows or {}) do
-            local profit = unitValue * r.qty - r.bid
-            local most = B.maxBid(unitValue * r.qty)
-            -- An auction the player leads is no offer: its next bid would only raise the player's
-            -- own bid. Outbid there, or with a bid the server did not take, the player can bid again.
-            local own = mine[r.auctionID]
-            if
-                (not own or own.outbid or gone(own))
-                and profit >= F.Market.thresholds(F.db.settings).minProfit
-                and most
-                and r.bid <= most
-                and (not best or profit > best.profit)
-            then
-                best = { auctionID = r.auctionID, bid = r.bid, qty = r.qty, profit = profit, at = F.Engine.clock() }
-            end
-        end
-        B.offers[k] = best
-        if not best then
-            for i, x in ipairs(B.candidates) do
-                if x.key == k then
-                    table.remove(B.candidates, i)
-                    break
-                end
-            end
-        end
-        F.Engine.changed()
     end
+    B.offers[k] = nil
+    if not ok or not c then
+        return
+    end
+    local unitValue = c.value / c.count
+    local mine = char().bids or {}
+    local best
+    for _, r in ipairs(rows or {}) do
+        local profit = unitValue * r.qty - r.bid
+        local most = B.maxBid(unitValue * r.qty)
+        -- An auction the player leads is no offer: its next bid would only raise the player's
+        -- own bid. Outbid there, or with a bid the server did not take, the player can bid again.
+        local own = mine[r.auctionID]
+        if
+            (not own or own.outbid or gone(own))
+            and profit >= F.Market.thresholds(F.db.settings).minProfit
+            and most
+            and r.bid <= most
+            and (not best or profit > best.profit)
+        then
+            best = { auctionID = r.auctionID, bid = r.bid, qty = r.qty, profit = profit, at = F.Engine.clock() }
+        end
+    end
+    B.offers[k] = best
+    if not best then
+        for i, x in ipairs(B.candidates) do
+            if x.key == k then
+                table.remove(B.candidates, i)
+                break
+            end
+        end
+    end
+    F.Engine.changed()
 end
 
 function B.offer(key)

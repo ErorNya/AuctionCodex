@@ -238,7 +238,7 @@ and the whole deal must bring at least 10 silver and 5% of its cost.
 
 The vendor price is the game's item data, the same figure as the game's own Sell Price line: of 115
 items sold by hand and read back from the buyback list, 113 were paid exactly that, and the other two
-were worn gear. For deals it is less the **Safety** margin if you set one (0% by default; 20% removed
+were worn gear. For deals it is less the safety margin (Settings → General) if you set one (0% by default; 20% removed
 nearly all vendor deals). When a merchant pays a different price for a non-gear item (buyback list),
 that price is used for it from then on; gear keeps the item data's price, since worn gear pays less.
 With **Cheap units left for other buyers** set, the priciest of the cheap units are not bought.
@@ -337,7 +337,7 @@ gear). Its "profit" is the saving against the wanted price. Bought units are boo
 
 ### Disenchant deal
 
-`Disenchant.lua`, for gear, when the character knows Disenchant (`IsPlayerSpell(13262)`) and the
+`Disenchant.lua`, for gear, when the character knows Disenchant (`C_SpellBook.IsSpellKnown(13262)`) and the
 setting is on.
 
 1. **Expected materials.** The item's quality (green or blue), item level and class (weapon or
@@ -347,7 +347,7 @@ setting is on.
    - blue items give one shard (and a 0.5% Nexus Crystal from level 56).
 2. **Your own disenchants.** When a Disenchant cast starts, the item it is aimed at is noted; the
    loot window that follows is added to the item's band. After 15 disenchants of a band, their
-   results replace the table for it (Settings → Safety shows how many bands are learned).
+   results replace the table for it (Settings → Data shows how many bands are learned).
 3. **Value.** Each material is priced at its usual auction price after the cut. An essence is worth
    at most what its other form allows: three lesser make one greater, and a greater splits into
    three lesser. A material that makes up 10% or more of the outcome must have a price.
@@ -400,7 +400,7 @@ with them, using the same rules.
   between them). It is read once the list has not changed for 5 seconds (`S.SETTLE`) and is
   complete. A list that is a whole number of 1024-auction parts, or under 75% of the last
   complete scan of the last 3 hours (after a longer break: under half of the day's largest), is a part and is never read, however quiet: the rest is waited for. A
-  list still growing at the end of the 5-minute wait gets more time, up to 10 minutes
+  list still growing at the end of the 10-minute wait gets more time, up to 15 minutes
   (`S.GROW_WAIT`). A part left at the end is not used at all (`scan_partial`): its missing lots
   would read as bought and its items as gone, so the deals and sales of the last complete scan
   stay. A part of another addon's scan is waited for the same way. Reading after one quiet second read a part in game (1024 of 300 000 auctions).
@@ -819,7 +819,7 @@ Facts other Forever addons recorded on the live server, used since 1.2 (sources 
 - The throttle check can stay "not ready" for good after a message the server never answered
   (ForeverForge). After 5 seconds of "not ready" one message goes through.
 - Since launch the answer to a full scan can take more than 5 minutes (auxForever); ForeverFlip waits
-  up to 10; ForeverFlip waits 5. A full scan refused by the 15-minute account limit is never
+  up to 10. A full scan refused by the 15-minute account limit is never
   answered (Price Scanner).
 - Until mid-November 2026 gear and single items were listed in whole silver only (auxForever,
   ForeverForge); since then the server takes copper on them too: 78,145 of 119,769 gear buyouts in a
