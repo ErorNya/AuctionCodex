@@ -361,12 +361,13 @@ function U.below(price, kind)
 end
 
 -- Money as shown: digits with gold, silver and copper coins (as the game shows money). Without
--- the coin textures (U.coins = false) the letters g, s and c in their colours.
+-- the coin textures (U.coins = false) the letters g, s and c in their colours. The coins are a little
+-- larger than the text, as in the concept.
 U.coins = true
 local COIN = {
-    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
-    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
-    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:15:15:2:0|t",
+    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:15:15:2:0|t",
+    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:15:15:2:0|t",
 }
 local LETTER = { g = "|cffffd100%dg|r", s = "|cffc7c7cf%ds|r", c = "|cffeda55f%dc|r" }
 
@@ -400,6 +401,19 @@ function U.money(copper)
         shown[i] = U.coins and (n .. COIN[p[1]]) or string.format(LETTER[p[1]]:gsub("%%d", "%%s"), n)
     end
     return (copper < 0 and "-" or "") .. table.concat(shown, " ")
+end
+
+-- The whole wallet, copper included, as the concept's balance shows it (10g 82s 90c).
+function U.wallet(copper)
+    if not U.finite(copper) then
+        return "?"
+    end
+    local shown = {}
+    for i, p in ipairs(parts(copper)) do
+        local n = i > 1 and string.format("%02d", p[2]) or tostring(p[2])
+        shown[i] = U.coins and (n .. COIN[p[1]]) or string.format(LETTER[p[1]]:gsub("%%d", "%%s"), n)
+    end
+    return table.concat(shown, " ")
 end
 
 -- Money without colour codes or coins, for edit boxes and text ("1g 20s 5c").

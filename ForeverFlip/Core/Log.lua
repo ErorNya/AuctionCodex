@@ -187,7 +187,7 @@ function Log.clear()
 end
 
 -- Chat tab ------------------------------------------------------------------------------------------
--- The chat window named "ForeverFlip" that is open (shown, or docked behind another tab), or nil.
+-- The chat window named Log.TAB (Auction Codex) that is open (shown, or docked behind another tab), or nil.
 function Log.chatFrame()
     if type(GetChatWindowInfo) ~= "function" then
         return

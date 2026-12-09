@@ -1,7 +1,7 @@
 ## Interface: 16001, 120105
 ## Title: Auction Codex
 ## Notes: Auction Codex, the code of value. Auction house trading assistant: finds lots below vendor price or far below the next seller, verifies them live and helps buy, post and track profit.
-## Author: ForeverFlip contributors
+## Author: Auction Codex contributors
 ## Category-enUS: Auctions
 ## Category-deDE: Auktionen
 ## Category-esES: Subastas

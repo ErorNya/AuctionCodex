@@ -83,39 +83,174 @@ def save(name, img):
     write_tga(MEDIA / f"Codex-{name}.tga", img)
 
 
-GOLD = rgb("#d9c991")
+GOLD = rgb("#ecd88f")  # the concept's Deals edge, brighter than the old #d9c991
 C3 = (64, 32)  # the canvas of a three-piece block: 8 pixels at each end, the middle stretches
 C9 = (64, 64)
 
 
+SOURCE = ROOT / "tools" / "mockup" / "source"
+
+
+def _keep(values, height):
+    """`values` (one per row of a crop) cut to `height`: rows go from the flat middle, so the rims stay."""
+    if len(values) <= height:
+        return values + [values[-1]] * (height - len(values))
+    return values[: height // 2] + values[len(values) - (height - height // 2) :]
+
+
+def _lum(c):
+    return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+
+
+def from_concept(name, height, radius=4, shade=1.0, rim=None, depth=2):
+    """A three-piece block rebuilt from a crop of the concept itself (tools/mockup/source, the crops the
+    concept mock-up was matched against, with their text painted out). Only two things are read from the
+    crop: its vertical profile (the median of each row, so no trace of a label is left; the top rows are
+    the top rim and gloss, the bottom rows the bottom rim) and its outermost `depth` columns on each side
+    (the side rims). The block is then drawn from those alone, so the stretched middle and the ends are
+    the same colour: cutting the crop's own 8 pixel ends left a visible step where the concept darkens
+    towards its edges. The last row of every crop is the window behind the block and is dropped."""
+    with Image.open(SOURCE / f"{name}.png") as source:
+        crop = source.convert("RGB")
+    w, h = crop.size
+    h -= 1
+    profile = []
+    for y in range(h):
+        row = sorted(crop.crop((10, y, w - 10, y + 1)).getdata())
+        profile.append(row[len(row) // 2])
+    mid = h // 2
+
+    def rim_x(xs):
+        return max(xs, key=lambda x: _lum(crop.getpixel((x, mid))))
+
+    lx, rx = rim_x(range(0, 3)), rim_x(range(w - 3, w))
+    left = [[crop.getpixel((lx + d, y)) for y in range(h)] for d in range(depth)]
+    right = [[crop.getpixel((rx - d, y)) for y in range(h)] for d in range(depth)]
+    sides = [[tuple((a[i] + b[i]) // 2 for i in range(3)) for a, b in zip(lc, rc)] for lc, rc in zip(left, right)]
+    profile = _keep(profile, height)
+    sides = [_keep(col, height) for col in sides]
+    if rim:
+        # The concept's gold edge is two pixels: the rim, and half of it inside.
+        def half(c):
+            return tuple((x + y) // 2 for x, y in zip(rim, c))
+
+        profile[1], profile[-2] = half(profile[1]), half(profile[-2])
+        profile[0] = profile[-1] = rim
+        if len(sides) > 1:
+            sides[1] = [half(c) for c in sides[1]]
+        sides[0] = [rim] * height
+    wide = 64
+    r = float(radius)
+    cw, ch = wide * S, 32 * S
+    img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    px = img.load()
+    for sy in range(height * S):
+        fy = (sy + 0.5) / S
+        y = min(int(fy), height - 1)
+        for sx in range(cw):
+            fx = (sx + 0.5) / S
+            # Distance in from the rounded edge, and whether a side or the top/bottom is nearest.
+            cx = min(max(fx, r), wide - r)
+            cy = min(max(fy, r), height - r)
+            if cx != fx and cy != fy:
+                d = r - ((fx - cx) ** 2 + (fy - cy) ** 2) ** 0.5
+                near_side = abs(fx - cx) > abs(fy - cy)
+            else:
+                dx, dy = min(fx, wide - fx), min(fy, height - fy)
+                d, near_side = min(dx, dy), dx < dy
+            if d <= 0:
+                continue
+            k = int(d)
+            if near_side and k < depth:
+                c = sides[k][y]
+            elif k < depth and not near_side:
+                c = profile[k] if fy < height / 2 else profile[height - 1 - k]
+            else:
+                c = profile[y]
+            px[sx, sy] = tuple(round(v * shade) for v in c) + (255,)
+    return img.convert("RGBa").resize(C3, Image.LANCZOS).convert("RGBA")
+
+
+def th(height=20, radius=4):
+    """A column header: a tile with rounded top corners and an open bottom, as each column of the
+    concept's table has. The block is drawn taller than the texture shows, so its bottom is cut off."""
+    tile = block((64, 32), (64, height + 8), radius, rgb("#121212"), rgb("#0a0a0a"), rgb("#2c2c2c"),
+                 inner=(255, 255, 255, 7), gloss=0.03, vignette=0.15)
+    clear = Image.new("RGBA", (64, 32 - height), (0, 0, 0, 0))
+    tile.paste(clear, (0, height))
+    return tile
+
+
+def window_art():
+    """The window, nine pieces of 16 pixels: as the concept draws it, a metal rim that is bright along the
+    top and bottom and dimmer down the sides, a dark line either side of it, the corners rounded except
+    the bottom right one, which is cut on a slant."""
+    n = C9[0] * S
+    r, edge = 8 * S, 1 * S
+
+    def outline(inset):
+        a, b = inset, n - 1 - inset
+        img = Image.new("L", (n, n), 0)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([a, a, b, b], max(r - inset, 1), fill=255)
+        # The cut corner: from 14 pixels left of the corner along the bottom to 8 up the side.
+        d.polygon([(b - 14 * S + inset * 0.6, b + 1), (b + 1, b + 1), (b + 1, b - 8 * S + inset * 0.6)], fill=0)
+        return img
+
+    outer, rim_in, body_in = outline(0), outline(edge), outline(edge + round(1.5 * S))
+    inner_line = outline(edge + round(2.5 * S))
+    art = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    art.paste((4, 5, 7, 255), (0, 0), outer)  # the dark line outside the rim
+    # The rim: bright where it runs across (top and bottom), dimmer where it runs down (the sides).
+    rim = Image.new("RGB", (n, n))
+    px = rim.load()
+    bright, dim = rgb("#a9abae"), rgb("#55575a")
+    for y in range(n):
+        for x in range(n):
+            dx, dy = min(x, n - 1 - x), min(y, n - 1 - y)
+            t = dx / (dx + dy + 1)
+            px[x, y] = tuple(round(dim[i] + (bright[i] - dim[i]) * t) for i in range(3))
+    art.paste(rim, (0, 0), rim_in)
+    art.paste((3, 4, 6), (0, 0), body_in)  # the dark line inside it
+    body = gradient(n, n, rgb("#1d1e20"), rgb("#131415"))
+    art.paste(body, (0, 0), inner_line)
+    shade = inner_line.filter(ImageFilter.GaussianBlur(2 * S))
+    edge_dark = ImageChops.multiply(ImageChops.invert(shade), inner_line).point(lambda v: int(v * 0.22))
+    art = Image.alpha_composite(art, Image.merge("RGBA", (*Image.new("RGB", (n, n), (0, 0, 0)).split(), edge_dark)))
+    return art.convert("RGBa").resize(C9, Image.LANCZOS).convert("RGBA")
+
+
 def build():
-    # Buttons, 24 high.
-    b = (64, 32), (64, 24)
-    save("btn-gray", block(*b, 4, rgb("#3a3a3a"), rgb("#1b1b1b"), rgb("#0c0c0c"), inner=(255, 255, 255, 26)))
-    save("btn-red", block(*b, 4, rgb("#8a1c1c"), rgb("#3a0808"), rgb("#2a0505"), inner=(230, 120, 120, 90), gloss=0.2, vignette=0.4))
-    save("btn-blue", block(*b, 4, rgb("#4a62ff"), rgb("#1a2cb0"), rgb("#101a78"), inner=(140, 160, 255, 120), gloss=0.28, vignette=0.25))
-    save("btn-off", block(*b, 4, rgb("#1b1b1b"), rgb("#141414"), rgb("#0c0c0c"), inner=(255, 255, 255, 10), gloss=0.0, vignette=0.2))
-    save("btn-light", _white(C3, (64, 24), 4, 0.1))
-    pressed = _white(C3, (64, 24), 4, 0.32)
+    # Buttons, 22 high: the concept's own buttons.
+    save("btn-gray", from_concept("btn-gray", 22))
+    save("btn-red", from_concept("btn-red", 22))
+    save("btn-blue", from_concept("btn-blue", 22))
+    # Disabled: the same faces a little darker, so the caption stays readable and Buy stays blue.
+    save("btn-off", from_concept("btn-gray", 22, shade=0.8))
+    save("btn-blue-off", from_concept("btn-blue", 22, shade=0.6))
+    save("btn-light", _white(C3, (64, 22), 4, 0.1))
+    pressed = _white(C3, (64, 22), 4, 0.32)
     pressed = Image.merge("RGBA", (*Image.new("RGB", C3).split(), pressed.getchannel("A")))
     save("btn-pressed", pressed)
-    # Menu boxes, 22 high.
-    n = (64, 32), (64, 19)
-    save("nav-top", block(*n, 5, rgb("#343434"), rgb("#1e1e1e"), rgb("#0a0a0a"), inner=(255, 255, 255, 22)))
-    save("nav-sub", block(*n, 5, rgb("#2d2d2d"), rgb("#171717"), rgb("#080808"), inner=(255, 255, 255, 18)))
-    save("nav-top-sel", block(*n, 5, rgb("#14120d"), rgb("#0a0a08"), GOLD, inner=(217, 201, 145, 110), gloss=0, vignette=0.1))
-    save("nav-sub-sel", block(*n, 5, rgb("#2a2412"), rgb("#14110a"), GOLD, inner=(217, 201, 145, 90), glow=(rgb("#b89f4c"), 0.42), gloss=0, vignette=0))
-    save("nav-light", _white(C3, (64, 19), 5, 0.08))
-    # Fields: the edit box, the status line, a table header tile.
-    save("field", block(C3, (64, 24), 5, rgb("#0b0b0b"), rgb("#0e0e0e"), rgb("#9a9a9a"), gloss=0, vignette=0.15))
-    save("field-focus", block(C3, (64, 24), 5, rgb("#0b0b0b"), rgb("#0e0e0e"), GOLD, gloss=0, vignette=0.15))
-    save("status", block(C3, (64, 28), 4, rgb("#1a1a18"), rgb("#121211"), rgb("#2c2c2a"), inner=(255, 255, 255, 12), gloss=0, vignette=0.2))
-    save("tile", block(C3, (64, 20), 3, rgb("#191919"), rgb("#101010"), rgb("#2c2c2c"), inner=(255, 255, 255, 8), gloss=0.06, vignette=0.2))
+    # Menu boxes, 21 high: the concept's top and sub entries and its selected entry (gold rim).
+    save("nav-top", from_concept("nav-top", 21))
+    save("nav-sub", from_concept("nav-sub", 21))
+    save("nav-top-sel", from_concept("nav-top", 21, shade=0.6, rim=GOLD))
+    save("nav-sub-sel", from_concept("nav-sel", 21))
+    save("nav-light", _white(C3, (64, 21), 4, 0.08))
+    # Tabs, 21 high, are menu boxes too.
+    save("tab-idle", from_concept("nav-top", 21))
+    save("tab-active", from_concept("nav-sel", 21))
+    # Fields: the edit box (the concept's), the status line, a table header tile.
+    save("field", from_concept("field", 24, radius=4))
+    save("field-focus", from_concept("field", 24, radius=4, rim=GOLD))
+    save("status", block(C3, (64, 31), 4, rgb("#1a1a18"), rgb("#121211"), rgb("#2c2c2a"), inner=(255, 255, 255, 12), gloss=0, vignette=0.2))
+    save("tile", th())
     save("money", block(C3, (64, 22), 4, rgb("#050606"), rgb("#0a0b0b"), rgb("#2a2a2a"), gloss=0, vignette=0.3))
     # The window and a panel, nine pieces: 16 pixels at each corner (6 for a panel).
-    save("window", block(C9, (64, 64), 12, rgb("#1b1b1c"), rgb("#121213"), rgb("#85878c"), inner=(255, 255, 255, 18), gloss=0, vignette=0.18))
+    save("window", window_art())
     save("wordmark", wordmark())
-    save("panel", block((32, 32), (32, 32), 5, rgb("#131313"), rgb("#101010"), rgb("#262626"), gloss=0, vignette=0.25))
+    save("panel", block((32, 32), (32, 32), 5, rgb("#171718"), rgb("#121213"), rgb("#2c2c2d"), gloss=0, vignette=0.42))
     build_details()
 
 
@@ -131,23 +266,59 @@ def stroke(draw, points, color, width=1):
 
 
 def build_details():
+    # The concept's header line, in pieces the window stretches between: it runs low from the left
+    # edge, steps up once (fracture-step), runs a long way brightening (fracture-run), turns blue and
+    # steps up again in red (fracture-header), and fades out to the right (fracture-run, mirrored).
+    # Each stroke has a dark edge under it, as the concept's line has, so it reads as a groove.
+    def step_up(d):
+        stroke(d, [(0, 12.5), (2, 12.5), (12, 6.5), (16, 6.5)], (0, 0, 0, 170))
+        stroke(d, [(0, 11.5), (2, 11.5), (12, 5.5), (16, 5.5)], "#6f7072")
+
     def header_break(d):
-        stroke(d, [(0, 11.5), (10, 11.5), (20, 6.5), (30, 6.5)], "#536780")
-        stroke(d, [(30, 6.5), (47, 6.5), (53, 5.5)], "#5264ff", 1.5)
-        stroke(d, [(53, 5.5), (58, 2.5), (64, 2.5)], "#ff4938", 1.5)
+        stroke(d, [(0, 11.5), (22, 11.5)], (70, 96, 255, 70), 4)
+        stroke(d, [(22, 11.5), (32, 5.5), (40, 5.5)], (255, 70, 50, 70), 4)
+        stroke(d, [(0, 12.5), (22, 12.5), (32, 6.5), (64, 6.5)], (0, 0, 0, 170))
+        stroke(d, [(0, 11.5), (22, 11.5)], "#5b6dff", 2)
+        stroke(d, [(22, 11.5), (32, 5.5), (40, 5.5)], "#ff3b28", 1.6)
+        stroke(d, [(40, 5.5), (64, 5.5)], "#b4b4b6")
+
+    def run(size):
+        img = Image.new("RGBA", size)
+        px = img.load()
+        lo, hi = rgb("#3c3c3e"), rgb("#b4b4b6")
+        for x in range(size[0]):
+            k = (x / (size[0] - 1)) ** 1.6
+            px[x, 1] = tuple(round(lo[i] + (hi[i] - lo[i]) * k) for i in range(3)) + (255,)
+            px[x, 2] = (0, 0, 0, 170)
+        return img
 
     def footer_break(d):
-        stroke(d, [(0, 7.5), (13, 7.5), (22, 10.5), (28, 8.5)], "#5264ff", 1.5)
-        stroke(d, [(22, 10.5), (30, 7.5), (43, 7.5), (52, 4.5)], "#ff4938", 1.5)
+        # The concept's notch under the bottom rim, before the cut corner: a blue wedge falling to a
+        # point and a red one rising back, on a soft glow of their own colours.
+        def poly(points, colour):
+            d.polygon([(round(x * S), round(y * S)) for x, y in points], fill=colour)
 
+        poly([(19, 3.5), (31, 3.5), (30, 9), (18, 4.5)], (70, 90, 255, 70))
+        poly([(29, 3.5), (42, 3.5), (43, 4.5), (31, 9)], (255, 60, 40, 70))
+        poly([(20, 4), (31, 4), (30.5, 8)], "#4f63ff")
+        poly([(29.5, 4), (41, 4), (30.5, 8)], "#ff3d2a")
+        stroke(d, [(21, 4.6), (30.5, 7.6)], (190, 200, 255, 160), 0.8)
+
+    save("fracture-step", glyph((16, 16), step_up))
     save("fracture-header", glyph((64, 16), header_break))
+    save("fracture-run", run((64, 4)))
     save("fracture-footer", glyph((64, 16), footer_break))
 
     def cross(d):
-        stroke(d, [(3, 3), (12, 12)], "#e9e7df", 1.6)
-        stroke(d, [(12, 3), (3, 12)], "#e9e7df", 1.6)
+        stroke(d, [(2.5, 2.5), (13.5, 13.5)], "#f6f4ee", 2.1)
+        stroke(d, [(13.5, 2.5), (2.5, 13.5)], "#f6f4ee", 2.1)
 
     save("control-close", glyph((16, 16), cross))
+
+    def minus(d):
+        stroke(d, [(2.5, 8), (13.5, 8)], "#f6f4ee", 2.1)
+
+    save("control-min", glyph((16, 16), minus))
     save("check-box", block((16, 16), (16, 16), 3, rgb("#1c1c1e"), rgb("#0e0e10"), rgb("#66676d"), gloss=0.08))
 
     def check(d):
@@ -160,7 +331,7 @@ def build_details():
     save("scroll-thumb", thumb)
 
     def arrow(d):
-        d.polygon([(4 * S, 10 * S), (8 * S, 5 * S), (12 * S, 10 * S)], fill="#e9e7df")
+        d.polygon([(3 * S, 10.5 * S), (8 * S, 4.5 * S), (13 * S, 10.5 * S)], fill="#f6f4ee")
 
     up = glyph((16, 16), arrow)
     save("scroll-up", up)
@@ -178,10 +349,6 @@ def build_details():
                         inner=(255, 255, 255, 18), gloss=0, vignette=0.18))
     save("editor", block((32, 32), (32, 32), 5, rgb("#101011"), rgb("#0c0c0d"), rgb("#44454a"),
                          gloss=0, vignette=0))
-    save("tab-idle", block(C3, (64, 21), 4, rgb("#242426"), rgb("#131314"), rgb("#3e3f44"),
-                           inner=(255, 255, 255, 12), gloss=0.06))
-    save("tab-active", block(C3, (64, 21), 4, rgb("#262112"), rgb("#14130e"), GOLD,
-                             inner=(227, 206, 126, 48), gloss=0.04))
 
     def refresh(d):
         d.arc((4 * S, 4 * S, 19 * S, 19 * S), 40, 318, fill="#e9e7df", width=2 * S)
@@ -269,7 +436,82 @@ def build_guide_icons():
         save(name, glyph((32, 32), icon))
 
 
+def _tracked(d, x, y, text, font, track, fill, weight=0):
+    """Draws `text` letter by letter with `track` pixels between letters, each letter thickened by
+    `weight` pixels on every side; returns the end x."""
+    for ch in text:
+        d.text((x + weight, y), ch, font=font, fill=fill, stroke_width=weight, stroke_fill=fill)
+        x += font.getlength(ch) + 2 * weight + track
+    return x - track
+
+
+def _tracked_width(text, font, track, weight=0):
+    return sum(font.getlength(ch) + 2 * weight for ch in text) + track * (len(text) - 1)
+
+
 def wordmark():
+    """AUCTION CODEX in Segoe UI Bold (AUCTION bone white, CODEX blue) with the spaced THE CODE OF VALUE
+    under it, drawn at 4x and shrunk to a crisp 1024 x 256 picture. The game shows it at 181-258 pixels
+    wide, so it is always shrunk, never blown up. The layout is the concept lockup's
+    (tools/mockup/source/wordmark.png, 256 x 64) scaled four times: the capitals fill rows 3-24, the
+    tagline rows 34-42 and ends at x 186, which UITheme's header line relies on."""
+    k = 4 * S
+    size = (256 * k, 64 * k)
+    fonts = pathlib.Path("C:/Windows/Fonts")
+    out = Image.new("RGBA", size, (0, 0, 0, 0))
+    left = 5 * k
+    # The capitals: pick the size whose cap height is 21 crop pixels, then fit the width to 244. The
+    # concept's letters are heavier than Segoe UI Bold, so each is thickened by 0.55 crop pixels.
+    big = ImageFont.truetype(str(fonts / "segoeuib.ttf"), 100)
+    cap = big.getbbox("H")[3] - big.getbbox("H")[1]
+    weight = round(0.55 * k)
+    px = int(100 * (21 * k - 2 * weight) / cap)
+    track = 0.0
+    while True:
+        big = ImageFont.truetype(str(fonts / "segoeuib.ttf"), px)
+        t = px * track
+        space = big.getlength(" ") * 1.0
+        total = _tracked_width("AUCTION", big, t, weight) + space + _tracked_width("CODEX", big, t, weight)
+        if total <= 244 * k - left:
+            break
+        px -= 4
+    top = big.getbbox("H")[1]
+    y = 3.5 * k - top + weight
+    mask_w = Image.new("L", size, 0)
+    x = _tracked(ImageDraw.Draw(mask_w), left, y, "AUCTION", big, t, 255, weight)
+    mask_b = Image.new("L", size, 0)
+    _tracked(ImageDraw.Draw(mask_b), x + space, y, "CODEX", big, t, 255, weight)
+    # The tagline: Segoe UI Semibold, lighter and dimmer than the wordmark, tracked out to end at x 186.
+    semi = fonts / "seguisb.ttf" if (fonts / "seguisb.ttf").exists() else fonts / "segoeuib.ttf"
+    tag = ImageFont.truetype(str(semi), 10)
+    cap = tag.getbbox("H")[3] - tag.getbbox("H")[1]
+    tag = ImageFont.truetype(str(semi), int(10 * 8 * k / cap))
+    line = "THE CODE OF VALUE"
+    tw = round(0.05 * k)
+    letters = sum(tag.getlength(ch) + 2 * tw for ch in line)
+    tt = (186 * k - left - letters) / (len(line) - 1)
+    mask_t = Image.new("L", size, 0)
+    _tracked(ImageDraw.Draw(mask_t), left + 0.5 * k, 34.5 * k - tag.getbbox("H")[1], line, tag, tt, 255, tw)
+    # A dark shadow a pixel under every letter, and a faint glow round the white, as in the concept.
+    letters_all = ImageChops.lighter(ImageChops.lighter(mask_w, mask_b), mask_t)
+    shadow = ImageChops.offset(letters_all, 0, round(1.2 * k)).filter(ImageFilter.GaussianBlur(1.2 * k))
+    out = Image.alpha_composite(out, Image.merge("RGBA", (*Image.new("RGB", size, (0, 0, 0)).split(), shadow.point(lambda v: int(v * 0.85)))))
+    glow = mask_w.filter(ImageFilter.GaussianBlur(2.5 * k)).point(lambda v: int(v * 0.16))
+    out = Image.alpha_composite(out, Image.merge("RGBA", (*Image.new("RGB", size, (255, 255, 255)).split(), glow)))
+    for mask, top_c, bottom_c in (
+        (mask_w, rgb("#fcfbf8"), rgb("#e2ded4")),
+        (mask_b, rgb("#506efd"), rgb("#2c48d2")),
+        (mask_t, rgb("#d8d8d8"), rgb("#b4b4b4")),
+    ):
+        box = mask.getbbox()
+        fill = Image.new("RGB", size, top_c)
+        if box:
+            fill.paste(gradient(size[0], box[3] - box[1], top_c, bottom_c), (0, box[1]))
+        out = Image.alpha_composite(out, Image.merge("RGBA", (*fill.split(), mask)))
+    return out.convert("RGBa").resize((1024, 256), Image.LANCZOS).convert("RGBA")
+
+
+def wordmark_drawn():
     """AUCTION CODEX in a bold sans (AUCTION bone white, CODEX blue) and the spaced tagline under it, on a
     512 x 128 canvas the game shows at 256 x 64."""
     font_file = "C:/Windows/Fonts/segoeuib.ttf"

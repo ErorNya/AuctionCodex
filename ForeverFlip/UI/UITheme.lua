@@ -24,15 +24,16 @@ local C = {
     edge = hex("#141414"), -- a button's dark border
     grayA = hex("#363636"), -- a gray button, top
     grayB = hex("#222222"), -- a gray button, bottom
-    white = hex("#ededed"),
+    white = hex("#f6f6f4"), -- the concept's text is near white, not light gray
     bone = hex("#e9e7df"),
     muted = hex("#8f8f8f"),
     off = hex("#6b6b6b"),
-    gold = hex("#f2c94c"), -- headings and menu text
-    goldLine = hex("#d9c991"), -- the selected box's border
+    dim = hex("#a4a4a4"), -- a disabled button's caption: quieter than white, still readable
+    gold = hex("#efdc92"), -- headings and menu text: the concept's pale gold, not a saturated yellow
+    goldLine = hex("#ecd88f"), -- the selected box's border
     goldFill = hex("#1d1b14"), -- the selected sub-menu box
     goldDeep = hex("#13110f"), -- the selected top box
-    amber = hex("#f7dd70"), -- the status line
+    amber = hex("#e2d49e"), -- the status line, the concept's pale gold
     blue = hex("#3f7ee6"), -- links, headings, the house name
     word = hex("#3b5cf0"), -- CODEX in the wordmark
     subA = hex("#2b2b2b"), -- a sub-menu box, top
@@ -72,23 +73,53 @@ local function try(fn, ...)
 end
 
 -- Fonts -------------------------------------------------------------------------------------------
--- The concept's text is a clean sans, not the game's serif: Arial Narrow ships with every client and
--- has Cyrillic. In a client whose language needs other glyphs the game's fonts stay.
+-- The concept's text is a narrow humanist sans in the manner of Calibri, not the game's serif: Carlito
+-- (SIL OFL, in Media/, metric-compatible with Calibri, with Latin and Cyrillic) is the face; Arial Narrow,
+-- which ships with every client, stands in if the file is missing. In a client whose language needs other
+-- glyphs the game's fonts stay.
 local LATIN = { enUS = 1, enGB = 1, deDE = 1, esES = 1, esMX = 1, frFR = 1, itIT = 1, ptBR = 1, ruRU = 1 }
 local function ownFace()
     return type(GetLocale) == "function" and LATIN[GetLocale()] and true or false
 end
-local FACE = "Fonts\\ARIALN.TTF"
--- Our name for each of the game's fonts, its size, its colour.
+local FACE = "Interface\\AddOns\\ForeverFlip\\Media\\Carlito-Regular.ttf"
+-- The concept's headings, buttons and gold labels are set heavier: Carlito Bold (same licence).
+local BOLD = "Interface\\AddOns\\ForeverFlip\\Media\\Carlito-Bold.ttf"
+local FALLBACK = "Fonts\\ARIALN.TTF"
+-- Sets our face on a font object, over the stand-in: a file that cannot be read leaves the stand-in.
+-- The client's SetFont returns nothing, so the old test of its result ("if not SetFont(FACE)") took
+-- the stand-in every time, and every text was drawn in Arial Narrow.
+-- Carlito's letters are smaller on the same size than the game's fonts, so every size asked for is set
+-- a twelfth larger: a 12 becomes the 13 whose capitals match the concept's.
+local SCALE = 13 / 12
+local function setFace(f, size, flags, bold)
+    size = math.floor(size * SCALE + 0.5)
+    f:SetFont(FALLBACK, size, flags or "")
+    pcall(f.SetFont, f, FACE, size, flags or "")
+    if bold then
+        pcall(f.SetFont, f, BOLD, size, flags or "")
+    end
+    if f.GetFont and not f:GetFont() then
+        f:SetFont(FALLBACK, size, flags or "")
+    end
+    -- The concept's text sits on a soft dark shadow, one pixel down and right: it keeps the thin face
+    -- readable on the gradients and the buttons.
+    if f.SetShadowOffset then
+        f:SetShadowOffset(1, -1)
+        f:SetShadowColor(0, 0, 0, 1)
+    end
+end
+-- Our name for each of the game's fonts, its size, its colour, and whether it is the heavier face
+-- (the gold labels and headings are, as in the concept).
 local FONT_MAP = {
-    GameFontNormal = { "CodexGold", 14, C.gold },
-    GameFontNormalSmall = { "CodexGoldSmall", 13, C.gold },
-    GameFontNormalLarge = { "CodexGoldLarge", 17, C.gold },
-    GameFontHighlight = { "CodexText", 14, C.white },
-    GameFontHighlightSmall = { "CodexTextSmall", 13, C.white },
-    GameFontHighlightLarge = { "CodexTextLarge", 17, C.white },
-    GameFontDisable = { "CodexOff", 14, C.muted },
+    GameFontNormal = { "CodexGold", 12, C.gold, true },
+    GameFontNormalSmall = { "CodexGoldSmall", 12, C.gold, true },
+    GameFontNormalLarge = { "CodexGoldLarge", 14, C.gold, true },
+    GameFontHighlight = { "CodexText", 12, C.white },
+    GameFontHighlightSmall = { "CodexTextSmall", 12, C.white },
+    GameFontHighlightLarge = { "CodexTextLarge", 14, C.white },
+    GameFontDisable = { "CodexOff", 12, C.muted },
     GameFontDisableSmall = { "CodexOffSmall", 12, C.muted },
+    GameFontDisableLarge = { "CodexOffLarge", 14, C.muted },
 }
 local made = {}
 function T.fontName(name)
@@ -103,7 +134,7 @@ function T.fontName(name)
             local ok = try(function()
                 local f = CreateFont(mine)
                 if ownFace() then
-                    f:SetFont(FACE, entry[2], "")
+                    setFace(f, entry[2], "", entry[4])
                 elseif _G[name] then
                     f:CopyFontObject(_G[name])
                 end
@@ -121,12 +152,12 @@ function T.fontObject(name)
 end
 
 -- A face of our own at one size and colour (the wordmark, the buttons).
-local function face(key, size, color, flags)
+local function face(key, size, color, flags, bold)
     if _G[key] == nil and CreateFont then
         try(function()
             local f = CreateFont(key)
             if ownFace() then
-                f:SetFont(FACE, size, flags or "")
+                setFace(f, size, flags, bold)
             elseif GameFontNormalSmall then
                 f:CopyFontObject(GameFontNormalSmall)
             end
@@ -136,6 +167,17 @@ local function face(key, size, color, flags)
     return _G[key]
 end
 T.face = face
+
+-- The scan summary under the menu is set a size below the menu and a little further apart, as in the
+-- concept: at the menu's size its seven lines do not fit above the Simple mode button.
+function T.summaryFont()
+    return face("CodexSummary", 11, C.white)
+end
+
+-- A field's gold label beside its box (Sell at): the concept sets it in the regular weight.
+function T.labelFont()
+    return face("CodexLabel", 12, C.gold)
+end
 
 -- Textures -----------------------------------------------------------------------------------------
 -- A flat rectangle that is ours: the game never owns it, so a strip pass leaves it alone.
@@ -363,11 +405,16 @@ end
 -- Buttons -------------------------------------------------------------------------------------------
 local FACES = {
     normal = { "CodexBtn", C.white },
-    off = { "CodexBtnOff", C.off },
+    off = { "CodexBtnOff", C.dim },
+    -- The open tab: the same face in gold, so the game's switch to the disabled font colours it.
+    tab = { "CodexTabOpen", C.amber },
+    -- The one blue action (Buy) is captioned in bold, a size up, as the concept sets it.
+    primary = { "CodexBtnPrimary", C.white, 13, true },
 }
 local function buttonFont(kind)
     local entry = FACES[kind] or FACES.normal
-    return face(entry[1], 13, entry[2])
+    -- Captions in the regular weight, as on the concept's buttons.
+    return face(entry[1], entry[3] or 12, entry[2], nil, entry[4])
 end
 
 -- The captions that carry a colour: the scan buttons are red, the one action a page is about blue.
@@ -396,7 +443,7 @@ local function look(b)
     local variant = rawget(b, "codexVariant")
     local name = "btn-gray"
     if not enabled then
-        name = "btn-off"
+        name = variant == "primary" and "btn-blue-off" or "btn-off"
     elseif variant == "primary" then
         name = "btn-blue"
     elseif variant == "danger" then
@@ -406,7 +453,7 @@ local function look(b)
     if not enabled then
         b.codexPressed:show(false)
     end
-    local font = buttonFont(enabled and "normal" or "off")
+    local font = buttonFont(enabled and (variant == "primary" and "primary" or "normal") or "off")
     if font and b.SetNormalFontObject then
         b:SetNormalFontObject(font)
         b:SetHighlightFontObject(font)
@@ -414,7 +461,7 @@ local function look(b)
     end
     local fs = b.GetFontString and b:GetFontString()
     if fs and fs.SetTextColor then
-        local c = enabled and C.white or C.off
+        local c = enabled and C.white or C.dim
         fs:SetTextColor(c[1], c[2], c[3])
     end
 end
@@ -434,10 +481,10 @@ function T.button(b, label)
             end
         end
     end
-    b.codexSlice = T.slice3(b, "BACKGROUND", -6, 24, "btn-gray")
+    b.codexSlice = T.slice3(b, "BACKGROUND", -6, 22, "btn-gray")
     b.codexFill = b.codexSlice.m
-    T.slice3(b, "HIGHLIGHT", 0, 24, "btn-light")
-    local pressed = T.slice3(b, "BACKGROUND", -4, 24, "btn-pressed")
+    T.slice3(b, "HIGHLIGHT", 0, 22, "btn-light")
+    local pressed = T.slice3(b, "BACKGROUND", -4, 22, "btn-pressed")
     b.codexPressed = pressed
     pressed:show(false)
     if b.HookScript then
@@ -582,20 +629,36 @@ local function header(w, size, x, y)
     w.codexMark = mark
     return mark
 end
--- The two straight runs resize with the window. The step between them keeps its shape.
+-- The two straight runs resize with the window. The step between them keeps its shape. The left run
+-- starts at `from` (after the tagline, as in the concept) or at the window's edge.
+-- The header line as the concept draws it: low from the left edge (`from`) to the first step at `x`
+-- (about 28% across the expert window), a long brightening run, a blue stretch, a red step up, and a
+-- fading run to the right edge. `row` is the top of the step pictures.
 local function headerLine(w, y, offset)
-    local step = picture(w, "ARTWORK", 1, "fracture-header")
-    step:SetSize(64, 16)
-    local left = T.rect(w, "ARTWORK", 0, C.hair)
-    left:SetHeight(1)
-    local right = T.rect(w, "ARTWORK", 0, C.hair)
-    right:SetHeight(1)
-    local function place(row, x)
+    local low = T.rect(w, "ARTWORK", 0, C.hair)
+    low:SetHeight(1)
+    local lowEdge = T.rect(w, "ARTWORK", 0, { 0, 0, 0 }, 0.65)
+    lowEdge:SetHeight(1)
+    local step = picture(w, "ARTWORK", 1, "fracture-step")
+    step:SetSize(16, 16)
+    local run = picture(w, "ARTWORK", 1, "fracture-run")
+    run:SetHeight(4)
+    local accent = picture(w, "ARTWORK", 1, "fracture-header")
+    accent:SetSize(64, 16)
+    local tail = picture(w, "ARTWORK", 1, "fracture-run")
+    tail:SetHeight(4)
+    tail:SetTexCoord(1, 0, 0, 1)
+    local function place(row, x, from)
+        low:SetPoint("TOPLEFT", w, "TOPLEFT", from or 6, row - 11)
+        low:SetPoint("TOPRIGHT", step, "TOPLEFT", 0, -11)
+        lowEdge:SetPoint("TOPLEFT", low, "BOTTOMLEFT", 0, 0)
+        lowEdge:SetPoint("TOPRIGHT", low, "BOTTOMRIGHT", 0, 0)
         step:SetPoint("TOPLEFT", w, "TOPLEFT", x, row)
-        left:SetPoint("TOPLEFT", w, "TOPLEFT", 6, row - 11)
-        left:SetPoint("TOPRIGHT", step, "TOPLEFT", 0, -11)
-        right:SetPoint("TOPLEFT", step, "TOPRIGHT", 0, -2)
-        right:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, row - 2)
+        accent:SetPoint("TOPLEFT", w, "TOPLEFT", x + 127, row + 6)
+        run:SetPoint("TOPLEFT", step, "TOPRIGHT", 0, -4)
+        run:SetPoint("TOPRIGHT", accent, "TOPLEFT", 0, -10)
+        tail:SetPoint("TOPLEFT", accent, "TOPRIGHT", 0, -4)
+        tail:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, row + 2)
     end
     place(y, offset)
     return place
@@ -604,7 +667,9 @@ end
 local function footerAccent(w)
     local accent = picture(w, "OVERLAY", 1, "fracture-footer")
     accent:SetSize(64, 16)
-    accent:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 6, -8)
+    -- Its notch is set into the bottom rim, ending where the corner's cut begins; hung under the rim
+    -- it read in game as a stray piece outside the window.
+    accent:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 7, -6)
 end
 
 function T.window(w, background)
@@ -665,9 +730,10 @@ function T.closeButton(b)
         end
     end
     b.codexBg = true
+    -- The concept's cross sits further in from the corner than the game's button, and is larger.
     local x = picture(b, "OVERLAY", 0, "control-close")
-    x:SetSize(16, 16)
-    x:SetPoint("CENTER", b, "CENTER", 0, 1)
+    x:SetSize(17, 17)
+    x:SetPoint("CENTER", b, "CENTER", -4, -2)
     local hover = T.rect(b, "HIGHLIGHT", 0, C.red, 0.25)
     hover:SetAllPoints()
     return b
@@ -721,9 +787,9 @@ function T.nav(row, sub)
     selected:SetColorTexture(0, 0, 0, 0)
     highlight:SetColorTexture(0, 0, 0, 0)
     if not rawget(row, "codexBox") then
-        local box = T.slice3(row, "BACKGROUND", -6, 19, sub and "nav-sub" or "nav-top")
+        local box = T.slice3(row, "BACKGROUND", -6, 21, sub and "nav-sub" or "nav-top")
         row.codexBox = box
-        T.slice3(row, "HIGHLIGHT", 0, 19, "nav-light")
+        T.slice3(row, "HIGHLIGHT", 0, 21, "nav-light")
         local show, hide = selected.Show, selected.Hide
         local function mark(on)
             box:set((sub and "nav-sub" or "nav-top") .. (on and "-sel" or ""))
@@ -742,8 +808,9 @@ function T.nav(row, sub)
         end
         mark(false)
     end
+    -- The concept's menu text is as large as the table's (11).
     if row.label then
-        row.label:SetFontObject(T.fontObject(sub and "GameFontHighlightSmall" or "GameFontNormalSmall"))
+        row.label:SetFontObject(T.fontObject(sub and "GameFontHighlight" or "GameFontNormal"))
     end
 end
 
@@ -753,7 +820,18 @@ function T.header(h)
         clear(rawget(h, key))
     end
     hideRegions(h)
+    -- The template's small serif becomes the table's own face, as large as the rows under it and in
+    -- the same regular weight, as the concept's column names are.
+    local font = face("CodexHead", 12, C.white) or T.fontObject("GameFontHighlight")
+    if font and h.SetNormalFontObject then
+        h:SetNormalFontObject(font)
+        h:SetHighlightFontObject(font)
+        h:SetDisabledFontObject(font)
+    end
     local fs = h.GetFontString and h:GetFontString()
+    if fs and fs.SetFontObject and font then
+        fs:SetFontObject(font)
+    end
     if fs and fs.SetTextColor then
         fs:SetTextColor(C.white[1], C.white[2], C.white[3])
     end
@@ -1001,6 +1079,9 @@ local function scopedSurface(frame, file, size, corner, clearOnTooltip)
     local hidden, buttons = {}, {}
     local function restore()
         art:show(false)
+        for _, piece in ipairs(surface and surface.extra or {}) do
+            piece:Hide()
+        end
         for widget, alpha in pairs(hidden) do
             widget:SetAlpha(alpha)
             hidden[widget] = nil
@@ -1035,7 +1116,33 @@ function T.tooltip(tip)
             mute(rawget(tip, key), surface.hidden)
         end
         surface.art:show(true)
+        try(T.tooltipIcon, tip, surface)
     end
+end
+
+-- The item's large icon beside an item tooltip, as in the concept: our own texture on the tooltip's
+-- outer left edge; the game's lines are not moved. It goes when the tooltip is cleared or hidden.
+function T.tooltipIcon(tip, surface)
+    local icon = rawget(tip, "codexIcon")
+    if not icon then
+        icon = tip:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(40, 40)
+        icon:SetPoint("TOPRIGHT", tip, "TOPLEFT", -3, -1)
+        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        local rim = picture(tip, "OVERLAY", 1, "item-rim")
+        rim:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+        rim:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+        tip.codexIcon, tip.codexIconRim = icon, rim
+        surface.extra = { icon, rim }
+    end
+    local link = tip.GetItem and select(2, tip:GetItem())
+    local id = type(link) == "string" and not F.Compat.secret(link) and tonumber(link:match("item:(%d+)"))
+    local file = id and F.Compat.itemIcon(id)
+    if file then
+        icon:SetTexture(file)
+    end
+    icon:SetShown(file ~= nil)
+    tip.codexIconRim:SetShown(file ~= nil)
 end
 
 local function popupButton(b, styles, hidden, variant)
@@ -1119,7 +1226,12 @@ function T.statusBox(label, parent)
     if type(label) ~= "table" or rawget(label, "codexBox") then
         return
     end
-    label.codexBox = T.slice3(parent, "BACKGROUND", -6, 28, "status", label, 8).m
+    label.codexBox = T.slice3(parent, "BACKGROUND", -6, 31, "status", label, 8).m
+    -- The concept sets the status in the regular weight and a paler gold.
+    local font = face("CodexStatus", 12, C.amber)
+    if font and label.SetFontObject then
+        label:SetFontObject(font)
+    end
 end
 
 -- UI.skin falls back here when no other interface add-on restyles our widgets.
@@ -1220,7 +1332,7 @@ local function strip(frame, depth, seen)
 end
 
 -- A button or an edit box of the game's: recognised by the pieces of its template.
-local HOUSE_GLYPHS = { RefreshButton = "control-refresh", ClearFiltersButton = "control-close" }
+local HOUSE_GLYPHS = { RefreshButton = { "control-refresh", 17 }, ClearFiltersButton = { "control-close", 12 } }
 local function restyleChildren(frame, depth, seen)
     if
         type(frame) ~= "table"
@@ -1239,7 +1351,7 @@ local function restyleChildren(frame, depth, seen)
     for key, asset in pairs(HOUSE_GLYPHS) do
         local control = rawget(frame, key)
         if control and not rawget(control, "codexGlyph") then
-            control.codexGlyph = T.glyph(control, asset, 17)
+            control.codexGlyph = T.glyph(control, asset[1], asset[2])
         end
     end
     local favorites = rawget(frame, "FavoritesSearchButton")
@@ -1253,14 +1365,28 @@ local function restyleChildren(frame, depth, seen)
     end
     local kind = frame.GetObjectType and frame:GetObjectType()
     if kind == "Button" and rawget(frame, "Left") and rawget(frame, "Middle") and rawget(frame, "Right") then
-        if not (rawget(frame, "codexGlyph") or rawget(frame, "codexTabPlate")) then
+        -- A tab (it has an active face) is not a button: as one it took the gray caption of a
+        -- disabled button whenever it was the open tab, and a second plate under its own.
+        local tab = rawget(frame, "LeftActive") or rawget(frame, "isTopTab") or rawget(frame, "codexTabPlate")
+        if not (rawget(frame, "codexGlyph") or tab) then
             T.button(frame)
         end
     elseif kind == "EditBox" and rawget(frame, "Left") and rawget(frame, "Middle") then
         T.editbox(frame)
-    elseif kind == "DropdownButton" and not rawget(frame, "codexDropdown") then
+    elseif
+        (kind == "DropdownButton" or (kind == "Button" and frame.SetupMenu and rawget(frame, "Background")))
+        and not rawget(frame, "codexDropdown")
+    then
+        -- An intrinsic DropdownButton reports itself as a Button in some clients: the Filter button
+        -- then kept no plate at all. A filter is pressed like a button and takes the gray face.
+        local filter = rawget(frame, "ClearFiltersButton") or rawget(frame, "ResetButton")
         clear(rawget(frame, "Background"))
-        frame.codexDropdown = T.slice3(frame, "BACKGROUND", -6, 24, "field")
+        frame.codexDropdown = T.slice3(frame, "BACKGROUND", -6, 24, filter and "btn-gray" or "field")
+        T.slice3(frame, "HIGHLIGHT", 0, 24, "btn-light")
+        local label = rawget(frame, "Text")
+        if filter and label and label.SetTextColor then
+            label:SetTextColor(C.white[1], C.white[2], C.white[3])
+        end
         local arrow = rawget(frame, "Arrow")
         if arrow then
             T.asset(arrow, "scroll-down")
@@ -1274,16 +1400,56 @@ local function restyleChildren(frame, depth, seen)
 end
 
 -- Put the plates on each tab so Blizzard's label draws above them.
+local TAB_MIN, TAB_PAD = 84, 36
 local function houseTabLook(tab)
     if type(tab) ~= "table" then
         return
     end
     local open = tab.IsEnabled and not tab:IsEnabled()
     T.tab(tab, open)
+    -- The game gives the open tab (a disabled button) a smaller font and drops its label 3 px (top
+    -- tabs, Auctions and Bids, 8 px when closed); the concept's tabs keep one size and a centred
+    -- label, white when closed and gold when open.
+    local font, gold = buttonFont("normal"), buttonFont("tab")
     local fs = tab.GetFontString and tab:GetFontString()
-    if fs and fs.SetTextColor then
-        local c = open and C.amber or C.white
-        fs:SetTextColor(c[1], c[2], c[3])
+    local function settle()
+        if rawget(tab, "codexSettling") then
+            return
+        end
+        tab.codexSettling = true
+        if font and tab.SetNormalFontObject then
+            tab:SetNormalFontObject(font)
+            tab:SetHighlightFontObject(font)
+            tab:SetDisabledFontObject(gold or font)
+        end
+        if fs and fs.SetPoint then
+            fs:ClearAllPoints()
+            fs:SetPoint("CENTER", tab, "CENTER", 0, 1)
+        end
+        tab.codexSettling = nil
+    end
+    settle()
+    if not rawget(tab, "codexTabHooked") and hooksecurefunc then
+        tab.codexTabHooked = true
+        -- Whatever order the game's tab code and ours run in, the last word on the font and the
+        -- label's place is ours.
+        try(hooksecurefunc, tab, "SetDisabledFontObject", settle)
+        try(hooksecurefunc, tab, "SetNormalFontObject", settle)
+        if fs then
+            try(hooksecurefunc, fs, "SetPoint", settle)
+        end
+    end
+    -- The game sizes its tabs when the window first shows, before our font is on them, and pins
+    -- the label to that width: the first open cut the names short and a reopen did not. Each tab is
+    -- sized here from its label in our font, so both look the same.
+    if fs and fs.GetStringWidth and tab.SetWidth then
+        if fs.SetWidth then
+            pcall(fs.SetWidth, fs, 0)
+        end
+        local need = math.max(TAB_MIN, math.ceil(tonumber((fs:GetStringWidth())) or 0) + TAB_PAD)
+        if math.abs(need - (tonumber((tab:GetWidth())) or 0)) > 0.5 then
+            pcall(tab.SetWidth, tab, need)
+        end
     end
 end
 function T.tabs()
@@ -1298,14 +1464,6 @@ function T.tabs()
     end
     if type(UI.tab) == "table" then
         houseTabLook(UI.tab)
-        -- Our tab's name is not cut: it is as wide as its words.
-        local fs = UI.tab.GetFontString and UI.tab:GetFontString()
-        if fs and fs.GetStringWidth and UI.tab.SetWidth then
-            local need = (tonumber(fs:GetStringWidth()) or 0) + 28
-            if need > (tonumber(UI.tab:GetWidth()) or 0) then
-                pcall(UI.tab.SetWidth, UI.tab, need)
-            end
-        end
     end
     local sub = house and rawget(house, "AuctionsFrame")
     for _, key in ipairs({ "AuctionsTab", "BidsTab" }) do
@@ -1321,16 +1479,39 @@ function T.houseBrand()
     if not (house and rawget(house, "codexHeaderLine")) then
         return
     end
-    local expert = UI.frame and UI.frame:IsShown()
-    if rawget(house, "codexExpertHeader") == expert then
+    if rawget(house, "codexBranded") then
         return
     end
-    house.codexExpertHeader = expert
+    house.codexBranded = true
+    -- One header on every tab, the addon's and the game's: the concept's wordmark, 228 wide, 33 from
+    -- the window's left and 10 down, and the line from the window's edge a little under the tagline,
+    -- stepping up 28% across. The game's pages start lower to make room (houseDrop).
     local mark = house.codexMark
-    local width = expert and 258 or 181
+    local width, x, y = 228, 33, -10
     mark:SetSize(width, width / 4)
-    mark:SetPoint("TOPLEFT", house, "TOPLEFT", expert and 39 or 26, expert and -4 or 0)
-    house.codexHeaderLine(expert and -45 or -29, expert and 296 or 262)
+    mark:SetPoint("TOPLEFT", house, "TOPLEFT", x, y)
+    house.codexHeaderLine(math.floor(y - width / 4 * 0.6 + 1), 221)
+    T.houseDrop(house)
+end
+
+-- The game's pages hang from three frames pinned to the window's top: the search bar (Buy), the sell
+-- form (Sell) and the auctions page. Everything else is anchored to them or to the money frame, so
+-- moving those three tops down makes room for the full header, and the lists under them grow
+-- shorter. Only their own anchors move, through the widget API, once.
+local HOUSE_DROP = 28
+function T.houseDrop(house)
+    for _, key in ipairs({ "SearchBar", "ItemSellFrame", "AuctionsFrame" }) do
+        local f = rawget(house, key)
+        if type(f) == "table" and f.GetNumPoints and not rawget(f, "codexDropped") then
+            f.codexDropped = true
+            for i = 1, f:GetNumPoints() do
+                local point, rel, relPoint, x, y = f:GetPoint(i)
+                if rel == house and type(relPoint) == "string" and relPoint:find("TOP") then
+                    f:SetPoint(point, rel, relPoint, x, (y or 0) - HOUSE_DROP)
+                end
+            end
+        end
+    end
 end
 
 local function houseBuyDialog(dialog)
@@ -1345,6 +1526,38 @@ local function houseBuyDialog(dialog)
             T.button(b, key == "BuyNowButton" and "Buy" or nil)
         end
     end
+end
+
+-- The player's gold under the menu, in the Codex face and a size up, as the concept shows it. The
+-- game's own display stays where it is, only see-through: its fonts and widths are the game's to
+-- keep, so ours is a separate string on our own frame, read from GetMoney.
+function T.houseMoney(house, border)
+    local display = rawget(border, "MoneyFrame")
+    if rawget(house, "codexMoney") or type(display) ~= "table" or not CreateFrame then
+        return
+    end
+    local font = face("CodexMoney", 14, C.white, nil, true)
+    local f = CreateFrame("Frame", nil, house)
+    f:SetAllPoints(border)
+    f:SetFrameLevel((border.GetFrameLevel and border:GetFrameLevel() or 1) + 2)
+    local text = f:CreateFontString(nil, "OVERLAY")
+    text:SetFontObject(font or T.fontObject("GameFontHighlightLarge"))
+    text:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    text:SetJustifyH("RIGHT")
+    f.text = text
+    local function update()
+        text:SetText(U.wallet(GetMoney and GetMoney() or 0))
+    end
+    f:SetScript("OnShow", update)
+    f:SetScript("OnEvent", update)
+    if f.RegisterEvent then
+        f:RegisterEvent("PLAYER_MONEY")
+    end
+    update()
+    if display.SetAlpha then
+        display:SetAlpha(0)
+    end
+    house.codexMoney = f
 end
 
 local houseHooked
@@ -1375,7 +1588,9 @@ function T.house()
             -- The rule above the money frame, and the one between the menu and the pages.
             local money = rawget(house, "MoneyFrameBorder")
             if type(money) == "table" and money.GetObjectType then
-                T.slice3(house, "BACKGROUND", -5, 22, "money", money, 0)
+                -- In from the window's edge and a little narrower than the game's frame, as in the concept.
+                T.slice3(house, "BACKGROUND", -5, 22, "money", money, -4)
+                T.houseMoney(house, money)
             end
             local foot = T.rect(house, "ARTWORK", 0, C.hair, 1)
             foot:SetPoint("BOTTOMLEFT", house, "BOTTOMLEFT", 2, 30)
@@ -1407,7 +1622,12 @@ function T.house()
     end)
     if not houseHooked and hooksecurefunc then
         houseHooked = true
-        for _, name in ipairs({ "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_UpdateTabs" }) do
+        for _, name in ipairs({
+            "PanelTemplates_SelectTab",
+            "PanelTemplates_DeselectTab",
+            "PanelTemplates_UpdateTabs",
+            "PanelTemplates_TabResize",
+        }) do
             if type(_G[name]) == "function" then
                 try(hooksecurefunc, name, function()
                     try(T.tabs)

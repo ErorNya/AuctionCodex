@@ -83,10 +83,16 @@ class Layout:
         return (file or "Fonts\\FRIZQT__.TTF", size or 12, flags or "", c)
 
     def pil_font(self, file, size):
+        own = "CARLITO" in str(file).upper()
         narrow = "ARIALN" in str(file).upper()
-        k = (narrow, size)
+        weight = "Bold" if "BOLD" in str(file).upper() else "Regular"
+        k = (own, narrow, weight, size)
         if k not in self.fonts:
-            self.fonts[k] = ImageFont.truetype(FONT_FILE, max(int(round(size * (0.9 if narrow else 1.0))), 6))
+            if own:
+                path = ADDON / "Media" / ("Carlito-%s.ttf" % weight)
+                self.fonts[k] = ImageFont.truetype(str(path), max(int(round(size)), 6))
+            else:
+                self.fonts[k] = ImageFont.truetype(FONT_FILE, max(int(round(size * (0.9 if narrow else 1.0))), 6))
         return self.fonts[k]
 
     def text_width(self, w):
@@ -183,10 +189,15 @@ def texture_file(path):
 
 
 class Painter:
-    def __init__(self, lua, size):
+    def __init__(self, lua, size, zoom=1.0):
         self.lay = Layout(lua)
-        self.img = Image.new("RGBA", size, (58, 40, 22, 255))
+        self.z = zoom
+        self.img = Image.new("RGBA", (int(size[0] * zoom), int(size[1] * zoom)), (58, 40, 22, 255))
         self.lua = lua
+
+    def box(self, w):
+        """A widget's rectangle in the picture's pixels (the game's units times the zoom)."""
+        return tuple(v * self.z for v in self.lay.rect(w))
 
     def draw_frame(self, w, alpha=1.0):
         if get(w, "shown") is False:
@@ -202,7 +213,15 @@ class Painter:
             self.draw_region(r, a)
         kind = get(w, "kind")
         if kind in {"Button", "EditBox"} and get(w, "text"):
-            self.draw_text(w, a, centre=kind == "Button")
+            # A table header's text sits in its own anchored, justified string (the template's Text).
+            fs = get(w, "Text") if kind == "Button" else None
+            if fs is not None and get(fs, "points") and get(fs, "justify"):
+                rawset = LUA.eval("rawset")
+                rawset(fs, "text", get(w, "text"))
+                self.draw_text(fs, a)
+                rawset(fs, "text", None)
+            else:
+                self.draw_text(w, a, centre=kind == "Button")
         for c in (get(w, "children") or {}).values():
             self.draw_frame(c, a)
 
@@ -215,7 +234,7 @@ class Painter:
         if get(r, "kind") == "FontString":
             self.draw_text(r, a)
             return
-        x0, y0, x1, y1 = (int(round(v)) for v in self.lay.rect(r))
+        x0, y0, x1, y1 = (int(round(v)) for v in self.box(r))
         w, h = x1 - x0, y1 - y0
         if w <= 0 or h <= 0:
             return
@@ -271,7 +290,7 @@ class Painter:
         lines = txt.split(chr(10))
         if len(lines) > 1:
             # Several lines: each one under the last, from the top of the box.
-            size = self.lay.font_of(w)[1]
+            size = self.lay.font_of(w)[1] * self.z
             for n, line in enumerate(lines):
                 self.draw_line(w, alpha, line, centre, n * size * 1.18 - (len(lines) - 1) * size * 0.59 if centre else n * size * 1.18, multi=True)
             return
@@ -279,12 +298,13 @@ class Painter:
 
     def draw_line(self, w, alpha, txt, centre, dy, multi=False):
         file, size, flags, colour = self.lay.font_of(w)
+        size = size * self.z
         if centre:
             fs = get(w, "fontString")
             if fs is not None and get(fs, "textColor"):
                 _, _, _, colour = self.lay.font_of(fs)
         font = self.lay.pil_font(file, size)
-        x0, y0, x1, y1 = self.lay.rect(w)
+        x0, y0, x1, y1 = self.box(w)
         txt = re.sub(r"\|H.*?\|h|\|h", "", txt)
         parts = re.split(r"(\|c[0-9a-fA-F]{8}|\|r|\|T.*?\|t)", txt)
         runs, cur = [], colour
@@ -299,7 +319,8 @@ class Painter:
                     runs.append(("rule", int(rule[1])))
                 else:
                     kind = "gold" if "Gold" in p else "silver" if "Silver" in p else "copper" if "Copper" in p else None
-                    runs.append(("coin", kind))
+                    dims = re.search(r"\.?:(\d+):(\d+)", p)
+                    runs.append(("coin", (kind, int(dims[1]) * self.z if dims and int(dims[1]) else None)))
             elif p:
                 runs.append((p, cur))
         room = None
@@ -307,8 +328,10 @@ class Painter:
             room = x1 - x0
         def length(run):
             if run[0] == "rule":
-                return run[1]
-            return size * 0.9 if run[0] == "coin" else font.getlength(run[0])
+                return run[1] * self.z
+            if run[0] == "coin":
+                return (run[1][1] + 2 * self.z) if run[1][1] else size * 0.9
+            return font.getlength(run[0])
         total = sum(length(r) for r in runs)
         if room is not None and total > room:
             # cut the text to the room, as the game does (the last letters become "...")
@@ -333,16 +356,17 @@ class Painter:
         d = ImageDraw.Draw(self.img)
         for t, c in runs:
             if t == "rule":
-                image = texture_file("ForeverFlip/Media/Codex-tooltip-rule.tga").resize((c, 2), Image.LANCZOS)
+                image = texture_file("ForeverFlip/Media/Codex-tooltip-rule.tga").resize((round(c * self.z), 2), Image.LANCZOS)
                 self.img.alpha_composite(image, (round(x), round(y + size * 0.62)))
-                x += c
+                x += c * self.z
                 continue
             if t == "coin":
-                col = COINS.get(c, (200, 200, 200))
-                r = size * 0.36
+                col = COINS.get(c[0], (200, 200, 200))
+                r = c[1] * 0.42 if c[1] else size * 0.36
                 cy = y + size * 0.62
-                d.ellipse([x + 1, cy - r, x + 1 + 2 * r, cy + r], fill=col, outline=tuple(int(v * 0.6) for v in col))
-                x += size * 0.9
+                x0 = x + (2 * self.z if c[1] else 1)
+                d.ellipse([x0, cy - r, x0 + 2 * r, cy + r], fill=col, outline=tuple(int(v * 0.6) for v in col))
+                x += length((t, c))
                 continue
             d.text((x, y), t, font=font, fill=c[:3] + (int(c[3] * alpha),))
             x += font.getlength(t)
@@ -455,7 +479,8 @@ def build(lua, what):
     if what in {"details", "merchant"}:
         lua.execute(DETAILS if what == "details" else MERCHANT)
         return
-    lua.execute("AuctionHouseFrame.width, AuctionHouseFrame.height = 984, 650")
+    # The game's own size of the auction house window (Blizzard_AuctionHouseFrame.xml).
+    lua.execute("AuctionHouseFrame.width, AuctionHouseFrame.height = 800, 538")
     lua.execute("AuctionHouseFrame.points = {{point='TOPLEFT', rel=UIParent, relPoint='TOPLEFT', x=20, y=-20}}")
     if what == "simple":
         lua.execute("ForeverFlip.db.settings.mode='simple'")
@@ -463,13 +488,22 @@ def build(lua, what):
     if what != "simple":
         lua.execute("ForeverFlip.UI.frame:Show()")
     lua.execute("ForeverFlip.UI.refresh()")
+    # The mock knows no frame heights: the menu panel is given the height the layout works out, so
+    # the summary under the menu keeps only the lines that fit, as in the game.
+    left = lua.eval("ForeverFlip.UI.leftPanel")
+    if left is not None and what != "simple":
+        x0, y0, x1, y1 = Layout(lua).rect(left)
+        lua.execute("local h = ...; ForeverFlip.UI.leftPanel.GetHeight = function() return h end", abs(y1 - y0))
+        lua.execute("ForeverFlip.UI.refresh()")
 
 def main(out, what="expert"):
     lua = load()
     build(lua, what)
     g = lua.globals()
     sizes = {"merchant": (436, 590), "details": (1460, 830)}
-    p = Painter(lua, sizes.get(what, (1500, 768)))
+    # The auction house is drawn at the UI scale of a 1080p screen (1.2), as it looks in the game.
+    zoom = 1.0 if what in sizes else 1.2
+    p = Painter(lua, sizes.get(what, (1040, 600)), zoom)
     if what == "merchant":
         p.draw_frame(g.MerchantFrame)
     elif what != "details":

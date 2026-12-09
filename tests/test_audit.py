@@ -613,7 +613,7 @@ class NativeLookTests(unittest.TestCase):
         local c = UI.categories[1]
         assert(c.normal:GetAtlas() == 'native-button' and c.highlight:GetAtlas() == 'native-highlight')
         local w, h = c:GetSize()
-        assert(w == 137 and h == 21, 'the size of the Buy tab buttons (137 by 21), kept')
+        assert(w == 135 and h == 20, 'the size of the menu entries (135 by 20), kept')
         assert(UI.leftPanel.art:GetAtlas() == 'native-background' and UI.right.art:GetAtlas() == 'native-results')''')
 
 
@@ -637,14 +637,14 @@ class NativeMenuLayoutTests(unittest.TestCase):
         run(BASE + '''UI.show('bids')
         local deals = UI.categories[1]
         local w, h = deals:GetSize()
-        assert(w == 137 and h == 21, 'top entries 137 by 21')
+        assert(w == 135 and h == 20, 'top entries 135 by 20, as the concept boxes')
         assert(deals.normal:GetAtlas() == 'auctionhouse-nav-button')
         local nw, nh = deals.normal:GetSize()
         assert(nw == 136 and nh == 32, 'the art keeps its own size')
         local sub = deals.subs[1]
         assert(sub.normal:GetAtlas() == 'auctionhouse-nav-button-secondary', 'sub-entries have the secondary art')
         local sw = sub:GetSize()
-        assert(sw == 137, 'sub-entries are as wide as the top ones')''')
+        assert(sw == 126, 'sub-entries start 9 further right and end with the top ones')''')
 
 
 class SettingsMenuTests(unittest.TestCase):

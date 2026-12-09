@@ -164,7 +164,11 @@ end
 fonts = {}
 local FontMethods = {}
 function FontMethods:SetFont(file, size, flags)
-    self.font = { file, size, flags }
+    self.font = { file, size, flags } -- as in the client: no result
+end
+function FontMethods:GetFont()
+    local f = self.font or {}
+    return f[1], f[2], f[3]
 end
 function FontMethods:SetTextColor(r, g, b, a)
     self.textColor = { r, g, b, a or 1 }

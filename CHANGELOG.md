@@ -19,18 +19,82 @@ All notable changes are listed here. The format follows
   `/ff` commands keep their old names, so nothing saved is lost. The chat tab is now named Auction
   Codex: the old ForeverFlip tab can be closed. ElvUI and EllesmereUI still style our widgets when
   they run.
+- **The Codex look is closer to the concept.** Buttons, menu boxes, tabs and edit boxes are drawn
+  from the concept's own colours with no step where their ends meet the stretched middle; the
+  auction house tabs keep one font and a centred label; the Filter button gets a button face; table
+  headers use the rows' font; an item tooltip shows the item's large icon beside it; a text block
+  whose lines all fit has no scrollbar; and the header line starts after the tagline.
+- **Text uses the concept's font.** Auction Codex now carries Carlito (SIL Open Font License,
+  `Media/Carlito-Regular.ttf` and `Carlito-Bold.ttf`) for Latin and Cyrillic clients: a narrow
+  face with Calibri's widths, as the concept is set, so words sit as tight and as tall as there
+  (Open Sans, tried first, ran wide and loose); if the file cannot be read, Arial Narrow stands in. The summary
+  groups thousands (402,427), and the selected top menu entry is dark with a gold edge. A full game
+  restart is needed once for the new font file.
+- **The main window has the concept's sizes and spacing.** Buttons are 22 high; the scan, Sniper
+  and Check all buttons are 137, 102 and 91 wide and 12 apart; the side menu is wider, its boxes
+  22 apart, sub entries start further right and end with the top ones, and an open group is set
+  off from the next. The summary under the menu starts at the top of its room and shows every line
+  that fits (it was cut to four, in the middle of the room), the table's scrollbar is slimmer,
+  item icons are larger, the Deals columns and footer buttons have the concept's widths, the house
+  name is larger, and a "minimize" button beside the close button switches to the simple window.
 - **The Sync helper is Auction Codex Sync**, in the dark Absolute Error look or the light Porcelain
   one, following Windows' app mode (`FF_SYNC_THEME=dark` or `light` forces one).
+- **The window is closer to the concept in its details.** Headings, buttons, column names and gold labels are set in Carlito Bold,
+  as heavy as the concept's. Text has a soft dark shadow, so the thin
+  face stays readable on the buttons and gradients; the menu starts a little lower with its boxes
+  set as close as the concept's; the line under the wordmark runs from the window's edge; the table
+  headers are darker; the scan states in Status are a shade brighter; the totals under a table are
+  set off with bullets; and Check price, Buy and Cancel are equally wide, Buy growing only while it
+  shows a commodity's price to confirm.
+- **A second pass against the visual audit.** The line under the wordmark runs low for a quarter of
+  the window, steps up, and carries a brighter blue and red step before it fades to the right, as in
+  the concept. The close and minimise marks are larger, brighter and set further in from the corner.
+  Coins are drawn a little larger than the figures beside them. The gold edges of Deals and the
+  selected menu entry, and of a focused edit box, are thicker and brighter. The scroll arrows are
+  white and larger. The window and panels are graphite rather than black, with a brighter outer
+  edge; the table headers are darker. The footer buttons sit higher and Cancel ends where the
+  concept's does; Qty, Buy at and Sells at have the concept's widths; Simple mode and the house
+  name sit higher, and the house name is bold in the concept's deeper Alliance blue. The money
+  backing starts further in from the window's edge.
+- **The rest of the visual audit, measured against the concept.** The wordmark is heavier, with a
+  soft shadow and a faint glow on AUCTION, and the tagline is a lighter, dimmer semibold. Text is a cleaner white and the
+  gold paler, on a solid shadow. Button captions, column names, the status line and Sell at are set
+  in the regular weight, as the concept sets them; the status line is a paler gold. The menu's sub
+  entries stand a pixel further apart, and the scan summary starts higher, keeps a short gap before
+  the sniper's line and ends clear of Simple mode. In the tables the icons and names stand further
+  in, and Status (name and rows) starts after a gap of its own. Under the table the totals, Sell at,
+  the rule and the deal message sit higher, the rule is engraved (a light line under a dark one) and
+  the footer buttons a pixel lower. The window's frame is the concept's metal one: a rim bright
+  along the top and bottom and dimmer down the sides, with a dark line either side of it, and the
+  bottom right corner cut on a slant, where a blue and red notch hangs under the rim. Panels have a
+  deeper shadow along their inner edges, and the blue action (Buy) is captioned in bold, a size up.
+- **The gold under the menu reads like the concept.** The balance is the addon's own line in the
+  Codex face, a size up, with gold, silver and copper all shown (10g 82s 90c). The game's own
+  display stays in place underneath, only made transparent, and the line follows every change to
+  the player's money.
 
 ### Development
 
 - **The addon's windows can be drawn without the game.** `tools/render/render.py` runs the real Lua
   against the simulated client, lays the frames out and paints them with the real pictures, with a
   sample scan; `tools/make_textures.py` draws the pictures and `tools/mockup/` holds the HTML mock-up
-  of the concept. The small window's header no longer overlaps its text.
+  of the concept. The small window's header no longer overlaps its text. A table header's name is
+  drawn where the game draws it (its own justified string), not centred over the header.
 
 ### Fixed
 
+- **The auction house tabs keep their font and width after reopening.** Each tab is now sized
+  from its own label in our font every time the game resizes it, so the labels no longer change
+  face or get cut when the auction house is closed and opened again.
+- **The window really uses its own font now.** The game's font call returns nothing, so the check
+  that was meant to fall back to Arial Narrow only when our font could not be read fell back every
+  time, and all text was drawn narrow and small. Text is now one size larger, as in the concept, and
+  the simple window's scan line and messages use the same font as the rest.
+- **Disabled buttons can be read.** Their caption is light gray on a slightly darker face instead of
+  dark gray on near-black, and a disabled Buy stays blue.
+- **The scan summary under the menu shows the sniper again.** Its lines are set a size smaller and
+  closer together, as in the concept, so all six figures and the sniper's state fit above the
+  Simple mode button instead of stopping at Sales data.
 - **Errors in the addon's own code are no longer swallowed.** A failure while booking taken mail,
   after a scan, in the Buy tab marks, in a price check or in the saved-data size check at logout was
   ignored, so sales could go missing with nothing to report. Each is now logged once.

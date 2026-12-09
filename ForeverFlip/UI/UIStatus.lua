@@ -278,7 +278,7 @@ local HOUSES = {
     Neutral = { "Neutral AH, 15% cut", "ffd100" },
     Server = { "Server AH", "ffffff" },
     Horde = { "Horde AH", "ff5050" },
-    Alliance = { "Alliance AH", "4fa3ff" },
+    Alliance = { "Alliance AH", "5674e0" }, -- the concept's deeper blue
 }
 function UI.houseName()
     local h = HOUSES[F.Engine.side()] or HOUSES.Alliance
@@ -319,11 +319,17 @@ function UI.placeHouse()
     UI.housePlaced = place
     badge:ClearAllPoints()
     UI.status:ClearAllPoints()
-    UI.status:SetPoint("LEFT", UI.bulkButton, "RIGHT", 10, 0)
-    if place == "money" then
+    UI.status:SetPoint("LEFT", UI.bulkButton, "RIGHT", 16, 0)
+    -- As in the concept: the name starts just right of the window's middle.
+    local ahLeft = place == "money" and type(ah.GetLeft) == "function" and tonumber(ah:GetLeft())
+    if place == "money" and ahLeft then
+        badge:SetPoint("LEFT", money, "RIGHT", (ahLeft + ahRight) / 2 + 8 - moneyRight, 2)
+        badge:SetJustifyH("LEFT")
+    elseif place == "money" then
         badge:SetPoint("CENTER", money, "RIGHT", (ahRight - moneyRight) / 2, 0)
     elseif place == "bar" then
-        badge:SetPoint("CENTER", f, "BOTTOM", 85, -13)
+        badge:SetPoint("LEFT", f, "BOTTOM", 8, -13)
+        badge:SetJustifyH("LEFT")
     else
         badge:SetPoint("RIGHT", UI.corner, "LEFT", 0, 0)
         badge:SetJustifyH("RIGHT")
@@ -331,7 +337,9 @@ function UI.placeHouse()
         UI.status:SetWordWrap(false)
         return
     end
-    badge:SetJustifyH("CENTER")
+    if not ahLeft and place == "money" then
+        badge:SetJustifyH("CENTER")
+    end
     UI.status:SetPoint("RIGHT", UI.corner, "LEFT", 0, 0)
     UI.status:SetWordWrap(false)
 end
@@ -354,17 +362,33 @@ function UI.refreshSummary()
     end
     local s = last.stats
     -- One short line per figure, so none wraps in the narrow menu.
-    UI.summary:SetText(
-        string.format(
-            L("Scan: %s\nAuctions: %d\nItems: %d\nVendor price: %d\nBelow vendor: %d\nSales data: %d"),
-            UI.age(last.at),
-            last.total,
-            s.items,
-            s.vendorKnown,
-            s.belowVendor,
-            s.salesReady or 0
-        ) .. UI.sniperSummary()
+    local figures = string.format(
+        L("Scan: %s\nAuctions: %d\nItems: %d\nVendor price: %d\nBelow vendor: %d\nSales data: %d"),
+        UI.age(last.at),
+        last.total,
+        s.items,
+        s.vendorKnown,
+        s.belowVendor,
+        s.salesReady or 0
     )
+    -- Thousands are grouped (402,427), as in the concept.
+    figures = figures:gsub("%d%d%d%d+", function(digits)
+        local grouped = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+        return (grouped:gsub("^,", ""))
+    end)
+    -- The blank line before the sniper's figures goes when the room is one line short: the sniper's
+    -- state matters more than the gap.
+    local sniper = UI.sniperSummary()
+    local _, breaks = (figures .. sniper):gsub("\n", "")
+    -- The themed summary draws that blank line as a short gap (UI.SUMMARY_GAP), so it costs less.
+    local fits = UI.summaryLines and breaks + 1 <= UI.summaryLines
+    if UI.summaryRows and UI.summaryRoom then
+        fits = (breaks - 1) * UI.SUMMARY_STEP + UI.SUMMARY_GAP + UI.SUMMARY_TEXT <= UI.summaryRoom
+    end
+    if UI.summaryLines and not fits then
+        sniper = sniper:gsub("^\n\n", "\n")
+    end
+    UI.summary:SetText(figures .. sniper)
 end
 
 -- Sniper figures for the summary on the left.

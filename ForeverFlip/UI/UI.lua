@@ -190,9 +190,13 @@ F.Engine.listen("select", function(key)
 end)
 
 local ROW = 20
+-- Left-aligned columns after the first (Status) stand this far in from their edge, as in the concept.
+UI.LEFT_CELL_INSET = 10
+-- The height of a button, as in the concept.
+UI.BUTTON_HEIGHT = 22
 -- The Buy tab's category list (AuctionHouseFrame.CategoriesList) is 168 wide: its art (138) and a
 -- scroll bar beside it. ForeverFlip's menu has no scroll bar, so the list ends with the art.
-local LEFT_WIDTH = 144
+local LEFT_WIDTH = 156
 
 local MESSAGES = {
     nothing_to_post = "Nothing bought for resale is waiting in the bags.",
@@ -321,7 +325,7 @@ function UI.fitButton(b, width)
         if not need or need <= 0 then
             need = #text * 7 -- letterfont: about 7 px a character, one line
         end
-        b:SetSize(math.max(width or 0, math.ceil(need) + 20), b.labelHeight or 24)
+        b:SetSize(math.max(width or 0, math.ceil(need) + 20), b.labelHeight or UI.BUTTON_HEIGHT)
         if b.fitLabel then
             b:fitLabel() -- the label in the grown button: back to the normal font if it fits now
         end
@@ -421,7 +425,7 @@ end
 
 local function button(parent, label, width, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width or 110, 24)
+    b:SetSize(width or 110, UI.BUTTON_HEIGHT)
     b:SetText(L(label))
     -- A label longer than the width would run out of the button: with a right-anchored button it
     -- ran off the window (the Ukrainian "Sell gear I can't use" is 30 letters against 180 px). The
@@ -476,8 +480,14 @@ end
 -- Entry of the left list, styled like the auction house category list.
 -- The side menu entries look like the auction house's own category buttons (the Buy tab's Weapons,
 -- Armor ...): the same art at the same size, 136 by 20.
-local NAV_WIDTH, NAV_HEIGHT, NAV_STEP = 137, 21, 21
-local NAV_X, NAV_Y = 6, -6 -- the list's ScrollBox (3, -6) and its ScrollTarget (3, 0)
+-- The concept sets its first box 13 under the window's top and its boxes 21 apart, 20 high.
+local NAV_WIDTH, NAV_HEIGHT, NAV_STEP = 135, 20, 21
+local NAV_X, NAV_Y = 9, -13
+-- As in the concept: a sub entry's box starts 9 further right (a third-level one 18) and ends with
+-- the others, and an open group is set off from the next one by a gap.
+local NAV_INDENT, NAV_GAP = 9, 7
+-- The concept's sub entries stand a pixel further apart than the top ones (22, not 21).
+local NAV_SUB_STEP = 22
 
 local function atlasExists(name)
     if C_Texture and C_Texture.GetAtlasInfo then
@@ -542,7 +552,7 @@ local function styleEntry(row, sub)
     if UI.theme then
         UI.theme.nav(row, sub)
         row.label:ClearAllPoints()
-        row.label:SetPoint("LEFT", row, "LEFT", sub and 18 or 10, 0)
+        row.label:SetPoint("LEFT", row, "LEFT", 12, 0)
         row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     end
 end
@@ -584,7 +594,10 @@ local function styleTertiary(row)
         UI.theme.nav(row, true)
         row.normal:SetAlpha(0)
         row.lines:SetAlpha(0)
-        row.label:SetFontObject(UI.theme.fontObject("GameFontHighlightSmall"))
+        row.label:SetFontObject(UI.theme.fontObject("GameFontHighlight"))
+        row.label:ClearAllPoints()
+        row.label:SetPoint("LEFT", row, "LEFT", 12, 0)
+        row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     end
 end
 
@@ -1040,14 +1053,14 @@ end
 UI.showTooltip = showTooltip
 
 -- Room on the right of a table for its scrollbar, as in the game's own lists (26 px).
-local SCROLL_WIDTH = 22
+local SCROLL_WIDTH = 14
 
 -- An 8 px track with rounded ends, a three-part thumb sized to the share of the list shown,
 -- and an arrow above and below, 9 px to the right of the rows. The track and arrows always show; the
 -- thumb only when the list is longer than the rows. Dragging the thumb, clicking the track (a
 -- page) or an arrow (one row) and the mouse wheel scroll. `onScroll(offset)` gets the new first
 -- row; `bar.update(offset, total, visible)` places the thumb.
-local ARROW_W, ARROW_H, TRACK_GAP, CAP = 17, 11, 19, 8
+local ARROW_W, ARROW_H, TRACK_GAP, CAP = 13, 9, 15, 8
 local function atlas(texture, name)
     if UI.atlasTexture then
         UI.atlasTexture(texture, name)
@@ -1079,7 +1092,7 @@ end
 function UI.scrollBar(parent, anchor, height, onScroll, wheel)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetSize(CAP, height)
-    bar:SetPoint("TOPLEFT", anchor, "BOTTOMRIGHT", 9, 0)
+    bar:SetPoint("TOPLEFT", anchor, "BOTTOMRIGHT", 4, 0)
     local trackHeight = height - 2 * TRACK_GAP
     local track = CreateFrame("Button", nil, bar)
     track:SetPoint("TOP", bar, "TOP", 0, -TRACK_GAP)
@@ -1199,6 +1212,11 @@ function UI.scrollBar(parent, anchor, height, onScroll, wheel)
         bar.forward:SetEnabled(offset < state.max)
         bar.back.codexArrow()
         bar.forward.codexArrow()
+        -- A text block whose lines all fit has no scrollbar at all, as in the concept; a table keeps
+        -- its track.
+        if bar.autoHide then
+            bar:SetShown(state.max > 0)
+        end
         if state.max <= 0 then
             thumb:Hide()
             return
@@ -1346,6 +1364,7 @@ function UI.scrollText(parent, rows, top, bottom, height)
     end
     local scrollHeight = height or math.max(ARROW_H * 2 + TRACK_GAP * 2, rows * LINE - (bottom or 0))
     box.bar = UI.scrollBar(parent, anchor, scrollHeight, scrollTo, wheel)
+    box.bar.autoHide = true
     if parent.EnableMouseWheel then
         parent:EnableMouseWheel(true)
         parent:SetScript("OnMouseWheel", wheel)
@@ -1422,7 +1441,10 @@ local function table_(parent, columns, rows, onClick, onSort)
             fs:ClearAllPoints()
             -- The sort arrow takes the right 11 px; narrow columns (Qty, Sure) keep their names
             -- whole with the rest (the padding was 6 and 16, and "Qty" became "...").
-            fs:SetPoint("LEFT", h, "LEFT", 2, 0)
+            -- A left-aligned name stands in from its column's edge, over the text of the rows under
+            -- it, as in the concept (the item names after their icons, Status after its gap).
+            local inset = align == "LEFT" and (index == 1 and 6 or UI.LEFT_CELL_INSET) or 2
+            fs:SetPoint("LEFT", h, "LEFT", inset, 0)
             fs:SetPoint("RIGHT", h, "RIGHT", -11, 0)
             fs:SetJustifyH(align or "RIGHT")
             fs:SetWordWrap(false)
@@ -1584,8 +1606,8 @@ local function table_(parent, columns, rows, onClick, onSort)
         r.selected:SetBlendMode("ADD")
         r.selected:Hide()
         r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(ROW - 4, ROW - 4)
-        r.icon:SetPoint("LEFT", r, "LEFT", 4, 0)
+        r.icon:SetSize(ROW - 2, ROW - 2)
+        r.icon:SetPoint("LEFT", r, "LEFT", 7, 0)
         if UI.theme then
             UI.theme.itemRim(r, r.icon)
         end
@@ -1597,14 +1619,14 @@ local function table_(parent, columns, rows, onClick, onSort)
             end
             return setName(self, value)
         end
-        r.name:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 7, 0)
         r.name:SetPoint("RIGHT", r, "RIGHT", -x - 4, 0)
         r.name:SetWordWrap(false)
         r.cols = {}
         for n = 2, #columns do
             local c = text(r, "GameFontHighlight")
             c:SetPoint("RIGHT", r, "RIGHT", -cells[n].x - 6, 0)
-            c:SetWidth(cells[n].width - 10)
+            c:SetWidth(cells[n].width - (cells[n].align == "LEFT" and UI.LEFT_CELL_INSET + 6 or 10))
             c:SetJustifyH(cells[n].align or "RIGHT")
             c:SetWordWrap(false)
             r.cols[n - 1] = c
@@ -1738,20 +1760,21 @@ function UI.create()
     f:HookScript("OnHide", UI.theme.houseBrand)
 
     -- Top bar: scan, sniper and bulk check buttons, status text.
-    UI.scanButton = button(f, "Full scan", 150, UI.scanClick)
-    UI.scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 186, 33)
-    UI.sniperButton = button(f, "Sniper: ON", 116, function()
+    -- The concept's bar: the buttons 137, 102 and 91 wide, 12 apart, their tops 28 over the window.
+    UI.scanButton = button(f, "Full scan", 137, UI.scanClick)
+    UI.scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 164, 30)
+    UI.sniperButton = button(f, "Sniper: ON", 102, function()
         F.Deals.setSniper(not F.db.settings.sniper)
         UI.refresh()
     end)
-    UI.sniperButton:SetPoint("LEFT", UI.scanButton, "RIGHT", 6, 0)
+    UI.sniperButton:SetPoint("LEFT", UI.scanButton, "RIGHT", 14, 0)
     -- Check all: every entry of the open page is searched on the auction house again (one search
     -- after another), and the page shows what was found.
     -- It reads Stop only while checks, a sale or a purchase run, which is what it ends. A full scan
     -- is not one of them: it runs on its own and the checks wait for it (Deals.startBatch holds
     -- them, Deals.startRequest lets none go meanwhile), so a button that read Stop during the six
     -- minutes of a scan only ended the scan the player was waiting for.
-    UI.bulkButton = button(f, "Check all", 110, function()
+    UI.bulkButton = button(f, "Check all", 91, function()
         if F.Deals.stoppingWork() then
             F.Deals.stopAll()
             UI.refresh()
@@ -1759,15 +1782,34 @@ function UI.create()
             UI.checkStatuses()
         end
     end)
-    UI.bulkButton:SetPoint("LEFT", UI.sniperButton, "RIGHT", 6, 0)
+    UI.bulkButton:SetPoint("LEFT", UI.sniperButton, "RIGHT", 14, 0)
     -- Which auction house this is (its own prices; a neutral one takes 15%): in the middle of the
     -- bar beside the money display (UI.placeHouse), else in the top right corner.
-    UI.houseBadge = text(f, "GameFontNormal")
+    UI.houseBadge = text(f, "GameFontNormalLarge")
+    -- A size above the large font, in bold, as the concept names the house.
+    local badgeFont = UI.theme and UI.theme.face and UI.theme.face("CodexHouseBadge", 15, { 1, 1, 1 }, nil, true)
+    if badgeFont then
+        UI.houseBadge:SetFontObject(badgeFont)
+    end
     -- The top right corner the status line and the house badge end at (the Messages button was
     -- here; the messages are a chat tab now, Log.lua).
     UI.corner = CreateFrame("Frame", nil, f)
     UI.corner:SetSize(1, 1)
     UI.corner:SetPoint("RIGHT", f, "TOPRIGHT", -12, 21)
+    -- The concept's "minimize" beside the house's close button: our own button (the game's is only
+    -- read for its place), which turns the window into the simple one.
+    local houseClose = AuctionHouseFrame and rawget(AuctionHouseFrame, "CloseButton")
+    if UI.theme and houseClose then
+        local minimize = CreateFrame("Button", nil, f)
+        minimize:SetSize(20, 20)
+        minimize:SetPoint("RIGHT", houseClose, "LEFT", -8, -2)
+        UI.theme.glyph(minimize, "control-min", 17)
+        minimize:SetScript("OnClick", function()
+            UI.setMode("simple")
+        end)
+        UI.tip(minimize, nil, "Simple mode", "ANCHOR_BOTTOM")
+        UI.minimizeButton = minimize
+    end
     UI.status = text(f, "GameFontNormal")
     UI.placeHouse()
     UI.status:SetWordWrap(false)
@@ -1852,12 +1894,27 @@ function UI.create()
         end
     end
     -- The switch to the small window, at the foot of the menu.
-    UI.modeButton = button(left, "Simple mode", 132, function()
+    UI.modeButton = button(left, "Simple mode", NAV_WIDTH, function()
         UI.setMode("simple")
     end)
-    UI.modeButton:SetPoint("BOTTOM", left, "BOTTOM", 0, 5)
+    UI.modeButton:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X, 8)
     UI.summary = text(left, "GameFontHighlightSmall")
     UI.summary:SetSpacing(1)
+    if UI.summary.SetJustifyV then
+        UI.summary:SetJustifyV("TOP")
+    end
+    -- With the theme the summary keeps its text but each line is drawn by a string of its own, a
+    -- fixed step apart: the face's own line height is so tall that the seven lines of the concept
+    -- did not fit above the Simple mode button and the sniper's line was cut off.
+    if UI.theme then
+        UI.summaryRows, UI.summaryParent = {}, left
+        UI.summary:SetAlpha(0)
+        local setText = UI.summary.SetText
+        UI.summary.SetText = function(self, value)
+            setText(self, value)
+            UI.paintSummary()
+        end
+    end
 
     -- Right: one page per category.
     local right = inset(f, "auctionhouse-background-index")
@@ -2010,12 +2067,19 @@ function UI.groupOf(id)
     return UI.GROUPS[1]
 end
 
--- The summary under the menu: the height of a line, and the room kept for the money at the bottom.
-UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 15, 34
+-- The summary under the menu: the height of a line when the font cannot say (10 px text, 1 px
+-- spacing), and the room kept at the bottom for the Simple mode button (22 high, 5 up) and a gap.
+-- 17 was the line of the game's old 13 px font: with the 10 px one the summary was cut to four
+-- lines and stood in the middle of its room.
+UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 11, 31
+-- The themed summary: one line every 11.75 (the concept's), each 12 high at the 10 px face, and a short
+-- gap before the sniper's line.
+UI.SUMMARY_STEP, UI.SUMMARY_TEXT, UI.SUMMARY_GAP = 11.75, 12, 3
 
 function UI.layoutMenu(group, id)
     local left = UI.leftPanel
     local y = NAV_Y
+    local indent = UI.theme and NAV_INDENT or 0
     for _, c in ipairs(UI.categories) do
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X, y)
@@ -2028,8 +2092,9 @@ function UI.layoutMenu(group, id)
         for _, sub in ipairs(c.subs) do
             if c.group == group then
                 sub:ClearAllPoints()
-                sub:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X, y)
-                y = y - NAV_STEP
+                sub:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + indent, y)
+                sub:SetWidth(NAV_WIDTH - indent)
+                y = y - (indent > 0 and NAV_SUB_STEP or NAV_STEP)
                 -- A view ("journal:flip") opens its page's entry; a page id that only starts the same
                 -- way ("settings:keys" under "settings") is an entry of its own.
                 local open = sub.id == id or #(sub.kids or {}) > 0 and id:sub(1, #sub.id + 1) == sub.id .. ":"
@@ -2042,8 +2107,9 @@ function UI.layoutMenu(group, id)
                 for i, k in ipairs(sub.kids or {}) do
                     if open then
                         k:ClearAllPoints()
-                        k:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X, y)
-                        y = y - NAV_STEP
+                        k:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + 2 * indent, y)
+                        k:SetWidth(NAV_WIDTH - 2 * indent)
+                        y = y - (indent > 0 and NAV_SUB_STEP or NAV_STEP)
                         -- The page itself (no view chosen) is its first view.
                         if k.id == id or (i == 1 and id == sub.id) then
                             k.selected:Show()
@@ -2062,11 +2128,14 @@ function UI.layoutMenu(group, id)
                 end
             end
         end
+        if c.group == group and #c.subs > 0 and indent > 0 then
+            y = y - NAV_GAP
+        end
     end
     UI.summary:ClearAllPoints()
-    UI.summary:SetPoint("TOPLEFT", left, "TOPLEFT", 9, y - 8)
-    UI.summary:SetPoint("TOPRIGHT", left, "TOPRIGHT", -4, y - 8)
-    UI.summaryTop = y - 8
+    UI.summary:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + 9, y - 2)
+    UI.summary:SetPoint("TOPRIGHT", left, "TOPRIGHT", -4, y - 2)
+    UI.summaryTop = y - 2
     UI.fitSummary()
 end
 
@@ -2078,7 +2147,17 @@ function UI.fitSummary()
     local left, top = UI.leftPanel, UI.summaryTop
     local height = left and top and left:GetHeight()
     if type(height) == "number" and height > 0 then
-        local lines = math.floor((height + top - UI.SUMMARY_BOTTOM) / UI.SUMMARY_LINE)
+        local fs = UI.summary
+        local room = height + top - UI.SUMMARY_BOTTOM
+        UI.summaryRoom = room
+        local lines
+        if UI.summaryRows then
+            lines = room >= UI.SUMMARY_TEXT and math.floor((room - UI.SUMMARY_TEXT) / UI.SUMMARY_STEP) + 1 or 0
+        else
+            local line = fs.GetLineHeight and tonumber((fs:GetLineHeight()))
+            line = (line and line > 0) and line + 1 or UI.SUMMARY_LINE
+            lines = math.floor(room / line)
+        end
         UI.summaryLines = math.max(0, lines)
         if lines >= 1 then
             UI.summary:SetMaxLines(lines)
@@ -2086,6 +2165,41 @@ function UI.fitSummary()
         else
             UI.summary:Hide()
         end
+        UI.paintSummary()
+    end
+end
+
+-- Draws the themed summary's lines, as many as fit (UI.summaryLines), from the summary's text.
+function UI.paintSummary()
+    local rows = UI.summaryRows
+    if not rows then
+        return
+    end
+    local shown = UI.summary:IsShown()
+    local limit = UI.summaryLines or math.huge
+    local n, y = 0, 0
+    for line in ((UI.summary:GetText() or "") .. "\n"):gmatch("(.-)\n") do
+        n = n + 1
+        local fs = rows[n]
+        if not fs then
+            fs = text(UI.summaryParent, "GameFontHighlightSmall")
+            local face = UI.theme.summaryFont()
+            if face then
+                fs:SetFontObject(face)
+            end
+            fs:SetWordWrap(false)
+            rows[n] = fs
+        end
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -y)
+        fs:SetPoint("RIGHT", UI.summary, "RIGHT", 0, 0)
+        fs:SetText(line)
+        fs:SetShown(shown and line ~= "" and (n <= limit or y + UI.SUMMARY_TEXT <= (UI.summaryRoom or 0)))
+        -- The blank line before the sniper's state is a short gap in the concept, not a whole line.
+        y = y + (line == "" and UI.SUMMARY_GAP or UI.SUMMARY_STEP)
+    end
+    for i = n + 1, #rows do
+        rows[i]:Hide()
     end
 end
 
@@ -2180,11 +2294,17 @@ local function footer(page, height, font)
     bar:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
     bar:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
     bar:SetHeight(height)
+    -- An engraved rule, as in the concept: a light line with a dark one above it.
     local line = bar:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(0.23, 0.23, 0.23, 1)
+    line:SetColorTexture(0.36, 0.36, 0.36, 1)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", bar, "TOPLEFT", 4, 0)
     line:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -4, 0)
+    local shade = bar:CreateTexture(nil, "ARTWORK")
+    shade:SetColorTexture(0.02, 0.02, 0.02, 0.9)
+    shade:SetHeight(1)
+    shade:SetPoint("BOTTOMLEFT", line, "TOPLEFT", 0, 0)
+    shade:SetPoint("BOTTOMRIGHT", line, "TOPRIGHT", 0, 0)
     bar.text = text(bar, font or "GameFontHighlight")
     bar.text:SetPoint("TOPLEFT", bar, "TOPLEFT", 8, -6)
     bar.text:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -6)

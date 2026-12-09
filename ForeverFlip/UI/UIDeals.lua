@@ -80,13 +80,14 @@ function UI.createDeals(p)
     -- at and Sells at are prices of one unit, and Profit is what the deal brings once it is sold.
     local DEAL_COLUMNS = {
         { "Name" },
-        { "Qty", 50 },
+        { "Qty", 52 },
         { "Buy at", 80 },
-        { "Sells at", 80 },
-        { "Profit", 80 },
-        { "Est./day", 66 },
-        { "Sure", 60 },
-        { "Status", 92, "LEFT" },
+        { "Sells at", 78 },
+        { "Profit", 78 },
+        -- Est./day is the longest name: at 62 the game's font cut it to "Est./d...".
+        { "Est./day", 70 },
+        { "Sure", 50 },
+        { "Status", 86, "LEFT" },
     }
     -- To vendor: the same figures without the resale ones (a vendor deal has no Est./day and no
     -- Sure, it is paid at once) and with Cost, the money the whole lot asks for.
@@ -199,7 +200,7 @@ function UI.createDeals(p)
     )
     -- The deals scroll like every table (the scrollbar on the right); the line below counts them.
     UI.pageText = text(p, "GameFontHighlightSmall")
-    UI.pageText:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 8, -20)
+    UI.pageText:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 8, -17)
     if UI.pageText.SetWordWrap then
         UI.pageText:SetWordWrap(false)
     end
@@ -220,15 +221,18 @@ function UI.createDeals(p)
         end
     end)
 
-    local bar = footer(p, 92, "GameFontHighlightSmall")
+    local bar = footer(p, 95, "GameFontHighlightSmall")
     -- Selected deal details can be longer than the footer. Use the shared scrolling
     -- text block so every line remains reachable.
-    UI.dealBox = UI.scrollText(bar, 4, 6, 26)
+    UI.dealBox = UI.scrollText(bar, 4, 3, 26)
     UI.dealText = UI.dealBox.text
-    UI.cancelButton = button(bar, "Cancel", 96, function()
+    -- The concept's footer: Ignore item at the left; Check price, Buy and Cancel at the right, as wide
+    -- as one another, Buy set off from its neighbours. Buy grows only while its caption is longer (the
+    -- price it shows before a commodity is confirmed).
+    UI.cancelButton = button(bar, "Cancel", 106, function()
         F.Trade.cancel()
     end)
-    UI.cancelButton:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
+    UI.cancelButton:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -7, 10)
     -- One button buys: gear and items in one click; a commodity in two, as the game wants (the
     -- first click asks the price of the whole quantity, the same button then shows "Confirm" and the
     -- total, and the second click buys). UI.confirmButton stays for older key bindings, hidden.
@@ -239,7 +243,7 @@ function UI.createDeals(p)
         F.Trade.confirm()
     end)
     UI.confirmButton:Hide()
-    UI.buyButton = button(bar, "Buy", 170, buyClick)
+    UI.buyButton = button(bar, "Buy", 112, buyClick)
     UI.buyButton:SetMotionScriptsWhileDisabled(true)
     UI.buyButton:SetScript("OnEnter", function()
         UI.buyHoverKey = UI.selected
@@ -255,8 +259,8 @@ function UI.createDeals(p)
     end
     UI.buyButton:SetScript("OnLeave", leaveBuy)
     UI.buyButton:SetScript("OnHide", leaveBuy)
-    UI.buyButton:SetPoint("RIGHT", UI.cancelButton, "LEFT", -4, 0)
-    UI.checkButton = button(bar, "Check price", 116, function()
+    UI.buyButton:SetPoint("RIGHT", UI.cancelButton, "LEFT", -12, 0)
+    UI.checkButton = button(bar, "Check price", 112, function()
         if UI.selected then
             F.Engine.message = nil -- the status shows this check, not an older message
             F.Deals.verify(UI.selected)
@@ -264,8 +268,8 @@ function UI.createDeals(p)
             UI.refresh()
         end
     end)
-    UI.checkButton:SetPoint("RIGHT", UI.buyButton, "LEFT", -4, 0)
-    UI.ignoreButton = button(bar, "Ignore item", 100, function()
+    UI.checkButton:SetPoint("RIGHT", UI.buyButton, "LEFT", -16, 0)
+    UI.ignoreButton = button(bar, "Ignore item", 107, function()
         local d = UI.selected and F.Deals.get(UI.selected)
         if d then
             F.Shopping.block(d.key, U.linkName(d.link) or d.key)
@@ -273,7 +277,7 @@ function UI.createDeals(p)
             UI.refresh()
         end
     end)
-    UI.ignoreButton:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 4)
+    UI.ignoreButton:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 16, 10)
     -- To vendor: every deal bought click after click (F.Trade.runClick). Each click buys one lot
     -- (a commodity: one click asks the price, the next confirms); the next is checked meanwhile.
     UI.runButton = button(bar, "Buy first", 170, function()
@@ -288,7 +292,7 @@ function UI.createDeals(p)
         UI.refresh()
     end)
     -- On the line above the footer, at the right of "Deals: N": the footer row has no room left.
-    UI.runButton:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", -6, 3)
+    UI.runButton:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", -6, 4)
     UI.runStop = button(bar, "Stop", 70, function()
         F.Trade.runStop()
         UI.refresh()
@@ -297,20 +301,23 @@ function UI.createDeals(p)
     -- A sell price of the player's own for the selected resale, on the same line (the To vendor
     -- page has the Buy first buttons there instead): Check Sure recomputes Sells at, Profit, Est./day
     -- and Sure at that price (F.Deals.checkDeal), Reset brings the deal's own figures back.
-    UI.dealCheckReset = button(bar, "Reset", 70, function()
+    UI.dealCheckReset = button(bar, "Reset", 60, function()
         UI.dealCheck, UI.dealCheckFor = nil, nil
         UI.refresh()
     end)
-    UI.dealCheckReset:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", -6, 3)
-    UI.dealCheckButton = button(bar, "Check Sure", 110, function()
+    UI.dealCheckReset:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", -6, 4)
+    UI.dealCheckButton = button(bar, "Check Sure", 80, function()
         UI.checkDeal(UI.dealCheckPrice:GetText())
     end)
-    UI.dealCheckButton:SetPoint("RIGHT", UI.dealCheckReset, "LEFT", -4, 0)
-    UI.dealCheckPrice = editbox(bar, 90)
-    UI.dealCheckPrice:SetPoint("RIGHT", UI.dealCheckButton, "LEFT", -8, 0)
+    UI.dealCheckButton:SetPoint("RIGHT", UI.dealCheckReset, "LEFT", -10, 0)
+    UI.dealCheckPrice = editbox(bar, 68)
+    UI.dealCheckPrice:SetPoint("RIGHT", UI.dealCheckButton, "LEFT", -10, 0)
     UI.dealCheckLabel = text(bar, "GameFontNormalSmall")
     UI.dealCheckLabel:SetPoint("RIGHT", UI.dealCheckPrice, "LEFT", -8, 0)
     UI.dealCheckLabel:SetText(L("Sell at"))
+    if UI.theme and UI.theme.labelFont() then
+        UI.dealCheckLabel:SetFontObject(UI.theme.labelFont())
+    end
 end
 
 -- The count and totals under the table share their line with Sell at, its box and buttons (or Buy
@@ -460,18 +467,18 @@ local function dealStatus(d)
         return UI.C.good .. L("ready") .. "|r"
     end
     if d.verified then
-        return UI.C.dim .. L("check again") .. "|r"
+        return UI.C.soft .. L("check again") .. "|r"
     end
     if now - (d.found or now) > 1200 then
-        return UI.C.dim .. L("old scan") .. "|r"
+        return UI.C.soft .. L("old scan") .. "|r"
     end
     if d.quick then
-        return UI.C.dim .. L("from quick scan") .. "|r"
+        return UI.C.soft .. L("from quick scan") .. "|r"
     end
     if d.weak then
         return UI.C.warn .. L("few sales data") .. "|r"
     end
-    return UI.C.dim .. L("from scan") .. "|r"
+    return UI.C.soft .. L("from scan") .. "|r"
 end
 
 -- Return on the money and, for resale, how long the bought units take to sell at the estimate.
@@ -1219,11 +1226,11 @@ function UI.refreshDeals()
     end
     local totals = ""
     if #list > 0 then
-        totals = L("  •  ") .. string.format(L("all: cost %s, profit %s"), U.money(cost), U.money(profit))
+        totals = L("  •  ") .. string.format(L("all: cost %s  •  profit %s"), U.money(cost), U.money(profit))
         if not vendor and math.floor(expected) < profit then
             totals = totals
                 .. string.format(
-                    L(", expected %s"),
+                    L("  •  expected %s"),
                     (expected < 0 and "-" or "") .. U.money(math.abs(math.floor(expected + 0.5)))
                 )
         end
@@ -1311,6 +1318,9 @@ function UI.refreshDeals()
     local caption, ready = UI.buyState(d)
     UI.buyButton:SetText(caption)
     UI.buyButton:SetEnabled(ready)
+    local fs = UI.buyButton.GetFontString and UI.buyButton:GetFontString()
+    local shown = fs and fs.GetStringWidth and fs:GetStringWidth() or 0
+    UI.buyButton:SetWidth(math.max(112, math.ceil(shown) + 24))
 end
 
 -- Shopping list page -------------------------------------------------------------------------------
@@ -1536,6 +1546,9 @@ function UI.createBids(p)
     UI.bidCheckLabel = text(bar, "GameFontNormalSmall")
     UI.bidCheckLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 9)
     UI.bidCheckLabel:SetText(L("Sell at"))
+    if UI.theme and UI.theme.labelFont() then
+        UI.bidCheckLabel:SetFontObject(UI.theme.labelFont())
+    end
     UI.bidCheckPrice = editbox(bar, 90)
     UI.bidCheckPrice:SetPoint("LEFT", UI.bidCheckLabel, "RIGHT", 8, 0)
     UI.bidCheckButton = button(bar, "Check Sure", 110, function()

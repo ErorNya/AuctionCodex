@@ -139,6 +139,20 @@ class MenuSummaryTests(unittest.TestCase):
         UI.show('deals')
         assert(UI.summary:IsShown(), 'it comes back with the room')''')
 
+    def test_the_sniper_line_fits_above_the_simple_mode_button(self):
+        # The panel as measured in the game (417 high): the six figures and the sniper's line
+        # all show, one string a line, none of them below the Simple mode button.
+        run(BASE + r'''enableBrowse(); fullScan(); UI.leftPanel.GetHeight = function() return 417 end
+        UI.show('deals')
+        assert(UI.summaryRows and UI.summaryLines >= 7, tostring(UI.summaryLines))
+        local last, n = nil, 0
+        for _, fs in ipairs(UI.summaryRows) do
+            if fs:IsShown() then n = n + 1; last = fs:GetText() end
+        end
+        assert(n == 7 and last:find('Sniper', 1, true), n .. ' ' .. tostring(last))
+        local room = 417 + UI.summaryTop - UI.SUMMARY_BOTTOM
+        assert((n - 1) * UI.SUMMARY_STEP + UI.SUMMARY_TEXT <= room)''')
+
     def test_the_summary_grows_back_when_the_panel_does_without_a_page_change(self):
         run(BASE + r'''UI.leftPanel.GetHeight = function() return 300 end
         UI.show('deals')

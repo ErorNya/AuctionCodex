@@ -36,6 +36,31 @@ class CodexTextureTests(unittest.TestCase):
                 self.assertGreater(size, 0, name)
                 self.assertEqual(size & (size - 1), 0, name)
 
+    def test_own_font_is_kept_although_set_font_returns_nothing(self):
+        # The client's SetFont has no result; a check of it once made every text Arial Narrow.
+        run("""
+        local fonts = {}
+        CreateFont = function(name)
+            local f = { name = name }
+            function f:SetFont(file, size, flags) self.file, self.size = file, size end
+            function f:GetFont() return self.file, self.size, "" end
+            function f:SetTextColor() end
+            function f:CopyFontObject() end
+            _G[name] = f
+            fonts[name] = f
+            return f
+        end
+        GetLocale = function() return "enUS" end
+        local theme = ForeverFlip.UI.theme
+        local name = theme.fontName("GameFontDisableLarge")
+        assert(name == "CodexOffLarge", tostring(name))
+        local f = fonts[name]
+        assert(f.file:find("Carlito%-Regular%.ttf$"), tostring(f.file))
+        assert(f.size == 15, tostring(f.size))
+        local gold = fonts[theme.fontName("GameFontNormal")]
+        assert(gold.file:find("Carlito%-Bold%.ttf$"), "gold labels take the heavier face: " .. tostring(gold.file))
+        """)
+
     def test_shared_tooltip_and_popup_restore_the_game_art_after_use(self):
         run("""
         local theme = ForeverFlip.UI.theme
@@ -88,6 +113,88 @@ class CodexTextureTests(unittest.TestCase):
         assert(not concealed, "a transparent MoneyFrameBorder also hides its child MoneyFrame")
         local tab = house.Tabs[1]
         assert(tab.codexTabPlate.m.parent == tab, "a child frame's background draws over the tab caption")
+        """)
+
+    def test_house_balance_is_our_own_string_over_the_game_display(self):
+        run("""
+        local theme = ForeverFlip.UI.theme
+        local U = ForeverFlip.Util
+        local house = CreateFrame("Frame")
+        AuctionHouseFrame = house
+        house.MoneyFrameBorder = CreateFrame("Frame", nil, house)
+        local display = CreateFrame("Frame", nil, house.MoneyFrameBorder)
+        house.MoneyFrameBorder.MoneyFrame = display
+        local alphas = {}
+        display.SetAlpha = function(_, alpha) alphas.display = alpha end
+        house.MoneyFrameBorder.SetAlpha = function(_, alpha) alphas.border = alpha end
+        local wallet = 108290
+        GetMoney = function() return wallet end
+        theme.house()
+        local own = house.codexMoney
+        assert(own and own.text, "no balance string of our own")
+        assert(own.text:GetText() == U.wallet(108290), tostring(own.text:GetText()))
+        assert(alphas.display == 0, "the game's digits still show under ours")
+        assert(alphas.border == nil, "the money backing went with them")
+        wallet = 5
+        own.scripts.OnEvent(own, "PLAYER_MONEY")
+        assert(own.text:GetText() == U.wallet(5), tostring(own.text:GetText()))
+        local plain = U.coins
+        U.coins = false
+        assert(U.wallet(108290) == "|cffffd100" .. "10g|r |cffc7c7cf82s|r |cffeda55f90c|r", U.wallet(108290))
+        U.coins = plain
+        """)
+
+    def test_game_pages_drop_under_the_same_header_as_expert_mode(self):
+        run("""
+        local theme = ForeverFlip.UI.theme
+        local house = CreateFrame("Frame")
+        AuctionHouseFrame = house
+        house.Tabs = {}
+        local function pinned(point, rel, relPoint, x, y)
+            local f = CreateFrame("Frame", nil, house)
+            f.pts = { { point, rel, relPoint, x, y } }
+            f.GetNumPoints = function(self) return #self.pts end
+            f.GetPoint = function(self, i) return unpack(self.pts[i]) end
+            f.SetPoint = function(self, p, r, rp, px, py)
+                for _, old in ipairs(self.pts) do
+                    if old[1] == p then old[2], old[3], old[4], old[5] = r, rp, px, py return end
+                end
+                self.pts[#self.pts + 1] = { p, r, rp, px, py }
+            end
+            return f
+        end
+        house.SearchBar = pinned("TOPRIGHT", house, "TOPRIGHT", -12, -29)
+        house.ItemSellFrame = pinned("TOP", house, "TOP", 0, -69)
+        house.ItemSellFrame.pts[2] = { "BOTTOM", CreateFrame("Frame"), "TOP", 0, 2 }
+        house.AuctionsFrame = pinned("TOP", house, "TOP", 0, -42)
+        theme.house()
+        theme.house()
+        assert(select(5, house.SearchBar:GetPoint(1)) == -57, select(5, house.SearchBar:GetPoint(1)))
+        assert(select(5, house.ItemSellFrame:GetPoint(1)) == -97)
+        assert(select(5, house.ItemSellFrame:GetPoint(2)) == 2, "an anchor to another frame moved")
+        assert(select(5, house.AuctionsFrame:GetPoint(1)) == -70)
+        """)
+
+    def test_a_house_tab_is_not_styled_as_a_button(self):
+        run("""
+        enableHooks()
+        local theme = ForeverFlip.UI.theme
+        local house = CreateFrame("Frame")
+        AuctionHouseFrame = house
+        local sub = CreateFrame("Frame", nil, house)
+        house.AuctionsFrame = sub
+        local tab = CreateFrame("Button", nil, sub)
+        tab.Left, tab.Middle, tab.Right = tab:CreateTexture(), tab:CreateTexture(), tab:CreateTexture()
+        tab.LeftActive, tab.isTopTab = tab:CreateTexture(), true
+        local disabledFont
+        tab.SetDisabledFontObject = function(self, font) disabledFont = font end
+        sub.AuctionsTab = tab
+        house.Tabs = {}
+        theme.house()
+        assert(not rawget(tab, "codexSlice"), "the tab got a button plate and the disabled button's gray caption")
+        assert(tab.codexTabPlate, "the tab has no plate of its own")
+        tab:SetDisabledFontObject(GameFontHighlightSmall)
+        assert(disabledFont == _G.CodexTabOpen, "the game's font for the open tab stayed")
         """)
 
 

@@ -92,7 +92,7 @@ def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Pat
     archive = output / f"ForeverFlip-{version}.zip"
     entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + EXTRA_FILES
     # The icon of the AddOns list (## IconTexture), kept in its own folder.
-    entries += sorted((ADDON / "Media").glob("*.tga"))
+    entries += sorted((ADDON / "Media").glob("*.tga")) + sorted((ADDON / "Media").glob("Carlito-*"))
     entries += sorted(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in entries:

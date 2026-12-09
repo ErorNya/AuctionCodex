@@ -17,6 +17,10 @@ local text = S.text
 
 -- As tall as the auction house (800 x 538), so the two stand as one pair of windows.
 local WIDTH, HEIGHT, ROWS, ROW = 400, 538, 9, 36
+-- The theme's face for one of the game's fonts, so no text in this window keeps the game's own.
+local function face(name)
+    return UI.theme and UI.theme.fontName(name) or name
+end
 local LOGO = "Interface\\AddOns\\ForeverFlip\\Media\\Logo"
 
 -- A button of the game's, that redraws the window after its click.
@@ -162,13 +166,13 @@ function UI.showWelcome()
             local head = text(page, "GameFontNormalLarge")
             head:SetPoint("TOPLEFT", page, "TOPLEFT", 64, y)
             head:SetText(L(step[2]))
-            local body = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            local body = page:CreateFontString(nil, "OVERLAY", face("GameFontHighlightSmall"))
             body:SetJustifyH("LEFT")
             body:SetPoint("TOPLEFT", page, "TOPLEFT", 64, y - 20)
             body:SetPoint("RIGHT", page, "RIGHT", -14, 0)
             body:SetText(L(step[3]))
         end
-        local promise = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        local promise = page:CreateFontString(nil, "OVERLAY", face("GameFontDisableSmall"))
         promise:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -206)
         promise:SetPoint("RIGHT", page, "RIGHT", -16, 0)
         promise:SetJustifyH("LEFT")
@@ -429,12 +433,12 @@ local function createRow(page, i)
     r.value:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     r.value:SetJustifyH("RIGHT")
     r.name = text(r, "GameFontHighlight")
-    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -6)
+    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -3)
     r.name:SetPoint("RIGHT", r.value, "LEFT", -8, 0)
     r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
     r.detail = text(r, "GameFontDisableSmall")
-    r.detail:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 44, 6)
+    r.detail:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 44, 3)
     r:SetScript("OnClick", function(self)
         F.Engine.input()
         if self.key and IsModifiedClick and IsModifiedClick("CHATLINK") then
@@ -469,7 +473,7 @@ local function progressBar(w)
     UI.theme.progress(bar)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
-    bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bar.text = bar:CreateFontString(nil, "OVERLAY", face("GameFontHighlightSmall"))
     bar.text:SetPoint("LEFT", bar, "LEFT", 6, 0)
     bar.text:SetPoint("RIGHT", bar, "RIGHT", -6, 0)
     bar.text:SetWordWrap(false)
@@ -593,10 +597,10 @@ local function createSimple()
     end
     w:EnableMouseWheel(true)
     w:SetScript("OnMouseWheel", wheel)
-    w.empty = page:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
+    w.empty = page:CreateFontString(nil, "OVERLAY", face("GameFontDisableLarge"))
     w.empty:SetPoint("LEFT", page, "LEFT", 30, 20)
     w.empty:SetPoint("RIGHT", page, "RIGHT", -30, 20)
-    w.message = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    w.message = page:CreateFontString(nil, "OVERLAY", face("GameFontNormalSmall"))
     w.message:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 10, 8)
     w.message:SetPoint("RIGHT", page, "RIGHT", -10, 0)
     w.message:SetJustifyH("CENTER")

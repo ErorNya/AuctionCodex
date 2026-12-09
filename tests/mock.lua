@@ -463,7 +463,14 @@ function commodityRows(id)
             local unit = a.buyout / a.count
             local t = tiers[unit]
             if not t then
-                t = { itemID = id, unitPrice = unit, quantity = 0, numOwnerItems = 0, auctionID = a.id, owners = { a.owner } }
+                t = {
+                    itemID = id,
+                    unitPrice = unit,
+                    quantity = 0,
+                    numOwnerItems = 0,
+                    auctionID = a.id,
+                    owners = { a.owner },
+                }
                 tiers[unit] = t
                 out[#out + 1] = t
             end
