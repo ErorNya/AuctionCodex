@@ -1,2 +1,3 @@
 lupa==2.8
 pyflakes==4.1.0
+Pillow==11.3.0
