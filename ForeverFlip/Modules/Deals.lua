@@ -3242,7 +3242,7 @@ function D.alert(d)
     local L = F.Locale.text
     local name = d.link or d.key
     local msg = string.format(
-        L("ForeverFlip: deal %s • profit %s (%s)"),
+        L("Auction Codex: deal %s • profit %s (%s)"),
         name,
         U.money(d.profit),
         L(d.mode == "vendor" and "vendor" or "resale")

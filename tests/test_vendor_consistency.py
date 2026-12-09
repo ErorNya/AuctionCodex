@@ -28,7 +28,7 @@ class VendorConsistencyTests(unittest.TestCase):
         tooltipLines={};GameTooltip.itemLink=link(3530)
         for _,fn in ipairs(tooltipCalls) do fn(GameTooltip) end
         local tip=table.concat(tooltipLines,' | ')
-        assert(tip:find('Recommendation = |cffffd100Vendor at',1,true) and not tip:find('Auction at',1,true),tip)
+        assert(tip:find('Recommendation = |cfff2c94cVendor at',1,true) and not tip:find('Auction at',1,true),tip)
         assert(UI.sellBox.full():find('Vendor pays',1,true) and #T.vendorSellList()==1)
         ''')
 

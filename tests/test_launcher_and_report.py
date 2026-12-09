@@ -15,7 +15,7 @@ class LauncherAndReportTests(unittest.TestCase):
         for i = 1, 60 do F.Log.add('info', 'line ' .. i .. ' ' .. string.rep('y', 200)) end
         local text = F.Report.text()
         assert(#text <= F.Report.MAX, #text)
-        assert(text:find('ForeverFlip ' .. F.version, 1, true) and text:find('boom', 1, true))
+        assert(text:find('Auction Codex ' .. F.version, 1, true) and text:find('boom', 1, true))
         assert(not text:find('SECRET', 1, true), text)
         assert(not text:find(me, 1, true), text)""")
 
@@ -38,7 +38,7 @@ class LauncherAndReportTests(unittest.TestCase):
         UI.updateMinimap()
         assert(not UI.minimapButton:IsShown())
         ForeverFlip_OnCompartmentClick('ForeverFlip', 'RightButton')
-        assert(added.opened == 'ForeverFlip')
+        assert(added.opened == 'Auction Codex')
         ForeverFlip_OnCompartmentEnter('ForeverFlip', Minimap)
         ForeverFlip_OnCompartmentLeave()""")
 

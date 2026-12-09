@@ -1,6 +1,6 @@
 # Saved data
 
-ForeverFlip stores settings and accounting in `ForeverFlipData`, and raw scans in `ForeverFlipRaw`, in
+Auction Codex stores settings and accounting in `ForeverFlipData`, and raw scans in `ForeverFlipRaw`, in
 `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`. The game writes this file at logout and on
 `/reload`.
 
@@ -13,7 +13,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`5`). A file from a newer ForeverFlip is left as it is. |
+| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`5`). A file from a newer Auction Codex is left as it is. |
 | `salesModel` | number | Sales-estimation model (`4`). Older derived sales/flow/pending values and daily sold counts are reset once; prices, positions and journals are retained. |
 | `vendorMarginReset` | boolean | The one-time default vendor-margin migration has run. |
 | `settings` | table | User settings, see below. |
@@ -40,7 +40,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `shopping` | table | `shopping[key]` = shopping list entry `{ max, qty, name }`; `percent` instead of `max` for a limit as a share of the usual price. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
 | `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/ff refused clear` empties it. |
-| `blockedActions` | list | The last game reports of "ForeverFlip has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/ff diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
+| `blockedActions` | list | The last game reports of "Auction Codex has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/ff diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
 | `merchantPrices` | table | `merchantPrices[itemID]` = price per unit a merchant asked. |
 | `gold` | table | `gold[owner][day]` = the character's money on that day (day = Unix time / 86400), kept 60 days. |
 | `errors` | array | The latest 20 addon errors, newest first: `{ at, version, message }`. |
@@ -87,9 +87,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `disenchant` | `true` | Disenchant deals (only for a character who knows Disenchant). |
 | `shareReceive` | `true` | Merge full scans shared by guild and group members. |
 | `shareAuto` | `false` | Send each own full scan to the guild. |
-| `rawScans` | `true` | Keep full scans for the ForeverFlip Sync helper. |
+| `rawScans` | `true` | Keep full scans for the Auction Codex Sync helper. |
 | `sniperNoGear` | `false` | The sniper and the quick scan leave equipment out, except the shopping list's. |
-| `shareChannel` | `true` | Share full scans with every ForeverFlip user of the realm over a hidden channel. |
+| `shareChannel` | `true` | Share full scans with every Auction Codex user of the realm over a hidden channel. |
 | `vendorMargin` | `0` | Percent off the client's vendor price while a merchant has not confirmed it (the old default of 20 is reset once, `vendorMarginReset`). |
 | `spendLimit` | `0` | Gold one auction house visit may spend on deals; `0` = no limit. |
 | `leaveLots` | `0` | Cheap units of a vendor deal left for other buyers. |
@@ -104,7 +104,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `soundOutbid` | `true` | Play a sound when outbid. |
 | `windowScale` | `1` | UI scale on Settings → Display. |
 | `minimapButton` | `nil` | Minimap button on or off; `nil` shows it only where the client has no add-on compartment. |
-| `mode` | `"simple"` | `"simple"`: the small window opens with the auction house; `"expert"`: only the ForeverFlip tab. |
+| `mode` | `"simple"` | `"simple"`: the small window opens with the auction house; `"expert"`: only the Auction Codex tab. |
 | `simpleAt` | `nil` | `{ x, y }` where the simple window was dragged to. |
 | `minimapAngle` | `200` | Where on the minimap's edge the button sits, in degrees. |
 | `logTabMade` | `false` | Whether the private chat tab has already been created. |
@@ -153,8 +153,8 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `positions[key]` | Stock bought and not sold: `{ qty, cost, name, since, mode = "vendor" \| "flip" \| "shop" \| "disenchant", exit }`. `cost` is the total cost of the remaining units. |
 | `journal` | Up to 500 entries, oldest first: `{ at, kind = "buy" \| "post" \| "sell" \| "vendor" \| "expired" \| "cancel" \| "return", key, name, qty, amount, profit }`. `expired`, `cancel` and `return` book the deposit (and cancel fee) a post lost; `return` is a buy that was really a post coming back by mail. Buy entries carry the auction house `scope`; a loss booked while no stock was held carries a negative `profit`. |
 | `stats[key]` | Item totals: `{ name, bought, spent, sold, earned, profit, days, lastSale }`. `days` is the sum of days held per unit sold. |
-| `listings` | Auctions posted through ForeverFlip: price, quantity, auction IDs and scope, used to book sales. After 3 days a listing no longer counts as on sale, but it is kept up to 31 days while a sale or cancel booked from it waits for its mail. |
-| `cancels` | `cancels[auctionID]` = a cancel made with ForeverFlip `{ at, scope, key, name, qty, lost, estimated, listed, back, booked }`; its loss is booked once the next list of your auctions or its mail confirms it. |
+| `listings` | Auctions posted through Auction Codex: price, quantity, auction IDs and scope, used to book sales. After 3 days a listing no longer counts as on sale, but it is kept up to 31 days while a sale or cancel booked from it waits for its mail. |
+| `cancels` | `cancels[auctionID]` = a cancel made with Auction Codex `{ at, scope, key, name, qty, lost, estimated, listed, back, booked }`; its loss is booked once the next list of your auctions or its mail confirms it. |
 | `booked[auctionID]` | Sold auctions already booked, so a sale is never counted twice. |
 | `unknown` | Purchases without an answer from the server, waiting to be settled on the Journal page. |
 | `awaitMail` | Per-item quantities already booked as purchases, awaiting matching buyer invoices so stock is not counted twice (kept 31 days, the life of auction mail). |
@@ -171,7 +171,7 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 ## `ForeverFlipRaw`
 
 A second SavedVariables table in the same file, written only with **Keep my full scans for the
-ForeverFlip Sync helper** on:
+Auction Codex Sync helper** on:
 
 ```lua
 ForeverFlipRaw = {

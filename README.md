@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg" />
-    <img alt="ForeverFlip — auction house trading assistant for WoW Forever" src=".github/assets/hero-light.svg" width="900" />
+    <img alt="Auction Codex — auction house trading assistant for WoW Forever" src=".github/assets/hero-light.svg" width="900" />
   </picture>
 </div>
 
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/4GCQkCXE2S"><img src=".github/assets/discord.svg" alt="Join the ForeverFlip Discord (EN / UA)" width="900" /></a>
+  <a href="https://discord.gg/4GCQkCXE2S"><img src=".github/assets/discord.svg" alt="Join the Auction Codex Discord (EN / UA)" width="900" /></a>
 </p>
 
 <h3 align="center">
@@ -30,15 +30,15 @@
 </p>
 
 > [!IMPORTANT]
-> **ForeverFlip never trades on its own.** Every purchase, bid, post and cancel starts with your click
+> **Auction Codex never trades on its own.** Every purchase, bid, post and cancel starts with your click
 > or key press. In the background it only reads the auction house, at the pace the server allows.
 
 > [!CAUTION]
-> Download ForeverFlip only from the [Releases](https://github.com/ErorNya/ForeverFlip/releases) page
+> Download Auction Codex only from the [Releases](https://github.com/ErorNya/ForeverFlip/releases) page
 > of this repository. GitHub shows the SHA-256 of every file on the release page; compare it with
 > `certutil -hashfile ForeverFlip-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
 
-## Why ForeverFlip
+## Why Auction Codex
 
 - **Free and on its own.** No subscription, no desktop app required, no other addon needed.
 - **Tells you what a deal is worth before you buy.** Profit after the auction cut and deposits,
@@ -46,7 +46,7 @@
   the sales on your own realm.
 - **Checks every deal live.** Nothing can be bought from an old scan: an exact search confirms the
   price first.
-- **Gets better with every player.** Scans shared through [ForeverFlip Sync](docs/community.md) fill
+- **Gets better with every player.** Scans shared through [Auction Codex Sync](docs/community.md) fill
   in the prices of items you have not seen sell yet; the Share tab shows how many players share
   scans of your auction house.
 - **Shows what really paid.** **Analytics → By strategy** books every sale against what it cost.
@@ -73,8 +73,8 @@
       <sub><b>Settings.</b> Profit thresholds and money limits, or one click: Careful, Balanced, Aggressive.</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src=".github/assets/screenshots/sync-helper.png" width="380" alt="ForeverFlip Sync window: game, sharing, updater and community prices" /><br />
-      <sub><b>ForeverFlip Sync</b> (optional). Community prices, shared scans and automatic updates.</sub></td>
+    <td colspan="2" align="center"><img src=".github/assets/screenshots/sync-helper.png" width="380" alt="Auction Codex Sync window: game, sharing, updater and community prices" /><br />
+      <sub><b>Auction Codex Sync</b> (optional). Community prices, shared scans and automatic updates.</sub></td>
   </tr>
 </table>
 
@@ -121,8 +121,8 @@
   - gold and stock of all your characters;
   - market lists and the time-of-week price pattern.
 - **History:** a 14-day price chart for any item (right-click), and tooltip prices with their age.
-- **Shared scans:** pool full scans with every ForeverFlip user of your realm over a hidden channel,
-  with your guild, group or friends, or with the whole community through GitHub ([ForeverFlip Sync](docs/community.md)); full scans are archived unchanged
+- **Shared scans:** pool full scans with every Auction Codex user of your realm over a hidden channel,
+  with your guild, group or friends, or with the whole community through GitHub ([Auction Codex Sync](docs/community.md)); full scans are archived unchanged
   in [ForeverFlip-Data](https://github.com/ErorNya/ForeverFlip-Data).
 - **Export:** the journal as CSV.
 - **Safety:** a spending limit per visit, cheap lots left for others, and tooltip advice: vendor,
@@ -135,14 +135,14 @@
 1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
 2. Unpack it into `Interface/AddOns/` of your WoW Forever client, so that the file
    `Interface/AddOns/ForeverFlip/ForeverFlip.toc` exists.
-3. Restart the game or type `/reload`, and make sure ForeverFlip is enabled in the AddOns list.
+3. Restart the game or type `/reload`, and make sure Auction Codex is enabled in the AddOns list.
 4. Optional:
-   - bind keys under **Key Bindings → AddOns → ForeverFlip**;
+   - bind keys under **Key Bindings → AddOns → Auction Codex**;
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
 > **Current stable release: [0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
-> shown as **0x34** in game; ForeverFlip Sync is **0xAB**.
+> shown as **0x34** in game; Auction Codex Sync is **0xAB**.
 > The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
 > ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
 > one price history and share scans again. Login and `/reload` are faster, and Sync is smoother, runs
@@ -151,20 +151,20 @@
 
 > [!TIP]
 > To update, replace the `ForeverFlip` folder, or let the
-> [ForeverFlip Sync helper](docs/community.md#addon-updates-and-beta-testing) do it: it installs new
+> [Auction Codex Sync helper](docs/community.md#addon-updates-and-beta-testing) do it: it installs new
 > releases by itself, and new betas too if you tick **Beta versions**. Your data lives in
 > `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua` and is kept.
 
 | Requirement | |
 |---|---|
 | Game | WoW Forever 1.60.1 (Interface `16001`); Retail 12.0.5 (Interface `120105`) is capability-adapted, with in-game verification still recommended |
-| Dependencies | None to install: LibStub and [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) (MIT, for the tab) are inside the addon. The optional ForeverFlip Sync desktop helper is Windows-oriented and has its own release/build version |
-| Optional | [auxForever](https://github.com/TylerHampton/aux-forever) prices fill in materials ForeverFlip has not seen yet |
+| Dependencies | None to install: LibStub and [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) (MIT, for the tab) are inside the addon. The optional Auction Codex Sync desktop helper is Windows-oriented and has its own release/build version |
+| Optional | [auxForever](https://github.com/TylerHampton/aux-forever) prices fill in materials Auction Codex has not seen yet |
 | Works next to | Auctionator, TradeSkillMaster and other auction addons |
 
 ## Quick start
 
-1. Open the auction house and click the **ForeverFlip** tab.
+1. Open the auction house and click the **Auction Codex** tab.
 2. Click **Full scan** and let the progress bar finish. Automatic scans and the sniper can be enabled in Settings.
 3. Open **Deals → To vendor** and click a deal. It is checked live; when it says **ready**,
    click **Buy**. For stackable goods, also click **Confirm purchase** once the game quotes the price.
@@ -205,7 +205,7 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 | [Sales model](docs/analytics-model.md) | What **Sure** and **Est./day** are made of |
 | [Architecture](docs/architecture.md) | Modules, load order, events and data flow |
 | [Saved data](docs/saved-data.md) | Layout of the `ForeverFlipData` SavedVariables file |
-| [Community scans](docs/community.md) | The ForeverFlip Sync helper and the community data repository |
+| [Community scans](docs/community.md) | The Auction Codex Sync helper and the community data repository |
 | [Promotion](docs/promotion.md) | Addon-site uploads, release posts, the shot list and the public numbers |
 | [API](docs/api.md) | `ForeverFlipAPI` for other addons |
 | [Testing](docs/testing.md) | The in-game checks and the automated tests (Ukrainian) |
@@ -277,7 +277,7 @@ and auction house.
 ```bash
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # one process per module; `test <word>` narrows it
-stylua --check ForeverFlip
+stylua --check Auction Codex
 python -m pyflakes sync tools tests
 python tools/build.py
 python tools/savedata.py backup       # copy the saved data out of the game (`list`, `restore <name>`)
@@ -290,11 +290,11 @@ and prints its SHA-256.
 
 **EN**
 
-Join the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S) for help, auction strategies, shared scans and beta feedback.
+Join the [Auction Codex Discord](https://discord.gg/4GCQkCXE2S) for help, auction strategies, shared scans and beta feedback.
 
 **UA**
 
-Приєднуйся до [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
+Приєднуйся до [Discord Auction Codex](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
 
 ## Contributing
 
@@ -308,8 +308,8 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 
 ## License
 
-ForeverFlip is released under the [MIT license](LICENSE). It embeds LibStub (public domain) and LibAHTab
+Auction Codex is released under the [MIT license](LICENSE). It embeds LibStub (public domain) and LibAHTab
 (MIT, [its licence](ForeverFlip/Libs/LibAHTab/LICENSE)) in `ForeverFlip/Libs/`, unchanged.
 
-<sub>World of Warcraft is a trademark of Blizzard Entertainment. ForeverFlip is a fan-made addon and
+<sub>World of Warcraft is a trademark of Blizzard Entertainment. Auction Codex is a fan-made addon and
 is not affiliated with or endorsed by Blizzard Entertainment.</sub>

@@ -23,6 +23,10 @@ end
 local U = {}
 F.Util = U
 
+-- What the player sees as the add-on's name. The folder, the saved variables and the commands keep
+-- the old ForeverFlip, so nothing saved is lost.
+U.name = "Auction Codex"
+
 -- The fixed judgements of the addon, in one place. They are not settings (the player never sees
 -- them), but each is a choice about money that could be one: change them here, never in a module.
 --   routeGain, routeSure, routeFair: when held stock goes to a vendor instead of the auction house

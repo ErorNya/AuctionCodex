@@ -2,17 +2,17 @@
 
 **EN**
 
-Find scan partners and get help in the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S).
+Find scan partners and get help in the [Auction Codex Discord](https://discord.gg/4GCQkCXE2S).
 
 **UA**
 
-Знаходь партнерів для сканування й отримуй допомогу в [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S).
+Знаходь партнерів для сканування й отримуй допомогу в [Discord Auction Codex](https://discord.gg/4GCQkCXE2S).
 
-ForeverFlip users can pool their full auction house scans through GitHub. Everyone gets the prices of
+Auction Codex users can pool their full auction house scans through GitHub. Everyone gets the prices of
 many scans, and the full scans themselves are archived for any later use.
 
 ```
-Game (ForeverFlip)               ForeverFlip Sync helper             GitHub: ForeverFlip-Data
+Game (Auction Codex)               Auction Codex Sync helper             GitHub: ForeverFlip-Data
 ──────────────────               ───────────────────────             ────────────────────────
 full scan, sealed  ───────────▶  checks the scan, puts it   ───▶  issue "Scan upload: ..."
 → ForeverFlipRaw                 into your secret gist               │ the workflow checks it again
@@ -24,10 +24,10 @@ ForeverFlip_Shared addon  ◀────  downloads the summaries    ◀──�
 (read at /reload or login)       of your realms                   (confirmed scans only)
 ```
 
-The game gives addons no network access, so a small program, the **ForeverFlip Sync** helper, runs
+The game gives addons no network access, so a small program, the **Auction Codex Sync** helper, runs
 next to the game and moves the files.
 
-Inside the game, without the helper, ForeverFlip also shares scans with every ForeverFlip user of
+Inside the game, without the helper, Auction Codex also shares scans with every Auction Codex user of
 your realm over a hidden chat channel (Settings → Sharing, on by default); see
 [Sharing scans](user-guide.md#sharing-scans). That covers the players online with you; the GitHub
 data adds everyone's history and keeps the full scans.
@@ -94,7 +94,7 @@ not proof of an upload.
 
 ### Addon updates and beta testing
 
-The helper also keeps the ForeverFlip addon up to date from the
+The helper also keeps the Auction Codex addon up to date from the
 [releases](https://github.com/ErorNya/ForeverFlip/releases). The **Updater** section of the window
 shows the installed addon and helper versions and whether a newer one is out.
 
@@ -116,12 +116,12 @@ A folder that is a developer's checkout (a link or a `.git` folder inside) is ne
 
 ### Contributing your scans
 
-1. In game: **Settings → Sharing → Keep my full scans for the ForeverFlip Sync helper**. Up to
+1. In game: **Settings → Sharing → Keep my full scans for the Auction Codex Sync helper**. Up to
    three full scans are retained until the helper acknowledges them, so `/reload` within 45 minutes
    of scanning. They occupy several megabytes each and are written when the game saves, including
    `/reload` and logout.
 2. In the helper, press **Sign in with GitHub**. It shows a short code, copies it and opens
-   github.com/login/device: enter the code there and approve the **ForeverFlip Sync** app. Sharing
+   github.com/login/device: enter the code there and approve the **Auction Codex Sync** app. Sharing
    needs a GitHub account at least seven days old. The app may only create gists of your account
    (the upload) and issues in the community data repository (the note that points to it); it
    cannot touch your other repositories. The helper keeps the sign-in encrypted for your Windows
@@ -159,7 +159,7 @@ remembered and applies to command-line runs too, unless an explicit command-line
 | `--download-only` | Never upload, regardless of the saved sharing setting |
 | `--upload` | Enable sharing explicitly for this run |
 | `--paused` | Open the window with automatic sync paused |
-| `--update-addon` | Install a newer ForeverFlip release (if any), then exit |
+| `--update-addon` | Install a newer Auction Codex release (if any), then exit |
 | `--beta` / `--no-beta` | Become a beta tester or stop (remembered; with `--update-addon` it applies at once) |
 | `--login` | Sign in to GitHub with a device code, then exit |
 | `--logout` | Remove the helper's GitHub sign-in, then exit |

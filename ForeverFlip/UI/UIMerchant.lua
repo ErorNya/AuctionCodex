@@ -57,7 +57,7 @@ local function merchantRow(parent, y, withButton)
         elseif self.link and GameTooltip.SetHyperlink then
             GameTooltip:SetHyperlink(self.link)
         end
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
     end)
     row:SetScript("OnLeave", function()
         if GameTooltip then
@@ -69,10 +69,6 @@ local function merchantRow(parent, y, withButton)
         row.icon:SetSize(32, 32)
         row.icon:ClearAllPoints()
         row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
-        local frameBorder = row:CreateTexture(nil, "BORDER")
-        frameBorder:SetColorTexture(0.55, 0.45, 0.25, 0.8)
-        frameBorder:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -1, 1)
-        frameBorder:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, -1)
         row.buy = button(row, "Buy", 74, function(self)
             local ok, why = F.Merchant.buy(self.offer)
             if not ok and why then
@@ -107,6 +103,7 @@ local function merchantRow(parent, y, withButton)
         row.value:SetPoint("RIGHT", row, "RIGHT", 0, 0)
         row.text:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
     end
+    UI.theme.itemRim(row, row.icon)
     return row
 end
 
@@ -203,6 +200,7 @@ function UI.merchantSelect(on, closing)
             end
         end
     end
+    UI.theme.merchantTabs(on)
     if not closing then
         UI.merchant(true)
     end
@@ -213,7 +211,7 @@ local function createMerchantTab()
     if not ok then
         tab = CreateFrame("Button", "ForeverFlipMerchantTab", MerchantFrame, "CharacterFrameTabButtonTemplate")
     end
-    tab:SetText("ForeverFlip")
+    tab:SetText("Auction Codex")
     local last = _G["MerchantFrameTab2"] or _G["MerchantFrameTab1"]
     if last then
         tab:SetPoint("LEFT", last, "RIGHT", ok and 3 or -16, 0)
@@ -223,6 +221,9 @@ local function createMerchantTab()
     if PanelTemplates_TabResize then
         pcall(PanelTemplates_TabResize, tab, 0)
     end
+    local caption = tab.GetFontString and tab:GetFontString()
+    local textWidth = caption and caption:GetStringWidth() or 0
+    tab:SetWidth(math.max(tab:GetWidth() or 0, (textWidth or 0) + 22, 116))
     if PanelTemplates_DeselectTab then
         PanelTemplates_DeselectTab(tab)
     end
@@ -238,6 +239,7 @@ local function createMerchantTab()
         end
     end
     UI.merchantTab = tab
+    UI.theme.merchantTabs(false)
 
     -- The view covers the merchant's item pages while the tab is selected.
     local view = CreateFrame("Frame", nil, MerchantFrame)
@@ -252,6 +254,7 @@ local function createMerchantTab()
     local bg = view:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(0.06, 0.05, 0.04, 0.97)
+    UI.theme.panelArt(view, bg)
     view:Hide()
     UI.merchantView = view
 
@@ -316,17 +319,17 @@ local function createMerchantTab()
             return
         end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("ForeverFlip", 1, 0.82, 0)
+        GameTooltip:SetText("Auction Codex", 1, 0.82, 0)
         GameTooltip:AddLine(
             L(
-                "Sells to this merchant the items worth more here than on the auction house. The list is on the ForeverFlip tab."
+                "Sells to this merchant the items worth more here than on the auction house. The list is on the Auction Codex tab."
             ),
             1,
             1,
             1,
             true
         )
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
     end)
     UI.merchantButton:SetScript("OnLeave", function(self)
         if GameTooltip and GameTooltip:IsOwned(self) then
@@ -386,6 +389,7 @@ function UI.merchant(open)
         return
     end
     if not UI.merchantTab then
+        pcall(UI.theme.merchantFrame, MerchantFrame)
         createMerchantTab()
     end
     if not open then

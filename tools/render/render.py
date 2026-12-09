@@ -1,0 +1,484 @@
+"""Draws the addon's own windows without the game: the real Lua (UI.lua, UITheme.lua ...) runs against the
+simulated client of tests/mock.lua, whose widgets remember their anchors, sizes, textures and texts
+(render_patch.lua); this file lays them out like the game does and paints them with the real pictures
+(ForeverFlip/Media/Codex-*.tga). What it cannot show: the game's own windows and pictures (atlases),
+its fonts, and anything that needs the client; those places stay empty here.
+
+    python tools/render/render.py OUT.png [what]
+
+what: expert (Deals, default), simple, details (export, history, tooltip and confirmation), merchant.
+"""
+
+import pathlib
+import re
+import sys
+
+import lupa.lua51 as lupa
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+ADDON = ROOT / "ForeverFlip"
+TESTS = ROOT / "tests"
+FONT_FILE = "C:/Windows/Fonts/arial.ttf"
+FONT_BOLD = "C:/Windows/Fonts/arialbd.ttf"
+LAYERS = {"BACKGROUND": 0, "BORDER": 1, "ARTWORK": 2, "OVERLAY": 3}
+
+
+LUA = None
+
+
+def load():
+    global LUA, RAW
+    lua = LUA = lupa.LuaRuntime(unpack_returned_tuples=True)
+    RAW = None
+    lua.execute((TESTS / "mock.lua").read_text(encoding="utf-8"))
+    lua.execute((HERE / "render_patch.lua").read_text(encoding="utf-8"))
+    lua.execute("enableHooks()")
+    toc = (ADDON / "ForeverFlip.toc").read_text(encoding="utf-8")
+    for line in toc.splitlines():
+        if line.strip().endswith(".lua") and not line.startswith("#"):
+            lua.execute((ADDON / line.strip().replace("\\", "/")).read_text(encoding="utf-8"))
+    lua.execute("fire('ADDON_LOADED','ForeverFlip')")
+    lua.execute("local s=ForeverFlip.db.settings;s.sniper=false;s.mode='expert'")
+    lua.execute("ForeverFlip.db.introSeen=true")
+    return lua
+
+
+RAW = None
+
+
+def get(t, key, default=None):
+    """A field the widget really has (the simulated widgets answer any missing name with a function)."""
+    global RAW
+    if RAW is None:
+        RAW = LUA.eval("rawget")
+    v = RAW(t, key)
+    return default if v is None else v
+
+
+class Layout:
+    def __init__(self, lua):
+        self.lua = lua
+        self.cache = {}
+        self.fonts = {}
+
+    def font_of(self, w):
+        """(file, size, flags, colour) of a font string or a button's text."""
+        f = get(w, "font")
+        obj = get(w, "fontObject") or get(w, "normalFont")
+        file = size = flags = None
+        colour = get(w, "textColor")
+        if f:
+            file, size, flags = f[1], f[2], f[3]
+        if obj:
+            of = get(obj, "font")
+            if of and file is None:
+                file, size, flags = of[1], of[2], of[3]
+            if colour is None and get(obj, "textColor"):
+                colour = obj["textColor"]
+        c = (255, 255, 255, 255)
+        if colour:
+            c = tuple(int(round(colour[i] * 255)) for i in (1, 2, 3)) + (int(round((colour[4] or 1) * 255)),)
+        return (file or "Fonts\\FRIZQT__.TTF", size or 12, flags or "", c)
+
+    def pil_font(self, file, size):
+        narrow = "ARIALN" in str(file).upper()
+        k = (narrow, size)
+        if k not in self.fonts:
+            self.fonts[k] = ImageFont.truetype(FONT_FILE, max(int(round(size * (0.9 if narrow else 1.0))), 6))
+        return self.fonts[k]
+
+    def text_width(self, w):
+        txt = strip_codes(str(get(w, "text", "")))
+        file, size, _, _ = self.font_of(w)
+        return self.pil_font(file, size).getlength(txt) if txt else 0
+
+    def rect(self, w, stack=()):
+        if w in self.cache:
+            return self.cache[w]
+        if w in stack:
+            return (0, 0, 0, 0)
+        stack = stack + (w,)
+        parent = get(w, "parent")
+        points = [p for p in (get(w, "points") or {}).values()]
+        width, height = get(w, "width"), get(w, "height")
+        kind = get(w, "kind")
+        if kind == "FontString":
+            if not width:
+                width = self.text_width(w)
+            if not height:
+                height = self.font_of(w)[1] * 1.2
+        if not points:
+            pr = self.rect(parent, stack) if parent is not None else (0, 0, 0, 0)
+            r = (pr[0], pr[1], pr[0] + (width or 0), pr[1] + (height or 0))
+            self.cache[w] = r
+            return r
+        xs, ys = {}, {}
+        for p in points:
+            rel = p["rel"] or parent
+            rr = self.rect(rel, stack) if rel is not None else (0, 0, 1024, 768)
+            if p["point"] == "ALL":
+                self.cache[w] = rr
+                return rr
+            hx = {"LEFT": rr[0], "RIGHT": rr[2], "CENTER": (rr[0] + rr[2]) / 2}
+            vy = {"TOP": rr[1], "BOTTOM": rr[3], "CENTER": (rr[1] + rr[3]) / 2}
+            hp, vp = split(p["relPoint"])
+            ax, ay = hx[hp] + (p["x"] or 0), vy[vp] - (p["y"] or 0)
+            hm, vm = split(p["point"])
+            xs[hm], ys[vm] = ax, ay
+        if "LEFT" in xs and "RIGHT" in xs:
+            x0, x1 = xs["LEFT"], xs["RIGHT"]
+        elif "LEFT" in xs:
+            x0 = xs["LEFT"]
+            x1 = x0 + (width or 0)
+        elif "RIGHT" in xs:
+            x1 = xs["RIGHT"]
+            x0 = x1 - (width or 0)
+        else:
+            c = xs["CENTER"]
+            x0, x1 = c - (width or 0) / 2, c + (width or 0) / 2
+        if "TOP" in ys and "BOTTOM" in ys:
+            y0, y1 = ys["TOP"], ys["BOTTOM"]
+        elif "TOP" in ys:
+            y0 = ys["TOP"]
+            y1 = y0 + (height or 0)
+        elif "BOTTOM" in ys:
+            y1 = ys["BOTTOM"]
+            y0 = y1 - (height or 0)
+        else:
+            c = ys["CENTER"]
+            y0, y1 = c - (height or 0) / 2, c + (height or 0) / 2
+        r = (x0, y0, x1, y1)
+        self.cache[w] = r
+        return r
+
+
+def split(point):
+    h = "LEFT" if "LEFT" in point else "RIGHT" if "RIGHT" in point else "CENTER"
+    v = "TOP" if "TOP" in point else "BOTTOM" if "BOTTOM" in point else "CENTER"
+    return h, v
+
+
+def strip_codes(text):
+    text = re.sub(r"\|c[0-9a-fA-F]{8}", "", text)
+    text = re.sub(r"\|H.*?\|h|\|h", "", text).replace("|r", "")
+    return re.sub(r"\|T.*?\|t", "  ", text)
+
+
+COINS = {"gold": (245, 194, 44), "silver": (201, 201, 214), "copper": (208, 122, 60)}
+
+
+TEX = {}
+
+
+def texture_file(path):
+    name = str(path).replace("/", "\\").split("\\")[-1]
+    p = ADDON / "Media" / (name if name.lower().endswith(".tga") else name + ".tga")
+    if "Media" in str(path) and p.exists():
+        if p not in TEX:
+            TEX[p] = Image.open(p).convert("RGBA")
+        return TEX[p]
+    return None
+
+
+class Painter:
+    def __init__(self, lua, size):
+        self.lay = Layout(lua)
+        self.img = Image.new("RGBA", size, (58, 40, 22, 255))
+        self.lua = lua
+
+    def draw_frame(self, w, alpha=1.0):
+        if get(w, "shown") is False:
+            return
+        a = alpha * (1.0 if get(w, "alpha") is None else get(w, "alpha"))
+        if a <= 0:
+            return
+        regions = sorted(
+            (get(w, "regions") or {}).values(),
+            key=lambda r: (LAYERS.get(get(r, "layer", "ARTWORK"), 2), get(r, "sub", 0)),
+        )
+        for r in regions:
+            self.draw_region(r, a)
+        kind = get(w, "kind")
+        if kind in {"Button", "EditBox"} and get(w, "text"):
+            self.draw_text(w, a, centre=kind == "Button")
+        for c in (get(w, "children") or {}).values():
+            self.draw_frame(c, a)
+
+    def draw_region(self, r, alpha):
+        if get(r, "shown") is False or get(r, "layer") == "HIGHLIGHT":
+            return
+        a = alpha * (1.0 if get(r, "alpha") is None else get(r, "alpha"))
+        if a <= 0:
+            return
+        if get(r, "kind") == "FontString":
+            self.draw_text(r, a)
+            return
+        x0, y0, x1, y1 = (int(round(v)) for v in self.lay.rect(r))
+        w, h = x1 - x0, y1 - y0
+        if w <= 0 or h <= 0:
+            return
+        tex, colour, grad = get(r, "tex"), get(r, "color"), get(r, "gradient")
+        piece = None
+        if tex:
+            src = texture_file(tex)
+            if src is None:
+                # one of the game's own pictures (an item icon): a stand-in square
+                if 8 <= w <= 40 and 8 <= h <= 40:
+                    d = ImageDraw.Draw(self.img)
+                    d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=(70, 78, 60), outline=(120, 120, 120))
+                return
+            coord = get(r, "coord")
+            if coord:
+                sw, sh = src.size
+                left, right = (round(coord[i] * sw) for i in (1, 2))
+                top, bottom = (round(coord[i] * sh) for i in (3, 4))
+                src = src.crop((min(left, right), min(top, bottom), max(left, right), max(top, bottom)))
+                if left > right:
+                    src = src.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                if top > bottom:
+                    src = src.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            piece = src.resize((w, h), Image.LANCZOS)
+            v = get(r, "vertex")
+            if v:
+                piece = Image.merge(
+                    "RGBA",
+                    [piece.getchannel(i).point(lambda p, f=v[i + 1]: int(p * f)) for i in range(3)] + [piece.getchannel(3)],
+                )
+                a *= v[4] if v[4] is not None else 1
+        elif grad:
+            lo, hi = grad[2], grad[3]
+            piece = Image.new("RGBA", (w, h))
+            d = ImageDraw.Draw(piece)
+            for y in range(h):
+                t = y / max(h - 1, 1)
+                col = tuple(int(round(255 * (hi[k] + (lo[k] - hi[k]) * t))) for k in ("r", "g", "b"))
+                d.line([(0, y), (w, y)], fill=col + (255,))
+        elif colour:
+            piece = Image.new("RGBA", (w, h), tuple(int(round(colour[i] * 255)) for i in (1, 2, 3)) + (255,))
+            a *= colour[4]
+        if piece is None:
+            return
+        if a < 1:
+            piece.putalpha(piece.getchannel(3).point(lambda p: int(p * a)))
+        self.img.alpha_composite(piece, (max(x0, 0), max(y0, 0))) if x0 >= 0 and y0 >= 0 else self.img.paste(piece, (x0, y0), piece)
+
+    def draw_text(self, w, alpha, centre=False):
+        txt = str(get(w, "text", ""))
+        if not txt:
+            return
+        lines = txt.split(chr(10))
+        if len(lines) > 1:
+            # Several lines: each one under the last, from the top of the box.
+            size = self.lay.font_of(w)[1]
+            for n, line in enumerate(lines):
+                self.draw_line(w, alpha, line, centre, n * size * 1.18 - (len(lines) - 1) * size * 0.59 if centre else n * size * 1.18, multi=True)
+            return
+        self.draw_line(w, alpha, txt, centre, 0)
+
+    def draw_line(self, w, alpha, txt, centre, dy, multi=False):
+        file, size, flags, colour = self.lay.font_of(w)
+        if centre:
+            fs = get(w, "fontString")
+            if fs is not None and get(fs, "textColor"):
+                _, _, _, colour = self.lay.font_of(fs)
+        font = self.lay.pil_font(file, size)
+        x0, y0, x1, y1 = self.lay.rect(w)
+        txt = re.sub(r"\|H.*?\|h|\|h", "", txt)
+        parts = re.split(r"(\|c[0-9a-fA-F]{8}|\|r|\|T.*?\|t)", txt)
+        runs, cur = [], colour
+        for p in parts:
+            if re.fullmatch(r"\|c[0-9a-fA-F]{8}", p):
+                cur = tuple(int(p[4 + i : 6 + i], 16) for i in (0, 2, 4)) + (255,)
+            elif p == "|r":
+                cur = colour
+            elif p.startswith("|T"):
+                rule = re.search(r"Codex-tooltip-rule\.tga:2:(\d+)\|t$", p)
+                if rule:
+                    runs.append(("rule", int(rule[1])))
+                else:
+                    kind = "gold" if "Gold" in p else "silver" if "Silver" in p else "copper" if "Copper" in p else None
+                    runs.append(("coin", kind))
+            elif p:
+                runs.append((p, cur))
+        room = None
+        if not multi and (get(w, "width") or len(get(w, "points") or {}) >= 2):
+            room = x1 - x0
+        def length(run):
+            if run[0] == "rule":
+                return run[1]
+            return size * 0.9 if run[0] == "coin" else font.getlength(run[0])
+        total = sum(length(r) for r in runs)
+        if room is not None and total > room:
+            # cut the text to the room, as the game does (the last letters become "...")
+            out, used = [], 0
+            for t, c in runs:
+                if t in {"coin", "rule"}:
+                    used += length((t, c))
+                    out.append((t, c))
+                    continue
+                keep = ""
+                for ch in t:
+                    if used + font.getlength(keep + ch + "...") > room:
+                        break
+                    keep += ch
+                out.append((keep + "...", c))
+                used += font.getlength(keep + "...")
+                break
+            runs, total = out, sum(length(r) for r in out)
+        j = get(w, "justify", "CENTER" if centre else "LEFT")
+        x = x0 if j == "LEFT" else x1 - total if j == "RIGHT" else (x0 + x1) / 2 - total / 2
+        y = ((y0 + size * 0.6) if multi and not centre else (y0 + y1) / 2 - size * 0.55) + dy
+        d = ImageDraw.Draw(self.img)
+        for t, c in runs:
+            if t == "rule":
+                image = texture_file("ForeverFlip/Media/Codex-tooltip-rule.tga").resize((c, 2), Image.LANCZOS)
+                self.img.alpha_composite(image, (round(x), round(y + size * 0.62)))
+                x += c
+                continue
+            if t == "coin":
+                col = COINS.get(c, (200, 200, 200))
+                r = size * 0.36
+                cy = y + size * 0.62
+                d.ellipse([x + 1, cy - r, x + 1 + 2 * r, cy + r], fill=col, outline=tuple(int(v * 0.6) for v in col))
+                x += size * 0.9
+                continue
+            d.text((x, y), t, font=font, fill=c[:3] + (int(c[3] * alpha),))
+            x += font.getlength(t)
+
+
+# Auctions for the simulated house: cheap commodities, some gear: a full scan finds deals in them.
+DATA = """
+local s=ForeverFlip.db.settings
+s.autoVerify=false;s.autoScan=false;s.vendorMinDeal=0;s.vendorMinROI=0
+local goods={{'Raw Tooth',695,13,28},{'Rich Oil',13,498,898},{'Garden Stone',10,1566,1999},
+ {'Copper Slime',21,100,159},{'Magnetite',173,106,124},{'Swiftthistle',4,345,939},{'Minor Potion',138,68,88},
+ {'Thick Hide',32,248,328},{'Linen Cloth',90,60,100},{'Silk Cloth',44,380,520}}
+for i,g in ipairs(goods) do
+    addItem(100+i,g[1],g[4],'commodity')
+    addAuction(100+i,g[3],g[2])
+end
+addItem(200,'Belt of the Whale',9000,'gear');addAuction(200,5000,1,'Seller','Belt of the Whale')
+addItem(201,'Glimmering Gloves',8800,'gear');addAuction(201,3000,1,'Seller','Glimmering Gloves')
+fullScan()
+"""
+
+DETAILS = """
+local F, ui = ForeverFlip, ForeverFlip.UI
+ui.tooltips()
+F.db.settings.tooltipPrices = true
+local function place(frame, x, y)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
+end
+ui.showText("Journal as CSV: press Ctrl+A, then Ctrl+C to copy.",
+    "Item,Quantity,Buy at,Sell at\\nRaw Tooth,695,13,28\\nRich Oil,13,498,898")
+place(ui.exportFrame, 20, 20)
+local today = math.floor(now / 86400)
+local history = F.Data.market(F.db, F.Engine.scope()).history
+local series = history["c:101"]
+series.days = {}
+for i, m in ipairs({ 25, 28, 27, 24, 30, 31, 28, 29, 33, 35, 33, 36, 39, 38 }) do
+    series.days[i] = { d = today - 14 + i, m = m, min = m - 4, s = i, n = i + 2 }
+end
+ui.showHistory("c:101")
+place(ui.historyFrame, 680, 20)
+local dialog = CreateFrame("Frame", nil, UIParent)
+dialog:SetSize(312, 130)
+dialog.HookScript = dialog.SetScript
+place(dialog, 700, 668)
+local label = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+label:SetPoint("TOP", dialog, "TOP", 0, -25)
+label:SetText("Reset all Auction Codex data?")
+dialog.Buttons = {}
+for i, text in ipairs({ "Reset", "Cancel" }) do
+    local button = CreateFrame("Button", nil, dialog)
+    button:SetText(text)
+    button:SetSize(116, 22)
+    button:SetPoint("BOTTOMLEFT", dialog, "BOTTOMLEFT", 32 + (i - 1) * 128, 16)
+    dialog.Buttons[i] = button
+end
+ui.theme.popup(dialog, true)
+local tip = CreateFrame("GameTooltip", "CodexPreviewTooltip", UIParent)
+tip:SetSize(468, 250)
+tip.HookScript = tip.SetScript
+place(tip, 20, 462)
+local line = 0
+function tip:AddLine(text, r, g, b)
+    line = line + 1
+    local label = self:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("TOPLEFT", self, "TOPLEFT", 9, 6 - line * 16)
+    label:SetText(text)
+    label:SetTextColor(r or 1, g or 1, b or 1)
+end
+function tip:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb)
+    self:AddLine(left, lr, lg, lb)
+    local label = self:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("TOPRIGHT", self, "TOPRIGHT", -9, 6 - line * 16)
+    label:SetText(right)
+    label:SetTextColor(rr or 1, rg or 1, rb or 1)
+end
+tip:AddLine("Raw Tooth", 1, 0.94, 0.82)
+tip:AddLine("Sell Price: 28c")
+measureText = true
+tip.itemLink = link(101)
+tip.GetItem = GameTooltip.GetItem
+ItemRefTooltip = tip
+for _, render in ipairs(tooltipCalls) do render(tip) end
+tip:SetHeight(22 + line * 16)
+"""
+
+MERCHANT = """
+local ui = ForeverFlip.UI
+MerchantFrame:SetSize(400, 530)
+MerchantFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 18, -20)
+local title = MerchantFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+title:SetPoint("TOP", MerchantFrame, "TOP", 0, -14)
+title:SetText("Marda Weller")
+MerchantFrame.CloseButton = CreateFrame("Button", nil, MerchantFrame, "UIPanelCloseButton")
+MerchantFrame.CloseButton:SetSize(24, 24)
+MerchantFrame.CloseButton:SetPoint("TOPRIGHT", MerchantFrame, "TOPRIGHT", -4, -4)
+for i, label in ipairs({ "Merchant", "Buyback" }) do
+    local tab = CreateFrame("Button", "MerchantFrameTab" .. i, MerchantFrame)
+    tab:SetText(label)
+    tab:SetSize(86, 24)
+    tab:SetPoint("TOPLEFT", MerchantFrame, "BOTTOMLEFT", 8 + (i - 1) * 90, 0)
+end
+ui.merchant(true)
+ui.merchantSelect(true)
+"""
+
+
+def build(lua, what):
+    lua.execute(DATA)
+    if what in {"details", "merchant"}:
+        lua.execute(DETAILS if what == "details" else MERCHANT)
+        return
+    lua.execute("AuctionHouseFrame.width, AuctionHouseFrame.height = 984, 650")
+    lua.execute("AuctionHouseFrame.points = {{point='TOPLEFT', rel=UIParent, relPoint='TOPLEFT', x=20, y=-20}}")
+    if what == "simple":
+        lua.execute("ForeverFlip.db.settings.mode='simple'")
+    lua.execute("fire('AUCTION_HOUSE_SHOW')")
+    if what != "simple":
+        lua.execute("ForeverFlip.UI.frame:Show()")
+    lua.execute("ForeverFlip.UI.refresh()")
+
+def main(out, what="expert"):
+    lua = load()
+    build(lua, what)
+    g = lua.globals()
+    sizes = {"merchant": (436, 590), "details": (1460, 830)}
+    p = Painter(lua, sizes.get(what, (1500, 768)))
+    if what == "merchant":
+        p.draw_frame(g.MerchantFrame)
+    elif what != "details":
+        p.draw_frame(g.AuctionHouseFrame)
+    for c in (get(g.UIParent, "children") or {}).values():
+        p.draw_frame(c)
+    p.img.convert("RGB").save(out)
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])

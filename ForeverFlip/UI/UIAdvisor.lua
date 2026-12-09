@@ -120,14 +120,14 @@ local GOTO = {
 
 -- The picture of each action of the plan.
 local ACTION_ICON = {
-    buy = "Interface\\Icons\\INV_Misc_Coin_01",
-    post = "Interface\\Icons\\INV_Letter_15",
-    vendor = "Interface\\Icons\\INV_Misc_Bag_08",
-    undercut = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-    liquidate = "Interface\\Icons\\INV_Misc_Coin_06",
-    craft = "Interface\\Icons\\Trade_BlackSmithing",
-    sniper = "Interface\\Icons\\Ability_Marksmanship",
-    goodday = "Interface\\Icons\\INV_Misc_PocketWatch_02",
+    buy = "guide-coins",
+    post = "guide-post",
+    vendor = "guide-bag",
+    undercut = "guide-clock",
+    liquidate = "guide-coins",
+    craft = "guide-craft",
+    sniper = "guide-target",
+    goodday = "guide-calendar",
 }
 
 local MODE = {
@@ -254,7 +254,7 @@ function UI.createAdvisor(p)
         if #items > 5 then
             GameTooltip:AddLine(string.format(L("and %d more"), #items - 5), 0.7, 0.7, 0.7)
         end
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
         return true
     end
     -- A house row tells what carrying it takes.
@@ -268,7 +268,7 @@ function UI.createAdvisor(p)
         UI.tipPair(GameTooltip, L("Listed there"), tostring(e.listed or "?"), 1, 0.82, 0)
         UI.tipPair(GameTooltip, L("Bag slots for the most"), tostring(e.slots), 1, 0.82, 0)
         UI.tipPair(GameTooltip, L("Cost of the most"), money(e.buy * e.carryMost), 1, 0.82, 0)
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
         return true
     end
     -- A rival's row names every item of yours they sell.
@@ -286,7 +286,7 @@ function UI.createAdvisor(p)
             GameTooltip:AddLine(string.format(L("and %d more"), #e.keys - 8), 0.7, 0.7, 0.7)
         end
         GameTooltip:AddLine(L("Click: open the item on My items."), 0.5, 0.8, 1)
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
         return true
     end
     local bar = footer(p, 104)
@@ -417,7 +417,7 @@ function refresh.plan(t)
             r.cols[2]:SetText("")
             r.cols[3]:SetText(returnText(b.gain / b.cost))
         else
-            r.icon:SetTexture(ACTION_ICON[a.id])
+            UI.theme.asset(r.icon, ACTION_ICON[a.id] or "guide-coins")
             r.name:SetText(string.format(L(ACTION[a.id]), a.count))
             r.cols[1]:SetText(a.gold and signed(a.gold) or "-")
             r.cols[2]:SetText(a.minutes < 1 and "<1" or string.format("%.0f", a.minutes))

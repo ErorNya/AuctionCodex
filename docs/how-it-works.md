@@ -1,4 +1,4 @@
-# How ForeverFlip works
+# How Auction Codex works
 
 This document explains where the numbers come from: scanning, the usual price, sales estimates,
 deal maths, the money limits and the safety rules. Constants are given with the file that defines
@@ -76,7 +76,7 @@ this **once per 15 minutes per account** (`S.COOLDOWN = 900`).
    the data of every item this house listed before is already requested, `S.PREFETCH` ids a frame
    through the same paced queue (no auction house messages), so most rows are readable when the
    list arrives.
-3. **Grouping.** Rows are grouped per item key. For each item ForeverFlip keeps:
+3. **Grouping.** Rows are grouped per item key. For each item Auction Codex keeps:
    - the **40 cheapest auctions** (`S.ROWS`);
    - a **price histogram** of every listed unit;
    - when the client reports each auction's time left (`GetReplicateItemTimeLeft`), the **lot
@@ -107,7 +107,7 @@ Other large passes work the same way: a scan another player shares is decoded an
 worked out a slice per frame (`Analytics.step`), showing the previous lists until the new ones are
 ready.
 
-If another addon requests a full scan, ForeverFlip reads the same result and treats the 15-minute
+If another addon requests a full scan, Auction Codex reads the same result and treats the 15-minute
 window as used. The call itself is watched (`C_AuctionHouse.ReplicateItems` is hooked), because the
 event that announces the answer is not always sent.
 
@@ -144,7 +144,7 @@ Sales measured before 1.2.0-beta.4 counted reposts as sales; they are dropped on
 
 ## Sales estimate
 
-`Market.recordFlow`, `Market.demandAt`. The auction house API does not report sales, so ForeverFlip
+`Market.recordFlow`, `Market.demandAt`. The auction house API does not report sales, so Auction Codex
 measures them from the listings that disappear between two full scans.
 
 For four price levels (60%, 75%, 90% and 105% of the usual price, `M.LEVELS`), each scan stores how
@@ -205,7 +205,7 @@ together with the observed hours. Units per day at or above 85% of a price use t
 prior of 4 hours. This removes the main error of the level method: expired and cancelled auctions no
 longer count as sales.
 
-ForeverFlip's [learning from searches](#learning-from-the-players-searches) also lowers today's
+Auction Codex's [learning from searches](#learning-from-the-players-searches) also lowers today's
 cheapest price of a commodity between scans (never from your own lots).
 
 ### Sales seen between searches
@@ -269,7 +269,7 @@ Try every prefix of the cheapest listings, up to 40 auctions. For a prefix that 
      anti-undercut plan) comes from one function, `Market.postDeposit`, for the duration the item's
      post would go for: the Duration setting, or under Auto the item's own choice (the deposits
      expected lost before it sells, the longer duration when two are close, 24 hours while its
-     sales are not known). A cancel of a post ForeverFlip did not make counts it as an 8-hour post.
+     sales are not known). A cancel of a post Auction Codex did not make counts it as an 8-hour post.
 3. **Demand.** The sales estimate at the exit price, multiplied by the item's
    [trust factor](#accounting).
    - With no scan pair yet, the item is still collecting data and gets no resale.
@@ -499,7 +499,7 @@ the browse too: the round in flight gives way and starts again after the pause.
 ### Fallback: the hot list
 
 Without browse queries, the sniper re-reads the hot list one item per second. While evaluating a
-scan, ForeverFlip scores every item that is *near* a deal (`S.HOT = 150`):
+scan, Auction Codex scores every item that is *near* a deal (`S.HOT = 150`):
 
 - it has a deal;
 - its cheapest lot is below 125% of the vendor price;
@@ -512,7 +512,7 @@ skipped.
 ### Learning from the player's searches
 
 `Deals.learn`. When the player searches an item in the game's Buy tab (`COMMODITY_SEARCH_RESULTS_UPDATED`,
-`ITEM_SEARCH_RESULTS_UPDATED` for an item ForeverFlip is not searching itself), the listings are
+`ITEM_SEARCH_RESULTS_UPDATED` for an item Auction Codex is not searching itself), the listings are
 evaluated like an exact check: a deal is added as freshly checked, or a listed deal that no longer
 holds is removed. Gear is evaluated for every known ending of the item ID.
 
@@ -607,12 +607,12 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
   snapshotted at `MAIL_INBOX_UPDATE`, so a mail is never read twice.
   - **Seller invoice** (`GetInboxInvoiceInfo`): the sale price, the cut and the units.
     - The units are booked against an open listing of the item if one exists.
-    - If no listing of the item was posted through ForeverFlip in the last 3 days, the units are
+    - If no listing of the item was posted through Auction Codex in the last 3 days, the units are
       booked against the stock.
     - Units already booked from the own-auction list are not booked again: both paths reduce the
       same open quantity of the listing.
   - **Buyer invoice** (an item bought on the auction house): a won bid closes the bid; a purchase
-    ForeverFlip made is only matched (it was booked when bought); any other purchase, through the
+    Auction Codex made is only matched (it was booked when bought); any other purchase, through the
     game's Buy tab or another addon, is booked as stock **bought elsewhere** at the price of the
     invoice. Such stock is counted in statistics but never posted by Post next bought.
   - **Expired and cancelled mails** count as failed posts.
@@ -701,7 +701,7 @@ Every merchant price seen is remembered (`F.db.merchantPrices`) as a material pr
    once at most every 2 seconds, and half a second after the last event of a burst), every recipe is read through `C_TradeSkillUI.GetRecipeSchematic`: the
    product, units made and required materials. The recipes are saved per character.
 2. **Material cost.** Each material costs the cheapest of:
-   - its usual auction price (for a material ForeverFlip has not seen, the usual price from
+   - its usual auction price (for a material Auction Codex has not seen, the usual price from
      `AuxForeverAPI` if auxForever is installed);
    - the price a merchant asked, or for listed reagents (`Crafting.VENDOR_REAGENTS`) not seen yet
      four times what a merchant pays;
@@ -818,7 +818,7 @@ Facts other Forever addons recorded on the live server, used since 1.2 (sources 
   a `SendSearchQuery` per item-key version.
 - The throttle check can stay "not ready" for good after a message the server never answered
   (ForeverForge). After 5 seconds of "not ready" one message goes through.
-- Since launch the answer to a full scan can take more than 5 minutes (auxForever); ForeverFlip waits
+- Since launch the answer to a full scan can take more than 5 minutes (auxForever); Auction Codex waits
   up to 10. A full scan refused by the 15-minute account limit is never
   answered (Price Scanner).
 - Until mid-November 2026 gear and single items were listed in whole silver only (auxForever,

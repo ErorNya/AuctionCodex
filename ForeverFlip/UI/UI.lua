@@ -7,6 +7,25 @@ local L = function(s)
     return F.Locale.text(s)
 end
 local UI = {}
+
+-- The tooltip keeps the game's item data and text layout.
+function UI.tipShow(tip)
+    if UI.theme then
+        pcall(UI.theme.tooltip, tip)
+    end
+    tip:Show()
+end
+
+function UI.closeControl(window)
+    local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -6, -6)
+    close:SetScript("OnClick", function()
+        window:Hide()
+    end)
+    UI.theme.closeButton(close)
+    return close
+end
 F.UI = UI
 
 -- The colours of the window, by meaning: every page paints with these, not with raw |cff codes,
@@ -15,16 +34,17 @@ F.UI = UI
 -- thin data, lost deposits; vendor and purple: the vendor and disenchant routes; info: a price or
 -- a check the player asked for; head: a section heading in a tooltip.
 UI.C = {
-    good = "|cff40ff40",
-    bad = "|cffff6060",
-    gold = "|cffffd100",
-    dim = "|cff999999",
-    soft = "|cffaaaaaa",
+    good = "|cff4ade80",
+    bad = "|cffff4938",
+    gold = "|cfff2c94c", -- titles and things in progress (the concept's gold)
+    dim = "|cff999994",
+    soft = "|cffb4b2aa",
     warn = "|cffffa040",
     vendor = "|cffffb84d",
     purple = "|cffb070ff",
     info = "|cff66ccff",
-    head = "|cff8fb8ff",
+    head = "|cff3f7ee6", -- section headings: the concept's blue
+    rule = "|cff7a6a30", -- the rules of a tooltip block
     white = "|cffffffff",
 }
 function UI.paint(kind, text)
@@ -186,7 +206,7 @@ local MESSAGES = {
     share_queued = "Sending the scan...",
     share_sent = "Scan sent.",
     share_received = "A shared scan was added to the price history.",
-    share_invalid = "This text is not a ForeverFlip scan.",
+    share_invalid = "This text is not a Auction Codex scan.",
     share_too_large = "The scan is too large to share: receivers take at most 5000 parts.",
     other_realm = "The shared scan is from another realm.",
     old = "The shared scan is more than 7 days old.",
@@ -216,7 +236,7 @@ local MESSAGES = {
     scan_paused = "The auction house closed while waiting for the full scan: the wait goes on when you open it again.",
     scan_paused_reading = "The auction house closed during the full scan: it is read again when you open it.",
     scan_resumed = "Waiting again for the full scan sent before.",
-    scan_other = "Another addon requested a full scan: ForeverFlip reads it too.",
+    scan_other = "Another addon requested a full scan: Auction Codex reads it too.",
     quote_ready = "Price confirmed. Press Confirm purchase.",
     price_changed = "The price changed. The deal is checked again.",
     quote_expired = "The price offer expired. Press Buy again.",
@@ -241,7 +261,7 @@ local MESSAGES = {
     post_restricted = 'The auction house answered "That action is currently restricted" and did not post. The game reports no combat or other addon restriction: try the same item from the game\'s Sell tab.',
     craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
     craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
-    open_merchant = "Open a merchant: ForeverFlip's button there sells the junk.",
+    open_merchant = "Open a merchant: Auction Codex's button there sells the junk.",
     not_in_bags = "That item is not in your bags (on auction, in the bank or hidden).",
     craft_queued = "The crafts are in the queue (Advisor -> Plan): its materials can be bought from there.",
     post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
@@ -250,7 +270,7 @@ local MESSAGES = {
     no_money = "Not enough money.",
     busy = "Wait for the current action.",
     scan_queued = "The full scan starts as soon as the current check ends.",
-    rebuilding = "ForeverFlip is rebuilding its sales statistics from the kept scans: a full scan waits until it ends.",
+    rebuilding = "Auction Codex is rebuilding its sales statistics from the kept scans: a full scan waits until it ends.",
     closed = "Open the auction house.",
     cooldown = "A full scan is allowed once per 15 minutes.",
     unavailable = "This game client offers no full scan of the auction house.",
@@ -264,13 +284,17 @@ local MESSAGES = {
     no_deal = "No deal to buy right now.",
     run_done = "Buy first: nothing left to buy. Sell the items at any merchant (Sell all there).",
     run_checking = "Checking the current price first: press again when it is ready.",
-    bought_elsewhere = "A purchase made outside ForeverFlip was booked from its mail.",
+    bought_elsewhere = "A purchase made outside Auction Codex was booked from its mail.",
     older_lot = "An older purchase of this item is still open: mark that one first (sales are booked oldest first).",
 }
 
 -- Widgets ---------------------------------------------------------------------------------------------
 local function text(parent, font)
-    local t = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+    font = font or "GameFontHighlightSmall"
+    if UI.theme then
+        font = UI.theme.fontName(font)
+    end
+    local t = parent:CreateFontString(nil, "OVERLAY", font)
     t:SetJustifyH("LEFT")
     return t
 end
@@ -297,7 +321,7 @@ function UI.fitButton(b, width)
         if not need or need <= 0 then
             need = #text * 7 -- letterfont: about 7 px a character, one line
         end
-        b:SetSize(math.max(width or 0, math.ceil(need) + 20), b.labelHeight or 22)
+        b:SetSize(math.max(width or 0, math.ceil(need) + 20), b.labelHeight or 24)
         if b.fitLabel then
             b:fitLabel() -- the label in the grown button: back to the normal font if it fits now
         end
@@ -327,7 +351,15 @@ function UI.labelWidth(b)
     return need, fs
 end
 local function fonts(b, set)
-    local normal, highlight, disabled = _G[set[1]], _G[set[2]], _G[set[3]]
+    local theme = UI.theme
+    local function pick(name)
+        return _G[theme and theme.fontName(name) or name]
+    end
+    local normal, highlight, disabled = pick(set[1]), pick(set[2]), pick(set[3])
+    if theme and UI.codexButtonFonts then
+        -- A themed button keeps the face of its variant; only the size is the label's to change.
+        normal, highlight, disabled = UI.codexButtonFonts(b, normal, highlight, disabled)
+    end
     if normal and b.SetNormalFontObject then
         b:SetNormalFontObject(normal)
         b:SetHighlightFontObject(highlight or normal)
@@ -370,7 +402,7 @@ function UI.keepLabelInside(b)
                 if own.labelCut and not GameTooltip:IsOwned(own) then
                     GameTooltip:SetOwner(own, "ANCHOR_TOP")
                     GameTooltip:SetText(own.labelCut, 1, 1, 1, 1, true)
-                    GameTooltip:Show()
+                    UI.tipShow(GameTooltip)
                 end
             end)
             self:HookScript("OnLeave", function(own)
@@ -389,7 +421,7 @@ end
 
 local function button(parent, label, width, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width or 110, 22)
+    b:SetSize(width or 110, 24)
     b:SetText(L(label))
     -- A label longer than the width would run out of the button: with a right-anchored button it
     -- ran off the window (the Ukrainian "Sell gear I can't use" is 30 letters against 180 px). The
@@ -400,7 +432,7 @@ local function button(parent, label, width, onClick)
         F.Engine.input()
         return F.Log.action("click " .. tostring(self:GetText() or label), onClick, self, ...)
     end)
-    return UI.skin("button", b)
+    return UI.skin("button", b, nil, label)
 end
 
 local function editbox(parent, width)
@@ -420,10 +452,24 @@ end
 local function inset(parent, atlas)
     local f = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
     local art = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-    art:SetAtlas(atlas)
+    UI.atlasTexture(art, atlas)
     art:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
     art:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
     f.art = art
+    if UI.theme then
+        -- Flat panels: the game's bevel is cleared and the art above is the panel itself.
+        art.codex = true
+        UI.theme.hideRegions(f)
+        UI.theme.panelArt(f, art)
+        for _, key in ipairs({ "NineSlice", "Bg" }) do
+            local piece = rawget(f, key)
+            if type(piece) == "table" and piece.SetAlpha then
+                piece:SetAlpha(0)
+            end
+        end
+        art:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+        art:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    end
     return f
 end
 
@@ -493,6 +539,12 @@ local function styleEntry(row, sub)
         row.label:SetFontObject(GameFontNormalSmall)
         row.label:SetPoint("LEFT", row, "LEFT", 8, 0)
     end
+    if UI.theme then
+        UI.theme.nav(row, sub)
+        row.label:ClearAllPoints()
+        row.label:SetPoint("LEFT", row, "LEFT", sub and 18 or 10, 0)
+        row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    end
 end
 
 -- A third-level entry: that of One-Handed Axes under One-Handed (a thin line at the left, no art
@@ -528,6 +580,12 @@ local function styleTertiary(row)
     row.label:ClearAllPoints()
     row.label:SetPoint("LEFT", row, "LEFT", 26, 0)
     row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    if UI.theme then
+        UI.theme.nav(row, true)
+        row.normal:SetAlpha(0)
+        row.lines:SetAlpha(0)
+        row.label:SetFontObject(UI.theme.fontObject("GameFontHighlightSmall"))
+    end
 end
 
 -- A cell of a table row with a tooltip of its own: it takes the hover only, so a click on it still
@@ -578,7 +636,7 @@ function UI.tip(frame, title, body, anchor)
             else
                 GameTooltip:SetText(L(body), 1, 1, 1, 1, true)
             end
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end
     end)
     frame:SetScript("OnLeave", function()
@@ -976,7 +1034,7 @@ local function showTooltip(owner, key, link, count)
     if not ok then
         error(err, 0)
     end
-    GameTooltip:Show()
+    UI.tipShow(GameTooltip)
 end
 
 UI.showTooltip = showTooltip
@@ -984,31 +1042,38 @@ UI.showTooltip = showTooltip
 -- Room on the right of a table for its scrollbar, as in the game's own lists (26 px).
 local SCROLL_WIDTH = 22
 
--- A scrollbar like the auction house's own (MinimalScrollBar): an 8 px track with rounded ends,
--- a three-part thumb sized to the share of the list shown, and an arrow above and below, built
--- from the same atlases, 9 px to the right of the rows. The track and arrows always show; the
+-- An 8 px track with rounded ends, a three-part thumb sized to the share of the list shown,
+-- and an arrow above and below, 9 px to the right of the rows. The track and arrows always show; the
 -- thumb only when the list is longer than the rows. Dragging the thumb, clicking the track (a
 -- page) or an arrow (one row) and the mouse wheel scroll. `onScroll(offset)` gets the new first
 -- row; `bar.update(offset, total, visible)` places the thumb.
 local ARROW_W, ARROW_H, TRACK_GAP, CAP = 17, 11, 19, 8
 local function atlas(texture, name)
-    if texture.SetAtlas then
+    if UI.atlasTexture then
+        UI.atlasTexture(texture, name)
+    elseif texture.SetAtlas then
         texture:SetAtlas(name)
     end
 end
-local function threePart(frame, prefix, layer)
-    local top = frame:CreateTexture(nil, layer)
+local function scrollPart(frame, name, fallback, part)
+    local tex = frame:CreateTexture(nil, "ARTWORK")
+    if UI.theme then
+        UI.theme.scrollPart(tex, name, part)
+    else
+        atlas(tex, fallback)
+    end
+    return tex
+end
+local function threePart(frame, name, prefix)
+    local top = scrollPart(frame, name, prefix .. "top", 1)
     top:SetSize(CAP, CAP)
     top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    atlas(top, prefix .. "top")
-    local bottom = frame:CreateTexture(nil, layer)
+    local bottom = scrollPart(frame, name, prefix .. "bottom", 3)
     bottom:SetSize(CAP, CAP)
     bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    atlas(bottom, prefix .. "bottom")
-    local middle = frame:CreateTexture(nil, layer)
+    local middle = scrollPart(frame, name, prefix .. "middle", 2)
     middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
     middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, 0)
-    atlas(middle, prefix .. "middle")
     return { top, middle, bottom }
 end
 function UI.scrollBar(parent, anchor, height, onScroll, wheel)
@@ -1019,20 +1084,23 @@ function UI.scrollBar(parent, anchor, height, onScroll, wheel)
     local track = CreateFrame("Button", nil, bar)
     track:SetPoint("TOP", bar, "TOP", 0, -TRACK_GAP)
     track:SetSize(CAP, trackHeight)
-    local trackParts = threePart(track, "minimal-scrollbar-track-", "ARTWORK")
-    atlas(trackParts[2], "!minimal-scrollbar-track-middle")
+    threePart(track, "scroll-track", "minimal-scrollbar-track-")
     local thumb = CreateFrame("Button", nil, track)
     thumb:SetWidth(CAP)
     thumb:SetPoint("TOP", track, "TOP", 0, 0)
-    local thumbParts = threePart(thumb, "minimal-scrollbar-small-thumb-", "ARTWORK")
+    local thumbParts = threePart(thumb, "scroll-thumb", "minimal-scrollbar-small-thumb-")
+    local function shade(part, value)
+        if part.SetVertexColor then
+            part:SetVertexColor(value, value, value)
+        end
+    end
     local state = { offset = 0, total = 0, visible = 1, max = 0, thumb = 0 }
     local function light(on)
         for _, part in ipairs(thumbParts) do
-            if part.SetVertexColor then
-                part:SetVertexColor(on and 1.25 or 1, on and 1.25 or 1, on and 1.25 or 1)
-            end
+            shade(part, on and 1 or 0.77)
         end
     end
+    light(false)
     local function scrollTo(offset)
         offset = math.max(0, math.min(state.max, math.floor(offset + 0.5)))
         if offset ~= state.offset then
@@ -1043,21 +1111,29 @@ function UI.scrollBar(parent, anchor, height, onScroll, wheel)
         local b = CreateFrame("Button", nil, bar)
         b:SetSize(ARROW_W, ARROW_H)
         b:SetPoint(direction, bar, direction, 0, 0)
-        local tex = b:CreateTexture(nil, "BACKGROUND")
-        tex:SetAllPoints()
         local name = direction == "TOP" and "minimal-scrollbar-arrow-top" or "minimal-scrollbar-arrow-bottom"
-        atlas(tex, name)
+        local art = direction == "TOP" and "scroll-up" or "scroll-down"
+        local tex = scrollPart(b, art, name)
+        tex:SetAllPoints()
+        local function paint(variant, value)
+            if UI.theme then
+                shade(tex, b:IsEnabled() and value or 0.35)
+            else
+                atlas(tex, name .. variant)
+            end
+        end
+        b.codexArrow = function()
+            paint("", 0.82)
+        end
         b:SetScript("OnEnter", function()
-            atlas(tex, name .. "-over")
+            paint("-over", 1)
         end)
-        b:SetScript("OnLeave", function()
-            atlas(tex, name)
-        end)
+        b:SetScript("OnLeave", b.codexArrow)
         b:SetScript("OnMouseDown", function()
-            atlas(tex, name .. "-down")
+            paint("-down", 0.6)
         end)
         b:SetScript("OnMouseUp", function()
-            atlas(tex, name .. "-over")
+            paint("-over", 1)
         end)
         b:SetScript("OnClick", function()
             scrollTo(state.offset + (direction == "TOP" and -1 or 1))
@@ -1121,6 +1197,8 @@ function UI.scrollBar(parent, anchor, height, onScroll, wheel)
         state.max = math.max(0, total - visible)
         bar.back:SetEnabled(offset > 0)
         bar.forward:SetEnabled(offset < state.max)
+        bar.back.codexArrow()
+        bar.forward.codexArrow()
         if state.max <= 0 then
             thumb:Hide()
             return
@@ -1279,7 +1357,7 @@ function UI.scrollText(parent, rows, top, bottom, height)
         if GameTooltip and #box.wrapped > rows then
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(table.concat(box.lines, "\n"), 1, 1, 1, 1, true)
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end
     end)
     parent:SetScript("OnLeave", function()
@@ -1361,9 +1439,15 @@ local function table_(parent, columns, rows, onClick, onSort)
             F.Log.action("sort " .. tostring(label), onSort, index)
         end or nil)
         h:SetEnabled(onSort ~= nil)
+        if UI.theme then
+            UI.theme.header(h)
+        end
         h.Arrow:ClearAllPoints()
         h.Arrow:SetPoint("RIGHT", h, "RIGHT", -3, 0)
         h.Arrow:SetSize(8, 8)
+        if UI.theme then
+            UI.theme.asset(h.Arrow, "scroll-down")
+        end
         h.Arrow:Hide()
         t.headers[index] = h
         return h
@@ -1486,22 +1570,25 @@ local function table_(parent, columns, rows, onClick, onSort)
         r.back:Hide()
         if i % 2 == 0 then
             r.stripe = r:CreateTexture(nil, "BACKGROUND")
-            r.stripe:SetAtlas("auctionhouse-rowstripe-1")
+            UI.atlasTexture(r.stripe, "auctionhouse-rowstripe-1")
             r.stripe:SetAllPoints()
         end
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAtlas("auctionhouse-ui-row-highlight")
+        UI.atlasTexture(hl, "auctionhouse-ui-row-highlight")
         hl:SetAllPoints()
         hl:SetBlendMode("ADD")
         r.hl = hl
         r.selected = r:CreateTexture(nil, "ARTWORK")
-        r.selected:SetAtlas("auctionhouse-ui-row-select")
+        UI.atlasTexture(r.selected, "auctionhouse-ui-row-select")
         r.selected:SetAllPoints()
         r.selected:SetBlendMode("ADD")
         r.selected:Hide()
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(ROW - 4, ROW - 4)
         r.icon:SetPoint("LEFT", r, "LEFT", 4, 0)
+        if UI.theme then
+            UI.theme.itemRim(r, r.icon)
+        end
         r.name = text(r, "GameFontHighlight")
         local setName = r.name.SetText
         r.name.SetText = function(self, value)
@@ -1563,7 +1650,7 @@ local function table_(parent, columns, rows, onClick, onSort)
             end
             if self.key then
                 showTooltip(self, self.key, self.link, t == UI.sellTable and self.item and self.item.count or nil)
-                GameTooltip:Show()
+                UI.tipShow(GameTooltip)
                 return
             end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1575,7 +1662,7 @@ local function table_(parent, columns, rows, onClick, onSort)
                     UI.tipPair(GameTooltip, L(columns[n][1]), value, 1, 0.82, 0)
                 end
             end
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end)
         r:SetScript("OnLeave", function()
             if GameTooltip then
@@ -1625,7 +1712,7 @@ function UI.applyScale()
     end
     f:ClearAllPoints()
     if AuctionHouseFrame then
-        f:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 4 / scale, -73 / scale)
+        f:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 4 / scale, -92 / scale)
         f:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -4 / scale, 27 / scale)
     else
         f:SetSize(800, 500)
@@ -1640,6 +1727,7 @@ function UI.create()
     UI.applyScale()
     f:Hide()
     f:SetScript("OnShow", function()
+        UI.theme.houseBrand()
         -- Expert mode is on screen, however it was opened: the simple window leaves.
         if UI.simple then
             UI.simple:Hide()
@@ -1647,10 +1735,11 @@ function UI.create()
         F.Engine.changed()
         UI.refresh()
     end)
+    f:HookScript("OnHide", UI.theme.houseBrand)
 
     -- Top bar: scan, sniper and bulk check buttons, status text.
     UI.scanButton = button(f, "Full scan", 150, UI.scanClick)
-    UI.scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 82, 35)
+    UI.scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 186, 33)
     UI.sniperButton = button(f, "Sniper: ON", 116, function()
         F.Deals.setSniper(not F.db.settings.sniper)
         UI.refresh()
@@ -1678,10 +1767,13 @@ function UI.create()
     -- here; the messages are a chat tab now, Log.lua).
     UI.corner = CreateFrame("Frame", nil, f)
     UI.corner:SetSize(1, 1)
-    UI.corner:SetPoint("RIGHT", f, "TOPRIGHT", -12, 24)
+    UI.corner:SetPoint("RIGHT", f, "TOPRIGHT", -12, 21)
     UI.status = text(f, "GameFontNormal")
     UI.placeHouse()
     UI.status:SetWordWrap(false)
+    if UI.theme then
+        UI.theme.statusBox(UI.status, f)
+    end
     -- The status line is cut to one line: hovering it shows all of it.
     UI.statusHover = CreateFrame("Frame", nil, f)
     UI.statusHover:SetAllPoints(UI.status)
@@ -1696,7 +1788,7 @@ function UI.create()
             if F.Deals.busy() then
                 GameTooltip:AddLine(L("Stop ends all running checks, the scan and the merchant sale."), 1, 1, 1, true)
             end
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end
     end)
     UI.statusHover:SetScript("OnLeave", function()
@@ -1709,7 +1801,10 @@ function UI.create()
     UI.progress:SetPoint("TOPLEFT", f, "TOPLEFT", 4, 4)
     UI.progress:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, 4)
     UI.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    UI.progress:SetStatusBarColor(1, 0.82, 0)
+    UI.progress:SetStatusBarColor(0.322, 0.392, 1)
+    if UI.theme then
+        UI.theme.progress(UI.progress)
+    end
     UI.progress:SetMinMaxValues(0, 1)
     UI.progress:SetValue(0)
 
@@ -1916,7 +2011,7 @@ function UI.groupOf(id)
 end
 
 -- The summary under the menu: the height of a line, and the room kept for the money at the bottom.
-UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 12, 32
+UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 15, 34
 
 function UI.layoutMenu(group, id)
     local left = UI.leftPanel
@@ -2086,7 +2181,7 @@ local function footer(page, height, font)
     bar:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
     bar:SetHeight(height)
     local line = bar:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 0.82, 0, 0.25)
+    line:SetColorTexture(0.23, 0.23, 0.23, 1)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", bar, "TOPLEFT", 4, 0)
     line:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -4, 0)

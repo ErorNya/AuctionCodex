@@ -52,9 +52,14 @@ end
 
 -- Styles one of our widgets ("window", "button", "editbox", "check", "scrollbar"). `background` is
 -- the plain texture of a window of ours, hidden when the other add-on draws one instead.
-function UI.skin(kind, frame, background)
-    if frame and apply(kind, frame) and background then
-        background:Hide()
+-- Without either, the Auction Codex look (UITheme.lua) styles it. `label` is the button's caption.
+function UI.skin(kind, frame, background, label)
+    if frame and apply(kind, frame) then
+        if background then
+            background:Hide()
+        end
+    elseif frame and UI.theme then
+        pcall(UI.theme.skin, kind, frame, background, label)
     end
     return frame
 end

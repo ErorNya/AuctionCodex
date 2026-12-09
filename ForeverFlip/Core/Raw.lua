@@ -170,7 +170,7 @@ function R.updateText()
     local L = F.Locale.text
     return "|cff40ff40"
         .. string.format(
-            L("ForeverFlip %s is out (you have %s): update it with the ForeverFlip Sync helper."),
+            L("Auction Codex %s is out (you have %s): update it with the Auction Codex Sync helper."),
             U.brand(latest.version) .. (latest.beta and L(" (beta)") or ""),
             U.brand(F.version)
         )

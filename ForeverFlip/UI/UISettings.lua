@@ -38,7 +38,7 @@ end
 -- A row's faint stripe, as the auction house's lists have.
 local function stripe(p, y, height)
     local t = p:CreateTexture(nil, "BACKGROUND")
-    t:SetAtlas("auctionhouse-rowstripe-1")
+    UI.atlasTexture(t, "auctionhouse-rowstripe-1")
     t:SetPoint("TOPLEFT", p, "TOPLEFT", 6, y)
     t:SetPoint("TOPRIGHT", p, "TOPRIGHT", -6, y)
     t:SetHeight(height)
@@ -123,10 +123,10 @@ function UI.createMessageSettings(p)
     about:SetJustifyH("LEFT")
     about:SetText(
         L(
-            "Errors, deals, sales and scan notes go to the ForeverFlip tab of your chat. It is made once; if you close it, make it again here or with /ff log."
+            "Errors, deals, sales and scan notes go to the Auction Codex tab of your chat. It is made once; if you close it, make it again here or with /ff log."
         )
     )
-    UI.logTabButton = button(p, "Show the ForeverFlip tab", 190, function()
+    UI.logTabButton = button(p, "Show the Auction Codex tab", 190, function()
         F.Log.show()
         UI.refreshMessages()
     end)
@@ -170,7 +170,7 @@ function UI.createMessageSettings(p)
         14,
         devY - 22,
         "Trace searches, checks and slow moments",
-        "Saves what each search and Check all waited for and every moment the game waited for ForeverFlip. /ff trace shows it; the whole trace is in the saved file.",
+        "Saves what each search and Check all waited for and every moment the game waited for Auction Codex. /ff trace shows it; the whole trace is in the saved file.",
         F.Log.tracing(),
         function(self)
             if self:GetChecked() then
@@ -224,7 +224,7 @@ function UI.confirmReset()
     end
     StaticPopupDialogs.FOREVERFLIP_RESET = {
         text = L(
-            "Reset all ForeverFlip data?\n\nPrices, sales history, journals, positions and the shopping list of every character are forgotten for good. Settings stay. The interface reloads now."
+            "Reset all Auction Codex data?\n\nPrices, sales history, journals, positions and the shopping list of every character are forgotten for good. Settings stay. The interface reloads now."
         ),
         button1 = L("Reset"),
         button2 = L("Cancel"),
@@ -233,7 +233,7 @@ function UI.confirmReset()
         whileDead = true,
         hideOnEscape = true,
     }
-    StaticPopup_Show("FOREVERFLIP_RESET")
+    UI.popup("FOREVERFLIP_RESET", true)
 end
 
 function UI.refreshMessages()
@@ -247,7 +247,7 @@ function UI.refreshMessages()
     UI.traceBox:SetChecked(F.Log.tracing())
     UI.devBox:SetChecked(F.Log.dev())
     UI.logTabState:SetText(
-        F.Log.chatFrame() and L("The tab is open.") or UI.C.dim .. L("There is no ForeverFlip tab now.") .. "|r"
+        F.Log.chatFrame() and L("The tab is open.") or UI.C.dim .. L("There is no Auction Codex tab now.") .. "|r"
     )
 end
 
@@ -426,7 +426,7 @@ function UI.refreshSafety()
     end
     if (F.AH.forced or 0) > 0 then
         lines[#lines + 1] = string.format(
-            L("The auction house throttle was stuck %d times; ForeverFlip went on after 5 seconds."),
+            L("The auction house throttle was stuck %d times; Auction Codex went on after 5 seconds."),
             F.AH.forced
         )
     end
@@ -439,14 +439,14 @@ function UI.noSavedData()
     if not StaticPopupDialogs or not StaticPopup_Show then
         F.Log.add(
             "info",
-            L("No saved data was loaded. If you used ForeverFlip before, type /reload now."),
+            L("No saved data was loaded. If you used Auction Codex before, type /reload now."),
             { chat = true }
         )
         return
     end
     StaticPopupDialogs.FOREVERFLIP_NO_DATA = {
         text = L(
-            "ForeverFlip found no saved data.\n\nFirst time? Press Continue.\n\nUsed it before? The game did not read the file: press Reload. Playing on would replace your history at logout."
+            "Auction Codex found no saved data.\n\nFirst time? Press Continue.\n\nUsed it before? The game did not read the file: press Reload. Playing on would replace your history at logout."
         ),
         button1 = L("Reload"),
         button2 = L("Continue"),
@@ -459,7 +459,7 @@ function UI.noSavedData()
         whileDead = true,
         hideOnEscape = false,
     }
-    StaticPopup_Show("FOREVERFLIP_NO_DATA")
+    UI.popup("FOREVERFLIP_NO_DATA")
 end
 
 -- Which Settings page shows (UI.SETTING_PAGES); UI.show calls it for settings:<page>.
@@ -661,14 +661,14 @@ function UI.createShareSettings(p)
     toggle(
         2,
         "rawScans",
-        "Keep scans for ForeverFlip Sync",
-        "Keep my full scans for the ForeverFlip Sync helper (community data)"
+        "Keep scans for Auction Codex Sync",
+        "Keep my full scans for the Auction Codex Sync helper (community data)"
     )
     local channel = toggle(
         3,
         "shareChannel",
         "Share with the whole realm",
-        "Share full scans with every ForeverFlip user of the realm"
+        "Share full scans with every Auction Codex user of the realm"
     )
     channel:HookScript("OnClick", function(self)
         if self:GetChecked() then
@@ -685,7 +685,7 @@ function UI.createShareSettings(p)
     hint(
         about,
         "Send my price history",
-        "What is shared is your price history of the last 7 days (every full scan of those days, by day: cheapest and usual price, units listed and seen sold) and the prices of your last scan. Received history fills the other player's days and sales data and gives a fresh usual price when theirs is older. It never creates deals by itself, and the other player needs ForeverFlip too."
+        "What is shared is your price history of the last 7 days (every full scan of those days, by day: cheapest and usual price, units listed and seen sold) and the prices of your last scan. Received history fills the other player's days and sales data and gives a fresh usual price when theirs is older. It never creates deals by itself, and the other player needs Auction Codex too."
     )
     local to = text(p, "GameFontHighlight")
     to:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -168)
@@ -839,12 +839,12 @@ function UI.refreshShare()
         if here and here.sharers and here.sharers > 0 then
             facts[#facts + 1] = string.format(L("%d players share scans of this house"), here.sharers)
             if not F.db.settings.rawScans then
-                facts[#facts + 1] = grey(L("Add yours: turn on Keep my full scans for the ForeverFlip Sync helper"))
+                facts[#facts + 1] = grey(L("Add yours: turn on Keep my full scans for the Auction Codex Sync helper"))
             end
         end
         groups[#groups + 1] = { "This house", facts }
     else
-        groups[#groups + 1] = { "Community", { grey(L("none: run the ForeverFlip Sync helper to get it")) } }
+        groups[#groups + 1] = { "Community", { grey(L("none: run the Auction Codex Sync helper to get it")) } }
     end
     -- What the helper did with the player's own scans (it lists the ones it shared, read at /reload).
     local shared, newest = F.Raw.sharedSummary()
@@ -1049,7 +1049,7 @@ function UI.createGeneralSettings(p)
                 1,
                 true
             )
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end
     end)
     UI.saveButton:SetScript("OnLeave", function()
@@ -1172,7 +1172,7 @@ local DISPLAY_OPTIONS = {
     {
         "minimapButton",
         "Minimap button",
-        "A button on the minimap; where the game has an add-on list by the minimap, ForeverFlip is in it either way",
+        "A button on the minimap; where the game has an add-on list by the minimap, Auction Codex is in it either way",
     },
     { "Lists" },
     {
@@ -1258,7 +1258,7 @@ function UI.createDisplaySettings(p)
     sizeAbout:SetJustifyH("LEFT")
     sizeAbout:SetText(
         UI.C.soft
-            .. L("How large ForeverFlip draws its window inside the auction house; smaller fits more in the lists.")
+            .. L("How large Auction Codex draws its window inside the auction house; smaller fits more in the lists.")
             .. "|r"
     )
     UI.scaleButtons = {}
@@ -1295,7 +1295,9 @@ function UI.createDisplaySettings(p)
     about:SetJustifyH("LEFT")
     about:SetText(
         UI.C.soft
-            .. L("ForeverFlip's own language. The interface reloads to apply it; the game's language does not change.")
+            .. L(
+                "Auction Codex's own language. The interface reloads to apply it; the game's language does not change."
+            )
             .. "|r"
     )
     local en = button(p, "English", 90, function()
@@ -1314,7 +1316,7 @@ end
 
 -- Data: what ForeverFlip learned, and the two clean starts (the settings, or everything else).
 function UI.createDataSettings(p)
-    heading(p, "What ForeverFlip learned", 12, -6)
+    heading(p, "What Auction Codex learned", 12, -6)
     UI.safetyText = text(p, "GameFontHighlightSmall")
     UI.safetyText:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -30)
     UI.safetyText:SetPoint("RIGHT", p, "RIGHT", -14, 0)
@@ -1373,7 +1375,7 @@ function UI.confirmResetSettings()
     end
     StaticPopupDialogs.FOREVERFLIP_RESET_SETTINGS = {
         text = L(
-            "Put every ForeverFlip setting back as on a new profile?\n\nThresholds, limits and options return to the Careful preset. Your data, language and key bindings stay."
+            "Put every Auction Codex setting back as on a new profile?\n\nThresholds, limits and options return to the Careful preset. Your data, language and key bindings stay."
         ),
         button1 = L("Reset"),
         button2 = L("Cancel"),
@@ -1382,5 +1384,5 @@ function UI.confirmResetSettings()
         whileDead = true,
         hideOnEscape = true,
     }
-    StaticPopup_Show("FOREVERFLIP_RESET_SETTINGS")
+    UI.popup("FOREVERFLIP_RESET_SETTINGS", true)
 end

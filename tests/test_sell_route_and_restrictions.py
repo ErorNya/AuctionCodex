@@ -56,7 +56,7 @@ class BestRouteTests(unittest.TestCase):
         local r = row('i:30')
         assert(r.bestWay.name == 'undecided', r.bestWay.name)
         local note = r.cols[5]:GetText()
-        assert(note:find('|cffff6060', 1, true) and note:find('Choose', 1, true), note)
+        assert(note:find('|cffff4938', 1, true) and note:find('Choose', 1, true), note)
         local profit = r.cols[3]:GetText()
         assert(profit:find(' / ', 1, true) and not profit:find('AH', 1, true), 'both profits, no labels: ' .. profit)
         assert(UI.chooseAH:IsShown() and UI.chooseVendor:IsShown())

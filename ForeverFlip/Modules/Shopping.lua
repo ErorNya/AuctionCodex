@@ -310,7 +310,7 @@ function S.blockedKeys()
 end
 
 -- The list as text ---------------------------------------------------------------------------------
--- One line: "ForeverFlip^Linen Cloth;id=2589;max=80%;qty=20^...". The same format as Goldwright's
+-- One line: "Auction Codex^Linen Cloth;id=2589;max=80%;qty=20^...". The same format as Goldwright's
 -- shopping lists: several lines and lists are all read into the one list here. max in plain digits
 -- is copper; s = a gear ending's number, so a list names the same gear in another client language.
 S.IMPORT_CHARS = 100000

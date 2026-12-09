@@ -143,7 +143,7 @@ function UI.staleData(now)
     return nil
 end
 
--- The rules around ForeverFlip's part of a tooltip: "=== FOREVER FLIP: <HOUSE> ===" above and
+-- The rules around ForeverFlip's part of a tooltip: "=== AUCTION CODEX: <HOUSE> ===" above and
 -- "=== X ===" below, so it stands apart from the game's lines and other addons'. Both are centred:
 -- ForeverFlip's lines are collected first (UI.tipRecorder), then each rule gets as many "=" on
 -- either side as make it as wide as the widest line of the tooltip (the game's lines read through
@@ -318,7 +318,7 @@ end
 
 -- Writes ForeverFlip's block into the tooltip: the header, the recorded lines, the footer.
 function UI.tipBlock(tooltip, calls, house, colour)
-    local head = " FOREVER FLIP: " .. house:upper() .. " "
+    local head = " AUCTION CODEX: " .. house:upper() .. " "
     local width
     useFontOf(tooltip)
     -- The game redraws an item tooltip while it is shown (a cooldown line counts down every second),
@@ -336,7 +336,7 @@ function UI.tipBlock(tooltip, calls, house, colour)
             tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
         end
         tooltip:AddLine(kept.bottom)
-        tooltip:Show()
+        UI.tipShow(tooltip)
         return
     end
     local eq = UI.tipTextWidth("=")
@@ -356,6 +356,12 @@ function UI.tipBlock(tooltip, calls, house, colour)
     end
     local bottom = UI.TIP_END
     local hl, hr, hb, ha = 11, 11, 0, 0
+    local function drawRule(count)
+        if eq and eq > 0 and UI.theme then
+            return UI.theme.tipRule(count * eq)
+        end
+        return UI.C.rule .. string.rep("=", count) .. "|r"
+    end
     if width then
         -- Both rules aimed at the lines' width; then both at the wider of the two, so neither
         -- stands out past the other.
@@ -371,41 +377,26 @@ function UI.tipBlock(tooltip, calls, house, colour)
         hl, hr, hb, ha, w1 = rule(head, target, eq)
         fl, fr, fb, fa, w2 = rule(" X ", target - skew, eq)
         UI.tipFit = { head = w1, foot = w2, skew = skew }
-        bottom = string.rep("=", fl) .. string.rep(" ", fb) .. " X " .. string.rep(" ", fa) .. string.rep("=", fr)
+        bottom = drawRule(fl) .. string.rep(" ", fb) .. " X " .. string.rep(" ", fa) .. drawRule(fr)
+    else
+        bottom = UI.C.rule .. bottom .. "|r"
     end
-    tooltip:AddLine(
-        UI.C.gold
-            .. string.rep("=", hl)
-            .. string.rep(" ", hb)
-            .. " FOREVER FLIP:|r |cff"
-            .. (colour or "ffffff")
-            .. house:upper()
-            .. "|r "
-            .. string.rep(" ", ha)
-            .. UI.C.gold
-            .. string.rep("=", hr)
-            .. "|r"
-    )
+    local heading = drawRule(hl)
+        .. string.rep(" ", hb)
+        .. UI.C.gold
+        .. " AUCTION CODEX:|r |cff"
+        .. (colour or "ffffff")
+        .. house:upper()
+        .. "|r "
+        .. string.rep(" ", ha)
+        .. drawRule(hr)
+    tooltip:AddLine(heading)
     local drawnHead = lastWidth(tooltip)
-    UI.tipRules = {
-        sig = sig,
-        head = UI.C.gold
-            .. string.rep("=", hl)
-            .. string.rep(" ", hb)
-            .. " FOREVER FLIP:|r |cff"
-            .. (colour or "ffffff")
-            .. house:upper()
-            .. "|r "
-            .. string.rep(" ", ha)
-            .. UI.C.gold
-            .. string.rep("=", hr)
-            .. "|r",
-        bottom = UI.C.gold .. bottom .. "|r",
-    }
+    UI.tipRules = { sig = sig, head = heading, bottom = bottom }
     for _, c in ipairs(calls) do
         tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
     end
-    tooltip:AddLine(UI.C.gold .. bottom .. "|r")
+    tooltip:AddLine(bottom)
     local fit, drawnFoot = width and UI.tipFit, lastWidth(tooltip)
     if fit and drawnHead and drawnFoot then
         UI.learnTipSkew((drawnFoot - fit.foot) - (drawnHead - fit.head))
@@ -425,19 +416,22 @@ function UI.tipBlock(tooltip, calls, house, colour)
             F.Log.trace("tooltip.rules", "%s", note)
         end
     end
-    tooltip:Show()
+    UI.tipShow(tooltip)
 end
 
 local function staleWarning(tooltip, at)
     local orange = function(text)
         tooltip:AddLine("  " .. text, 1, 0.6, 0.3, true)
     end
-    tooltip:AddLine(UI.C.gold .. "ForeverFlip|r  " .. UI.C.warn .. L("data out of date, not shown") .. "|r")
+    tooltip:AddLine(UI.C.gold .. "Auction Codex|r  " .. UI.C.warn .. L("data out of date, not shown") .. "|r")
     orange(
         at and string.format(L("Last auction scan data: %s."), UI.age(at))
             or L("No auction scan data of this house yet.")
     )
-    orange(L("Run a Full scan, or ForeverFlip Sync and then /reload."))
+    orange(L("Run a Full scan, or Auction Codex Sync and then /reload."))
+    if UI.theme then
+        pcall(UI.theme.tooltip, tooltip)
+    end
 end
 
 -- T31: the production chain of the item: sell it on the auction house, to a vendor, disenchant it
@@ -782,7 +776,7 @@ function UI.neverAuctioned(data, id)
 end
 
 -- Item tooltip, in this order (each part only when it has something to say):
---   header       FOREVER FLIP: the house the prices are for
+--   header       AUCTION CODEX: the house the prices are for
 --   Selling      vendor, lowest and median auction prices, craft and disenchant values (and what
 --                they bring at the lowest prices now), the best and worst time to buy, and the
 --                recommendation (the production chain's best route), then a deal on the list now

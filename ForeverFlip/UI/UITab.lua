@@ -212,7 +212,7 @@ function UI.attach()
     local lib = LibStub and LibStub("LibAHTab-1-0", true)
     if lib and lib.CreateTab then
         local ok = pcall(function()
-            lib:CreateTab("ForeverFlip", UI.frame, "ForeverFlip", "ForeverFlip")
+            lib:CreateTab("ForeverFlip", UI.frame, "Auction Codex", "Auction Codex")
         end)
         if ok then
             UI.tab, UI.tabLib = lib, lib
@@ -244,7 +244,7 @@ function UI.attach()
     end
     local ok, b = pcall(function()
         local tab = CreateFrame("Button", "ForeverFlipTab", root, "AuctionHouseFrameDisplayModeTabTemplate")
-        tab:SetText("ForeverFlip")
+        tab:SetText("Auction Codex")
         if PanelTemplates_TabResize then
             PanelTemplates_TabResize(tab, 20, nil, 70)
         end
@@ -254,7 +254,7 @@ function UI.attach()
         F.Engine.report("AH tab: " .. tostring(b))
         b = CreateFrame("Button", "ForeverFlipTabButton", root, "UIPanelButtonTemplate")
         b:SetSize(100, 22)
-        b:SetText("ForeverFlip")
+        b:SetText("Auction Codex")
     end
     b:SetPoint("TOPLEFT", root, "TOPLEFT", 3, 0)
     call(PanelTemplates_DeselectTab, b)
@@ -267,7 +267,7 @@ function UI.attach()
         end
         call(PanelTemplates_SelectTab, b)
         -- The house is named in the bottom bar (UI.houseName), not twice: the title stays the addon.
-        call(AuctionHouseFrame.SetTitle, AuctionHouseFrame, "ForeverFlip")
+        call(AuctionHouseFrame.SetTitle, AuctionHouseFrame, "Auction Codex")
         UI.frame:Show()
     end)
     if hooksecurefunc and AuctionHouseFrame.SetDisplayMode then
@@ -698,7 +698,7 @@ function UI.bestTooltip(cell, w, name)
             true
         )
     end
-    GameTooltip:Show()
+    UI.tipShow(GameTooltip)
 end
 
 function UI.refreshPostNext()

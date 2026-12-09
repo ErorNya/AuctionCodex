@@ -25,6 +25,13 @@ def tip(code):
     return clean(run(SETUP + code + TIP))
 
 
+RULE_TEXTURE = re.compile(r'\|TInterface\\AddOns\\ForeverFlip\\Media\\Codex-tooltip-rule\.tga:2:(\d+)\|t')
+
+
+def rule_width(line, text_width):
+    return sum(map(int, RULE_TEXTURE.findall(line))) + text_width(RULE_TEXTURE.sub('', line))
+
+
 class ScopeTests(unittest.TestCase):
     def test_each_side_has_its_own_scope_and_cut(self):
         run(SETUP + '''local E = ForeverFlip.Engine
@@ -79,7 +86,7 @@ class HeaderTests(unittest.TestCase):
             with self.subTest(house=house):
                 text = tip(code + 'fullScan()')
                 first = text.split(' ## ')[0]
-                self.assertEqual(first, '=' * 11 + ' FOREVER FLIP: ' + house + ' ' + '=' * 11, text)
+                self.assertEqual(first, '=' * 11 + ' AUCTION CODEX: ' + house + ' ' + '=' * 11, text)
                 self.assertEqual(text.split(' ## ')[-1], '=' * 19 + ' X ' + '=' * 18, text)
 
     def test_the_header_and_footer_are_centred_and_as_wide_as_the_lines(self):
@@ -88,15 +95,14 @@ class HeaderTests(unittest.TestCase):
                 text = tip(code + 'measureText = true\nfullScan()')
                 lines = text.split(' ## ')
                 first, last = lines[0], lines[-1]
-                for rule, middle in ((first, first.strip('=').strip()), (last, 'X')):
-                    left = len(rule) - len(rule.lstrip('='))
-                    right = len(rule) - len(rule.rstrip('='))
-                    self.assertIn(left - right, (0, 1), rule)  # one sign more on the left at most
-                    self.assertGreaterEqual(left, 3, rule)
-                    self.assertEqual(rule[left:len(rule) - right].strip(), middle, rule)
+                for rule, middle in ((first, 'AUCTION CODEX'), (last, 'X')):
+                    left, right = map(int, RULE_TEXTURE.findall(rule))
+                    self.assertIn(left - right, (0, 6), rule)
+                    self.assertGreaterEqual(right, 18, rule)
+                    self.assertTrue(RULE_TEXTURE.sub('', rule).strip().startswith(middle), rule)
                 widest = max(len(x.replace(' = ', ' ' * 7)) for x in lines[1:-1])
                 for rule in (first, last):
-                    self.assertLessEqual(abs(len(rule) - widest), 3, (rule, widest))
+                    self.assertLessEqual(abs(rule_width(rule, lambda x: 6 * len(x)) - 6 * widest), 18, (rule, widest))
 
     def test_a_long_wrapping_game_line_does_not_stretch_the_rules(self):
         game = """
@@ -135,8 +141,8 @@ class HeaderTests(unittest.TestCase):
                 widest = max(width(a) + 40 + width(b) if ' = ' in x else width(x)
                              for x in lines[1:-1] for a, _, b in [x.partition(' = ')])
                 for rule in (lines[0], lines[-1]):
-                    self.assertGreater(width(rule) + 9, widest, (rule, widest))
-                    self.assertLessEqual(width(rule), widest + 2 * 9, (rule, widest))
+                    self.assertGreater(rule_width(rule, width) + 9, widest, (rule, widest))
+                    self.assertLessEqual(rule_width(rule, width), widest + 2 * 9, (rule, widest))
 
     def test_the_header_and_footer_are_as_wide_as_each_other(self):
         # In the game font "=" is wider than a letter and a space narrower: the header and the
@@ -157,7 +163,7 @@ class HeaderTests(unittest.TestCase):
         for code in ('', "UnitFactionGroup = function() return 'Horde' end\n", RETAIL):
             with self.subTest(code=code):
                 lines = tip(meter + code + 'fullScan()').split(' ## ')
-                self.assertLessEqual(abs(width(lines[0]) - width(lines[-1])), 3, (lines[0], lines[-1]))
+                self.assertLessEqual(abs(rule_width(lines[0], width) - rule_width(lines[-1], width)), 3, (lines[0], lines[-1]))
 
     def test_the_rules_are_measured_in_the_tooltips_own_font(self):
         text = tip('''measureText = true
@@ -173,7 +179,7 @@ class HeaderTests(unittest.TestCase):
         GameTooltip.itemLink = link(10)
         for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
         assert(used == 'Fonts\\\\FRIZQT__.TTF13', tostring(used))''')
-        self.assertIn('FOREVER FLIP', text)
+        self.assertIn('AUCTION CODEX', text)
 
     def test_the_x_line_is_aimed_short_by_the_learned_skew(self):
         # The trace showed the game drawing the X line about 6 px wider than the meter, the header
@@ -187,7 +193,10 @@ class HeaderTests(unittest.TestCase):
         assert(math.abs(UI.tipSkew() - 18) < 0.01, 'a broken reading is not learned')
         fullScan()''').split(' ## ')
         self.assertEqual(skewed[0], plain[0])
-        self.assertLess(len(skewed[-1]), len(plain[-1]), (skewed[-1], plain[-1]))
+        def width(text):
+            return 6 * len(text)
+
+        self.assertLess(rule_width(skewed[-1], width), rule_width(plain[-1], width), (skewed[-1], plain[-1]))
         self.assertIn(' X ', skewed[-1])
 
     def test_a_coin_icon_counts_its_two_pixel_shift(self):
@@ -201,7 +210,7 @@ class HeaderTests(unittest.TestCase):
     def test_a_secret_item_link_shows_nothing(self):
         text = tip('''fullScan()
         issecretvalue = function(v) return v == GameTooltip.itemLink end''')
-        self.assertNotIn('FOREVER FLIP', text)
+        self.assertNotIn('AUCTION CODEX', text)
 
 
 if __name__ == '__main__':

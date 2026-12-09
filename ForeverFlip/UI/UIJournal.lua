@@ -507,7 +507,7 @@ function UI.dumpAuctionHouse()
         return "The auction house window is not open."
     end
     out[#out + 1] = string.format(
-        "ForeverFlip %s dump of the auction house window (UI scale %s)",
+        "Auction Codex %s dump of the auction house window (UI scale %s)",
         F.Util.brand(F.version),
         num(UIParent and UIParent:GetEffectiveScale() or 1)
     )
@@ -544,25 +544,27 @@ function UI.showText(title, value, onImport)
         UI.skin("window", w, bg)
         UI.padWindow(w)
         w.title = text(w, "GameFontNormal")
-        w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -10)
+        w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -63)
         w.title:SetText(L("Journal as CSV: press Ctrl+A, then Ctrl+C to copy."))
-        w.close = button(w, "X", 24, function()
-            w:Hide()
-        end)
-        w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, -6)
+        w.close = UI.closeControl(w)
+        local editor = CreateFrame("Frame", nil, w)
+        editor:SetPoint("TOPLEFT", w, "TOPLEFT", 9, -84)
+        editor:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -10, 10)
+        UI.theme.editor(editor)
         local scroll = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -34)
-        scroll:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -32, 12)
+        scroll:SetPoint("TOPLEFT", editor, "TOPLEFT", 5, -5)
+        scroll:SetPoint("BOTTOMRIGHT", editor, "BOTTOMRIGHT", -24, 5)
         w.box = CreateFrame("EditBox", nil, scroll)
         w.box:SetMultiLine(true)
         w.box:SetAutoFocus(false)
         w.box:SetFontObject(ChatFontNormal or "GameFontHighlightSmall")
-        w.box:SetWidth(580)
+        w.box:SetWidth(584)
+        w.box:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
         w.box:SetScript("OnEscapePressed", function()
             w:Hide()
         end)
         scroll:SetScrollChild(w.box)
-        UI.skin("scrollbar", scroll.ScrollBar)
+        UI.skin("scrollbar", rawget(scroll, "ScrollBar"))
         UI.exportFrame = w
     end
     if not rawget(w, "import") then

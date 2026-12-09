@@ -219,7 +219,7 @@ function P.startEdit(box)
         GameTooltip:SetOwner(box, "ANCHOR_TOP")
         GameTooltip:SetText(L("Left / right: change it (hold for faster)"), 1, 1, 1)
         GameTooltip:AddLine(L("A: done, B: undo"), 0.8, 0.8, 0.8)
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
     end
     return true
 end

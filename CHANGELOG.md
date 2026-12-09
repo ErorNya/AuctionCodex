@@ -7,6 +7,28 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **ForeverFlip is now Auction Codex.** The name players see, the new mark and the look follow the
+  Auction Codex concept: ink-black rounded windows, glossy gray, red and blue buttons, gold-edged
+  menu boxes, a bold AUCTION CODEX wordmark and gold and blue tooltip headings in place of the
+  game's marble. The rounded blocks are small pictures (`Media/Codex-*.tga`). It covers our windows,
+  the side menu, the tables, buttons, check boxes and edit boxes, and the game's own auction house
+  window, which is only recoloured and covered (never its code or rows). A full game restart is
+  needed once, because the pictures are new files. The folder, the saved variables and the
+  `/ff` commands keep their old names, so nothing saved is lost. The chat tab is now named Auction
+  Codex: the old ForeverFlip tab can be closed. ElvUI and EllesmereUI still style our widgets when
+  they run.
+- **The Sync helper is Auction Codex Sync**, in the dark Absolute Error look or the light Porcelain
+  one, following Windows' app mode (`FF_SYNC_THEME=dark` or `light` forces one).
+
+### Development
+
+- **The addon's windows can be drawn without the game.** `tools/render/render.py` runs the real Lua
+  against the simulated client, lays the frames out and paints them with the real pictures, with a
+  sample scan; `tools/make_textures.py` draws the pictures and `tools/mockup/` holds the HTML mock-up
+  of the concept. The small window's header no longer overlaps its text.
+
 ### Fixed
 
 - **Errors in the addon's own code are no longer swallowed.** A failure while booking taken mail,

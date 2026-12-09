@@ -1,4 +1,4 @@
-# Contributing to ForeverFlip
+# Contributing to Auction Codex
 
 Thank you for helping. Bug reports with an error log, in-game observations of how the WoW Forever
 server behaves, and pull requests are all welcome. Everyone taking part follows the
@@ -10,11 +10,11 @@ server behaves, and pull requests are all welcome. Everyone taking part follows 
 
 **EN**
 
-Questions and beta feedback are welcome in the [ForeverFlip Discord](https://discord.gg/4GCQkCXE2S).
+Questions and beta feedback are welcome in the [Auction Codex Discord](https://discord.gg/4GCQkCXE2S).
 
 **UA**
 
-Запитання та відгуки про бета-версії вітаються в [Discord ForeverFlip](https://discord.gg/4GCQkCXE2S).
+Запитання та відгуки про бета-версії вітаються в [Discord Auction Codex](https://discord.gg/4GCQkCXE2S).
 
 ## Development setup
 
@@ -24,7 +24,7 @@ You need Python 3.12 and, for formatting, [StyLua](https://github.com/JohnnyMorg
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # the whole suite, one process per module
 python tools/devflow.py test test_bids  # only a module or a test name
-stylua --check ForeverFlip
+stylua --check Auction Codex
 python -m pyflakes sync tools tests
 ```
 

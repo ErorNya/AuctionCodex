@@ -549,7 +549,7 @@ class FeatureTests(unittest.TestCase):
         local h=ForeverFlip.Data.market(ForeverFlip.db,ForeverFlip.Engine.scope()).history['c:10']
         assert(h.days and #h.days==1 and h.days[1].min==60)
         assert(#tooltipCalls==1);GameTooltip.itemLink=link(10)
-        tooltipCalls[1](GameTooltip);assert(#tooltipLines>=2 and tooltipLines[1]:find('FOREVER FLIP'))
+        tooltipCalls[1](GameTooltip);assert(#tooltipLines>=2 and tooltipLines[1]:find('AUCTION CODEX'))
         ForeverFlip.db.settings.tooltipPrices=false;tooltipLines={};tooltipCalls[1](GameTooltip);assert(#tooltipLines==0)''')
 
 

@@ -1,6 +1,6 @@
 ## Interface: 16001, 120105
-## Title: ForeverFlip
-## Notes: Auction house trading assistant: finds lots below vendor price or far below the next seller, verifies them live and helps buy, post and track profit.
+## Title: Auction Codex
+## Notes: Auction Codex, the code of value. Auction house trading assistant: finds lots below vendor price or far below the next seller, verifies them live and helps buy, post and track profit.
 ## Author: ForeverFlip contributors
 ## Category-enUS: Auctions
 ## Category-deDE: Auktionen
@@ -52,6 +52,7 @@ Core\Raw.lua
 Core\Report.lua
 Core\Core.lua
 UI\UI.lua
+UI\UITheme.lua
 UI\UISkin.lua
 UI\UIGamepad.lua
 UI\UIDeals.lua

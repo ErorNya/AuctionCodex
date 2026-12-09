@@ -642,7 +642,7 @@ class TooltipTests(unittest.TestCase):
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 4, 200, 'flip', 100, now)
         F.Trade.owned = { { key = 'c:10', qty = 2, price = 80, sold = false } }
         GameTooltip.itemLink = link(10)""")
-        self.assertIn('FOREVER FLIP: ALLIANCE AH', text)
+        self.assertIn('AUCTION CODEX: ALLIANCE AH', text)
         self.assertIn('You hold = 4, paid 50c each', text)
         self.assertIn('On sale by you = 2 at 80c', text)
         self.assertIn('Yours', text)

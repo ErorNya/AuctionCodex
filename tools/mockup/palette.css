@@ -1,0 +1,27 @@
+:root {
+  --ink: #0d0d0d;
+  --plate: #131313;
+  --panel: #181818;
+  --hair: #3a3a3a;
+  --line: #262626;
+  --edge: #141414;
+  --grayA: #363636;
+  --grayB: #222222;
+  --white: #ededed;
+  --bone: #e9e7df;
+  --muted: #8f8f8f;
+  --off: #6b6b6b;
+  --gold: #f2c94c;
+  --goldLine: #d9c991;
+  --goldFill: #60502a;
+  --goldDeep: #13110f;
+  --amber: #f7dd70;
+  --blue: #3f7ee6;
+  --blueA: #3b52f0;
+  --blueB: #1a2db0;
+  --blueEdge: #5a70ff;
+  --redA: #8f1b1b;
+  --redB: #450909;
+  --redEdge: #6a0d0d;
+  --red: #ff4938;
+}

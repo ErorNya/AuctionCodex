@@ -249,7 +249,8 @@ function D.migrate(db)
     local version = tonumber(db.schemaVersion) or 0
     if version > D.SCHEMA_VERSION then
         if F.Log and F.Log.add then
-            local text = "Saved data comes from a newer ForeverFlip (schema %d, this version knows %d): left as it is."
+            local text =
+                "Saved data comes from a newer Auction Codex (schema %d, this version knows %d): left as it is."
             F.Log.add("error", string.format(F.Locale and F.Locale.text(text) or text, version, D.SCHEMA_VERSION))
         end
         return

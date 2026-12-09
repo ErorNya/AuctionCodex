@@ -23,7 +23,7 @@ F.Log = Log
 Log.KEEP = 300
 Log.REPEAT_GAP = 60
 Log.SOUND_GAP = 10
-Log.TAB = "ForeverFlip"
+Log.TAB = "Auction Codex"
 -- The categories the player can also send to the general chat (Settings, Messages). Info is not one:
 -- its lines are answers to the player's slash commands, which reach the chat always (opts.chat).
 Log.ECHOED = { "error", "deal", "trade", "scan" }
@@ -73,12 +73,12 @@ local function chatLine(entry)
         return entry.text
     end
     if entry.category == "error" then
-        return "|cffff4040ForeverFlip error:|r " .. entry.text
+        return "|cffff4040Auction Codex error:|r " .. entry.text
     end
-    if entry.text:find("^ForeverFlip") then
+    if entry.text:find("^Auction Codex") then
         return entry.text
     end
-    return "ForeverFlip: " .. entry.text
+    return "Auction Codex: " .. entry.text
 end
 
 -- One line of the tab: the time, the line in its category's colour, the repeat count.
@@ -239,7 +239,10 @@ end
 -- /ff log: the tab, made again if it was closed, in front.
 function Log.show()
     if not Log.makeTab(true) then
-        print("ForeverFlip: " .. F.Locale.text("No free chat window for the ForeverFlip tab: close one and try again."))
+        print(
+            "Auction Codex: "
+                .. F.Locale.text("No free chat window for the Auction Codex tab: close one and try again.")
+        )
     end
 end
 

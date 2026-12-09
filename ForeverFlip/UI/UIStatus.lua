@@ -649,7 +649,7 @@ local function createBook(w)
     local bg = book:CreateTexture(nil, "BACKGROUND")
     bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
     bg:SetAllPoints()
-    UI.skin("window", book, bg)
+    UI.theme.panelArt(book, bg)
     book.title = text(book, "GameFontNormalSmall")
     book.title:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -10)
     book.note = text(book, "GameFontDisableSmall")
@@ -662,7 +662,8 @@ local function createBook(w)
         row:SetSize(BOOK_WIDTH - 16, 20)
         row:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -28 - (i - 1) * 20)
         row.bar = row:CreateTexture(nil, "BACKGROUND")
-        row.bar:SetColorTexture(0.25, 0.55, 0.9, 0.35)
+        UI.theme.asset(row.bar, "chart-bar")
+        row.bar:SetVertexColor(0.25, 0.55, 0.9, 0.35)
         row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
         row.bar:SetHeight(18)
         row.price = text(row, "GameFontHighlightSmall")
@@ -726,7 +727,7 @@ function UI.showHistory(key, link)
     local w = UI.historyFrame
     if not w then
         w = CreateFrame("Frame", "ForeverFlipHistory", UIParent)
-        w:SetSize(520, 550)
+        w:SetSize(520, 624)
         w:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
         w:SetFrameStrata("DIALOG")
         if w.EnableMouse then
@@ -738,33 +739,33 @@ function UI.showHistory(key, link)
         UI.skin("window", w, bg)
         UI.padWindow(w)
         w.title = text(w, "GameFontNormal")
-        w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -10)
-        w.title:SetPoint("TOPRIGHT", w, "TOPRIGHT", -40, -10)
-        w.close = button(w, "X", 24, function()
-            w:Hide()
-        end)
-        w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, -6)
+        w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -63)
+        w.title:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -63)
+        w.close = UI.closeControl(w)
         -- T24: the market reference, under the title.
         w.reference = text(w, "GameFontHighlightSmall")
-        w.reference:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -32)
-        w.reference:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -32)
+        w.reference:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -85)
+        w.reference:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -85)
         w.reference:SetJustifyH("LEFT")
         w.summary = text(w, "GameFontHighlightSmall")
-        w.summary:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 12, 10)
-        w.summary:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -12, 10)
+        w.summary:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 12, 23)
+        w.summary:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -12, 23)
         w.bars = {}
         for i = 1, HISTORY_DAYS do
             local x = 14 + (i - 1) * 35
             local price = w:CreateTexture(nil, "ARTWORK")
-            price:SetColorTexture(1, 0.82, 0, 0.8)
+            UI.theme.asset(price, "chart-bar")
+            price:SetVertexColor(1, 0.82, 0, 0.8)
             price:SetWidth(14)
             price:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", x, 110)
             local cheap = w:CreateTexture(nil, "ARTWORK")
-            cheap:SetColorTexture(0.25, 0.75, 1, 0.8)
+            UI.theme.asset(cheap, "chart-bar")
+            cheap:SetVertexColor(0.25, 0.75, 1, 0.8)
             cheap:SetWidth(14)
             cheap:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", x + 15, 110)
             local sold = w:CreateTexture(nil, "ARTWORK")
-            sold:SetColorTexture(0.3, 0.9, 0.3, 0.8)
+            UI.theme.asset(sold, "chart-bar")
+            sold:SetVertexColor(0.3, 0.9, 0.3, 0.8)
             sold:SetWidth(29)
             sold:SetPoint("TOPLEFT", w, "BOTTOMLEFT", x, 104)
             local label = text(w, "GameFontDisableSmall")
@@ -841,9 +842,7 @@ function UI.createPriceChart(w)
     local frame = CreateFrame("Frame", nil, w)
     frame:SetSize(c.width, c.height)
     frame:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", c.x, c.y)
-    local bg = frame:CreateTexture(nil, "BACKGROUND")
-    bg:SetColorTexture(1, 1, 1, 0.04)
-    bg:SetAllPoints()
+    UI.theme.editor(frame)
     frame.textures = {}
     frame.used = 0
     frame.high = text(frame, "GameFontDisableSmall")
@@ -906,7 +905,7 @@ function UI.hoverChart(frame, x)
 end
 
 -- A texture of the chart's pool at (x, y) from its bottom left, `width` by `height`.
-local function chartTexture(frame, x, y, width, height, r, g, b, a)
+local function chartTexture(frame, x, y, width, height, r, g, b, a, dot)
     frame.used = frame.used + 1
     local t = frame.textures[frame.used]
     if not t then
@@ -916,7 +915,13 @@ local function chartTexture(frame, x, y, width, height, r, g, b, a)
     t:ClearAllPoints()
     t:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, y)
     t:SetSize(math.max(1, width), math.max(1, height))
-    t:SetColorTexture(r, g, b, a)
+    if dot then
+        UI.theme.asset(t, "chart-dot")
+        t:SetVertexColor(r, g, b, a)
+    else
+        t:SetVertexColor(1, 1, 1, 1)
+        t:SetColorTexture(r, g, b, a)
+    end
     t:Show()
     return t
 end
@@ -972,7 +977,7 @@ function UI.drawPriceChart(w, series)
                 chartTexture(frame, x0 + (x - x0) * f, y0 + (y - y0) * f, 2, 2, 1, 0.82, 0, 0.9)
             end
         end
-        chartTexture(frame, x - 1, y - 1, c.dot + 1, c.dot + 1, 1, 0.82, 0, 1)
+        chartTexture(frame, x - 1, y - 1, c.dot + 1, c.dot + 1, 1, 0.82, 0, 1, true)
         prev = p
     end
     -- One dot per scan; at most 300, evenly picked.
@@ -980,7 +985,7 @@ function UI.drawPriceChart(w, series)
     local every = math.max(1, math.ceil(#scans / 300))
     for i = 1, #scans, every do
         local p = scans[i]
-        chartTexture(frame, px(p.t), py(p.v), c.dot, c.dot, 0.25, 0.75, 1, 0.9)
+        chartTexture(frame, px(p.t), py(p.v), c.dot, c.dot, 0.25, 0.75, 1, 0.9, true)
     end
     return frame.used
 end

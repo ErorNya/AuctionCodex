@@ -45,7 +45,7 @@ function UI.openFromButton(mouse)
         return
     end
     if not UI.openOptions() then
-        local text = "ForeverFlip: " .. L("open the auction house and use the ForeverFlip tab.")
+        local text = "Auction Codex: " .. L("open the auction house and use the Auction Codex tab.")
         F.Log.say(text)
     end
 end
@@ -55,7 +55,7 @@ function UI.launcherTooltip(owner)
         return
     end
     GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
-    GameTooltip:SetText("ForeverFlip " .. U.brand(F.version), 1, 0.82, 0)
+    GameTooltip:SetText("Auction Codex " .. U.brand(F.version), 1, 0.82, 0)
     local last = F.Scan.last
     GameTooltip:AddLine(
         last and string.format(L("Last full scan: %s"), UI.age(last.at)) or L("No full scan yet."),
@@ -63,9 +63,9 @@ function UI.launcherTooltip(owner)
         0.9,
         0.9
     )
-    GameTooltip:AddLine(L("Click: the ForeverFlip tab at the auction house, else the options."), 0.7, 0.7, 0.7, true)
+    GameTooltip:AddLine(L("Click: the Auction Codex tab at the auction house, else the options."), 0.7, 0.7, 0.7, true)
     GameTooltip:AddLine(L("Right-click: the options."), 0.7, 0.7, 0.7, true)
-    GameTooltip:Show()
+    UI.tipShow(GameTooltip)
 end
 
 -- The add-on compartment (the TOC names these three).
@@ -159,13 +159,14 @@ local OPTIONS = {
 }
 
 local function buildOptions(p)
-    label(p, "GameFontNormalLarge", 16, -16, "ForeverFlip " .. U.brand(F.version))
+    UI.theme.panelArt(p)
+    label(p, "GameFontNormalLarge", 16, -16, "Auction Codex " .. U.brand(F.version))
     label(
         p,
         "GameFontHighlightSmall",
         16,
         -40,
-        L("Prices, limits, keys and the rest are on the ForeverFlip tab at the auction house, under Settings.")
+        L("Prices, limits, keys and the rest are on the Auction Codex tab at the auction house, under Settings.")
     )
     p.boxes = {}
     local y = -70
@@ -206,7 +207,7 @@ function UI.registerOptions()
             box:SetChecked(UI.optionChecked(box.setting))
         end
     end)
-    local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, p, "ForeverFlip")
+    local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, p, "Auction Codex")
     if ok and category then
         Settings.RegisterAddOnCategory(category)
         UI.optionsFrame, UI.optionsCategory = p, category

@@ -1,4 +1,4 @@
-"""The item tooltip in the player's layout: FOREVER FLIP and the house, then Selling, Demand and
+"""The item tooltip in the player's layout: AUCTION CODEX and the house, then Selling, Demand and
 References, then the situational parts (yours, a deal now). The lowest price is the newer of the
 full scan's cheapest and the quick scan's (a browse of the whole house)."""
 
@@ -25,7 +25,7 @@ def tip(code):
 class LayoutTests(unittest.TestCase):
     def test_the_sections_come_in_the_layout_order(self):
         text = tip('fullScan()')
-        order = ['FOREVER FLIP: ALLIANCE AH', 'Selling', 'Vendor price', 'Lowest AH price',
+        order = ['AUCTION CODEX: ALLIANCE AH', 'Selling', 'Vendor price', 'Lowest AH price',
                  'Median AH price', 'Recommendation', 'Demand', 'Your last scan', 'Estimated sales / day',
                  'Recent sales', 'Sure = Sells at', 'References', 'Community data', '14-day median / mean',
                  'Trend 3d / 7d / 14d']

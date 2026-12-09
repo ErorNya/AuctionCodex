@@ -149,7 +149,7 @@ function UI.createDeals(p)
                 local shown = values and string.format(L(body), values()) or L(body)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(L(title) .. "\n\n" .. shown, 1, 1, 1, 1, true)
-                GameTooltip:Show()
+                UI.tipShow(GameTooltip)
             end
         end)
         header:SetScript("OnLeave", function()
@@ -211,7 +211,7 @@ function UI.createDeals(p)
         if GameTooltip and UI.pageCut then
             GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
             GameTooltip:SetText(UI.pageCut, 1, 1, 1, 1, true)
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end
     end)
     UI.pageHover:SetScript("OnLeave", function()

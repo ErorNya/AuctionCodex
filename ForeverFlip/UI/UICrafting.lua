@@ -135,7 +135,7 @@ function UI.refreshCrafting()
                         "Every saved recipe is one this character has not learned. Press Learned recipes only to list them anyway."
                     )
                 or L(
-                    "Open each of your profession windows once: ForeverFlip reads the recipes and prices them here with the auction prices of the materials and the product."
+                    "Open each of your profession windows once: Auction Codex reads the recipes and prices them here with the auction prices of the materials and the product."
                 )
         )
         empty:Show()
@@ -216,7 +216,7 @@ function UI.craftTooltip(owner, e)
     else
         tip:SetText(e.name or ("#" .. e.id), 1, 1, 1)
     end
-    tip:AddLine(UI.C.gold .. "ForeverFlip|r  " .. grey(L("Crafting")))
+    tip:AddLine(UI.C.gold .. "Auction Codex|r  " .. grey(L("Crafting")))
     if e.learned == false then
         tip:AddLine("  " .. L("Not learned by this character: it cannot be crafted yet."), 1, 0.6, 0.3, true)
     end
@@ -289,7 +289,7 @@ function UI.craftTooltip(owner, e)
         1,
         true
     )
-    tip:Show()
+    UI.tipShow(tip)
 end
 
 -- The plan of the selected recipe (F.Crafting.plan), in the lines under the table: how many crafts
@@ -417,6 +417,7 @@ function UI.professionBook()
     UI.deButton = b
     b:SetSize(190, 22)
     b:SetPoint("TOPRIGHT", book, "BOTTOMRIGHT", -8, -2)
+    UI.skin("button", b, nil, "Disenchant")
     if b.RegisterForClicks then
         -- Both: the secure click acts on the press when ActionButtonUseKeyDown is on (the
         -- default) and on the release when it is off. Registered for the release only, a click
@@ -432,7 +433,7 @@ function UI.professionBook()
             return
         end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("ForeverFlip", 1, 0.82, 0)
+        GameTooltip:SetText("Auction Codex", 1, 0.82, 0)
         GameTooltip:AddLine(
             L("Disenchants the items bought on the Disenchant page, one a click, while they are in your bags."),
             1,
@@ -444,7 +445,7 @@ function UI.professionBook()
         if first then
             GameTooltip:AddLine(string.format(L("Next: %s"), first.link or U.itemInfo(first.id) or "?"), 1, 1, 1)
         end
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
     end)
     b:SetScript("OnLeave", function(self)
         if GameTooltip and GameTooltip:IsOwned(self) then

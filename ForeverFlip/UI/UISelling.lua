@@ -168,7 +168,7 @@ function UI.createSell(p)
                     0,
                     true
                 )
-                GameTooltip:Show()
+                UI.tipShow(GameTooltip)
             end
         end)
         note:SetScript("OnLeave", hide)
@@ -208,14 +208,7 @@ function UI.createSell(p)
     if panel.SetFrameLevel and list.GetFrameLevel then
         panel:SetFrameLevel((list:GetFrameLevel() or 1) + 20)
     end
-    local back = panel:CreateTexture(nil, "BACKGROUND")
-    back:SetColorTexture(0.05, 0.05, 0.05, 0.95)
-    back:SetAllPoints()
-    local edge = panel:CreateTexture(nil, "BORDER")
-    edge:SetColorTexture(1, 0.82, 0, 0.4)
-    edge:SetHeight(1)
-    edge:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-    edge:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+    UI.theme.editor(panel)
     panel:Hide()
     UI.rulePanel = panel
     local help = text(panel, "GameFontHighlightSmall")
@@ -425,7 +418,7 @@ function UI.createSell(p)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L("Sales of this item are not measured yet: 24 hours."), 0.8, 0.8, 0.8, true)
         end
-        GameTooltip:Show()
+        UI.tipShow(GameTooltip)
     end)
     UI.durations[4]:SetScript("OnLeave", function()
         if GameTooltip then
@@ -475,10 +468,7 @@ function UI.createSell(p)
     UI.sellCheck = CreateFrame("Button", nil, bar)
     UI.sellCheck:SetSize(22, 22)
     UI.sellCheck:SetPoint("LEFT", UI.sellPrice, "RIGHT", 6, 0)
-    if UI.sellCheck.SetNormalTexture then
-        UI.sellCheck:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
-        UI.sellCheck:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    end
+    UI.theme.glyph(UI.sellCheck, "control-refresh", 17)
     UI.sellCheck:SetScript("OnClick", function()
         if UI.sellSelected then
             F.Engine.message = nil
@@ -1118,7 +1108,7 @@ function UI.refreshSell()
         lines[#lines + 1] = L("queued")
     elseif F.Trade.prices[item.key] and F.Engine.clock() - F.Trade.prices[item.key].at <= 300 then
         lines[#lines + 1] = L(
-            "Nobody sells it on the auction house now and ForeverFlip knows no price for it. Type a price and press Post; it is remembered for the next time."
+            "Nobody sells it on the auction house now and Auction Codex knows no price for it. Type a price and press Post; it is remembered for the next time."
         )
     elseif F.Trade.noAnswer[item.key] and F.Engine.clock() - F.Trade.noAnswer[item.key] <= 300 then
         lines[#lines + 1] =

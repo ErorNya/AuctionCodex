@@ -2567,7 +2567,7 @@ local function postFirst(list, quantity)
                     T.warned[item.key] = decoy
                     local name = displayName(item.key)
                     local text = F.Locale.text("%s: %s Click again to post it.")
-                    F.Log.say("ForeverFlip: " .. string.format(text, name, decoy))
+                    F.Log.say("Auction Codex: " .. string.format(text, name, decoy))
                     return false, string.format(text, name, decoy)
                 end
                 if qty >= 1 then

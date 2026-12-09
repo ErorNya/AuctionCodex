@@ -170,7 +170,7 @@ class UpdateNoticeTests(unittest.TestCase):
 
     def test_a_newer_release_is_said_in_the_chat_and_the_status(self):
         lua, text = self.notice('99.0.0')
-        self.assertIn('ForeverFlip 99.0.0 is out', text)
+        self.assertIn('Auction Codex 99.0.0 is out', text)
         self.assertEqual(lua.eval('ForeverFlip.Raw.update().version'), '99.0.0')
         self.assertIn('Update 99.0.0 available', lua.eval('ForeverFlip.UI.updateNote()'))
 

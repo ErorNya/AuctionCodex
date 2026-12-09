@@ -33,7 +33,7 @@ tools/                  developer tools (Python)
   make_icon.py          draws ForeverFlip/Media/Logo.tga
   probe_official.py     tries Blizzard's web API for official auction data
 .githooks/              the git hooks that call tools/devflow.py (git config core.hooksPath .githooks)
-sync/                   ForeverFlip Sync helper and the community data aggregator (Python)
+sync/                   Auction Codex Sync helper and the community data aggregator (Python)
                         (single_instance.py: one running copy; smooth.py: anti-aliased drawing)
 docs/                   documentation
 .github/                CI, release workflow, issue and PR templates, README images (assets/)
@@ -51,7 +51,7 @@ namespace, here written as `F`.
 | `Data/*.lua` | `F.Static` | Generated tables: item suffixes, items that never disenchant, what merchants sell, recipes and recipe items. |
 | `Compat.lua` | `F.Compat` | **Client capabilities:** `caps` (fullScan, commodities, replicateCooldown, spellBook, item, container, tradeSkill, merchantFrame, addonMessages; read live) and the wrappers whose calls differ between clients (spells, item info, item count and icon, bags and the bag and bank numbers of the client, merchant items, calendar holidays). The documented `C_*` function first, the bare deprecated global only when its namespace is missing. Never calls `C_AuctionHouse`, only asks whether its functions exist. |
 | `Locale.lua` | `F.Locale` | English is the code text; Ukrainian translation table; language selection. |
-| `Log.lua` | `F.Log` | Messages in the ForeverFlip chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
+| `Log.lua` | `F.Log` | Messages in the Auction Codex chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
 | `Market.lua` | `F.Market` | **Pure maths:** price histogram, usual price, sales between scans, demand, time-of-week pattern, deposit, cut, break-even, deal evaluation, the Sure maths (`saleChances`, `expectedSold`; `Trade` keeps the names as aliases). Calls no game API and no game-facing module: what it needs from them (item kind, vendor price, deposit, sale rate, durations, disenchant value, clock) comes through `M.env`, which `Core` sets with `M.use` (`Engine.wireMarket`). Unwired, it answers with defaults. |
 | `Data.lua` | `F.Data` | SavedVariables layout and defaults; schema version and ordered migrations (`D.MIGRATIONS`, run in `Data.open`); per-market and per-character tables; positions, journal, item statistics. |
 | `Shopping.lua` | `F.Shopping` | Shopping list, ignored items, shopping deals. Looks an item up by link, ID or name, the last through an auction house search. |
@@ -74,6 +74,7 @@ namespace, here written as `F`.
 | `Transfer.lua` | `F.Transfer` | Between houses: the trip from the faction's auction house to the neutral one and back (plan within money and bag slots, shopping entries at the buying house, stock held out of the posting queues until the selling house). |
 | `Core.lua` | `F.Engine` | Wiring (`wireMarket`), events between services and UI (`emit`/`listen`, the `screen()` reader), event frame, event dispatch, the per-frame update loop, scope and cut, error reporting, key binding actions, `ForeverFlipAPI`, slash commands. |
 | `UI.lua` | `F.UI` | The window: widgets (`text`, `button`, `table_`, ...), main frame, menu, page switching, status messages; `UI.shared` holds the locals the page files use. |
+| `UITheme.lua` | `F.UI.theme` | The Auction Codex look: palette, fonts, flat buttons, boxes, windows and the side menu, and the recolouring of the game's auction house (textures and fonts only). `UI.skin` falls back to it. |
 | `UISkin.lua` | `F.UI` | Hands our own widgets to ElvUI or EllesmereUI when one runs (`UI.skin`). |
 | `UIGamepad.lua` | `F.UI` | Controller support: our windows in the game's window list, list scrolling and number boxes with the D-pad. |
 | `UIDeals.lua` | `F.UI` | Deals, Shopping list, Bids and My bids pages. |
@@ -87,7 +88,7 @@ namespace, here written as `F`.
 | `UIStatus.lua` | `F.UI` | Status line, `UI.refresh`, Buy tab marks, price history window. |
 | `UITab.lua` | `F.UI` | Auction house tab and attach (through the embedded LibAHTab), best-price text, mailbox button, age text. |
 | `UITooltip.lua` | `F.UI` | Item tooltips and the post price reasons. |
-| `UIMerchant.lua` | `F.UI` | The ForeverFlip tab of the merchant window. |
+| `UIMerchant.lua` | `F.UI` | The Auction Codex tab of the merchant window. |
 | `UILauncher.lua` | `F.UI` | Add-on compartment and minimap button, the page in the game's Options, bug report window. |
 | `UITransfer.lua` | `F.UI` | The Between houses page. |
 | `UISimple.lua` | `F.UI` | Simple mode's window and the welcome page; `Engine.screen` reports it (`simple`) while it is the window in use. |
@@ -149,7 +150,7 @@ message).
 
 `Data.open` fills defaults, then runs `D.migrate`: `db.schemaVersion` counts the applied
 `D.MIGRATIONS`; each runs once, in order, and is idempotent. A fresh file gets the current version;
-a file from a newer ForeverFlip keeps its data and version, with a warning in the log. The sales
+a file from a newer Auction Codex keeps its data and version, with a warning in the log. The sales
 statistics keep their own `D.STATS_VERSION`. A change to the saved layout adds a migration at the
 end of the list; never edit or reorder the existing ones.
 

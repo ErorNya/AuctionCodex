@@ -160,7 +160,7 @@ class SecretTooltipTests(unittest.TestCase):
         lua = instance(['price'])
         text = clean(lua.eval('hover()'))
         self.assertEqual(lua.eval('tooltipErrors()'), '')
-        self.assertIn('FOREVER FLIP', text)
+        self.assertIn('AUCTION CODEX', text)
         self.assertIn('Vendor price = 1s 00c', text)
 
     def test_secret_lines_leave_the_block_whole(self):
@@ -171,8 +171,8 @@ class SecretTooltipTests(unittest.TestCase):
                     lua = instance(hidden, measure)
                     first, again = lua.eval('hover()'), lua.eval('hover()')  # again: the cached lines
                     self.assertEqual(lua.eval('tooltipErrors()'), '')
-                    self.assertIn('FOREVER FLIP', first)
-                    self.assertIn('FOREVER FLIP', again)
+                    self.assertIn('AUCTION CODEX', first)
+                    self.assertIn('AUCTION CODEX', again)
                     self.assertFalse(lua.eval('holdsSecret(ForeverFlip.db.tipSkew)'))
                     self.assertFalse(lua.eval('holdsSecret(ForeverFlip.UI.tipFit)'))
 

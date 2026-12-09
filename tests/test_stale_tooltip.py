@@ -59,7 +59,7 @@ class FullScanTests(unittest.TestCase):
         F.Data.market(F.db, F.Engine.scope()).scannedAt = F.Engine.clock() - 24 * 3600""")
         self.assertIn('data out of date, not shown', text)
         self.assertIn('Last auction scan data: 24 h ago.', text)
-        self.assertIn('Run a Full scan, or ForeverFlip Sync and then /reload.', text)
+        self.assertIn('Run a Full scan, or Auction Codex Sync and then /reload.', text)
         for gone in ('Median AH price', 'Sure', 'Recommendation', 'Lowest AH price', 'Deal lots'):
             self.assertNotIn(gone, text)
         self.assertIn('Linen Cloth from the game', text)
@@ -74,7 +74,7 @@ class FullScanTests(unittest.TestCase):
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 1, 50, 'other', nil, now)""")
         self.assertIn('No auction scan data of this house yet.', text)
-        self.assertIn('Run a Full scan, or ForeverFlip Sync and then /reload.', text)
+        self.assertIn('Run a Full scan, or Auction Codex Sync and then /reload.', text)
         self.assertNotIn('You hold', text)
 
     def test_a_new_scan_lifts_the_block(self):

@@ -735,7 +735,7 @@ function E.handle(event, ...)
                 F.Share.later(8, function()
                     local line = F.Shopping.loginCheck()
                     if line then
-                        F.Log.say("ForeverFlip: " .. line)
+                        F.Log.say("Auction Codex: " .. line)
                     end
                 end, "shopping")
             end
@@ -776,7 +776,7 @@ function E.handle(event, ...)
             F.Mail.stop()
             local line = F.Advisor.mailClosed()
             if line then
-                F.Log.say("ForeverFlip: " .. line)
+                F.Log.say("Auction Codex: " .. line)
             end
             F.Advisor.report()
         else
@@ -1201,13 +1201,13 @@ SlashCmdList.FOREVERFLIP = function(msg)
     if msg == "stats rollback" then
         -- T32: the sales statistics of this house as they were before the last rebuild (kept a week).
         if F.Scan.rebuilding() then
-            say("ForeverFlip: " .. L("The sales statistics are being rebuilt: try again once it ends."))
+            say("Auction Codex: " .. L("The sales statistics are being rebuilt: try again once it ends."))
         elseif F.db and F.Data.rollbackStats(F.Data.market(F.db, E.scope())) then
             F.Deals.sureCache = {}
-            say("ForeverFlip: " .. L("Sales statistics of this auction house are back as before the rebuild."))
+            say("Auction Codex: " .. L("Sales statistics of this auction house are back as before the rebuild."))
             E.changed()
         else
-            say("ForeverFlip: " .. L("No earlier sales statistics are kept for this auction house."))
+            say("Auction Codex: " .. L("No earlier sales statistics are kept for this auction house."))
         end
         return
     end
@@ -1227,12 +1227,12 @@ SlashCmdList.FOREVERFLIP = function(msg)
     if msg == "look" then
         -- The auction house's own category button, layer by layer, against ForeverFlip's.
         for _, line in ipairs(F.UI.lookReport()) do
-            say("ForeverFlip look: " .. line)
+            say("Auction Codex look: " .. line)
         end
         return
     end
     if msg == "dev" then
-        say("ForeverFlip: " .. F.Log.traceCommand("dev")[1])
+        say("Auction Codex: " .. F.Log.traceCommand("dev")[1])
         if F.UI and F.UI.refreshMessages then
             F.UI.refreshMessages()
         end
@@ -1250,7 +1250,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
         -- scan's auctions are saved for the developer (F.db.probe), with the time reading them took.
         local n = F.AH.replicateCount()
         if n <= 0 then
-            say("ForeverFlip: " .. L("Run a full scan first, then /ff probe with the auction house still open."))
+            say("Auction Codex: " .. L("Run a full scan first, then /ff probe with the auction house still open."))
             return
         end
         local links, found, sampled = {}, 0, 0
@@ -1266,7 +1266,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
         local ms = start and math.floor(debugprofilestop() - start) or 0
         F.db.probe = { at = F.Engine.clock(), auctions = n, sampled = sampled, ms = ms, links = links }
         say(
-            "ForeverFlip: "
+            "Auction Codex: "
                 .. string.format(L("%d auctions read in %d ms, %d links saved. Now type /reload."), sampled, ms, found)
         )
         return
@@ -1274,14 +1274,14 @@ SlashCmdList.FOREVERFLIP = function(msg)
     if msg == "diag" then
         local blocked = F.db and type(F.db.blockedActions) == "table" and F.db.blockedActions or {}
         if #blocked == 0 then
-            say("ForeverFlip: " .. L("No blocked action recorded."))
+            say("Auction Codex: " .. L("No blocked action recorded."))
         end
         for _, b in ipairs(blocked) do
             -- The whole line goes to the developer, so its English words are translated; the event's
             -- name and the function name that the game gave are left as they are.
             say(
                 string.format(
-                    "ForeverFlip %s: %s %s, %s; %s",
+                    "Auction Codex %s: %s %s, %s; %s",
                     U.brand(b.version),
                     E.blockedKindText(b.event),
                     tostring(b.func),
@@ -1292,13 +1292,13 @@ SlashCmdList.FOREVERFLIP = function(msg)
         end
         local last = F.Scan.last
         if not last then
-            say("ForeverFlip: " .. L("No full scan yet."))
+            say("Auction Codex: " .. L("No full scan yet."))
             return
         end
         local s = last.stats
         say(
             string.format(
-                "ForeverFlip %s: %d auctions, %d read, %d skipped, %d own; %d items, vendor price known %d, below vendor %d, collecting sales data %d; deals %d",
+                "Auction Codex %s: %d auctions, %d read, %d skipped, %d own; %d items, vendor price known %d, below vendor %d, collecting sales data %d; deals %d",
                 U.brand(F.version),
                 last.total,
                 last.read,
@@ -1333,7 +1333,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
     if msg == "bags" then
         -- Why bag items are not on the Sell page (the auction house must be open).
         local missing = F.AH.bagReport()
-        say(string.format("ForeverFlip: " .. L("%d bag items are not on the Sell page."), #missing))
+        say(string.format("Auction Codex: " .. L("%d bag items are not on the Sell page."), #missing))
         for i = 1, math.min(30, #missing) do
             say("  " .. missing[i].link .. ": " .. missing[i].reason)
         end
@@ -1348,7 +1348,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
     if msg == "rescan" then
         -- After a scan the server never answered: allow the next request now.
         F.db.lastScan = 0
-        say("ForeverFlip: " .. L("the full scan can be requested again."))
+        say("Auction Codex: " .. L("the full scan can be requested again."))
         return
     end
     if msg == "refused" or msg:match("^refused%s") then
@@ -1363,7 +1363,7 @@ SlashCmdList.FOREVERFLIP = function(msg)
             for id in pairs(F.AH.refusedItems()) do
                 F.AH.refusedItems()[id] = nil
             end
-            say(string.format("ForeverFlip: " .. L("%d merchant refusals forgotten."), count))
+            say(string.format("Auction Codex: " .. L("%d merchant refusals forgotten."), count))
             F.Engine.changed()
             return
         end
@@ -1372,26 +1372,26 @@ SlashCmdList.FOREVERFLIP = function(msg)
             list[#list + 1] = id
         end
         table.sort(list)
-        say(string.format("ForeverFlip: " .. L("%d items a merchant refused."), #list))
+        say(string.format("Auction Codex: " .. L("%d items a merchant refused."), #list))
         for i = 1, math.min(20, #list) do
             say("  " .. (U.itemInfo(list[i]) or "item") .. " (" .. list[i] .. ")")
         end
         if #list > 0 then
-            say("ForeverFlip: " .. L("/ff refused clear forgets them."))
+            say("Auction Codex: " .. L("/ff refused clear forgets them."))
         end
         return
     end
     local lang = msg:match("^lang%s+(%a+)$")
     if lang == "en" or lang == "uk" then
         F.db.settings.language = lang
-        say("ForeverFlip: /reload")
+        say("Auction Codex: /reload")
         return
     end
     say(
-        "ForeverFlip "
+        "Auction Codex "
             .. U.brand(F.version)
             .. ": "
-            .. L("open the auction house and use the ForeverFlip tab.")
+            .. L("open the auction house and use the Auction Codex tab.")
             .. " /ff log, /ff diag, /ff bug, /ff trace"
     )
 end

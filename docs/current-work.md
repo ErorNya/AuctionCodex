@@ -1,7 +1,7 @@
 # Current development status
 
 Updated: 9 December 2026. The latest published stable release is
-[ForeverFlip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
+[Auction Codex 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
 Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub, CurseForge, Wago and
 WoWInterface.
 
@@ -11,6 +11,10 @@ on `main` after it is under Unreleased there.
 
 ## Current priorities
 
+- Check the Auction Codex look in game (it was only run against the simulated client): every window
+  and page, the game's auction house window under it (tabs, search bar, lists, buttons), the nav
+  selection, the table headers, and with ElvUI or EllesmereUI on. Not yet done: the Sync window's
+  layout is the old rows under the new palette, not the concept's label column.
 - Check in game what 3.4.0 was released without checking: the shopping list by name and
   Shift-click, Sniper ignores equipment, the data under "EU Normal"; and, before the next release,
   Ignore item ([in-game checks](testing.md#in-game-checklist)).

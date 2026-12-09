@@ -46,17 +46,17 @@ class LogTests(unittest.TestCase):
         run(BASE + '''local n = #printed
         Log.add('trade', 'sold 3 stacks')
         Log.add('scan', 'no answer for: Linen')
-        Log.add('deal', 'ForeverFlip: deal Linen')
+        Log.add('deal', 'Auction Codex: deal Linen')
         assert(#printed == n, 'trade, scan and deal lines stay in the tab: ' .. tostring(printed[#printed]))
         Log.add('error', 'boom')
-        assert(#printed == n + 1 and printed[#printed]:find('ForeverFlip error:', 1, true), printed[#printed])
+        assert(#printed == n + 1 and printed[#printed]:find('Auction Codex error:', 1, true), printed[#printed])
         assert(#Log.history >= 4 and Log.last('trade') == 'sold 3 stacks' and Log.last() == 'boom')''')
 
     def test_a_category_can_be_echoed_and_errors_silenced(self):
         run(BASE + '''Log.setEcho('trade', true); Log.setEcho('error', false)
         local n = #printed
         Log.add('trade', 'auction mail taken')
-        assert(#printed == n + 1 and printed[#printed] == 'ForeverFlip: auction mail taken', printed[#printed])
+        assert(#printed == n + 1 and printed[#printed] == 'Auction Codex: auction mail taken', printed[#printed])
         Log.add('error', 'quiet')
         assert(#printed == n + 1, 'errors were turned off for the chat')
         assert(F.db.settings.logEcho.trade == true and F.db.settings.logEcho.error == false)''')
@@ -64,7 +64,7 @@ class LogTests(unittest.TestCase):
     def test_a_slash_answer_still_prints_unchanged(self):
         run(BASE + '''local n = #printed
         SlashCmdList.FOREVERFLIP('rescan')
-        assert(#printed == n + 1 and printed[#printed]:find('^ForeverFlip: '), printed[#printed])
+        assert(#printed == n + 1 and printed[#printed]:find('^Auction Codex: '), printed[#printed])
         assert(Log.last('info') == printed[#printed], 'and is kept in the history')''')
 
     def test_the_history_is_bounded(self):
@@ -91,12 +91,12 @@ class LogTests(unittest.TestCase):
         run(BASE + CHAT + '''Log.add('trade', 'before the tab')
         Log.entered(); waits()
         local tab = ChatFrame2
-        assert(windows[2].name == 'ForeverFlip' and F.db.settings.logTabMade == true)
+        assert(windows[2].name == 'Auction Codex' and F.db.settings.logTabMade == true)
         assert(Log.chatFrame() == tab and tab.lines[#tab.lines]:find('before the tab', 1, true))
         Log.add('scan', 'after the tab')
         assert(tab.lines[#tab.lines]:find('after the tab', 1, true), 'new lines go to the tab')
         -- The player closes it: not made again at the next login, /ff log makes it and brings it forward.
-        windows[2] = { name = 'ForeverFlip', shown = false, docked = false }
+        windows[2] = { name = 'Auction Codex', shown = false, docked = false }
         assert(Log.chatFrame() == nil)
         Log.entered(); waits()
         assert(not windows[3].shown and Log.chatFrame() == nil, 'a closed tab stays closed')

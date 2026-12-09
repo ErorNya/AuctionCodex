@@ -481,8 +481,8 @@ _TAG = r"\]\(https://github\.com/ErorNya/ForeverFlip/releases/tag/v" + _V + r"\)
 DOC_FIELDS = {
     # Where the guides name the current stable release: a stable release writes it, a beta leaves it.
     "README.md": [r"Current stable release: \[" + _B + _TAG],
-    "docs/testing.md": [r"## Поточна версія: " + _B + "$", r"\[ForeverFlip " + _B + _TAG],
-    "docs/current-work.md": [r"\[ForeverFlip " + _B + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
+    "docs/testing.md": [r"## Поточна версія: " + _B + "$", r"\[Auction Codex " + _B + _TAG],
+    "docs/current-work.md": [r"\[Auction Codex " + _B + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
 }
 
 

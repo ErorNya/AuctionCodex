@@ -55,7 +55,7 @@ function R.text()
     end
     add(
         string.format(
-            "ForeverFlip %s, game %s.%s (%s), %s",
+            "Auction Codex %s, game %s.%s (%s), %s",
             F.version,
             version,
             build,

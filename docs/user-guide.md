@@ -1,10 +1,10 @@
-# ForeverFlip user guide
+# Auction Codex user guide
 
 This guide covers everything you see in game: the auction house tab and its pages, the mailbox,
 merchant and profession window, tooltips, alerts, key bindings, settings and slash commands. To learn
 how the numbers are calculated, read [How it works](how-it-works.md).
 
-- [The ForeverFlip tab](#the-foreverflip-tab)
+- [The Auction Codex tab](#the-foreverflip-tab)
 - [Top bar](#top-bar)
 - [Deals pages](#deals-pages) (Deals)
 - [Buying](#buying)
@@ -30,13 +30,13 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 
 ## Version names
 
-Players see short version names: addon **0x34** and ForeverFlip Sync **0xAB** are release 3.4.0.
+Players see short version names: addon **0x34** and Auction Codex Sync **0xAB** are release 3.4.0.
 Files, tags and the TOC keep the numbers (`ForeverFlip-3.4.0.zip`, `v3.4.0`). The next releases are
 0x35 and 0xAC.
 
-## The ForeverFlip tab
+## The Auction Codex tab
 
-When you open the auction house, a **ForeverFlip** tab appears next to the game's own tabs (Buy,
+When you open the auction house, a **Auction Codex** tab appears next to the game's own tabs (Buy,
 Sell, Auctions). The tab is created with the [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) library that ships inside the
 addon (the same one Auctionator and TradeSkillMaster use), so it sits next to the tabs of other addons.
 
@@ -61,19 +61,19 @@ have pages instead (Previous / Next).
 | **Advisor** | Plan · Stock review · Gathering · Houses · Rivals · Warehouse |
 | **Settings** | General · Automation · Display · Key bindings · Sharing · Messages · Data |
 
-ForeverFlip remembers the last page you opened, and each entry opens the tab you used last.
+Auction Codex remembers the last page you opened, and each entry opens the tab you used last.
 
 - **Sort any table** by clicking a column header. Click it again to reverse the order; an arrow marks
   the column. Names sort A to Z first, numbers largest first, and empty values always go last.
 - **Right-click any item row** in any table to open its
 [price history](#price-history-window).
 
-At a neutral auction house (Booty Bay, Gadgetzan, Everlook) ForeverFlip keeps a separate price
+At a neutral auction house (Booty Bay, Gadgetzan, Everlook) Auction Codex keeps a separate price
 history, because the listings are separate, and counts the 15% cut.
 
 ## Simple and expert mode
 
-The first time you open the auction house, a welcome page says what ForeverFlip does and asks how you
+The first time you open the auction house, a welcome page says what Auction Codex does and asks how you
 want to work. You can switch at any time.
 
 - **Simple mode** is a window beside the auction house, as tall as it (drag it by its top):
@@ -84,8 +84,8 @@ want to work. You can switch at any time.
   on **My auctions** each click cancels one undercut auction. **Expert mode** at the bottom switches.
   **Shift-click** an item to search for it in the game's **Buy** tab (while you are typing in chat, it
   puts the link there instead).
-- **Expert mode** is the ForeverFlip tab described below, with every page and setting. **Simple mode**
-  at the foot of its menu switches back and opens the game's **Buy** tab. Opening the ForeverFlip
+- **Expert mode** is the Auction Codex tab described below, with every page and setting. **Simple mode**
+  at the foot of its menu switches back and opens the game's **Buy** tab. Opening the Auction Codex
   tab always closes the simple window.
 
 ## Between houses
@@ -115,22 +115,22 @@ covers them.
 A full scan runs in stages, all shown on the progress bar:
 
 1. **Waiting for the auction house to send the full scan.** The server answers in a few seconds to a
-   minute. The status line counts the seconds while ForeverFlip waits for the answer (minutes on a
-   busy server). If it does not answer in 10 minutes, ForeverFlip says so and tries again 15 minutes
+   minute. The status line counts the seconds while Auction Codex waits for the answer (minutes on a
+   busy server). If it does not answer in 10 minutes, Auction Codex says so and tries again 15 minutes
    after that call: the server counts its 15 minutes from every call, so an earlier try would only
    push the answer further away.
 2. **Reading auctions.** The scan is read in small portions per frame, so the game keeps running
    smoothly.
-3. **Loading item data.** Some items are not in the game's cache yet. ForeverFlip asks the game to
+3. **Loading item data.** Some items are not in the game's cache yet. Auction Codex asks the game to
    load them and waits up to 30 seconds.
 4. **Evaluating items.** Each item is checked for a vendor deal, a resale, a shopping list entry, a
    disenchant deal and bids ending soon. Its sales since the previous scan are recorded.
 
 The server allows **one full scan per 15 minutes per account**. With **Full scan every 15 minutes** on
-(Settings, off by default), ForeverFlip starts the next scan by itself when the cooldown ends, if the
+(Settings, off by default), Auction Codex starts the next scan by itself when the cooldown ends, if the
 auction house is open and no other action is running.
 
-If another addon (Auctionator, TSM, auxForever, ...) requests a full scan, ForeverFlip reads the
+If another addon (Auctionator, TSM, auxForever, ...) requests a full scan, Auction Codex reads the
 result too and says so in the status line.
 
 The last scan and its deals are saved. After a `/reload` or a new login they are shown again until
@@ -231,20 +231,20 @@ Under the table, the selected deal is explained in one or two sentences:
 **Ignore item** puts the selected item on the ignore list: it never becomes a deal again until you
 remove it on the Shopping list page.
 
-With **Check found deals automatically** on (Settings), ForeverFlip checks the best unchecked deals
+With **Check found deals automatically** on (Settings), Auction Codex checks the best unchecked deals
 by itself.
 
 ## Buying
 
 1. Click a deal. If its price is stale or an item/gear deal is no longer the server's current
-   search, ForeverFlip prepares it now. Wait for **Buy** to become enabled.
+   search, Auction Codex prepares it now. Wait for **Buy** to become enabled.
 2. Click **Buy** (or press the [Buy key](#key-bindings)).
    - **Stackable goods (commodities)** are bought by quantity. The game first quotes the total price.
      The button reads **Buy (2 clicks)**: the first click asks the price, the same button then
      shows **Confirm** and the total, and the second click buys.
      - If the quoted price is higher than the checked deal, the purchase is cancelled and the deal is
        checked again.
-     - If the quote is about to expire when you confirm, ForeverFlip asks for a new quote instead,
+     - If the quote is about to expire when you confirm, Auction Codex asks for a new quote instead,
        because a stale quote fails with an error on WoW Forever. Click **Confirm** again when it
        arrives.
      - Use **Cancel** to drop the quote.
@@ -266,7 +266,7 @@ vendor deals** never sells an item whose average cost is above the vendor price.
 
 If the game does not answer within 30 seconds, the purchase is kept as **unknown**. Settle it on the
 [Journal](#journal-and-profit) page with **It was bought** or **Not bought**. The chat line *You won
-an auction for ...* tells you which one is right; ForeverFlip also reads that line and settles the
+an auction for ...* tells you which one is right; Auction Codex also reads that line and settles the
 purchase by itself when it appears.
 
 **Check price** next to Buy runs an exact search for the selected item without buying.
@@ -318,14 +318,14 @@ worth is its vendor price, or its usual auction price after the cut if it sells.
 
 1. Click a row. The auction is read with an exact search (**Check price**), and the status turns
    **ready** when a bid is still worth placing.
-2. Click **Place bid**. ForeverFlip bids the minimum the game accepts.
+2. Click **Place bid**. Auction Codex bids the minimum the game accepts.
 3. If you win, the item arrives by mail. The chat line or the "Auction won" mail books it as stock.
    If you are outbid, the money comes back by mail at once, while the auction still runs.
 
 ### My bids
 
 **Shopping list → My bids** lists every bid of yours: those placed here and those placed in the
-game's own window. While the auction house is open, ForeverFlip reads the game's bids list every
+game's own window. While the auction house is open, Auction Codex reads the game's bids list every
 minute (and at once after you are outbid).
 
 | Column | Meaning |
@@ -443,7 +443,7 @@ from Settings. Prices go to the copper on WoW Forever, gear too.
   Check the price, change it if needed and press **Post**. Every price you post is remembered for
   the next time.
 - **The floor** is the highest of:
-  - your break-even price for stock bought through ForeverFlip;
+  - your break-even price for stock bought through Auction Codex;
   - the rule's minimum;
   - the **Never post below** percent of the usual price.
 - **A confirmation from the game** (for example, the price is far from the market): the status line
@@ -517,7 +517,7 @@ undercutting is worth less on such items, and buying out or raising may be worth
 
 ## Statistics by item
 
-One row per item you have traded through ForeverFlip:
+One row per item you have traded through Auction Codex:
 
 | Column | Meaning |
 |---|---|
@@ -531,7 +531,7 @@ One row per item you have traded through ForeverFlip:
 `-` means "nothing yet". Each ending of a gear item ("of the Bear", "of the Wolf") has its own row;
 hover a row to see its full name.
 
-When your own results for an item are poor, ForeverFlip trusts the scan estimate for that item less,
+When your own results for an item are poor, Auction Codex trusts the scan estimate for that item less,
 so fewer resale deals are suggested for it:
 
 - **Unsold stock:** half after a day without a sale, a quarter after three days.
@@ -574,7 +574,7 @@ at least four weekdays.
 
 ## Crafting
 
-Open each of your profession windows once: ForeverFlip reads the recipes and saves them for the
+Open each of your profession windows once: Auction Codex reads the recipes and saves them for the
 character. The **Crafting** page then prices every recipe:
 
 | Column | Meaning |
@@ -595,7 +595,7 @@ sellers than usual, or fell 15% since the scan before. The warnings come from yo
 the last day.
 
 If a material has no price yet, the row shows `?`: it needs a full scan or a merchant that sells it.
-If auxForever is installed, its prices fill in materials ForeverFlip has not seen.
+If auxForever is installed, its prices fill in materials Auction Codex has not seen.
 
 **Shop materials** puts the materials for one day of crafts (the product's sales per day, at least
 one craft) on the shopping list, each at its current price.
@@ -680,7 +680,7 @@ cancels nothing: it shows where to do it.
   opens), and merchants that sell an item a few at a time with what a visit brings. Bound items are left out. A
   deal on an item that has lost you money before says so under the Deals list.
 
-After a login, the first mailbox visit ends with a line on the ForeverFlip chat tab: what sold and
+After a login, the first mailbox visit ends with a line on the Auction Codex chat tab: what sold and
 came back while you were away.
 
 Crafting has a **Queue** button: the plan's crafts go to the Advisor's queue, and each craft takes
@@ -692,9 +692,9 @@ The Settings page has seven tabs:
 
 - **General:** the table below, with the [limits](#limits) and the Market reset's money;
 - **Automation:** what runs by itself while the auction house is open, and the notices;
-- **Display:** what ForeverFlip adds to the game's own windows and how its lists look;
+- **Display:** what Auction Codex adds to the game's own windows and how its lists look;
 - **Key bindings** and **Sharing**, described below;
-- **Messages:** ForeverFlip's chat tab, and which kinds of message also go to the general chat;
+- **Messages:** Auction Codex's chat tab, and which kinds of message also go to the general chat;
 - **Data:** what was learned (merchant prices, your disenchants) and the two resets.
 
 **Key bindings:**
@@ -757,7 +757,7 @@ throttle got stuck.
 
 ## Sharing scans
 
-Each ForeverFlip user sees only their own full scans, at most one per 15 minutes. Sharing scans pools
+Each Auction Codex user sees only their own full scans, at most one per 15 minutes. Sharing scans pools
 them:
 
 - **More days of history**, and a time-of-week pattern that fills in faster.
@@ -771,13 +771,13 @@ On the **Settings → Sharing** tab:
 
 | Control | What it does |
 |---|---|
-| Accept full scans shared by guild and group members | On by default. Scans from other ForeverFlip users of your realm are added to your history. |
+| Accept full scans shared by guild and group members | On by default. Scans from other Auction Codex users of your realm are added to your history. |
 | Send my full scans to the guild after each scan | Off by default. Each of your full scans is sent to the guild in the background. |
 | Send my price history: Guild / Group | Sends your price history once: per item the daily records of the last 7 days (cheapest and usual price, units listed, units seen sold), which hold every full scan of those days, and the prices of your last scan. Sending each scan would not fit: an addon message holds 255 characters and one scan already takes minutes. |
-| Player + Send | Sends it to one player (whisper channel; they need ForeverFlip and must accept shared scans). |
+| Player + Send | Sends it to one player (whisper channel; they need Auction Codex and must accept shared scans). |
 | Export as text / Import text | The price history as a text you can send anywhere, for example in Discord, and import on another account or by a friend. |
-| Keep my full scans for the ForeverFlip Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
-| Share full scans with every ForeverFlip user of the realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in ForeverFlip asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
+| Keep my full scans for the Auction Codex Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
+| Share full scans with every Auction Codex user of the realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in Auction Codex asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
 
 The tab also shows the community data the Sync helper wrote, and how many full scans are kept for it.
 
@@ -794,26 +794,26 @@ How a scan is sent and received:
 
 ### Buttons, options and bug reports
 
-The add-on compartment (or a minimap button) opens the ForeverFlip tab at the auction house, else
-the options; the game's **Options → AddOns → ForeverFlip** page has the common switches. `/ff bug` gives one block of text to copy into a bug report.
+The add-on compartment (or a minimap button) opens the Auction Codex tab at the auction house, else
+the options; the game's **Options → AddOns → Auction Codex** page has the common switches. `/ff bug` gives one block of text to copy into a bug report.
 Reading the mailbox ends with one chat line of what it brought.
 
 ### Controller and other interfaces
 
 With the game's gamepad interface the price history, welcome and copy windows join the controller's
 windows: B closes them, the D-pad scrolls lists past the last row, and A on a number or price box
-lets left and right change it (A keeps, B undoes). With ElvUI or EllesmereUI, ForeverFlip's own
+lets left and right change it (A keeps, B undoes). With ElvUI or EllesmereUI, Auction Codex's own
 windows and buttons take their look.
 
 ### Saved data that was not read
 
-If the game hands ForeverFlip no saved data at login, a window asks what to do. On a first install
-press **Continue**. If you used ForeverFlip before, the game did not read the file: press **Reload**.
+If the game hands Auction Codex no saved data at login, a window asks what to do. On a first install
+press **Continue**. If you used Auction Codex before, the game did not read the file: press **Reload**.
 Playing on would replace your history with an empty one at logout.
 
 ### Alerts
 
-When a checked deal can be bought and its profit is at least the alert minimum, ForeverFlip:
+When a checked deal can be bought and its profit is at least the alert minimum, Auction Codex:
 
 - plays the auction house sound;
 - flashes the game icon on the taskbar;
@@ -824,15 +824,15 @@ Each item alerts once, and alerts again only after 10 minutes or if the profit g
 
 ### Item tooltips
 
-Item tooltips get a **ForeverFlip** block, headed with the auction house its prices belong to
+Item tooltips get a **Auction Codex** block, headed with the auction house its prices belong to
 (for example `ForeverFlip: Alliance AH`; outside the auction house, your faction's house). Each line
 appears only when there is something to show, so items you only hold or could sell to a vendor get
 a block too.
 
 The block needs auction scan data of the house from the last 24 hours. Either way of getting them
-is enough: a complete **Full scan** in the game, or a scan brought by ForeverFlip Sync (optional).
+is enough: a complete **Full scan** in the game, or a scan brought by Auction Codex Sync (optional).
 When the newest data are 24 hours old or more, or there are none, the block is replaced by a
-warning with their age: run a Full scan, or Sync and then `/reload`. Nothing else of ForeverFlip's
+warning with their age: run a Full scan, or Sync and then `/reload`. Nothing else of Auction Codex's
 is shown then: prices, sales, Sure and Best would all be read from the old data. Running Sync
 counts only when it brings a newer scan of the house. The game's own lines and other addons' lines
 stay.
@@ -843,7 +843,7 @@ stay.
 | **Cheapest today** (N listed) | The lowest price seen today, and how many units the last scan listed. |
 | **Sold per day** … at … | Units measured sold per day between scans, and the median price of the sales seen. Until two scans measured it: *Sales: not measured yet*. |
 | **cheapest / dearest time** | When the time-of-week pattern is known. |
-| **You hold** | Stock you bought (through ForeverFlip, a bid, or elsewhere) and what it cost each. |
+| **You hold** | Stock you bought (through Auction Codex, a bid, or elsewhere) and what it cost each. |
 | **On sale by you** | Your auctions of the item now, and the lowest price among them. |
 | **Deal lots, price each** | What one unit of the lots in the item's current deal costs (the average, and the dearest when it differs). The count and the profit are on the deal's row. |
 | **Vendor pays** | What a merchant pays: the game's Sell Price, marked `*` only when the safety margin is set. |
@@ -885,7 +885,7 @@ own mailbox or with another mail addon:
 
 ### Merchant
 
-At a merchant, ForeverFlip adds a **ForeverFlip** tab beside Merchant and Buyback, and one button
+At a merchant, Auction Codex adds a **Auction Codex** tab beside Merchant and Buyback, and one button
 on the Merchant tab:
 
 - **Sell to vendor (N): total** (top of the Merchant tab) sells, in one click, everything a merchant
@@ -898,7 +898,7 @@ on the Merchant tab:
   wear or wield (a druid's axes, a mage's mail): bound pieces, which never go on the list above, and
   unbound ones the auction house would not pay more for. Cloaks, rings, necks, trinkets and off-hand
   items fit every class and are kept; so are hidden items and stock bought for resale.
-- The **ForeverFlip** tab lists the same items under **Sell to this merchant**, each with what the
+- The **Auction Codex** tab lists the same items under **Sell to this merchant**, each with what the
   merchant pays; **Sell all** and **Gear I can't use** sell them.
 - Below, **Buy here, sell on the auction house** lists the items this merchant sells for less than
   they fetch on the auction house. Each row shows the item (hover it for its tooltip), **Vendor** (the
@@ -922,8 +922,8 @@ itself.
 
 ## Key bindings
 
-Set them on **Settings → Key bindings** in the ForeverFlip tab, or in the game's **Key Bindings**
-window under **AddOns → ForeverFlip**:
+Set them on **Settings → Key bindings** in the Auction Codex tab, or in the game's **Key Bindings**
+window under **AddOns → Auction Codex**:
 
 | Binding | Action |
 |---|---|
@@ -940,13 +940,13 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 | Command | Action |
 |---|---|
 | `/ff`, `/foreverflip` | Version and a short hint. |
-| `/ff dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding ForeverFlip's look. Open it on the Buy tab. |
+| `/ff dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Auction Codex's look. Open it on the Buy tab. |
 | `/ff diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
 | `/ff rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
 | `/ff bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |
 | `/ff refused` | Lists the items a merchant refused (saved; left off **Sell to vendor** and **To vendor**). `/ff refused clear` forgets them, for a sale the server was too busy to take. |
 | `/ff export` | Opens the journal as CSV. |
-| `/ff log` | Opens ForeverFlip's own message window. |
+| `/ff log` | Opens Auction Codex's own message window. |
 | `/ff trace` | Prints timing statistics, ten slowest searches and the last 20 trace lines. |
 | `/ff trace stats` · `/ff trace slow` · `/ff trace N` | Prints timing totals, slow searches or the last `N` trace entries. |
 | `/ff trace on` · `/ff trace off` · `/ff trace clear` | Enables/disables diagnostics or erases the stored trace and measurements. |
@@ -1009,7 +1009,7 @@ search or purchase may be running. Click the deal to check it again.
 
 **Resale estimates look too optimistic.** On a client that reports each auction's time left, sales
 are tracked lot by lot, and expired or cancelled auctions are not counted. Otherwise they look like
-sales between two scans. Either way, ForeverFlip limits each purchase to about one day of sales (two
+sales between two scans. Either way, Auction Codex limits each purchase to about one day of sales (two
 units while only one pair of scans exists), caps the resale price at what real sales reached, and
 lowers its trust when your own stock does not sell. Raise **Minimum resale return** or use the
 Careful preset to be more careful.

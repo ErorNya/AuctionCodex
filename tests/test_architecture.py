@@ -145,7 +145,7 @@ class SchemaTests(unittest.TestCase):
         assert(db.schemaVersion == D.SCHEMA_VERSION + 5 and db.settings.vendorMargin == 20)
         assert(db.markets.R.history['c:1'].sales.pairs == 4 and db.salesModel == 1)
         local text = ForeverFlip.Log.last('error')
-        assert(text and text:find('newer ForeverFlip'), tostring(text))''')
+        assert(text and text:find('newer Auction Codex'), tostring(text))''')
 
 
 if __name__ == '__main__':

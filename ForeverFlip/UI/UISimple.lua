@@ -47,9 +47,18 @@ local function window(name, width, height, title)
         caption:SetPoint("TOP", w, "TOP", 0, -5)
     end
     caption:SetText(title)
+    if UI.theme and not bar then
+        caption:Hide() -- the wordmark is the title
+    end
     -- Our own handler: the template's goes through the game's panel manager.
-    w.close = rawget(w, "CloseButton") or button(w, "X", 24, function() end)
-    w.close:SetScript("OnClick", function()
+    local close = rawget(w, "CloseButton")
+    if not close then
+        close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
+        close:SetSize(24, 24)
+        close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -4, -4)
+    end
+    w.close = close
+    close:SetScript("OnClick", function()
         w:Hide()
     end)
     w:SetScript("OnDragStart", w.StartMoving)
@@ -130,15 +139,15 @@ end
 
 -- Welcome -----------------------------------------------------------------------------------------
 local STEPS = {
-    { "INV_Misc_Spyglass_03", "1. Scan", "ForeverFlip reads the whole auction house, once in 15 minutes." },
-    { "INV_Misc_Coin_02", "2. Buy", "It lists lots cheaper than what they sell for. You check and buy." },
-    { "INV_Misc_Bag_10", "3. Sell", "It prices your items and posts them, one click each." },
+    { "guide-scan", "1. Scan", "Auction Codex reads the whole auction house, once in 15 minutes." },
+    { "guide-coins", "2. Buy", "It lists lots cheaper than what they sell for. You check and buy." },
+    { "guide-bag", "3. Sell", "It prices your items and posts them, one click each." },
 }
 
 function UI.showWelcome()
     local w = UI.welcomeFrame
     if not w then
-        w = window("ForeverFlipWelcome", 460, 420, L("Welcome to ForeverFlip"))
+        w = window("ForeverFlipWelcome", 460, 420, L("Welcome to Auction Codex"))
         w:SetFrameStrata("DIALOG")
         w:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
         local page = inset(w, "auctionhouse-background-index")
@@ -147,7 +156,7 @@ function UI.showWelcome()
         for i, step in ipairs(STEPS) do
             local y = -16 - (i - 1) * 60
             local picture = page:CreateTexture(nil, "ARTWORK")
-            picture:SetTexture("Interface\\Icons\\" .. step[1])
+            UI.theme.asset(picture, step[1])
             picture:SetSize(36, 36)
             picture:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y)
             local head = text(page, "GameFontNormalLarge")
@@ -188,6 +197,10 @@ end
 
 -- The auction house opened (UI.attach): the welcome the first time, else the window of the mode.
 function UI.auctionHouseShown()
+    -- The game's own window in the Auction Codex look, each time it opens (frames made since).
+    if UI.theme then
+        pcall(UI.theme.house)
+    end
     if not F.db.introSeen then
         F.db.introSeen = true
         UI.showWelcome()
@@ -351,23 +364,11 @@ local function secondary()
     end
 end
 
--- A tab with the art of the tab's menu entries, laid out as the game's category buttons: the button
--- is 21 high, its plate 32 (the art has an empty strip below), the selection and highlight 21. A
--- plate stretched over the button drew the caption low and the selection below the other tabs.
+-- Tabs share the merchant tab's normal and selected plates.
 local function tabButton(parent, width, caption, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 21)
-    local function art(layer, atlas, w, h, point, x)
-        local t = b:CreateTexture(nil, layer)
-        t:SetAtlas(atlas)
-        t:SetSize(w, h)
-        t:SetPoint(point, b, point, x, 0)
-        return t
-    end
-    art("BACKGROUND", "auctionhouse-nav-button", width + 4, 32, "TOPLEFT", -2)
-    b.selected = art("ARTWORK", "auctionhouse-nav-button-select", width, 21, "LEFT", 0)
-    b.selected:SetBlendMode("ADD")
-    art("HIGHLIGHT", "auctionhouse-nav-button-highlight", width, 21, "LEFT", 0)
+    UI.theme.tab(b, false)
     local label = text(b, "GameFontNormal")
     label:SetPoint("CENTER", b, "CENTER", 0, 0)
     label:SetText(caption)
@@ -409,7 +410,7 @@ local function createRow(page, i)
     r:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -50 - (i - 1) * ROW)
     local function art(layer, atlas)
         local t = r:CreateTexture(nil, layer)
-        t:SetAtlas(atlas)
+        UI.atlasTexture(t, atlas)
         t:SetAllPoints()
         return t
     end
@@ -423,6 +424,7 @@ local function createRow(page, i)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(28, 28)
     r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+    UI.theme.itemRim(r, r.icon)
     r.value = text(r, "GameFontHighlight")
     r.value:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     r.value:SetJustifyH("RIGHT")
@@ -457,17 +459,14 @@ end
 
 local function progressBar(w)
     local back = CreateFrame("Frame", nil, w)
-    back:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -64)
-    back:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -64)
+    back:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -92)
+    back:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -92)
     back:SetHeight(20)
-    local shade = back:CreateTexture(nil, "BACKGROUND")
-    shade:SetAllPoints()
-    shade:SetColorTexture(0, 0, 0, 0.6)
     local bar = CreateFrame("StatusBar", nil, back)
     bar:SetPoint("TOPLEFT", back, "TOPLEFT", 2, -2)
     bar:SetPoint("BOTTOMRIGHT", back, "BOTTOMRIGHT", -2, 2)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    bar:SetStatusBarColor(0.8, 0.6, 0.05)
+    UI.theme.editor(back)
+    UI.theme.progress(bar)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
     bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -519,7 +518,7 @@ local function wheelPost(w)
         if GameTooltip then
             GameTooltip:SetOwner(w.main, "ANCHOR_TOP")
             GameTooltip:SetText(L("Roll the mouse wheel here: one item is posted per notch."), 1, 1, 1, 1, true)
-            GameTooltip:Show()
+            UI.tipShow(GameTooltip)
         end
     end
     function w.releaseWheel()
@@ -540,19 +539,19 @@ local function wheelPost(w)
 end
 
 local function createSimple()
-    local w = window("ForeverFlipSimple", WIDTH, HEIGHT, "ForeverFlip")
+    local w = window("ForeverFlipSimple", WIDTH, HEIGHT, "Auction Codex")
     w.remember = "simpleAt"
     w.scan = action(w, "Full scan", 110, function()
         UI.scanClick()
     end)
-    w.scan:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -32)
+    w.scan:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -58)
     w.say = text(w, "GameFontNormal")
-    w.say:SetPoint("TOPLEFT", w, "TOPLEFT", 66, -30)
+    w.say:SetPoint("TOPLEFT", w, "TOPLEFT", 14, -58)
     w.say:SetPoint("RIGHT", w.scan, "LEFT", -6, 0)
     w.say:SetJustifyH("LEFT")
     w.say:SetWordWrap(false)
     w.sub = text(w, "GameFontHighlightSmall")
-    w.sub:SetPoint("TOPLEFT", w, "TOPLEFT", 66, -46)
+    w.sub:SetPoint("TOPLEFT", w, "TOPLEFT", 14, -74)
     w.sub:SetPoint("RIGHT", w.scan, "LEFT", -6, 0)
     w.sub:SetJustifyH("LEFT")
     w.sub:SetWordWrap(false)
@@ -560,7 +559,7 @@ local function createSimple()
     w.progress = progressBar(w)
 
     local page = inset(w, "auctionhouse-background-index")
-    page:SetPoint("TOPLEFT", w, "TOPLEFT", 6, -88)
+    page:SetPoint("TOPLEFT", w, "TOPLEFT", 6, -118)
     page:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -6, 40)
     w.tabs = {}
     local third = (WIDTH - 20) / #TABS
@@ -705,7 +704,7 @@ function UI.refreshSimple()
     w.scan:SetText(F.Scan.busy() and L("Stop scan") or F.Scan.cooldown() > 0 and L("Quick scan") or L("Full scan"))
     w.scan:SetEnabled(UI.scanReady())
     for _, t in ipairs(TABS) do
-        w.tabs[t.id].selected:SetShown(t.id == state.tab)
+        UI.theme.tab(w.tabs[t.id], t.id == state.tab)
     end
     for i, r in ipairs(w.rows) do
         local e = rows[i + state.offset]

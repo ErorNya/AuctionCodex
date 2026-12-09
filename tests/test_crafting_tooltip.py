@@ -29,7 +29,7 @@ end
 class CraftTooltipTests(unittest.TestCase):
     def test_the_hover_has_the_header_and_sections(self):
         text = clean(run(HOVER + 'return hover()'))
-        self.assertTrue(text.startswith('Bolt of Linen Cloth ## ForeverFlip  Crafting'), text)
+        self.assertTrue(text.startswith('Bolt of Linen Cloth ## Auction Codex  Crafting'), text)
         for part in ('Materials', '2 x Linen Cloth (auction) = ', 'Materials of one craft = ', 'Product',
                      '1 x Bolt of Linen Cloth', 'Sells for (after the cut and the deposit) = ',
                      'Bought a day = ', 'Profit per craft = ',
