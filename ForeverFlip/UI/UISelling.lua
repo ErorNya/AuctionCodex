@@ -840,7 +840,9 @@ function UI.refreshSell()
         end
         return w
     end
-    local items = UI.sellTable.sort(sellItems(hiddenView), function(item, column)
+    -- The bags are read once for the view shown (each read walks every bag slot).
+    local shown = sellItems(hiddenView)
+    local items = UI.sellTable.sort(shown, function(item, column)
         local p = item.position
         local w = way(item)
         if column == 3 then
@@ -861,7 +863,7 @@ function UI.refreshSell()
     end)
     if UI.sellSelected then
         local found
-        for _, it in ipairs(sellItems(hiddenView)) do
+        for _, it in ipairs(shown) do
             if it.key == UI.sellSelected.key then
                 found = it
                 break
@@ -876,7 +878,7 @@ function UI.refreshSell()
     -- The counts go on the views' entries in the menu.
     local kids = UI.menuKids or {}
     if kids["sell:sale"] then
-        kids["sell:sale"].label:SetText(L("For sale") .. " (" .. #sellItems(false) .. ")")
+        kids["sell:sale"].label:SetText(L("For sale") .. " (" .. (hiddenView and #sellItems(false) or #shown) .. ")")
     end
     if kids["sell:hidden"] then
         kids["sell:hidden"].label:SetText(L("Hidden") .. " (" .. hiddenCount .. ")")
