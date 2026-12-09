@@ -35,6 +35,9 @@ All notable changes are listed here. The format follows
   it now reads them once for the view shown (the Hidden view took 178 ms the first time in a trace).
 - **Item tooltips no longer recompute every recipe.** With 400 saved recipes one pass took about 8 ms
   and a tooltip made two; the rows are now kept until prices, stock or settings change (about 0.4 ms).
+- **The tooltip's rules no longer jitter.** The game redraws an item tooltip while it is shown (a cooldown
+  counts down each second) and the header and X lines were fitted again each time, moving by a pixel or
+  two; the same block of the same item now keeps its rules.
 - **No hitch from a full trace.** Once the trace held 2000 lines, every new line copied them all; it
   now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
 

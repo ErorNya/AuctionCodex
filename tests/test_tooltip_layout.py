@@ -33,6 +33,21 @@ class LayoutTests(unittest.TestCase):
         self.assertNotIn(-1, at, text)
         self.assertEqual(at, sorted(at), text)
 
+    def test_a_redrawn_tooltip_keeps_its_rules(self):
+        # The game redraws a shown item tooltip (a cooldown counts down); the rules must not move.
+        out = run(SETUP + '''fullScan()
+        local function draw()
+            tooltipLines = {}
+            GameTooltip.itemLink = link(10)
+            for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
+            return tooltipLines[1] .. '|' .. tooltipLines[#tooltipLines]
+        end
+        local first = draw()
+        ForeverFlip.db.tipSkew = { [ForeverFlip.UI.tipFont or ''] = 9 }
+        return first .. '#' .. draw()''')
+        first, second = out.split('#')
+        self.assertEqual(first, second)
+
     def test_a_newer_quick_scan_gives_the_lowest_price(self):
         text = tip('''fullScan()
         local F = ForeverFlip

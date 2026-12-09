@@ -320,6 +320,24 @@ function UI.tipBlock(tooltip, calls, house, colour)
     local head = " FOREVER FLIP: " .. house:upper() .. " "
     local width
     useFontOf(tooltip)
+    -- The game redraws an item tooltip while it is shown (a cooldown line counts down every second),
+    -- and each redraw measured the lines again and learned the skew again: the rules moved by a pixel
+    -- or two every second. The same block of the same item in the same font keeps the rules it had.
+    local parts = { tostring(UI.tipFont), house }
+    for _, c in ipairs(calls) do
+        parts[#parts + 1] = tostring(c[2]) .. "" .. tostring(c[3])
+    end
+    local sig = table.concat(parts, "")
+    local kept = UI.tipRules
+    if kept and kept.sig == sig then
+        tooltip:AddLine(kept.head)
+        for _, c in ipairs(calls) do
+            tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
+        end
+        tooltip:AddLine(kept.bottom)
+        tooltip:Show()
+        return
+    end
     local eq = UI.tipTextWidth("=")
     if eq and eq > 0 then
         width = shownWidth(tooltip)
@@ -368,6 +386,21 @@ function UI.tipBlock(tooltip, calls, house, colour)
             .. "|r"
     )
     local drawnHead = lastWidth(tooltip)
+    UI.tipRules = {
+        sig = sig,
+        head = UI.C.gold
+            .. string.rep("=", hl)
+            .. string.rep(" ", hb)
+            .. " FOREVER FLIP:|r |cff"
+            .. (colour or "ffffff")
+            .. house:upper()
+            .. "|r "
+            .. string.rep(" ", ha)
+            .. UI.C.gold
+            .. string.rep("=", hr)
+            .. "|r",
+        bottom = UI.C.gold .. bottom .. "|r",
+    }
     for _, c in ipairs(calls) do
         tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
     end
