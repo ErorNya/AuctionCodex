@@ -20,7 +20,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 ADDON = ROOT / "AuctionCodex"
 TESTS = ROOT / "tests"
+# Arial stands in for the game's own fonts; where it is missing (Linux CI) the addon's Carlito does.
 FONT_FILE = "C:/Windows/Fonts/arial.ttf"
+if not pathlib.Path(FONT_FILE).is_file():
+    FONT_FILE = str(ADDON / "Media" / "Carlito-Regular.ttf")
 FONT_BOLD = "C:/Windows/Fonts/arialbd.ttf"
 LAYERS = {"BACKGROUND": 0, "BORDER": 1, "ARTWORK": 2, "OVERLAY": 3}
 
