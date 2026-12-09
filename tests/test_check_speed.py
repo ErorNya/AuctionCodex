@@ -4,7 +4,7 @@ import unittest
 from test_addon import SETUP, run
 
 GEAR = SETUP + '''enableBrowse()
-local F, D, U, A = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Util, ForeverFlip.AH
+local F, D, U, A = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Util, AuctionCodex.AH
 F.db.settings.autoVerify = false
 local nature = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
 local healing = U.key('gear', 20, 'Northern Shortsword of Healing')
@@ -63,7 +63,7 @@ class GearVersionTests(unittest.TestCase):
 
 class AloneTests(unittest.TestCase):
     def test_no_answer_for_an_item_nobody_else_sells_is_that_answer(self):
-        run(SETUP + '''local F, D = ForeverFlip, ForeverFlip.Deals
+        run(SETUP + '''local F, D = AuctionCodex, AuctionCodex.Deals
         F.db.settings.autoVerify = false
         fullScan()
         F.Scan.last.listed['i:31'] = nil
@@ -76,7 +76,7 @@ class AloneTests(unittest.TestCase):
         assert(got and got.rows and #got.rows == 0 and got.complete, 'answered: nobody else sells it')''')
 
     def test_an_item_others_sell_still_fails_without_an_answer(self):
-        run(SETUP + '''local F, D = ForeverFlip, ForeverFlip.Deals
+        run(SETUP + '''local F, D = AuctionCodex, AuctionCodex.Deals
         F.db.settings.autoVerify = false
         fullScan()
         F.AH.search = function() end
@@ -88,7 +88,7 @@ class AloneTests(unittest.TestCase):
 
 class PacingTests(unittest.TestCase):
     def test_a_check_of_check_all_gives_up_sooner(self):
-        run(SETUP + '''local F, D = ForeverFlip, ForeverFlip.Deals
+        run(SETUP + '''local F, D = AuctionCodex, AuctionCodex.Deals
         F.db.settings.autoVerify = false
         F.AH.search = function() end -- never answered
         local done
@@ -97,10 +97,10 @@ class PacingTests(unittest.TestCase):
         assert(done and D.FAST_WAIT + 3 < D.ANSWER_WAIT, 'gave up before the usual wait')''')
 
     def test_a_selected_deal_holds_check_all_only_briefly(self):
-        run(SETUP + '''assert(ForeverFlip.Deals.SELECTED_HOLD <= 3)''')
+        run(SETUP + '''assert(AuctionCodex.Deals.SELECTED_HOLD <= 3)''')
 
     def test_check_all_loads_every_item_first(self):
-        run(SETUP + '''local F, D = ForeverFlip, ForeverFlip.Deals
+        run(SETUP + '''local F, D = AuctionCodex, AuctionCodex.Deals
         fullScan(); F.db.settings.autoVerify = false
         local asked = {}
         local real = F.AH.keyInfoReady
@@ -111,7 +111,7 @@ class PacingTests(unittest.TestCase):
         for _, d in ipairs(D.list) do assert(asked[d.id], d.key) end''')
 
 
-SURE = SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+SURE = SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
 local function history(units, hours, sure, lots, extra)
     local h = { sales = { pairs = 4, hours = hours, at = now, b = {}, sure = sure or units, lots = lots or 0 } }
     M.bucketAdd(h.sales.b, 1000, units)
@@ -185,7 +185,7 @@ class SureTests(unittest.TestCase):
         assert(old.listed == 0)''')
 
     def test_vendor_deals_are_sure_and_the_page_shows_it(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         fullScan()
         local d = F.Deals.get('c:10')
         assert(d.mode == 'vendor' and F.Deals.sure(d) == 1)
@@ -208,7 +208,7 @@ class SureTests(unittest.TestCase):
 
 class VendorWalletTests(unittest.TestCase):
     def test_a_vendor_deal_shrinks_to_the_money_in_the_bags(self):
-        run(SETUP + '''local F, D = ForeverFlip, ForeverFlip.Deals
+        run(SETUP + '''local F, D = AuctionCodex, AuctionCodex.Deals
         fullScan()
         local d = D.get('c:10')
         assert(d and d.mode == 'vendor' and d.qty > 1, 'a vendor deal of several units')
@@ -219,7 +219,7 @@ class VendorWalletTests(unittest.TestCase):
         assert(d.profit == 2 * d.exit - d.cost)''')
 
     def test_a_vendor_deal_may_use_all_the_money(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local deal = F.Market.evaluate({ { unit = 50, qty = 100 } }, {
             kind = 'commodity', vendor = 100, budget = 800, vendorBudget = 1000, settings = {} })
         assert(deal and deal.qty == 20, deal and deal.qty)''')

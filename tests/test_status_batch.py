@@ -4,7 +4,7 @@ from test_addon import SETUP, run
 
 
 BATCH = '''
-local F=ForeverFlip
+local F=AuctionCodex
 local D,T=F.Deals,F.Trade
 F.db.settings.autoVerify=false;F.db.settings.autoScan=false;F.db.settings.sniper=false
 local keys={}
@@ -22,7 +22,7 @@ end
 
 class StatusBatchTests(unittest.TestCase):
     def test_snapshot_deduplicates_keys_and_counts_removed_deals(self):
-        run(SETUP + '''fullScan();local D=ForeverFlip.Deals
+        run(SETUP + '''fullScan();local D=AuctionCodex.Deals
         local keys={'c:10','c:10','i:30'}
         assert(D.startBatch('deals:vendor',keys,true)==2)
         keys[2]='g:20:unwanted';keys[4]='c:999'

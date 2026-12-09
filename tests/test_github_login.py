@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 import github_login  # noqa: E402
 
 

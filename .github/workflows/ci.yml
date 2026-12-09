@@ -44,7 +44,7 @@ jobs:
           echo "$RUNNER_TEMP/stylua" >> "$GITHUB_PATH"
 
       - name: Check formatting
-        run: stylua --check ForeverFlip
+        run: stylua --check AuctionCodex
 
       - name: Check the Python (unused imports, undefined names)
         run: python -m pyflakes sync tools tests
@@ -54,13 +54,13 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ForeverFlip-${{ matrix.os }}
+          name: AuctionCodex-${{ matrix.os }}
           path: dist/
 
   catalogs:
     name: Package for the addon sites (dry run)
     # The release uploads with the BigWigs packager; this checks, without uploading, that it still
-    # builds ForeverFlip/ForeverFlip.toc from what tools/build.py packages.
+    # builds AuctionCodex/AuctionCodex.toc from what tools/build.py packages.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -74,7 +74,7 @@ jobs:
         run: |
           python tools/build.py --output dist --skip-tests
           echo "Dry run: no notes are published." > "$RUNNER_TEMP/notes.md"
-          top=$(python tools/catalog_stage.py --zip dist/ForeverFlip-*.zip --notes "$RUNNER_TEMP/notes.md" \
+          top=$(python tools/catalog_stage.py --zip dist/AuctionCodex-*.zip --notes "$RUNNER_TEMP/notes.md" \
             --out "$RUNNER_TEMP/stage" --no-tag)
           echo "top=$top" >> "$GITHUB_OUTPUT"
 
@@ -83,4 +83,4 @@ jobs:
           args: -d -t ${{ steps.stage.outputs.top }}
 
       - name: Check the package
-        run: unzip -l ${{ steps.stage.outputs.top }}/.release/ForeverFlip-*.zip | grep -q ' ForeverFlip/ForeverFlip.toc$'
+        run: unzip -l ${{ steps.stage.outputs.top }}/.release/AuctionCodex-*.zip | grep -q ' AuctionCodex/AuctionCodex.toc$'

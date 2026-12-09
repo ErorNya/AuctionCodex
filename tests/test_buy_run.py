@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-RUN = SETUP + '''local F, T, D, UI = ForeverFlip, ForeverFlip.Trade, ForeverFlip.Deals, ForeverFlip.UI
+RUN = SETUP + '''local F, T, D, UI = AuctionCodex, AuctionCodex.Trade, AuctionCodex.Deals, AuctionCodex.UI
 F.db.settings.autoVerify = false
 fullScan()
 UI.show('deals:vendor'); UI.refresh()
@@ -79,7 +79,7 @@ class BuyRunTests(unittest.TestCase):
         assert(T.run == nil or T.run.key ~= first, 'left out after two checks')''')
 
 
-PRIORITY = SETUP + '''local F, T, D = ForeverFlip, ForeverFlip.Trade, ForeverFlip.Deals
+PRIORITY = SETUP + '''local F, T, D = AuctionCodex, AuctionCodex.Trade, AuctionCodex.Deals
 F.UI.show('deals:vendor')
 local function deal(key, kind, exit, lots, verified)
     local qty, cost = 0, 0
@@ -195,7 +195,7 @@ class VendorClickPriorityTests(unittest.TestCase):
 
 class BuyoutFigureTests(unittest.TestCase):
     def test_a_buyout_deal_shows_the_resale_profit_not_a_saving(self):
-        run(SETUP + '''local UI, M = ForeverFlip.UI, ForeverFlip.Market
+        run(SETUP + '''local UI, M = AuctionCodex.UI, AuctionCodex.Market
         local d = { mode = 'shop', key = 'i:30', qty = 1, cost = 1900, exit = 9900, resell = 9900,
             profit = M.net(9900, 1) - 1900 }
         local text = table.concat(UI.dealDetail(d, nil, nil, now), ' ')
@@ -204,7 +204,7 @@ class BuyoutFigureTests(unittest.TestCase):
 
 class ScrollTextTests(unittest.TestCase):
     def test_the_undercuts_text_scrolls_like_the_tables(self):
-        run(SETUP + '''local UI = ForeverFlip.UI
+        run(SETUP + '''local UI = AuctionCodex.UI
         UI.show('undercuts')
         local lines = {}
         for i = 1, 12 do lines[i] = 'line ' .. i end
@@ -220,9 +220,9 @@ class ScrollTextTests(unittest.TestCase):
 
 class UndercutsHoldTests(unittest.TestCase):
     def test_background_searches_rest_on_the_undercuts_page(self):
-        run(SETUP + '''local UI = ForeverFlip.UI
+        run(SETUP + '''local UI = AuctionCodex.UI
         UI.show('undercuts')
-        assert(ForeverFlip.Deals.holding())''')
+        assert(AuctionCodex.Deals.holding())''')
 
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BIDS = SETUP + '''local F, B, UI = ForeverFlip, ForeverFlip.Bids, ForeverFlip.UI
+BIDS = SETUP + '''local F, B, UI = AuctionCodex, AuctionCodex.Bids, AuctionCodex.UI
 ERR_AUCTION_OUTBID_S = "You have been outbid on %s."
 local c = F.Data.char(F.db, F.Engine.owner())
 local worth = B.value('i:30', 30, F.Data.market(F.db, F.Engine.scope()).history)
@@ -22,8 +22,8 @@ c.bids = { [77] = { key = 'i:30', name = 'Linen Bag', qty = 1, amount = 500, at 
 
 class MyBidsTests(unittest.TestCase):
     def test_the_highest_bid_worth_placing_keeps_the_minimum_profit_and_return(self):
-        run(SETUP + '''local B = ForeverFlip.Bids
-        local s = ForeverFlip.db.settings
+        run(SETUP + '''local B = AuctionCodex.Bids
+        local s = AuctionCodex.db.settings
         s.minProfit, s.minROI = 100, 0.2
         assert(B.maxBid(2000) == 1666, tostring(B.maxBid(2000)))
         s.minROI = 0

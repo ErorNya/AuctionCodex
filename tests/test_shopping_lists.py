@@ -7,7 +7,7 @@ from test_addon import SETUP, run
 
 class ShoppingListTests(unittest.TestCase):
     def test_a_percentage_follows_the_normal_price(self):
-        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Shopping
+        run(SETUP + """local F, S = AuctionCodex, AuctionCodex.Shopping
         local max, percent = S.parseMax(' 80% ')
         assert(max == nil and percent == 80 and S.parseMax('0%') == nil and S.parseMax('2s') == 200)
         local key = 'c:100'
@@ -27,7 +27,7 @@ class ShoppingListTests(unittest.TestCase):
         F.Market.usual = usual""")
 
     def test_export_and_import(self):
-        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Shopping
+        run(SETUP + """local F, S = AuctionCodex, AuctionCodex.Shopping
         F.db.shopping = {}
         items[100] = items[100] or { name = 'Cloth', vendor = 1, commodity = true, cached = true }
         S.add('c:100', 250, 20, 'Cloth^;|x')

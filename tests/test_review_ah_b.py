@@ -7,7 +7,7 @@ from test_addon import SETUP, run, runtime
 
 # A house read over several frames (400 rows a frame in the tests): bids, the player's own lots,
 # gear with endings, and an item whose data loads only after its rows were read (read again later).
-HOUSE = SETUP + '''local F,S=ForeverFlip,ForeverFlip.Scan
+HOUSE = SETUP + '''local F,S=AuctionCodex,AuctionCodex.Scan
 F.db.settings.rawScans=%s
 enableTimeLeft()
 addItem(40,'Late Thing',0,'item')
@@ -39,7 +39,7 @@ end
 '''
 
 # What the scan found, in a fixed order: the summary of the scan, deals, bid candidates, history.
-DIGEST = '''local F=ForeverFlip
+DIGEST = '''local F=AuctionCodex
 local function ser(v,out)
     if type(v)=='table' then
         local keys={}
@@ -86,20 +86,20 @@ class RawReadTests(unittest.TestCase):
                 a.owner=='Me' and 1 or 0,kind,kind=='g' and a.name:gsub(',',' ') or ''},',')
             seal=F.Raw.chain(seal,lines[i])
         end
-        local s=ForeverFlipRaw.scans[1]
+        local s=AuctionCodexRaw.scans[1]
         assert(s.count==#auctions,s.count)
         assert(s.rows==table.concat(lines,'\\n'),'the lines changed')
         assert(s.seal==F.Raw.chain(seal,s.scope..'|'..s.at..'|'..s.count),'the seal changed')''')
         with_raw = lua.execute(DIGEST)
         lua = runtime()
         lua.execute(HOUSE % 'false')
-        self.assertIsNone(lua.eval('ForeverFlipRaw'))
+        self.assertIsNone(lua.eval('AuctionCodexRaw'))
         self.assertEqual(with_raw, lua.execute(DIGEST))
 
 
 class BrowseOwnLotTests(unittest.TestCase):
     def test_the_players_own_cheap_lot_in_a_browse_leaves_todays_cheapest(self):
-        run('''local F=ForeverFlip
+        run('''local F=AuctionCodex
         F.Engine.autoVerify=false;F.db.settings.autoScan=false;F.db.settings.sniper=false
         enableBrowse(1000)
         addItem(10,'Linen Cloth',0,'commodity')

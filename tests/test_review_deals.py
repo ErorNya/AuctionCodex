@@ -4,7 +4,7 @@ import unittest
 from test_addon import SETUP, run
 from test_buy_run import RUN
 
-BASE = SETUP + '''local F = ForeverFlip
+BASE = SETUP + '''local F = AuctionCodex
 local D, T, U, UI, S = F.Deals, F.Trade, F.Util, F.UI, F.Scan
 local function searches()
     local n = 0

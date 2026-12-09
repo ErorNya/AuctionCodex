@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run, runtime
 
 # A laid-out auction house: the window from x 0 to RIGHT, top 600, the game's three tabs under it
-# (100 px wide from x 20, top 100). Our tab's position follows the anchor ForeverFlip gives its
+# (100 px wide from x 20, top 100). Our tab's position follows the anchor Auction Codex gives its
 # frame; the game's and the other addon's tabs refuse to be moved or written to.
 GEOMETRY = r'''
 local RIGHT = %d
@@ -37,7 +37,7 @@ placeOther(320)          -- right after the game's last tab: where ours would go
 local addonFrames = { otherRoot }
 rawset(AuctionHouseFrame, 'GetChildren', function() return unpack(addonFrames) end)
 rawset(otherRoot, 'GetChildren', function() return otherTab end)
--- Ours: built by ForeverFlip; its position is what its frame's anchor says.
+-- Ours: built by Auction Codex; its position is what its frame's anchor says.
 anchors = {}
 local create = CreateFrame
 CreateFrame = function(kind, name, parent, template)
@@ -46,9 +46,9 @@ CreateFrame = function(kind, name, parent, template)
         rawset(w, 'SetPoint', function(_, point, rel, relPoint, x, y)
             anchors[#anchors + 1] = { point, rel, relPoint, x, y }
         end)
-    elseif name == 'ForeverFlipTab' then
+    elseif name == 'AuctionCodexTab' then
         rawset(w, 'GetObjectType', function() return 'Button' end)
-        local function at() local a = ForeverFlip.UI.tabAt; return a and a[1] or 320, a and a[2] or -500 end
+        local function at() local a = AuctionCodex.UI.tabAt; return a and a[1] or 320, a and a[2] or -500 end
         rawset(w, 'GetLeft', function() return (at()) + 3 end)
         rawset(w, 'GetRight', function() return (at()) + 103 end)
         rawset(w, 'GetTop', function() local _, y = at(); return 600 + y end)
@@ -67,7 +67,7 @@ def lua(right=900):
 
 class TabPlaceTests(unittest.TestCase):
     def test_our_tab_goes_after_another_addons_tab(self):
-        lua().execute(r'''local UI = ForeverFlip.UI
+        lua().execute(r'''local UI = AuctionCodex.UI
         assert(UI.tab and UI.tab ~= otherTab and UI.tabRow == 1, 'our tab, in the row of tabs')
         assert(UI.tabAt[1] == 420 and UI.tabAt[2] == -500, UI.tabAt[1] .. ' ' .. UI.tabAt[2])
         local last = anchors[#anchors]
@@ -75,7 +75,7 @@ class TabPlaceTests(unittest.TestCase):
             'anchored to the auction house by an offset, never to the other addon\'s tab')''')
 
     def test_a_tab_added_a_moment_later_is_found_by_the_recheck(self):
-        lua().execute(r'''local UI = ForeverFlip.UI
+        lua().execute(r'''local UI = AuctionCodex.UI
         -- A third addon adds its tab after ours a moment later: it overlaps our place.
         local late = CreateFrame('Button', nil, AuctionHouseFrame)
         rawset(late, 'GetObjectType', function() return 'Button' end)
@@ -98,7 +98,7 @@ class TabPlaceTests(unittest.TestCase):
 
     def test_a_tab_already_after_ours_is_left_alone(self):
         rt = lua()
-        rt.execute(r'''local UI = ForeverFlip.UI
+        rt.execute(r'''local UI = AuctionCodex.UI
         assert(UI.tabAt[1] == 420)
         -- The other addon moved its tab after ours (to 523): it is not counted, ours goes back to
         -- the game's last tab and stays there; the two tabs do not chase each other.
@@ -110,19 +110,19 @@ class TabPlaceTests(unittest.TestCase):
         assert(UI.tabAt[1] == 320 and #anchors == n, 'settled')''')
 
     def test_a_hidden_tab_does_not_count(self):
-        lua().execute(r'''local UI = ForeverFlip.UI
+        lua().execute(r'''local UI = AuctionCodex.UI
         rawset(otherTab, 'IsVisible', function() return false end)
         UI.placeTab()
         assert(UI.tabAt[1] == 320, 'after the game\'s last tab: ' .. UI.tabAt[1])''')
 
     def test_no_room_starts_a_second_row(self):
         # The window ends at 500: after the other tab (420) ours would pass its right edge.
-        lua(500).execute(r'''local UI = ForeverFlip.UI
+        lua(500).execute(r'''local UI = AuctionCodex.UI
         assert(UI.tabRow == 2, 'a second row')
         assert(UI.tabAt[1] == 17 and UI.tabAt[2] == -530, UI.tabAt[1] .. ' ' .. UI.tabAt[2])''')
 
     def test_opening_again_places_the_tab_again(self):
-        lua().execute(r'''local UI = ForeverFlip.UI
+        lua().execute(r'''local UI = AuctionCodex.UI
         fire('AUCTION_HOUSE_CLOSED'); placeOther(320)
         rawset(otherTab, 'GetRight', function() return 470 end)   -- a wider tab this time
         fire('AUCTION_HOUSE_SHOW')
@@ -131,7 +131,7 @@ class TabPlaceTests(unittest.TestCase):
 
 class PriceSettingHintTests(unittest.TestCase):
     def test_the_three_price_settings_explain_themselves(self):
-        run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + r'''local F, UI = AuctionCodex, AuctionCodex.UI
         UI.show('settings')
         local seen = {}
         for _, e in ipairs(UI.settingBoxes) do

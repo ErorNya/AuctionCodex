@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+BASE = SETUP + r'''local F, UI = AuctionCodex, AuctionCodex.UI
 local function boxes()
     local box = {}
     for _, e in ipairs(UI.settingBoxes) do box[e.field[1]] = e end

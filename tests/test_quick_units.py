@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local M,T=F.Market,F.Trade
+BASE = '''local F=AuctionCodex;local M,T=F.Market,F.Trade
 local history=F.Data.market(F.db,F.Engine.scope()).history
 local function sells(units)
     history['c:10']={ scan={at=now,market=280}, sales={ pairs=5, hours=24, at=now, b={}, bl={}, log={}, soldAt={} } }

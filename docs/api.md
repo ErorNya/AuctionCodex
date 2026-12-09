@@ -1,6 +1,6 @@
-# ForeverFlipAPI
+# AuctionCodexAPI
 
-Auction Codex offers its prices to other addons through one global table, `ForeverFlipAPI`.
+Auction Codex offers its prices to other addons through one global table, `AuctionCodexAPI`.
 Everything else in Auction Codex is private and may change; this table will not. New functions may be
 added (and `version` raised); the existing ones keep their names, arguments and meaning.
 
@@ -15,7 +15,7 @@ Add Auction Codex as an optional dependency in your TOC, so it loads first when 
 Check that it is there before calling it:
 
 ```lua
-local ff = ForeverFlipAPI
+local ff = AuctionCodexAPI
 if ff and ff.IsReady() then
     local usual, cheapest, sellsAt, perDay, age = ff.GetPrice(itemLink)
     if usual then
@@ -33,10 +33,10 @@ open; hardcore realms have their own). Anything Auction Codex does not know retu
 
 | Call | Returns |
 |---|---|
-| `ForeverFlipAPI.version` | `1`. Raised when a function is added. |
-| `ForeverFlipAPI.IsReady()` | `true` once Auction Codex's saved data has loaded. |
-| `ForeverFlipAPI.GetPrice(item)` | `usual, cheapestToday, sellsAt, perDay, age`. `usual` is the typical asking price of the last full scan (the player's own, or a newer one shared by another player). `cheapestToday` is the lowest price seen today. `sellsAt` is the median of the sales seen (nil with fewer than 3). `perDay` is units sold per day near the usual price (nil if unknown). `age` is seconds since the usual price was measured. |
-| `ForeverFlipAPI.GetDeal(item)` | `mode, profit, cost, qty, fresh`. `mode` is `"vendor"`, `"flip"`, `"shop"` or `"disenchant"`. `fresh` is true when the deal was checked on the auction house in the last 5 minutes. nil when the item has no deal. |
+| `AuctionCodexAPI.version` | `1`. Raised when a function is added. |
+| `AuctionCodexAPI.IsReady()` | `true` once Auction Codex's saved data has loaded. |
+| `AuctionCodexAPI.GetPrice(item)` | `usual, cheapestToday, sellsAt, perDay, age`. `usual` is the typical asking price of the last full scan (the player's own, or a newer one shared by another player). `cheapestToday` is the lowest price seen today. `sellsAt` is the median of the sales seen (nil with fewer than 3). `perDay` is units sold per day near the usual price (nil if unknown). `age` is seconds since the usual price was measured. |
+| `AuctionCodexAPI.GetDeal(item)` | `mode, profit, cost, qty, fresh`. `mode` is `"vendor"`, `"flip"`, `"shop"` or `"disenchant"`. `fresh` is true when the deal was checked on the auction house in the last 5 minutes. nil when the item has no deal. |
 
 The functions read Auction Codex's tables when called; nothing runs every frame.
 

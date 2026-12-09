@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-MAIL = SETUP + '''local F=ForeverFlip
+MAIL = SETUP + '''local F=AuctionCodex
 local c=F.Data.char(F.db,F.Engine.owner())
 '''
 

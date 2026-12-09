@@ -1,6 +1,6 @@
 # Code of conduct
 
-ForeverFlip is made by and for players. Everyone who takes part (in issues, discussions, pull
+Auction Codex is made by and for players. Everyone who takes part (in issues, discussions, pull
 requests or reviews) is expected to keep it a place where people want to help.
 
 ## Expected
@@ -16,7 +16,7 @@ requests or reviews) is expected to keep it a place where people want to help.
 - Posting someone's private information (real name, address, account details) without their consent.
 - Spam, advertising, and selling or buying gold, items or accounts.
 - Asking for, sharing or promoting ways to break the game's rules: bots, automation of clicks, or
-  exploits. ForeverFlip only reads the auction house and never trades on its own, and it stays that way.
+  exploits. Auction Codex only reads the auction house and never trades on its own, and it stays that way.
 
 ## Reporting
 

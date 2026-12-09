@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F=ForeverFlip;local T=F.Trade;local c=F.Data.char(F.db,F.Engine.owner())\n'''
+BASE = SETUP + '''local F=AuctionCodex;local T=F.Trade;local c=F.Data.char(F.db,F.Engine.owner())\n'''
 
 
 class AccountingTests(unittest.TestCase):

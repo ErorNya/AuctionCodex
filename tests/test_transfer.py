@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-TWO_HOUSES = """local F, UI = ForeverFlip, ForeverFlip.UI
+TWO_HOUSES = """local F, UI = AuctionCodex, AuctionCodex.UI
 local home, neutral = F.Transfer.houses('out')
 assert(home and neutral:match('%-Neutral$'), tostring(home))
 assert(F.Engine.scope() == home, F.Engine.scope())

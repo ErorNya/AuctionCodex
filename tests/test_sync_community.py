@@ -1,4 +1,4 @@
-"""ForeverFlip Sync: the community exchange as the player sees it (T22). The last successful
+"""Auction Codex Sync: the community exchange as the player sees it (T22). The last successful
 exchange, the last error, "no community price yet" for a realm without prices, and a sharing pass
 that one unreadable issue no longer stops."""
 
@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import ffscan  # noqa: E402
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 
 
 class Answer(io.BytesIO):

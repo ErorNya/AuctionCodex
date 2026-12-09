@@ -7,14 +7,14 @@ from test_audit import AntiUndercutTests
 
 class SaleChancesTests(unittest.TestCase):
     def test_a_far_tail_is_not_read_as_certain(self):
-        run(SETUP + '''local T = ForeverFlip.Trade
+        run(SETUP + '''local T = AuctionCodex.Trade
         local p = T.saleChances(1000, 24, 48)(2000)
         assert(p > 2e-5 and p < 5e-5, 'about 0.0031%: ' .. p)
         local q = T.saleChances(1000, 24, 48)(1500)
         assert(q > 0.9 and q < 1, tostring(q))''')
 
     def test_the_tail_falls_as_k_grows(self):
-        run(SETUP + '''local tail = ForeverFlip.Trade.saleChances(30, 12, 24)
+        run(SETUP + '''local tail = AuctionCodex.Trade.saleChances(30, 12, 24)
         local last = 1
         for k = 1, 200 do local p = tail(k); assert(p <= last + 1e-12, k); last = p end
         assert(tail(0) == 1)''')
@@ -30,7 +30,7 @@ class UndercutDepositTests(unittest.TestCase):
 
 class BidReturnTests(unittest.TestCase):
     def test_a_first_bid_keeps_the_minimum_return(self):
-        run(SETUP + '''local F, B = ForeverFlip, ForeverFlip.Bids
+        run(SETUP + '''local F, B = AuctionCodex, AuctionCodex.Bids
         local s = F.db.settings
         s.minProfit, s.minROI = 100, 0.2
         local worth = B.value('i:30', 30, F.Data.market(F.db, F.Engine.scope()).history)
@@ -46,7 +46,7 @@ class BidReturnTests(unittest.TestCase):
 
 class LotMatchingTests(unittest.TestCase):
     def test_another_sellers_smaller_lot_is_no_partial_sale(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         -- Seller 111 left and seller 222 came: no sure sale, only a vanished lot that the next scan
         -- must confirm (the gone list), never 5 units read as bought out of one lot.
         local _, byPrice, gone = M.trackSales({ 100, 10, 3 }, { 100, 5, 3 }, 900, { 111 }, { 222 })
@@ -58,7 +58,7 @@ class LotMatchingTests(unittest.TestCase):
 
 class SureFilterTests(unittest.TestCase):
     def test_purchases_at_another_price_do_not_raise_sure(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local function h(extra)
             local x = { sales = { pairs = 4, hours = 24, at = now, b = {}, sure = 0, lots = 10, log = {} } }
             M.bucketAdd(x.sales.b, 1000, 10)
@@ -76,7 +76,7 @@ class SureFilterTests(unittest.TestCase):
 
 class SweepRateTests(unittest.TestCase):
     def test_a_long_pair_at_the_usual_rate_is_not_a_sweep(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local h, t = {}, now
         for _ = 1, 3 do t = t + 900; M.recordSales(h, { [100] = 4 }, 900, t) end
         t = t + 3 * 3600
@@ -84,7 +84,7 @@ class SweepRateTests(unittest.TestCase):
         assert((h.sales.sweeps or 0) < 0.5, 'the same 16 an hour: ' .. tostring(h.sales.sweeps))''')
 
     def test_sweeps_fade_with_the_pairs(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local h = { sales = { pairs = 99, pairsSeen = 99, sweeps = 99, hours = 10, at = now, b = {}, rates = {} } }
         local t = now
         for _ = 1, 60 do t = t + 3 * 3600; M.recordSales(h, { [100] = 1 }, 900, t) end
@@ -93,20 +93,20 @@ class SweepRateTests(unittest.TestCase):
 
 class LostDepositTests(unittest.TestCase):
     def test_a_rarely_sold_item_loses_many_deposits(self):
-        run(SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+        run(SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
         F.Trade.rate = function() return 0.05 end
         local a = M.advice(30, 'i:30', nil, 5000)
         assert(math.abs(a.tries - 20) < 1e-9, '19 posts expire before the one that sells: ' .. a.tries)''')
 
     def test_break_even_is_the_lowest_price_that_returns_the_cost(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         assert(M.breakEven(9, 1, 'commodity') == 9, tostring(M.breakEven(9, 1, 'commodity')))
         assert(M.net(M.breakEven(1000, 1, 'commodity'), 1) >= 1000)''')
 
 
 class CraftCountTests(unittest.TestCase):
     def test_a_day_of_crafts_divides_by_the_units_made(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         local asked, called
         F.Crafting.shopMaterials = function(_, count) called, asked = true, count; return 1 end
         UI.craftSelected = { id = 1, n = 5, perDay = 10 }
@@ -117,7 +117,7 @@ class CraftCountTests(unittest.TestCase):
 
 class AnalyticsDaysTests(unittest.TestCase):
     def test_totals_outlive_the_journal(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         for i = 1, 501 do
             F.Data.log(c, { at = now, kind = 'sell', key = 'c:10', name = 'Linen Cloth', qty = 1, amount = 10, profit = 1 })
@@ -130,7 +130,7 @@ class AnalyticsDaysTests(unittest.TestCase):
 
 class UnseenSalesTests(unittest.TestCase):
     def test_a_day_without_a_sale_is_no_proof_it_never_sells(self):
-        run(SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+        run(SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
         local real = M.saleability
         local hours = 24
         M.saleability = function() return { known = true, perDay = 0, hours = hours } end

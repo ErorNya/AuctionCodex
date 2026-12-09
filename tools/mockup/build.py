@@ -1,7 +1,7 @@
 """Builds the Auction Codex mock-up (a page that draws the addon's look outside the game) and compares it
 with the concept.
 
-The palette is read from ForeverFlip/UI/UITheme.lua, so the mock-up and the addon cannot drift apart.
+The palette is read from AuctionCodex/UI/UITheme.lua, so the mock-up and the addon cannot drift apart.
 
     python tools/mockup/build.py            write palette.css next to index.html
     python tools/mockup/build.py compare    also put the concept's crop beside a screenshot of the mock-up
@@ -12,7 +12,7 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-THEME = HERE.parent.parent / "ForeverFlip" / "UI" / "UITheme.lua"
+THEME = HERE.parent.parent / "AuctionCodex" / "UI" / "UITheme.lua"
 
 
 def palette() -> dict[str, str]:

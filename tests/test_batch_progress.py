@@ -4,7 +4,7 @@ from test_addon import run
 
 
 BATCH = '''
-local F=ForeverFlip
+local F=AuctionCodex
 local D,T,UI=F.Deals,F.Trade,F.UI
 F.db.settings.autoVerify=false;F.db.settings.autoScan=false;F.db.settings.sniper=false
 owned={}

@@ -25,7 +25,7 @@ def tip(code):
     return clean(run(SETUP + code + TIP))
 
 
-RULE_TEXTURE = re.compile(r'\|TInterface\\AddOns\\ForeverFlip\\Media\\Codex-tooltip-rule\.tga:2:(\d+)\|t')
+RULE_TEXTURE = re.compile(r'\|TInterface\\AddOns\\AuctionCodex\\Media\\Codex-tooltip-rule\.tga:2:(\d+)\|t')
 
 
 def rule_width(line, text_width):
@@ -34,7 +34,7 @@ def rule_width(line, text_width):
 
 class ScopeTests(unittest.TestCase):
     def test_each_side_has_its_own_scope_and_cut(self):
-        run(SETUP + '''local E = ForeverFlip.Engine
+        run(SETUP + '''local E = AuctionCodex.Engine
         assert(E.scope() == 'Realm-Alliance' and E.cutFor(E.scope()) == 0.05)
         UnitFactionGroup = function() return 'Horde' end
         assert(E.scope() == 'Realm-Horde', E.scope())
@@ -44,14 +44,14 @@ class ScopeTests(unittest.TestCase):
         assert(E.scope() == 'Realm-Horde')''')
 
     def test_retail_has_one_server_house_for_both_factions(self):
-        run(SETUP + RETAIL + '''local E = ForeverFlip.Engine
+        run(SETUP + RETAIL + '''local E = AuctionCodex.Engine
         assert(E.homeSide() == 'Server' and E.scope() == 'Realm-Server', E.scope())
         C_Map = { GetBestMapForUnit = function() return 1434 end } -- Booty Bay is no other house there
         assert(E.detectHouse() == nil)
         assert(E.cutFor(E.scope()) == 0.05)''')
 
     def test_hardcore_houses_are_apart_on_every_side(self):
-        run(SETUP + '''local E = ForeverFlip.Engine
+        run(SETUP + '''local E = AuctionCodex.Engine
         Enum.GameRule = { HardcoreRuleset = 7 }
         C_GameRules = { IsGameRuleActive = function(rule) return rule == 7 end }
         assert(E.scope() == 'Realm (HC)-Alliance')
@@ -60,7 +60,7 @@ class ScopeTests(unittest.TestCase):
         assert(E.sameHouseRealm('Realm (HC)') and not E.sameHouseRealm('Realm'), 'normal and hardcore differ')''')
 
     def test_connected_realms_share_a_house_and_their_scans_join_it(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local E, Sh = F.Engine, F.Share
         GetAutoCompleteRealms = function() return { 'Realm', "Twin-Peak's" } end
         assert(E.sameHouseRealm("Twin-Peak's") and E.sameHouseRealm('TwinPeaks'), 'connected')
@@ -81,7 +81,7 @@ class HeaderTests(unittest.TestCase):
     def test_the_header_names_the_house_and_the_footer_closes_it(self):
         for code, house in (('', 'ALLIANCE AH'),
                             ("UnitFactionGroup = function() return 'Horde' end\n", 'HORDE AH'),
-                            ("ForeverFlip.Engine.house = 'Neutral'\n", 'NEUTRAL AH, 15% CUT'),
+                            ("AuctionCodex.Engine.house = 'Neutral'\n", 'NEUTRAL AH, 15% CUT'),
                             (RETAIL, 'SERVER AH')):
             with self.subTest(house=house):
                 text = tip(code + 'fullScan()')
@@ -124,7 +124,7 @@ class HeaderTests(unittest.TestCase):
         # In the game font "=" is wider than a letter: counted from one sign and rounded down, the
         # header came out a sign or two short of the lines below it.
         meter = """
-        ForeverFlip.UI.tipTextWidth = function(text)
+        AuctionCodex.UI.tipTextWidth = function(text)
             local plain = tostring(text or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '')
             local _, signs = plain:gsub('=', '')
             local _, letters = plain:gsub('[^=\\128-\\191]', '')
@@ -148,7 +148,7 @@ class HeaderTests(unittest.TestCase):
         # In the game font "=" is wider than a letter and a space narrower: the header and the
         # footer came out up to a sign apart, the footer standing out past the header.
         meter = """
-        ForeverFlip.UI.tipTextWidth = function(text)
+        AuctionCodex.UI.tipTextWidth = function(text)
             local plain = tostring(text or ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '')
             local _, signs = plain:gsub('=', '')
             local _, spaces = plain:gsub(' ', '')
@@ -173,8 +173,8 @@ class HeaderTests(unittest.TestCase):
         GameTooltipTextLeft2 = { IsShown = function() return false end, GetText = function() return '' end,
             GetStringWidth = function() return 0 end,
             GetFont = function() return 'Fonts\\\\FRIZQT__.TTF', 13, '' end }
-        ForeverFlip.UI.tipTextWidth('')
-        ForeverFlip.UI.tipMeter.SetFont = function(_, font, size) used = font .. size end
+        AuctionCodex.UI.tipTextWidth('')
+        AuctionCodex.UI.tipMeter.SetFont = function(_, font, size) used = font .. size end
         fullScan()
         GameTooltip.itemLink = link(10)
         for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
@@ -186,7 +186,7 @@ class HeaderTests(unittest.TestCase):
         # as measured: that difference is learned and taken off the X line.
         plain = tip('measureText = true\nfullScan()').split(' ## ')
         skewed = tip('''measureText = true
-        local UI = ForeverFlip.UI
+        local UI = AuctionCodex.UI
         UI.learnTipSkew(18); UI.learnTipSkew(18)
         assert(math.abs(UI.tipSkew() - 18) < 0.01, UI.tipSkew())
         UI.learnTipSkew(500)
@@ -201,7 +201,7 @@ class HeaderTests(unittest.TestCase):
 
     def test_a_coin_icon_counts_its_two_pixel_shift(self):
         run(SETUP + r'''measureText = true
-        local UI = ForeverFlip.UI
+        local UI = AuctionCodex.UI
         local plain = UI.tipTextWidth('4 58')
         local coins = UI.tipTextWidth('4 58'
             .. '|TInterface\MoneyFrame\UI-SilverIcon:0:0:2:0|t|TInterface\MoneyFrame\UI-CopperIcon:0:0:2:0|t')

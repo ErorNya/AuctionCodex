@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run
 
 BIDS = SETUP + '''enableTimeLeft()
-local F=ForeverFlip
+local F=AuctionCodex
 local B=F.Bids
 -- a Linen Bag (vendor 20s) with a 5s bid, ending within 30 minutes, no buyout
 local a=addAuction(30,0,1);a.buyout=0;a.minBid=500;a.timeLeft=1
@@ -19,7 +19,7 @@ class BidTests(unittest.TestCase):
 
     def test_long_auction_is_not_a_candidate(self):
         run(SETUP + '''enableTimeLeft();local a=addAuction(30,0,1);a.buyout=0;a.minBid=500;a.timeLeft=3
-        fullScan();assert(not ForeverFlip.Bids.get('i:30'))''')
+        fullScan();assert(not AuctionCodex.Bids.get('i:30'))''')
 
     def test_check_then_place_the_bid(self):
         run(BIDS + '''assert(B.place('i:30')==false)

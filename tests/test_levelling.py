@@ -6,7 +6,7 @@ from test_addon import SETUP, run
 
 class LevellingTests(unittest.TestCase):
     def test_every_profession_has_a_route(self):
-        run(SETUP + """local P = ForeverFlip.Levelling
+        run(SETUP + """local P = AuctionCodex.Levelling
         for _, line in ipairs(P.LINES) do
             local plan = P.plan({ line = line, skill = 1, target = 150, price = function() return 100 end,
                 patternPrice = function() return 1000 end })
@@ -24,7 +24,7 @@ class LevellingTests(unittest.TestCase):
         end""")
 
     def test_what_is_owned_is_not_bought(self):
-        run(SETUP + """local P = ForeverFlip.Levelling
+        run(SETUP + """local P = AuctionCodex.Levelling
         local function plan(have)
             return P.plan({ line = 129, skill = 1, target = 30, badLuck = false,
                 price = function() return 100 end, have = have })
@@ -36,13 +36,13 @@ class LevellingTests(unittest.TestCase):
         assert(cheap[1].item == 2589 and cheap[1].buy >= 29, cheap[1].item .. ' ' .. cheap[1].buy)""")
 
     def test_materials_in_the_mail_are_owned(self):
-        run(SETUP + """local F = ForeverFlip
+        run(SETUP + """local F = AuctionCodex
         local before = F.Levelling.have(2589)
         F.Engine.char().stock = { mail = { [2589] = 7 } }
         assert(F.Levelling.have(2589) == before + 7, F.Levelling.have(2589))""")
 
     def test_the_page_plans_and_lists(self):
-        run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + """local F, UI = AuctionCodex, AuctionCodex.UI
         UI.attach()
         UI.show('levelling')
         UI.refreshLevelling()

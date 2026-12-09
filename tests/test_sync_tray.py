@@ -1,4 +1,4 @@
-"""ForeverFlip Sync window: the turning status ring, closing into the tray, the tray's menu and
+"""Auction Codex Sync window: the turning status ring, closing into the tray, the tray's menu and
 layouts that are not repeated for nothing."""
 
 import argparse
@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 
 
 def alive(root):

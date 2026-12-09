@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-TRACE = SETUP + '''local F=ForeverFlip
+TRACE = SETUP + '''local F=AuctionCodex
 local D,Log=F.Deals,F.Log
 fullScan()
 Log.clearTrace()
@@ -89,7 +89,7 @@ class TraceTests(unittest.TestCase):
         run(TRACE + '''Log.stat('search.batch.s',2);Log.slow(6000,'c:10','why')
         Log.trace('hello')
         printed={}
-        SlashCmdList.FOREVERFLIP('trace')
+        SlashCmdList.AUCTIONCODEX('trace')
         local all=table.concat(printed,'\\n')
         assert(all:find('search%.batch%.s: 1 times') and all:find('6000 ms') and all:find('hello'),all)''')
 
@@ -97,7 +97,7 @@ class TraceTests(unittest.TestCase):
         run(TRACE + '''fire('AUCTION_HOUSE_THROTTLED_SYSTEM_READY')
         assert(not has('event '),'events only in DEV mode')
         printed={}
-        SlashCmdList.FOREVERFLIP('dev')
+        SlashCmdList.AUCTIONCODEX('dev')
         assert(F.db.settings.dev==true,'dev on');assert(table.concat(printed):find('DEV mode on'),table.concat(printed))
         fire('AUCTION_HOUSE_THROTTLED_SYSTEM_READY');assert(has('event AUCTION'))
         AuctionHouseFrame:Show(); fire('AUCTION_HOUSE_SHOW'); F.UI.show('settings:messages')

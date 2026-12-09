@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SIMPLE = SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
+SIMPLE = SETUP + """local F, UI = AuctionCodex, AuctionCodex.UI
 F.db.settings.mode = 'simple'
 """
 
@@ -71,7 +71,7 @@ class ModeTests(unittest.TestCase):
         UI.refresh()
         assert(asked == 1, 'prices are asked once, without a click')
         UI.simple.main:GetScript('OnEnter')(UI.simple.main)
-        assert(bound.MOUSEWHEELDOWN == 'ForeverFlipWheelPost')
+        assert(bound.MOUSEWHEELDOWN == 'AuctionCodexWheelPost')
         UI.simple.wheelPress:Click()
         assert(posts == 1)
         UI.simple.main:GetScript('OnLeave')(UI.simple.main)

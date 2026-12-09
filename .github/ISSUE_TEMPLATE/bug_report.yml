@@ -5,11 +5,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Testing a beta? The [in-game checks](https://github.com/ErorNya/ForeverFlip/blob/main/docs/testing.md#in-game-checklist) list what to try.
+        Thanks for reporting! Testing a beta? The [in-game checks](https://github.com/ErorNya/AuctionCodex/blob/main/docs/testing.md#in-game-checklist) list what to try.
   - type: input
     id: version
     attributes:
-      label: ForeverFlip version
+      label: Auction Codex version
       description: Type `/ff` in game.
       placeholder: 0x35b (3.5.0-beta.1)
     validations:
@@ -35,7 +35,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: Include the exact chat line if there was one (it starts with `ForeverFlip error:`). Screenshots help.
+      description: Include the exact chat line if there was one (it starts with `Auction Codex error:`). Screenshots help.
     validations:
       required: true
   - type: textarea
@@ -55,7 +55,7 @@ body:
     id: errors
     attributes:
       label: Error log and /ff diag
-      description: Type `/reload`, then copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`, and the output of `/ff diag`.
+      description: Type `/reload`, then copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`, and the output of `/ff diag`.
       render: text
   - type: input
     id: addons

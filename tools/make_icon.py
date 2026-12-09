@@ -1,4 +1,4 @@
-"""Draws the Auction Codex icon (ForeverFlip/Media/Logo.tga) shown in the game's AddOns list, the
+"""Draws the Auction Codex icon (AuctionCodex/Media/Logo.tga) shown in the game's AddOns list, the
 minimap and the window headers.
 
 An ink-black rounded square with a blue "C" cut by one thin bone-coloured fracture line, the mark of
@@ -14,7 +14,7 @@ import struct
 
 SIZE = 64
 SAMPLES = 4  # anti-aliasing: 4 x 4 samples per pixel
-OUT = pathlib.Path(__file__).resolve().parent.parent / "ForeverFlip" / "Media" / "Logo.tga"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "AuctionCodex" / "Media" / "Logo.tga"
 
 INK = (13, 13, 13)
 EDGE = (56, 56, 60)

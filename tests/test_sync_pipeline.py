@@ -21,7 +21,7 @@ from test_sync import FakeHub, make_scan, market
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import aggregate  # noqa: E402
 import ffscan  # noqa: E402
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 
 
 class ArchiveHub(FakeHub):
@@ -233,7 +233,7 @@ class HelperStatusTests(unittest.TestCase):
                 patch.object(helper.urllib.request, 'urlopen', urlopen):
             report = {}
             count = helper.download_shared(pathlib.Path(tmp), 'o/r', [], report=report)
-            data = (pathlib.Path(tmp) / 'Interface' / 'AddOns' / 'ForeverFlip_Shared' / 'Data.lua').read_text(
+            data = (pathlib.Path(tmp) / 'Interface' / 'AddOns' / 'AuctionCodex_Shared' / 'Data.lua').read_text(
                 encoding='utf-8')
         return count, report, data
 
@@ -296,12 +296,12 @@ class HelperStatusTests(unittest.TestCase):
 
 
 class AddonDisplayTests(unittest.TestCase):
-    BASE = SETUP + '''local F, R, UI = ForeverFlip, ForeverFlip.Raw, ForeverFlip.UI
+    BASE = SETUP + '''local F, R, UI = AuctionCodex, AuctionCodex.Raw, AuctionCodex.UI
 local scope = F.Engine.scope()
 '''
 
     def test_no_community_price_yet_with_the_reason(self):
-        run(self.BASE + '''ForeverFlipShared = { generated = now - 60, scans = {}, status = {
+        run(self.BASE + '''AuctionCodexShared = { generated = now - 60, scans = {}, status = {
             [scope] = { published_at = now - 3600, checked_at = now - 120,
                         reason = 'only 1 published scan in the last 7 days, 2 needed' } } }
         R.importCommunity()
@@ -312,7 +312,7 @@ local scope = F.Engine.scope()
         assert(text:find('No community price yet: only 1 published scan', 1, true), text)''')
 
     def test_the_players_sharing_the_house_are_counted_and_the_player_is_invited(self):
-        run(self.BASE + '''ForeverFlipShared = { generated = now - 60, scans = {}, status = {
+        run(self.BASE + '''AuctionCodexShared = { generated = now - 60, scans = {}, status = {
             [scope] = { published_at = now - 3600, checked_at = now - 120, uploaders = 4 } } }
         R.importCommunity()
         assert(R.community.scopes[scope].sharers == 4)
@@ -327,7 +327,7 @@ local scope = F.Engine.scope()
 
     def test_only_own_scans_give_no_community_price(self):
         line = ffscan.encode_summary('Realm-Alliance', 1_700_000_000, {'i:2589': (10, 9, 2)})
-        run(self.BASE + f'''ForeverFlipShared = {{ generated = now - 60, scans = {{ [[{line}]] }},
+        run(self.BASE + f'''AuctionCodexShared = {{ generated = now - 60, scans = {{ [[{line}]] }},
             uploaded = {{ [scope .. '@1700000000'] = true }} }}
         R.importCommunity()
         assert(R.community.scopes[scope].own == 1 and R.community.scopes[scope].merged == 0)
@@ -344,7 +344,7 @@ local scope = F.Engine.scope()
                  for k in (1, 2, 3)]
         scans = ' '.join(f'[[{x}]],' for x in lines)
         uploaded = ' '.join(f"[scope .. '@{1_800_000_000 - k * day}'] = true," for k in (1, 2, 3))
-        run(self.BASE + f'''ForeverFlipShared = {{ generated = now - 60, scans = {{ {scans} }},
+        run(self.BASE + f'''AuctionCodexShared = {{ generated = now - 60, scans = {{ {scans} }},
             uploaded = {{ {uploaded} }} }}
         R.importCommunity()
         local info = R.community.scopes[scope]

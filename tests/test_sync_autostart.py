@@ -1,4 +1,4 @@
-"""Starting ForeverFlip Sync with Windows: the Run entry, the switch and starting hidden in the tray.
+"""Starting Auction Codex Sync with Windows: the Run entry, the switch and starting hidden in the tray.
 The real registry is never touched: winreg is replaced by a dictionary."""
 
 import argparse
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import autostart  # noqa: E402
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 
 
 class FakeRegistry:
@@ -70,18 +70,18 @@ class AutostartTests(unittest.TestCase):
         self.assertFalse(autostart.enabled())
 
     def test_the_command_starts_the_packaged_helper_or_the_script_without_a_console(self):
-        packaged = pathlib.Path(tempfile.gettempdir()) / 'Program Files' / 'ForeverFlipSync.exe'
+        packaged = pathlib.Path(tempfile.gettempdir()) / 'Program Files' / 'AuctionCodexSync.exe'
         exe = autostart.command(executable=packaged)
         self.assertEqual(exe, f'"{packaged.resolve()}" --tray')  # quoted: the path has a space
         script = autostart.command()
-        self.assertIn('foreverflip_sync.py', script)
+        self.assertIn('auctioncodex_sync.py', script)
         self.assertTrue(script.endswith('--tray'))
 
     def test_only_the_packaged_helper_moves_the_entry_to_itself(self):
-        autostart.enable('"C:\\old\\ForeverFlipSync.exe" --tray')
+        autostart.enable('"C:\\old\\AuctionCodexSync.exe" --tray')
         self.assertFalse(autostart.refresh(), 'a run from the sources leaves it alone')
         with patch.object(autostart.sys, 'frozen', True, create=True), \
-                patch.object(autostart.sys, 'executable', r'C:\new\ForeverFlipSync.exe'):
+                patch.object(autostart.sys, 'executable', r'C:\new\AuctionCodexSync.exe'):
             self.assertTrue(autostart.refresh())
             self.assertIn('new', autostart.current())
             self.assertFalse(autostart.refresh(), 'already this copy')

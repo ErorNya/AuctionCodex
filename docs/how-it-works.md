@@ -748,7 +748,7 @@ player's own realm on import; prices from unrelated realms are rejected.
   import. `FF3` adds the daily records `o.cheapest.usual.units.sold`; `FF2` has the same form, but
   its sales were counted before the repost protection, so only its prices are read.
 - **Transport.**
-  - Addon messages with the prefix `ForeverFlip` (`C_ChatInfo.SendAddonMessage`) to GUILD, PARTY,
+  - Addon messages with the prefix `ForeverFlip` (the old name, kept so players on old and new versions still share) (`C_ChatInfo.SendAddonMessage`) to GUILD, PARTY,
     RAID or WHISPER.
   - The text is cut into pieces of 240 characters, each sent as `id:part:total:payload`, one every
     second (`S.PACE`, the client's allowance per prefix). A part the client refuses for its throttle is
@@ -772,7 +772,7 @@ player's own realm on import; prices from unrelated realms are rejected.
   3. the time-of-week pattern, for items with 10 or more units listed.
 - **Usual price** (`Market.usual`): the newer of the player's own scan and the shared one. It is used
   for posting prices, crafting, disenchant values, bids, merchant offers, the sniper threshold,
-  tooltips and `ForeverFlipAPI.GetPrice`. Sales estimates, lot tracking and deals use only the
+  tooltips and `AuctionCodexAPI.GetPrice`. Sales estimates, lot tracking and deals use only the
   player's own scans.
 - **Retention:** history entries known only from shared scans are pruned like the others, 14 days
   after the item was last seen.

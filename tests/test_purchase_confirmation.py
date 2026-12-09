@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run
 
 
-BUY = SETUP + '''local F = ForeverFlip
+BUY = SETUP + '''local F = AuctionCodex
 local T, D = F.Trade, F.Deals
 local key = F.Util.key('gear', 20, 'Northern Shortsword of Nature Protection')
 C_AuctionHouse.PlaceBid = function() end -- asynchronous server response supplied by each test

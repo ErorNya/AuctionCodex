@@ -11,7 +11,7 @@ import os
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
-import foreverflip_sync as helper
+import auctioncodex_sync as helper
 from test_sync import make_scan, market, lua_literal
 
 
@@ -24,13 +24,13 @@ class GameLocationTests(unittest.TestCase):
 
     def game(self, parent='Games/World of Warcraft'):
         game = self.root / parent / '_forever_'
-        (game / 'Interface/AddOns/ForeverFlip').mkdir(parents=True)
+        (game / 'Interface/AddOns/AuctionCodex').mkdir(parents=True)
         (game / 'Wow.exe').write_bytes(b'client fixture')
         return game.resolve()
 
     def test_parent_executable_and_addon_folder_resolve_to_same_client(self):
         game = self.game()
-        for value in (game, game.parent, game / 'Wow.exe', game / 'Interface/AddOns/ForeverFlip'):
+        for value in (game, game.parent, game / 'Wow.exe', game / 'Interface/AddOns/AuctionCodex'):
             with self.subTest(value=value):
                 self.assertEqual(self.location.normalize_game(value), game)
 
@@ -127,7 +127,7 @@ class UploadRetryTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.game = pathlib.Path(self.tmp.name)
-        self.saved = self.game/'ForeverFlip.lua'
+        self.saved = self.game/'AuctionCodex.lua'
         self.saved.write_text('SavedVariables fixture', encoding='utf-8')
         self.scan = make_scan(int(helper.time.time()), market())
         self.hub = Mock()
@@ -165,7 +165,7 @@ class UploadRetryTests(unittest.TestCase):
         scan = {'scope': self.scan.scope, 'at': self.scan.at, 'realm': self.scan.realm,
                 'faction': self.scan.faction, 'addon': self.scan.addon, 'count': len(self.scan.rows),
                 'seal': self.scan.seal, 'rows': helper.ffscan.rows_text(self.scan)}
-        text = 'ForeverFlipRaw = ' + lua_literal({'scans': [scan]})
+        text = 'AuctionCodexRaw = ' + lua_literal({'scans': [scan]})
         second = self.game/'SecondAccount.lua'
         for path in (self.saved, second):
             path.write_text(text, encoding='utf-8')
@@ -174,7 +174,7 @@ class UploadRetryTests(unittest.TestCase):
         self.assertEqual(len(self.state['pending']), 1)
 
     def test_truncated_saved_file_is_skipped(self):
-        self.saved.write_text('ForeverFlipRaw = {', encoding='utf-8')
+        self.saved.write_text('AuctionCodexRaw = {', encoding='utf-8')
         with patch.object(helper, 'log'):
             scans = list(helper.shareable_scans(self.game, self.state, paths=[self.saved]))
         self.assertEqual(scans, [])
@@ -212,7 +212,7 @@ class SyncSessionTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.game = pathlib.Path(self.tmp.name)
-        self.saved = self.game/'WTF/Account/test/SavedVariables/ForeverFlip.lua'
+        self.saved = self.game/'WTF/Account/test/SavedVariables/AuctionCodex.lua'
         self.saved.parent.mkdir(parents=True)
         self.saved.write_text('first save', encoding='utf-8')
         self.state_path = self.game/'state.json'
@@ -311,26 +311,26 @@ if __name__ == '__main__':
 
 class SavedFileReadingTests(unittest.TestCase):
     def saved(self, tmp, text):
-        path = pathlib.Path(tmp) / 'WTF' / 'Account' / 'A' / 'SavedVariables' / 'ForeverFlip.lua'
+        path = pathlib.Path(tmp) / 'WTF' / 'Account' / 'A' / 'SavedVariables' / 'AuctionCodex.lua'
         path.parent.mkdir(parents=True)
         path.write_text(text, encoding='utf-8')
         return path
 
     def test_retail_houses_are_among_the_players_houses(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.saved(tmp, 'ForeverFlipData = {\n["markets"] = {\n["Silvermoon-Server"] = {\n},\n'
+            path = self.saved(tmp, 'AuctionCodexData = {\n["markets"] = {\n["Silvermoon-Server"] = {\n},\n'
                                    '["Realm-Horde"] = {\n},\n["Not-A-House"] = {\n},\n},\n}\n')
             self.assertEqual(helper.my_scopes(pathlib.Path(tmp)), {'Silvermoon-Server', 'Realm-Horde'})
             # read again when the file changes
-            path.write_text('ForeverFlipData = {["Мураш-Alliance"] = {}}\n', encoding='utf-8')
+            path.write_text('AuctionCodexData = {["Мураш-Alliance"] = {}}\n', encoding='utf-8')
             os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 10 ** 9))
             self.assertEqual(helper.my_scopes(pathlib.Path(tmp)), {'Мураш-Alliance'})
 
     def test_only_the_raw_scans_part_of_the_file_is_read(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = self.saved(tmp, 'ForeverFlipData = {"ForeverFlipRaw = 1"}\nForeverFlipRaw = {\n}\n')
-            self.assertEqual(helper.raw_section(path), 'ForeverFlipRaw = {\n}\n')
-            path.write_text('ForeverFlipRaw = {}\n', encoding='utf-8')
-            self.assertEqual(helper.raw_section(path), 'ForeverFlipRaw = {}\n')
-            path.write_text('ForeverFlipData = {}\n', encoding='utf-8')
+            path = self.saved(tmp, 'AuctionCodexData = {"AuctionCodexRaw = 1"}\nAuctionCodexRaw = {\n}\n')
+            self.assertEqual(helper.raw_section(path), 'AuctionCodexRaw = {\n}\n')
+            path.write_text('AuctionCodexRaw = {}\n', encoding='utf-8')
+            self.assertEqual(helper.raw_section(path), 'AuctionCodexRaw = {}\n')
+            path.write_text('AuctionCodexData = {}\n', encoding='utf-8')
             self.assertEqual(helper.raw_section(path), '')

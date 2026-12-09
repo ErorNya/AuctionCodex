@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SHARE = SETUP + '''local F = ForeverFlip
+SHARE = SETUP + '''local F = AuctionCodex
 local Sh = F.Share
 sentMessages = {}
 C_ChatInfo = { RegisterAddonMessagePrefix = function() end,
@@ -139,7 +139,7 @@ class ReceivingTests(unittest.TestCase):
         assert(h.days[#h.days].d == today and h.days[#h.days].min == own, 'cheapest today unchanged')
         assert(yesterday and yesterday.m == own and yesterday.min ~= 1, 'no 1c cheapest yesterday')
         assert(yesterday.s <= 5 * 96, 'sales bounded by the units listed: ' .. yesterday.s)
-        local _, cheapest = ForeverFlipAPI.GetPrice(10); assert(cheapest == own, cheapest)''')
+        local _, cheapest = AuctionCodexAPI.GetPrice(10); assert(cheapest == own, cheapest)''')
 
     def test_only_canonical_keys_and_the_realms_houses_are_merged(self):
         # V17-g

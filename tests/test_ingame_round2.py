@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-OWN = SETUP + '''local F=ForeverFlip
+OWN = SETUP + '''local F=AuctionCodex
 local T,UI=F.Trade,F.UI
 -- a recipe only the player sells: the scan sees one unit and does not name sellers (of any lot)
 addItem(70,'Recipe: Crispy Bat Wing',25,'item')
@@ -25,14 +25,14 @@ class OwnAuctionTests(unittest.TestCase):
         assert(T.checkOwned()==0,'no search for an item nobody else sells')''')
 
     def test_scan_naming_owners_counts_other_units(self):
-        run(SETUP + '''local F=ForeverFlip;local T=F.Trade;fullScan();assert(F.Scan.last.ownersKnown)
+        run(SETUP + '''local F=AuctionCodex;local T=F.Trade;fullScan();assert(F.Scan.last.ownersKnown)
         owned={{auctionID=6,itemKey={itemID=30},quantity=1,buyoutAmount=25000,status=0}}
         fire('OWNED_AUCTIONS_UPDATED');assert(T.ownedStatus(T.owned[1])~='alone','another seller lists it')''')
 
     def test_silence_on_an_own_auction_is_nobody_else_selling(self):
         # WoW Forever does not answer a search of an item nobody else sells: the player's auction
         # is shown as the only one, not as "no answer" (an in-game report).
-        run(SETUP + '''local F=ForeverFlip;local T=F.Trade;fullScan();F.Scan.last.groups=nil -- the search path
+        run(SETUP + '''local F=AuctionCodex;local T=F.Trade;fullScan();F.Scan.last.groups=nil -- the search path
         owned={{auctionID=6,itemKey={itemID=30},quantity=1,buyoutAmount=25000,status=0}}
         fire('OWNED_AUCTIONS_UPDATED');T.checkOwned();run(0.1);assert(F.Deals.search);run(11)
         assert(T.ownedStatus(T.owned[1])=='alone', tostring(T.ownedStatus(T.owned[1])))''')
@@ -44,7 +44,7 @@ class OwnAuctionTests(unittest.TestCase):
 
 class SummaryTests(unittest.TestCase):
     def test_sniper_figures_are_in_the_summary(self):
-        run(SETUP + '''local F=ForeverFlip;enableBrowse();fullScan();F.db.settings.sniper=true
+        run(SETUP + '''local F=AuctionCodex;enableBrowse();fullScan();F.db.settings.sniper=true
         F.Sniper.rounds,F.Sniper.items=3,900;F.UI.refresh()
         local s=F.UI.summary:GetText();assert(s:find('Sniper: 3 rounds',1,true) and s:find('Read 900',1,true),s)
         assert(not F.UI.status:GetText():find('sniper',1,true),F.UI.status:GetText())''')
@@ -52,7 +52,7 @@ class SummaryTests(unittest.TestCase):
 
 class MarkTests(unittest.TestCase):
     def test_marks_in_the_auction_list_of_an_item(self):
-        run(SETUP + '''local F=ForeverFlip;fullScan()
+        run(SETUP + '''local F=AuctionCodex;fullScan()
         local function row(data) local r=CreateFrame('Button');r.rowData=data;return r end
         local cheap=row({itemID=10,unitPrice=60,quantity=5,numOwnerItems=0})
         local dear=row({itemID=10,unitPrice=150,quantity=5,numOwnerItems=0})
@@ -70,7 +70,7 @@ class MarkTests(unittest.TestCase):
         # A ScrollBox is a frame of the client, not a Lua table: a field read with rawget returns
         # nothing (a table with ScrollTarget is what the tests used to build) and the rows must be
         # found through GetFrames.
-        run(SETUP + '''local F=ForeverFlip;fullScan()
+        run(SETUP + '''local F=AuctionCodex;fullScan()
         local row=CreateFrame('Button');row.rowData={itemID=10,unitPrice=60,quantity=5,numOwnerItems=0}
         local box={GetFrames=function() return {row} end}
         local calls=0
@@ -82,7 +82,7 @@ class MarkTests(unittest.TestCase):
     def test_the_off_switch_leaves_every_mark_hidden_once(self):
         # The marks of the game's Buy tab are repainted on a timer, so the switch must be seen by the
         # timer, not by a click: the auction house has to be shown for the timer to look at the rows.
-        run(SETUP + '''local F=ForeverFlip;fullScan()
+        run(SETUP + '''local F=AuctionCodex;fullScan()
         local row=CreateFrame('Button');row.rowData={itemID=10,unitPrice=60,quantity=5,numOwnerItems=0}
         local box={GetFrames=function() return {row} end}
         AuctionHouseFrame=CreateFrame('Frame');AuctionHouseFrame:Show()

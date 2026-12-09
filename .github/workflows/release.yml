@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build ForeverFlipSync.exe
+      - name: Build AuctionCodexSync.exe
         run: |
           python -m pip install pyinstaller -r sync/requirements-helper.txt
           python tools/build_sync_helper.py --output dist
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: helper
-          path: dist/ForeverFlipSync.exe
+          path: dist/AuctionCodexSync.exe
 
   release:
     needs: helper
@@ -51,7 +51,7 @@ jobs:
 
       - name: Check that the tag matches the addon version
         run: |
-          version=$(sed -n 's/^## Version: *//p' ForeverFlip/ForeverFlip.toc | tr -d '\r')
+          version=$(sed -n 's/^## Version: *//p' AuctionCodex/AuctionCodex.toc | tr -d '\r')
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME does not match the TOC version $version" >&2
             exit 1
@@ -78,11 +78,14 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
           read -r addon sync <<< "$(python -c 'import sys; sys.path.insert(0, "sync"); import addon_update as u; v = sys.argv[1]; print(u.brand(v), u.sync_brand(v))' "$GITHUB_REF_NAME")"
           # The page shows the short names (the label after "#"); the files keep their numbered
-          # names, which every installed Sync looks for.
+          # names, which every installed Sync looks for. A helper from before the rename looks for
+          # ForeverFlipSync.exe: the same file under that name lets it update itself to this one.
+          cp dist/AuctionCodexSync.exe dist/ForeverFlipSync.exe
           gh release create "$GITHUB_REF_NAME" $prerelease \
-            "dist/ForeverFlip-${GITHUB_REF_NAME#v}.zip#ForeverFlip-$addon.zip" \
-            "dist/ForeverFlipSync.exe#ForeverFlipSync-$sync.exe" \
-            --title "ForeverFlip $addon + Sync $sync" \
+            "dist/AuctionCodex-${GITHUB_REF_NAME#v}.zip#AuctionCodex-$addon.zip" \
+            "dist/AuctionCodexSync.exe#AuctionCodexSync-$sync.exe" \
+            "dist/ForeverFlipSync.exe#ForeverFlipSync-$sync.exe (helpers before the rename)" \
+            --title "Auction Codex $addon + Sync $sync" \
             --notes-file release-notes.md
 
       # Announce only after GitHub has published the release. A separate release-event
@@ -102,13 +105,13 @@ jobs:
           WAGO_PROJECT_ID: ${{ vars.WAGO_PROJECT_ID }}
           WOWI_PROJECT_ID: ${{ vars.WOWI_PROJECT_ID }}
         run: |
-          top=$(python tools/catalog_stage.py --zip "dist/ForeverFlip-${GITHUB_REF_NAME#v}.zip" \
+          top=$(python tools/catalog_stage.py --zip "dist/AuctionCodex-${GITHUB_REF_NAME#v}.zip" \
             --notes release-notes.md --out "$RUNNER_TEMP/stage")
           # A site without its token or its project ID is skipped, not failed.
           args="-t $top"
           # The sites list the file under the name players know (0x35b), not the tag.
           label=$(python -c 'import sys; sys.path.insert(0, "sync"); import addon_update as u; print(u.brand(sys.argv[1]))' "${GITHUB_REF_NAME#v}")
-          args="$args -n ForeverFlip-$label"
+          args="$args -n AuctionCodex-$label"
           if [ -n "$CF_API_KEY" ] && [ -n "$CF_PROJECT_ID" ]; then args="$args -p $CF_PROJECT_ID"; else args="$args -L"; fi
           if [ -n "$WAGO_API_TOKEN" ] && [ -n "$WAGO_PROJECT_ID" ]; then args="$args -a $WAGO_PROJECT_ID"; fi
           if [ -n "$WOWI_API_TOKEN" ] && [ -n "$WOWI_PROJECT_ID" ]; then args="$args -w $WOWI_PROJECT_ID"; fi

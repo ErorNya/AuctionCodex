@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-LOTS = '''local M=ForeverFlip.Market
+LOTS = '''local M=AuctionCodex.Market
 local function seq(t) local s={} for _,l in ipairs(t) do s[#s+1]=l[1];s[#s+1]=l[2];s[#s+1]=l[3] end return s end
 '''
 
@@ -39,7 +39,7 @@ class TrackSalesTests(unittest.TestCase):
 
 
 SCANS = SETUP + '''enableTimeLeft()
-local F=ForeverFlip
+local F=AuctionCodex
 local M=F.Market
 local function scan() now=now+901;F.db.lastScan=0;fullScan() end
 fullScan()
@@ -80,20 +80,20 @@ class ScanTrackingTests(unittest.TestCase):
 
     def test_suspect_waits_at_most_three_hours(self):
         run(LOTS + '''local h={};local s={100,1,3,150,1,3}
-        ForeverFlip.Scan.trackLots(h,s,now);now=now+900
-        ForeverFlip.Scan.trackLots(h,{150,1,3},now);assert(h.pending)
-        now=now+4*3600;ForeverFlip.Scan.trackLots(h,{150,1,3},now)
+        AuctionCodex.Scan.trackLots(h,s,now);now=now+900
+        AuctionCodex.Scan.trackLots(h,{150,1,3},now);assert(h.pending)
+        now=now+4*3600;AuctionCodex.Scan.trackLots(h,{150,1,3},now)
         assert(not h.pending and M.salePrice(h)==nil)''')
 
     def test_expired_lot_is_not_a_sale(self):
-        run(SETUP + '''enableTimeLeft();local F=ForeverFlip
+        run(SETUP + '''enableTimeLeft();local F=AuctionCodex
         auctions[1].timeLeft=1;fullScan();table.remove(auctions,1)
         now=now+901;F.db.lastScan=0;fullScan()
         local h=F.Data.market(F.db,F.Engine.scope()).history['c:10']
         assert(F.Market.demandAt(h,60,now).sold==0)''')
 
     def test_item_that_sold_out_counts(self):
-        run(SETUP + '''enableTimeLeft();local F=ForeverFlip
+        run(SETUP + '''enableTimeLeft();local F=AuctionCodex
         addAuction(30,31000,1);fullScan()
         for i=#auctions,1,-1 do if auctions[i].item==30 then table.remove(auctions,i) end end
         now=now+901;F.db.lastScan=0;fullScan()
@@ -115,7 +115,7 @@ class DisplayTests(unittest.TestCase):
         assert(found,table.concat(tooltipLines,'\\n'))''')
 
     def test_right_click_opens_the_history(self):
-        run(SETUP + '''fullScan();local UI=ForeverFlip.UI;UI.show('deals:all')
+        run(SETUP + '''fullScan();local UI=AuctionCodex.UI;UI.show('deals:all')
         local row=UI.dealTable.rows[1];assert(row.key)
         row.scripts.OnClick(row,'RightButton')
         assert(UI.historyFrame and UI.historyFrame:IsShown() and UI.historyFrame.key==row.key)''')
@@ -126,21 +126,21 @@ class SalesCleanupTests(unittest.TestCase):
     def test_sales_measured_before_the_repost_protection_are_dropped_once(self):
         run(LOTS + '''local db={markets={s={history={k={sales={hours=4,pairs=9,b={}},flow={hours=4},
           scan={market=10},days={{d=1,m=10,n=31,s=194}}}}}}}
-        db=ForeverFlip.Data.open(db);local h=db.markets.s.history.k
+        db=AuctionCodex.Data.open(db);local h=db.markets.s.history.k
         assert(not h.sales and not h.flow and h.days[1].s==nil and h.days[1].n==31 and h.scan.market==10)
-        h.sales={hours=1};ForeverFlip.Data.open(db);assert(h.sales,'once')''')
+        h.sales={hours=1};AuctionCodex.Data.open(db);assert(h.sales,'once')''')
 
     def test_watched_item_never_seen_sold_is_no_resale(self):
         run(LOTS + '''local h={sales={hours=3,pairs=12,b={}},flow={hours=3,pairs=12,market=9900,sold={0,0,0,0}}}
-        local cap,unsold=ForeverFlip.Deals.resaleCap(9900,h);assert(cap==nil and unsold)
+        local cap,unsold=AuctionCodex.Deals.resaleCap(9900,h);assert(cap==nil and unsold)
         local d,why=M.evaluate({{unit=2700,qty=1},{unit=9900,qty=3}},{kind='gear',budget=100000,history=h,
           market=cap,noResale=unsold,now=now,settings={}})
         assert(not d and why=='not_selling',why)''')
 
     def test_one_confirmed_sale_caps_the_resale_price(self):
         run(LOTS + '''local h={};M.recordSales(h,{[3000]=1},3600,now)
-        assert(ForeverFlip.Deals.resaleCap(9900,h)==3000)
-        assert(ForeverFlip.Deals.resaleCap(9900,{})==9900,'not watched: the asking price')''')
+        assert(AuctionCodex.Deals.resaleCap(9900,h)==3000)
+        assert(AuctionCodex.Deals.resaleCap(9900,{})==9900,'not watched: the asking price')''')
 
 
 if __name__ == '__main__':
@@ -157,7 +157,7 @@ class HardenedSalesTests(unittest.TestCase):
         assert(M.demandAt(h,60,now).sold==0,'a repost at a new price and count is no sale')''')
 
     def test_own_purchases_are_not_market_demand(self):
-        run(SCANS + '''local F=ForeverFlip
+        run(SCANS + '''local F=AuctionCodex
         local c=F.Data.char(F.db,F.Engine.owner())
         local lot=table.remove(auctions,1) -- the player buys the cheapest lot
         F.Data.log(c,{at=now+5,kind='buy',key='c:10',name='Linen Cloth',qty=lot.count,amount=lot.buyout})
@@ -198,7 +198,7 @@ class ThinEvidenceTests(unittest.TestCase):
 
     def test_the_deal_detail_lists_the_purchases_seen(self):
         from test_addon import SETUP
-        run(SETUP + '''local F,UI,M=ForeverFlip,ForeverFlip.UI,ForeverFlip.Market
+        run(SETUP + '''local F,UI,M=AuctionCodex,AuctionCodex.UI,AuctionCodex.Market
         local h={}
         M.recordSales(h,{[90]=5,[95]=3},900,now,{[95]=3})
         local line=UI.saleEvidenceLine(h,80)

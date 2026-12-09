@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SHOP = SETUP + '''local F=ForeverFlip
+SHOP = SETUP + '''local F=AuctionCodex
 local Sh,S=F.Shopping,F.Sniper
 enableBrowse()
 addItem(8170,'Rugged Leather',0,'commodity');addAuction(8170,500,20)
@@ -44,12 +44,12 @@ class LookupTests(unittest.TestCase):
 
     def test_shift_click_fills_the_item_box(self):
         run(SETUP + '''enableHooks();ChatFrameUtil={InsertLink=function() return false end}
-        local F=ForeverFlip;local UI=F.UI;UI.frame=nil;local p=CreateFrame('Frame');UI.createShop(p)
+        local F=AuctionCodex;local UI=F.UI;UI.frame=nil;local p=CreateFrame('Frame');UI.createShop(p)
         UI.shopItem.HasFocus=function() return true end
         ChatFrameUtil.InsertLink(link(30));assert(UI.shopItem:GetText()==link(30))''')
 
     def test_names_compare_without_case_beyond_ascii(self):
-        run(SETUP + r'''local U=ForeverFlip.Util
+        run(SETUP + r'''local U=AuctionCodex.Util
         assert(U.fold('\195\137toffe')==U.fold('\195\169toffe'))
         assert(U.fold('\208\160\208\163')=='\209\128\209\131')''')
 

@@ -1,7 +1,7 @@
 # Saved data
 
-Auction Codex stores settings and accounting in `ForeverFlipData`, and raw scans in `ForeverFlipRaw`, in
-`WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`. The game writes this file at logout and on
+Auction Codex stores settings and accounting in `AuctionCodexData`, and raw scans in `AuctionCodexRaw`, in
+`WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`. The game writes this file at logout and on
 `/reload`.
 
 To reset the addon completely, delete that file while the game is closed. To reset only one
@@ -168,13 +168,13 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `lastSeen` | Advisor: the time of the last logout, for the report after the next visit to the mailbox. |
 | `bids` | `bids[auctionID]` = open bid `{ key, name, qty, amount, value, at }`; a bid first seen in the game's own window may also keep `id` and `link` until its key is known, and `missed` marks a bid the game's bids list never showed. |
 
-## `ForeverFlipRaw`
+## `AuctionCodexRaw`
 
 A second SavedVariables table in the same file, written only with **Keep my full scans for the
 Auction Codex Sync helper** on:
 
 ```lua
-ForeverFlipRaw = {
+AuctionCodexRaw = {
     format = "FFR1",
     scans = { -- newest first, at most 3; uploaded older entries are removed
         { scope = "Realm-Alliance", realm = "Realm", faction = "Alliance", at = <time>, count = <auctions>,
@@ -188,13 +188,13 @@ Each line of `rows` is `itemID,count,buyout,minBid,bid,timeLeftBand,own,kind,nam
 checksum of the lines, the realm, the time and the number of auctions, computed while the scan was
 read; the Sync helper and the data repository refuse a scan whose lines no longer match it.
 
-## `ForeverFlipShared`
+## `AuctionCodexShared`
 
-Not saved by the game: a global set by the **ForeverFlip_Shared** addon, which the Sync helper writes.
+Not saved by the game: a global set by the **AuctionCodex_Shared** addon, which the Sync helper writes.
 It contains `{ generated = <time>, scans = { "FF3|...", ... }, uploaded = {...}, status = {...}, latest = { version, beta, page } }` when those fields are provided by Sync. `FF1` and `FF2` remain readable as older summary formats; `latest` lets the addon announce a newer release without accessing the internet. Imported scans are merged at login.
 
 ## Compatibility
 
-Data from the pre-release builds that already used `ForeverFlipData` is kept and used as is. The
-older `ForeverFlipDB` and `ForeverFlipLegacyDB` tables are not read. If they are still in the file,
+Data from the pre-release builds that already used `AuctionCodexData` is kept and used as is. The
+older `AuctionCodexDB` and `AuctionCodexLegacyDB` tables are not read. If they are still in the file,
 they disappear the next time the game writes it.

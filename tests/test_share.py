@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SHARE = SETUP + '''local F=ForeverFlip
+SHARE = SETUP + '''local F=AuctionCodex
 local Sh=F.Share
 sentMessages={}
 C_ChatInfo={RegisterAddonMessagePrefix=function() end,
@@ -124,7 +124,7 @@ class ShareTests(unittest.TestCase):
 
 class KeyTests(unittest.TestCase):
     def test_key_is_captured_and_saved(self):
-        run(SETUP + '''local F=ForeverFlip;local UI=F.UI
+        run(SETUP + '''local F=AuctionCodex;local UI=F.UI
         bound={};saved=0
         function GetBindingKey(cmd) for k,c in pairs(bound) do if c==cmd then return k end end end
         function SetBinding(key,cmd) bound[key]=cmd end
@@ -141,7 +141,7 @@ class KeyTests(unittest.TestCase):
 
 class StatisticsDisplayTests(unittest.TestCase):
     def test_unsold_items_show_dashes(self):
-        run(SETUP + '''local F=ForeverFlip;local UI=F.UI;local c=F.Data.char(F.db,F.Engine.owner())
+        run(SETUP + '''local F=AuctionCodex;local UI=F.UI;local c=F.Data.char(F.db,F.Engine.owner())
         F.Data.addPosition(c,'i:30','Linen Bag',1,20000,'flip',29900,now)
         UI.show('stats');local r=UI.statsTable.rows[1]
         assert(r.cols[2]:GetText()=='-' and r.cols[4]:GetText()=='-' and r.cols[5]:GetText()=='-')''')
@@ -151,7 +151,7 @@ class StatisticsDisplayTests(unittest.TestCase):
 
 class ReceivingInFramesTests(unittest.TestCase):
     def test_a_large_scan_is_merged_a_slice_per_frame(self):
-        run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
+        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
         F.db.settings.shareReceive=true
         local items={}
         for i=1,3000 do items[i]={key='i:'..(5000+i),m=1000+i,min=900+i,n=5} end

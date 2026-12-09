@@ -3,8 +3,10 @@
 Usage:
     python tools/build.py [--output dist] [--skip-tests]
 
-The archive contains a single ForeverFlip/ folder (the TOC, every file it loads and the licence)
-and can be unpacked straight into Interface/AddOns. Before packaging the script checks that:
+The archive contains the AuctionCodex/ folder (the TOC, every file it loads and the licence) and
+ForeverFlip/, a TOC only, which keeps the saved variables of the addon's old name so the addon can
+take them over and the old addon's code is no longer loaded. It can be unpacked straight into
+Interface/AddOns. Before packaging the script checks that:
 
 * every file listed in the TOC exists and no stray .lua file is left out of it;
 * the TOC version matches F.version in Util.lua and the Sync helper's VERSION;
@@ -24,12 +26,13 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ADDON = ROOT / "ForeverFlip"
-TOC = ADDON / "ForeverFlip.toc"
+ADDON = ROOT / "AuctionCodex"
+TOC = ADDON / "AuctionCodex.toc"
+OLD_TOC = ROOT / "ForeverFlip" / "ForeverFlip.toc"  # the old name's folder: a TOC only
 # The player's documents travel in the addon folder too, as other addons ship theirs.
 EXTRA_FILES = [ROOT / "LICENSE", ROOT / "README.md", ROOT / "CHANGELOG.md"]
 UTIL = ADDON / "Core" / "Util.lua"
-SYNC = ROOT / "sync" / "foreverflip_sync.py"  # its helper is built from the same tag
+SYNC = ROOT / "sync" / "auctioncodex_sync.py"  # its helper is built from the same tag
 
 
 def fail(message: str) -> None:
@@ -75,7 +78,7 @@ def check_sources(version: str, files: list[str]) -> None:
         fail(f"F.version in Core/Util.lua does not match the TOC version {version}")
     helper = re.search(r'^VERSION = "([^"]+)"', SYNC.read_text(encoding="utf-8"), re.M)
     if not helper or helper.group(1) != version:
-        fail(f"VERSION in sync/foreverflip_sync.py does not match the TOC version {version}")
+        fail(f"VERSION in sync/auctioncodex_sync.py does not match the TOC version {version}")
 
 
 def run_tests() -> None:
@@ -89,7 +92,7 @@ def run_tests() -> None:
 
 def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Path:
     output.mkdir(parents=True, exist_ok=True)
-    archive = output / f"ForeverFlip-{version}.zip"
+    archive = output / f"AuctionCodex-{version}.zip"
     entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + EXTRA_FILES
     # The icon of the AddOns list (## IconTexture), kept in its own folder.
     entries += sorted((ADDON / "Media").glob("*.tga")) + sorted((ADDON / "Media").glob("Carlito-*"))
@@ -97,10 +100,14 @@ def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Pat
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in entries:
             inner = path.relative_to(ADDON).as_posix() if ADDON in path.parents else path.name
-            info = zipfile.ZipInfo(f"ForeverFlip/{inner}", date_time=(2026, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(f"AuctionCodex/{inner}", date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             zf.writestr(info, path.read_bytes())
+        info = zipfile.ZipInfo(f"ForeverFlip/{OLD_TOC.name}", date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        zf.writestr(info, OLD_TOC.read_bytes())
     return archive
 
 

@@ -7,7 +7,7 @@ import unittest
 from test_addon import SETUP, run
 
 BASE = SETUP + r'''enableBrowse()
-local F, D = ForeverFlip, ForeverFlip.Deals
+local F, D = AuctionCodex, AuctionCodex.Deals
 F.db.settings.autoVerify = false
 fullScan()
 local keys = {}

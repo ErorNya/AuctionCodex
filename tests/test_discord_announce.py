@@ -35,11 +35,11 @@ class DiscordAnnounceTest(unittest.TestCase):
     def test_stable_release_card(self):
         payload = announce.message(CHANGELOG, "3.5.0", {})
         embed = payload["embeds"][0]
-        self.assertEqual(embed["title"], "ForeverFlip 0x35 + Sync 0xAC")
+        self.assertEqual(embed["title"], "Auction Codex 0x35 + Sync 0xAC")
         self.assertIn("• A new page", embed["description"])
         self.assertIn("UA · Стабільний реліз", embed["description"])
         self.assertIn("2026-12-20", embed["footer"]["text"])
-        self.assertTrue(buttons(payload)["Download 0x35"].endswith("/v3.5.0/ForeverFlip-3.5.0.zip"))
+        self.assertTrue(buttons(payload)["Download 0x35"].endswith("/v3.5.0/AuctionCodex-3.5.0.zip"))
         self.assertIn("Previous 0x34", buttons(payload))
 
     def test_beta_uses_written_highlights(self):

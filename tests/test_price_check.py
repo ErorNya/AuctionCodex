@@ -69,7 +69,7 @@ class DealCheckTests(unittest.TestCase):
         assert(UI.dealBox.full():find('Too few sales'), UI.dealBox.full())''')
 
 
-SELL = SETUP + '''local F=ForeverFlip;local UI=F.UI;local U=F.Util
+SELL = SETUP + '''local F=AuctionCodex;local UI=F.UI;local U=F.Util
 fullScan()
 putBag(0,1,30,1)
 UI.show('sell:sale')

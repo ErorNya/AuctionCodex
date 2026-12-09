@@ -549,24 +549,24 @@ ItemLocation = {
 }
 
 function fire(event, ...)
-    ForeverFlip.Engine.handle(event, ...)
+    AuctionCodex.Engine.handle(event, ...)
 end
 -- Runs the addon for `seconds` of game time, one update per 0.05 s.
 function run(seconds)
     for _ = 1, math.floor((seconds or 1) / 0.05) do
         now = now + 0.05
-        ForeverFlip.Engine.update(0.05)
+        AuctionCodex.Engine.update(0.05)
     end
 end
 -- Full scan through the fake auction house until it is processed.
 function fullScan()
-    local ok, why = ForeverFlip.Scan.start()
+    local ok, why = AuctionCodex.Scan.start()
     -- The player waits for on-the-wire work before a full scan. A clock jump in a simulated
     -- session does not deliver its pending responses or run the addon's timeout by itself.
-    local hold, tries = ForeverFlip.Deals.holdUntil, 0
+    local hold, tries = AuctionCodex.Deals.holdUntil, 0
     while not ok and why == "busy" do
-        ForeverFlip.Deals.holdUntil = now + 1
-        if ForeverFlip.Deals.search then
+        AuctionCodex.Deals.holdUntil = now + 1
+        if AuctionCodex.Deals.search then
             answer()
         end
         if browsePendingNow and browsePendingNow() then
@@ -575,13 +575,13 @@ function fullScan()
         run(0.05)
         tries = tries + 1
         assert(tries < 1000, "connection never freed for full scan")
-        ok, why = ForeverFlip.Scan.start()
+        ok, why = AuctionCodex.Scan.start()
     end
-    ForeverFlip.Deals.holdUntil = hold
+    AuctionCodex.Deals.holdUntil = hold
     assert(ok, why)
     fire("REPLICATE_ITEM_LIST_UPDATE")
     local n = 0
-    while ForeverFlip.Scan.busy() do
+    while AuctionCodex.Scan.busy() do
         run(0.05)
         n = n + 1
         assert(n < 100000, "scan never ends")
@@ -589,19 +589,19 @@ function fullScan()
 end
 -- Answers the pending exact search.
 function answer()
-    local s = ForeverFlip.Deals.search
+    local s = AuctionCodex.Deals.search
     assert(s, "no search in flight")
     if s.item.kind == "commodity" then
         fire("COMMODITY_SEARCH_RESULTS_UPDATED", s.item.id)
     elseif s.phase then
         -- Gear: the browse for its versions (page by page), then one search per version.
         local guard = 0
-        while ForeverFlip.Deals.search == s and s.phase == "browse" do
+        while AuctionCodex.Deals.search == s and s.phase == "browse" do
             browseAnswer()
             guard = guard + 1
             assert(guard < 50, "gear browse never ends")
         end
-        while ForeverFlip.Deals.search == s and s.phase == "keys" do
+        while AuctionCodex.Deals.search == s and s.phase == "keys" do
             if s.waitKey then
                 return
             end -- no response exists for a version not sent yet

@@ -6,7 +6,7 @@ import struct
 import unittest
 from test_addon import run
 
-ADDON = pathlib.Path(__file__).resolve().parent.parent / "ForeverFlip"
+ADDON = pathlib.Path(__file__).resolve().parent.parent / "AuctionCodex"
 THEME = (ADDON / "UI" / "UITheme.lua").read_text(encoding="utf-8")
 UI = "\n".join(path.read_text(encoding="utf-8") for path in (ADDON / "UI").glob("*.lua"))
 
@@ -14,7 +14,7 @@ UI = "\n".join(path.read_text(encoding="utf-8") for path in (ADDON / "UI").glob(
 class CodexTextureTests(unittest.TestCase):
     def test_the_path_points_into_the_addon_media_folder(self):
         bs = chr(92) * 2
-        self.assertIn(f'local PATH = "Interface{bs}AddOns{bs}ForeverFlip{bs}Media{bs}Codex-"', THEME)
+        self.assertIn(f'local PATH = "Interface{bs}AddOns{bs}AuctionCodex{bs}Media{bs}Codex-"', THEME)
 
     def test_every_named_picture_is_a_file(self):
         names = set(re.findall(
@@ -51,7 +51,7 @@ class CodexTextureTests(unittest.TestCase):
             return f
         end
         GetLocale = function() return "enUS" end
-        local theme = ForeverFlip.UI.theme
+        local theme = AuctionCodex.UI.theme
         local name = theme.fontName("GameFontDisableLarge")
         assert(name == "CodexOffLarge", tostring(name))
         local f = fonts[name]
@@ -63,7 +63,7 @@ class CodexTextureTests(unittest.TestCase):
 
     def test_shared_tooltip_and_popup_restore_the_game_art_after_use(self):
         run("""
-        local theme = ForeverFlip.UI.theme
+        local theme = AuctionCodex.UI.theme
         local function native(frame, key, initial)
             local region = frame:CreateTexture()
             region.GetAlpha = function(self) return self.alpha end
@@ -101,7 +101,7 @@ class CodexTextureTests(unittest.TestCase):
 
     def test_house_plates_leave_tab_labels_and_money_visible(self):
         run("""
-        local theme = ForeverFlip.UI.theme
+        local theme = AuctionCodex.UI.theme
         local house = CreateFrame("Frame")
         AuctionHouseFrame = house
         house.MoneyFrameBorder = CreateFrame("Frame", nil, house)
@@ -117,8 +117,8 @@ class CodexTextureTests(unittest.TestCase):
 
     def test_house_balance_is_our_own_string_over_the_game_display(self):
         run("""
-        local theme = ForeverFlip.UI.theme
-        local U = ForeverFlip.Util
+        local theme = AuctionCodex.UI.theme
+        local U = AuctionCodex.Util
         local house = CreateFrame("Frame")
         AuctionHouseFrame = house
         house.MoneyFrameBorder = CreateFrame("Frame", nil, house)
@@ -146,7 +146,7 @@ class CodexTextureTests(unittest.TestCase):
 
     def test_game_pages_drop_under_the_same_header_as_expert_mode(self):
         run("""
-        local theme = ForeverFlip.UI.theme
+        local theme = AuctionCodex.UI.theme
         local house = CreateFrame("Frame")
         AuctionHouseFrame = house
         house.Tabs = {}
@@ -178,7 +178,7 @@ class CodexTextureTests(unittest.TestCase):
     def test_a_house_tab_is_not_styled_as_a_button(self):
         run("""
         enableHooks()
-        local theme = ForeverFlip.UI.theme
+        local theme = AuctionCodex.UI.theme
         local house = CreateFrame("Frame")
         AuctionHouseFrame = house
         local sub = CreateFrame("Frame", nil, house)

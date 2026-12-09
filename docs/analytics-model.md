@@ -2,10 +2,10 @@
 
 What the two numbers a resale rests on are made of, which biases were proven in them, what was
 changed, and how the derived statistics are rebuilt from raw scans. Implementation:
-[`ForeverFlip/Modules/Market.lua`](../ForeverFlip/Modules/Market.lua) (pure formulas),
-[`ForeverFlip/Modules/Scan.lua`](../ForeverFlip/Modules/Scan.lua) (lot tracking and rebuild),
-[`ForeverFlip/Core/Data.lua`](../ForeverFlip/Core/Data.lua) (versions, backups and rollback),
-[`ForeverFlip/Core/Raw.lua`](../ForeverFlip/Core/Raw.lua) (raw scan reader).
+[`AuctionCodex/Modules/Market.lua`](../AuctionCodex/Modules/Market.lua) (pure formulas),
+[`AuctionCodex/Modules/Scan.lua`](../AuctionCodex/Modules/Scan.lua) (lot tracking and rebuild),
+[`AuctionCodex/Core/Data.lua`](../AuctionCodex/Core/Data.lua) (versions, backups and rollback),
+[`AuctionCodex/Core/Raw.lua`](../AuctionCodex/Core/Raw.lua) (raw scan reader).
 Tests: [`tests/test_analytics_model.py`](../tests/test_analytics_model.py).
 
 ## 1. Inputs
@@ -14,7 +14,7 @@ Tests: [`tests/test_analytics_model.py`](../tests/test_analytics_model.py).
 |---|---|---|
 | Lots of the last full scan per item (`price:count:band`, owner flags) | `h.lots`, `h.lotsAt`, `h.lotOwners` | observed |
 | Listed units by price level, usual price, daily min/median | `h.scan`, `h.days[].min/m/n`, `h.units` | observed |
-| Raw full scans, one line per auction, no seller name, own flag only | `ForeverFlipRaw.scans` (at most `R.KEEP` = 3, removed once uploaded) | observed |
+| Raw full scans, one line per auction, no seller name, own flag only | `AuctionCodexRaw.scans` (at most `R.KEEP` = 3, removed once uploaded) | observed |
 | Journals, invoices, settings | `F.db.chars`, `F.db.settings` | observed, never touched |
 | Lot-tracked sales: price histogram `s.b` (part sales + whole lots), `s.bl` (whole lots only, new), sale log, `pairs`, `hours`, `sure`, `lots` | `h.sales` | derived |
 | Units that disappeared per price level | `h.flow` | derived |

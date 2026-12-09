@@ -1,7 +1,7 @@
 # Current development status
 
 Updated: 9 December 2026. The latest published stable release is
-[Auction Codex 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
+[Auction Codex 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0).
 Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub, CurseForge, Wago and
 WoWInterface.
 
@@ -37,7 +37,7 @@ on `main` after it is under Unreleased there.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it
   after changes to scans, keys or saved data.
 - Official prices: a collector outside this repository (`C:\AllProjects\FF\collector`) writes
-  Blizzard's hourly data into a `ForeverFlip_Official` addon on the maintainer's PC only. Check in
+  Blizzard's hourly data into a `AuctionCodex_Official` addon on the maintainer's PC only. Check in
   game: the prices, the "Blizzard" labels, and Between houses (it needs 12 hours of sales).
 - Verify Retail 12.x capability-dependent features in a live client before claiming
   comprehensive compatibility.

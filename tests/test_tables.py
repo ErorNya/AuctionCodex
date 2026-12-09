@@ -4,7 +4,7 @@ from test_addon import runtime
 
 
 DEALS = '''
-local F = ForeverFlip
+local F = AuctionCodex
 local D, UI = F.Deals, F.UI
 F.db.settings.autoVerify=false;F.db.settings.autoScan=false
 addItem(10,'Zulu',500,'commodity');addItem(20,'Alpha',500,'commodity');addItem(30,'beta',500,'commodity')
@@ -109,7 +109,7 @@ class TableTests(unittest.TestCase):
 class SniperControlTests(unittest.TestCase):
     def test_top_toggle_and_settings_checkbox_stay_synchronized_during_scan(self):
         runtime().execute('''
-        local F,UI=ForeverFlip,ForeverFlip.UI
+        local F,UI=AuctionCodex,AuctionCodex.UI
         assert(type(UI.sniperButton)=='table','missing top sniper toggle')
         assert(not F.db.settings.sniper,'a new player has no sniper running')
         F.Deals.setSniper(true);UI.refresh()
@@ -147,7 +147,7 @@ class SniperControlTests(unittest.TestCase):
 
     def test_sell_price_check_queues_behind_another_background_search(self):
         runtime().execute('''
-        local F,UI=ForeverFlip,ForeverFlip.UI
+        local F,UI=AuctionCodex,AuctionCodex.UI
         F.db.settings.autoVerify=false;F.db.settings.autoScan=false
         addItem(10,'Linen Cloth',100,'commodity');putBag(0,1,10,5)
         UI.show('sell');UI.sellSelected=F.AH.bagItems()[1]

@@ -6,7 +6,7 @@ from test_addon import run
 
 class ItemPumpTests(unittest.TestCase):
     def test_a_slow_frame_stops_the_batch(self):
-        run("""local A = ForeverFlip.AH
+        run("""local A = AuctionCodex.AH
         local asked, ms = 0, 0
         C_Item = C_Item or {}
         C_Item.IsItemDataCachedByID = function() return false end

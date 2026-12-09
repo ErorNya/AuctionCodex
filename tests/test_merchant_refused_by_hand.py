@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local T,V,AH=F.Trade,F.Merchant,F.AH
+BASE = '''local F=AuctionCodex;local T,V,AH=F.Trade,F.Merchant,F.AH
 F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 F.db.settings.vendorMargin=0
 ERR_VENDOR_NOT_INTERESTED="The merchant doesn't want that item."

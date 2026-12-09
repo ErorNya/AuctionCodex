@@ -1,6 +1,6 @@
 """Checks the real saved data against rules the made-up data of the tests cannot break.
 
-Reads ForeverFlip's saved data (and ForeverFlip_Shared) into the simulated client and writes nothing.
+Reads Auction Codex's saved data (and AuctionCodex_Shared) into the simulated client and writes nothing.
 A language of gear names that matched no lot filled the Deals page with finds that vanished at their
 check; no test could see it, because no test holds your data.
 
@@ -57,10 +57,10 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
 
     notes.append(f"saved data: {saved.stat().st_size / 1048576:.1f} MB")
     timed("reading the file", saved.read_text(encoding="utf-8", errors="replace"))
-    if not lua.eval("ForeverFlipData ~= nil"):
-        broken.append("the file holds no ForeverFlipData")
+    if not lua.eval("AuctionCodexData ~= nil"):
+        broken.append("the file holds no AuctionCodexData")
         return notes, broken
-    shared = game / "Interface" / "AddOns" / "ForeverFlip_Shared" / "Data.lua"
+    shared = game / "Interface" / "AddOns" / "AuctionCodex_Shared" / "Data.lua"
     if shared.is_file():
         lua.execute(shared.read_text(encoding="utf-8"))
     locale = client_locale(game)
@@ -68,23 +68,23 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     lua.execute("""
         GetLocale = function() return '%s' end
         local newest = 0
-        for scope, market in pairs(ForeverFlipData.markets or {}) do
+        for scope, market in pairs(AuctionCodexData.markets or {}) do
             local last = market.last
             if last and (last.at or 0) > newest then
                 newest, HOUSE = last.at, scope
             end
         end
-        if ForeverFlipShared then newest = math.max(newest, ForeverFlipShared.generated or 0) end
+        if AuctionCodexShared then newest = math.max(newest, AuctionCodexShared.generated or 0) end
         if newest > 0 then now = newest end
     """ % locale)
-    timed("login", "fire('ADDON_LOADED', 'ForeverFlip'); if HOUSE then ForeverFlip.Engine.scope = function() return HOUSE end end")
+    timed("login", "fire('ADDON_LOADED', 'AuctionCodex'); if HOUSE then AuctionCodex.Engine.scope = function() return HOUSE end end")
 
     worst = 0.0
     for _ in range(20000):
-        if not lua.eval("ForeverFlip.Raw.job ~= nil"):
+        if not lua.eval("AuctionCodex.Raw.job ~= nil"):
             break
         start = time.perf_counter()
-        lua.execute("ForeverFlip.Raw.step()")
+        lua.execute("AuctionCodex.Raw.step()")
         worst = max(worst, 1000 * (time.perf_counter() - start))
     notes.append(f"shared import, slowest frame: {worst:.0f} ms")
     if worst > BUDGET["import frame"]:
@@ -92,11 +92,11 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
 
     # The house of the newest scan, as the client plays it now; another one may have been scanned
     # with the client in another language.
-    lua.execute("if HOUSE then ForeverFlip.Scan.restore(HOUSE) end")
+    lua.execute("if HOUSE then AuctionCodex.Scan.restore(HOUSE) end")
     result = lua.eval("""(function()
-        local F, U = ForeverFlip, ForeverFlip.Util
+        local F, U = AuctionCodex, AuctionCodex.Util
         local out = {}
-        for scope, market in pairs(ForeverFlipData.markets or {}) do
+        for scope, market in pairs(AuctionCodexData.markets or {}) do
             local history, last = market.history or {}, market.last
             local entries, foreign, fresh = 0, 0, 0
             for key, h in pairs(history) do
@@ -143,7 +143,7 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     if limit and total > limit:
         broken.append(f"{total} price entries, over the {limit} the addon keeps")
 
-    timed("logout", "ForeverFlip.Raw.stopImport(); ForeverFlip.Data.fitSave(ForeverFlipData, ForeverFlipRaw)")
+    timed("logout", "AuctionCodex.Raw.stopImport(); AuctionCodex.Data.fitSave(AuctionCodexData, AuctionCodexRaw)")
     return notes, broken
 
 
@@ -152,9 +152,9 @@ def main(args: list[str]) -> int:
     if not game:
         print("WoW Forever not found (set FF_GAME or git config ff.game)")
         return 1
-    files = [f for f in savedata.saved_files(game) if f.name == "ForeverFlip.lua"]
+    files = [f for f in savedata.saved_files(game) if f.name == "AuctionCodex.lua"]
     if not files:
-        print("no saved ForeverFlip data found under", game / "WTF")
+        print("no saved Auction Codex data found under", game / "WTF")
         return 1
     failed = 0
     for saved in files:

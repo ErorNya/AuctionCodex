@@ -19,7 +19,7 @@ def clean(text):
 
 
 # A busy ore: 110 units sold at 6s in 4 hours, but rivals undercut eight times an hour.
-BUSY = """local M = ForeverFlip.Market
+BUSY = """local M = AuctionCodex.Market
 local h = { sales = { pairs = 5, hours = 4, at = 0, sure = 80, lots = 30, cuts = 62, sweeps = 0,
     b = { [2] = 110, [3] = 600 } }, lots = '' }
 """
@@ -48,22 +48,22 @@ class SureTests(unittest.TestCase):
             assert(s <= before + 1e-9, price .. ': ' .. s .. ' > ' .. before)
             before = s
         end
-        local F = ForeverFlip
+        local F = AuctionCodex
         local history = F.Data.market(F.db, F.Engine.scope()).history
         history['c:10'] = h
         assert(F.Deals.sureAt('c:10', 600, 1, 0) == F.Deals.sureAt('c:10', 600, 500, 0))""")
 
 
     def test_old_posts_are_still_judged_on_their_whole_quantity(self):
-        run(SETUP + """local A = ForeverFlip.Analytics
-        local c = ForeverFlip.Data.char(ForeverFlip.db, ForeverFlip.Engine.owner())
+        run(SETUP + """local A = AuctionCodex.Analytics
+        local c = AuctionCodex.Data.char(AuctionCodex.db, AuctionCodex.Engine.owner())
         for i = 1, A.CALIBRATION_MIN do
             c.journal[#c.journal + 1] = { kind = 'post', key = 'c:' .. i, qty = 5, sure = 0.5, at = now - 900000,
                 sureOne = i % 2 == 0 }
             c.journal[#c.journal + 1] = { kind = 'sell', key = 'c:' .. i, qty = 1, at = now - 899000 }
         end
         local seen = {}
-        ForeverFlip.Market.calibration = function(records)
+        AuctionCodex.Market.calibration = function(records)
             for _, r in ipairs(records) do seen[#seen + 1] = r.ok and 1 or 0 end
             return { n = #records, bins = {} }
         end
@@ -75,25 +75,25 @@ class SureTests(unittest.TestCase):
 
 class RouteTests(unittest.TestCase):
     def test_an_unlikely_auction_loses_to_the_vendor(self):
-        out = run(SETUP + '''local c = ForeverFlip.Market.chainRoutes({ auction = 18000, sure = 0.01, post = 19900, vendor = 5542 })
+        out = run(SETUP + '''local c = AuctionCodex.Market.chainRoutes({ auction = 18000, sure = 0.01, post = 19900, vendor = 5542 })
         return c.best''')
         self.assertEqual(out, 'vendor')
 
     def test_the_auction_is_ranked_by_what_it_likely_brings(self):
-        out = run(SETUP + '''local M = ForeverFlip.Market
+        out = run(SETUP + '''local M = AuctionCodex.Market
         return M.chainRoutes({ auction = 1000, sure = 0.5, vendor = 600 }).best .. ' '
             .. M.chainRoutes({ auction = 1000, sure = 0.9, vendor = 600 }).best''')
         self.assertEqual(out, 'vendor auction')
 
     def test_only_an_unlikely_auction_recommends_nothing(self):
-        text = clean(run(SETUP + '''fullScan(); local F = ForeverFlip
+        text = clean(run(SETUP + '''fullScan(); local F = AuctionCodex
         F.Deals.sureAt = function() return 0.01 end
         F.Market.env.vendorPrice = function() return nil end''' + TIP))
         self.assertIn('Recommendation = hold, nothing sells now', text)
         self.assertIn('unlikely to sell (Sure 1%)', text)
 
     def test_the_recommendation_names_the_price_to_post(self):
-        text = clean(run(SETUP + '''fullScan(); local F = ForeverFlip
+        text = clean(run(SETUP + '''fullScan(); local F = AuctionCodex
         F.Deals.sureAt = function() return 0.9 end
         F.Market.env.vendorPrice = function() return 1, 'client' end''' + TIP))
         rec = text.split('Recommendation = ')[1].split(' ## ')[0]

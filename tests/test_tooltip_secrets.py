@@ -3,8 +3,8 @@
 code may pass them on, but comparing one, adding to it or joining it to a string raises. Clicking an
 item link in a dungeon showed:
 
-    tooltip: Interface/AddOns/ForeverFlip/Core/Util.lua:119: attempt to compare local 'n'
-    (a secret number value, while execution tainted by 'ForeverFlip')
+    tooltip: Interface/AddOns/AuctionCodex/Core/Util.lua:119: attempt to compare local 'n'
+    (a secret number value, while execution tainted by 'AuctionCodex')
 """
 
 import re
@@ -126,7 +126,7 @@ end
 
 function tooltipErrors()
     local found = {}
-    for _, e in ipairs(ForeverFlip.db.errors or {}) do
+    for _, e in ipairs(AuctionCodex.db.errors or {}) do
         found[#found + 1] = e.message
     end
     return table.concat(found, " | ")
@@ -150,7 +150,7 @@ def clean(text):
 
 class SecretTooltipTests(unittest.TestCase):
     def test_a_secret_number_is_no_finite_number(self):
-        instance().execute('''local U = ForeverFlip.Util
+        instance().execute('''local U = AuctionCodex.Util
         assert(U.finite(12) and not U.finite(0 / 0) and not U.finite(math.huge))
         assert(U.finite(secret()) == false)''')
 
@@ -173,8 +173,8 @@ class SecretTooltipTests(unittest.TestCase):
                     self.assertEqual(lua.eval('tooltipErrors()'), '')
                     self.assertIn('AUCTION CODEX', first)
                     self.assertIn('AUCTION CODEX', again)
-                    self.assertFalse(lua.eval('holdsSecret(ForeverFlip.db.tipSkew)'))
-                    self.assertFalse(lua.eval('holdsSecret(ForeverFlip.UI.tipFit)'))
+                    self.assertFalse(lua.eval('holdsSecret(AuctionCodex.db.tipSkew)'))
+                    self.assertFalse(lua.eval('holdsSecret(AuctionCodex.UI.tipFit)'))
 
 
 if __name__ == '__main__':

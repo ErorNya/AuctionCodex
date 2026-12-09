@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 
 HOVER = SETUP + r'''fullScan()
-local F, UI = ForeverFlip, ForeverFlip.UI
+local F, UI = AuctionCodex, AuctionCodex.UI
 local quotes = 0
 local quote = F.Trade.quote
 F.Trade.quote = function(...) quotes = quotes + 1; return quote(...) end

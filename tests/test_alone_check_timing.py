@@ -14,7 +14,7 @@ import unittest
 from test_addon import SETUP, runtime
 
 N = 30
-CODE = SETUP + '''local F, D, T = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade
+CODE = SETUP + '''local F, D, T = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade
 F.db.settings.autoVerify = false
 local keys, owned = {}, {}
 for i = 1, %(n)d do addItem(1000 + i, 'Thing ' .. i, 10, 'item'); addAuction(1000 + i, 500, 1, 'Me') end
@@ -67,7 +67,7 @@ class AloneCheckAllTiming(unittest.TestCase):
 
     def test_search_button_sends_a_real_search_and_finds_a_new_undercut(self):
         lua = runtime()
-        out = lua.execute(SETUP + '''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
+        out = lua.execute(SETUP + '''local F, D, T, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade, AuctionCodex.UI
         addItem(1001, 'Thing', 10, 'item'); addAuction(1001, 500, 1, 'Me')
         fullScan()
         local a = { auctionID = 77, id = 1001, key = 'i:1001', qty = 1, price = 500 }

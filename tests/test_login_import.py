@@ -4,14 +4,14 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local R,S=F.Raw,F.Share
+BASE = '''local F=AuctionCodex;local R,S=F.Raw,F.Share
 local scope=F.Engine.scope()
 local function scan(at)
     local items={}
     for id=1,50 do items[#items+1]='c:'..id..','..S.enc(100+id)..','..S.enc(90+id)..',5' end
     return 'FF1|'..scope..'|'..S.enc(at)..'|'..table.concat(items,';')
 end
-ForeverFlipShared={ generated=now, scans={ scan(now-600), scan(now-300) } }
+AuctionCodexShared={ generated=now, scans={ scan(now-600), scan(now-300) } }
 F.db.settings.shareReceive=true
 debugprofilestop=nil
 R.RECORDS=10
@@ -39,7 +39,7 @@ class LoginImportTests(unittest.TestCase):
         assert(R.importCommunity()==2,'taken whole next time')''')
 
     def test_gear_named_in_another_language_is_not_stored(self):
-        run(BASE + '''ForeverFlipShared.scans={ 'FF1|'..scope..'|'..S.enc(now-300)..'|'
+        run(BASE + '''AuctionCodexShared.scans={ 'FF1|'..scope..'|'..S.enc(now-300)..'|'
             ..'g:7:iron sword,'..S.enc(100)..','..S.enc(90)..',1;g:7:8888819],'
             ..S.enc(100)..','..S.enc(90)..',1' }
         R.importCommunity()

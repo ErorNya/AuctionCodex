@@ -16,7 +16,7 @@ Other commands:
                                       do, in one command a key binding can run)
     python tools/devflow.py prepare-message  only say what the message would be: writes it into the
                                       commit template the editor reads and puts it in the clipboard
-    python tools/devflow.py install   copy ForeverFlip/ into Interface/AddOns of WoW Forever and of
+    python tools/devflow.py install   copy AuctionCodex/ into Interface/AddOns of WoW Forever and of
                                       Retail (each one that is found)
     python tools/devflow.py push      push main when it is ahead of GitHub
     python tools/devflow.py stop      for an AI assistant's "stop" hook: refuses to stop while
@@ -49,7 +49,7 @@ Settings (environment variables or `git config`):
     FF_NO_PUSH=1              commit without pushing
     FF_NO_INSTALL=1           commit without installing into the game
     FF_BACKUPS / ff.backups   where install keeps its copies (default: ..\\..\\backups); before it
-                              replaces files it copies the installed addon and the ForeverFlip
+                              replaces files it copies the installed addon and the Auction Codex
                               SavedVariables into auto-install-<time>, and keeps the last 5
 """
 
@@ -67,7 +67,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "sync"))
 from addon_update import brand  # noqa: E402
-ADDON = ROOT / "ForeverFlip"
+ADDON = ROOT / "AuctionCodex"
 BRANCH = "main"
 GAME_PATHS = [
     r"C:\World of Warcraft\_forever_",
@@ -84,7 +84,7 @@ RETAIL_PATHS = [
 ]
 STYLUA_PATHS = [str(ROOT.parents[1] / ".tools" / "stylua" / "stylua.exe")]
 PAPERS = ("LICENSE", "README.md", "CHANGELOG.md")
-CODE = ("ForeverFlip/", "sync/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
+CODE = ("AuctionCodex/", "ForeverFlip/", "sync/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
 
 
 def git(*args: str, check: bool = True, timeout: int = 120) -> str:
@@ -232,8 +232,8 @@ def check() -> int:
         return 0
     tool = stylua()
     if tool:
-        if subprocess.run([tool, "--check", "ForeverFlip"], cwd=ROOT).returncode != 0:
-            say("StyLua: the Lua code is not formatted (run stylua ForeverFlip)")
+        if subprocess.run([tool, "--check", "AuctionCodex"], cwd=ROOT).returncode != 0:
+            say("StyLua: the Lua code is not formatted (run stylua Auction Codex)")
             return 1
     else:
         say("StyLua not found: style check skipped")
@@ -288,21 +288,27 @@ def backups_folder() -> pathlib.Path:
 
 def backup_before_install(game: pathlib.Path, target: pathlib.Path, root: pathlib.Path | None = None,
                           stamp: str = "", flavor: str = "") -> pathlib.Path | None:
-    """Before files of the installed addon are replaced: a copy of that addon and of the ForeverFlip
+    """Before files of the installed addon are replaced: a copy of that addon and of the Auction Codex
     SavedVariables of every account, as the working rules ask. The newer addon may migrate the saved
     data at the next /reload, and that cannot be undone without this copy. The last AUTO_KEEP copies
     stay, of each client apart (`flavor`: "" for WoW Forever, "retail"); backups made by hand (any
     other name) are never touched."""
     root = root or backups_folder()
-    saved = sorted(game.glob("WTF/Account/*/SavedVariables/ForeverFlip*.lua*"))
-    if not (target.is_dir() and any(target.iterdir())) and not saved:
+    saved = sorted(game.glob("WTF/Account/*/SavedVariables/AuctionCodex*.lua*")) + sorted(
+        game.glob("WTF/Account/*/SavedVariables/ForeverFlip*.lua*"))  # the old name's, until taken over
+    legacy = target.parent / "ForeverFlip"
+    if not (legacy.is_dir() and any(p.name != "ForeverFlip.toc" for p in legacy.iterdir())):
+        legacy = None  # absent, or only the folder that keeps the old saved variables
+    if not (target.is_dir() and any(target.iterdir())) and not saved and not legacy:
         return None
     stamp = stamp or datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     suffix = "-" + flavor if flavor else ""
     folder = root / (AUTO_BACKUP + stamp + suffix)
     folder.mkdir(parents=True, exist_ok=True)
     if target.is_dir():
-        shutil.copytree(target, folder / "ForeverFlip", dirs_exist_ok=True)
+        shutil.copytree(target, folder / "AuctionCodex", dirs_exist_ok=True)
+    if legacy:
+        shutil.copytree(legacy, folder / "ForeverFlip", dirs_exist_ok=True)
     for path in saved:
         account = path.parent.parent.name
         (folder / "SavedVariables" / account).mkdir(parents=True, exist_ok=True)
@@ -330,7 +336,7 @@ def install() -> int:
 
 
 def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
-    target = game / "Interface" / "AddOns" / "ForeverFlip"
+    target = game / "Interface" / "AddOns" / "AuctionCodex"
     wanted = {p.relative_to(ADDON) for p in ADDON.rglob("*") if p.is_file()}
     changed = [rel for rel in sorted(wanted)
                if not (target / rel).exists() or (target / rel).read_bytes() != (ADDON / rel).read_bytes()]
@@ -357,9 +363,17 @@ def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
             removed += 1
         elif p.is_dir() and not any(p.iterdir()):
             p.rmdir()
-    version = next((line.split(":", 1)[1].strip() for line in (ADDON / "ForeverFlip.toc").read_text(
+    # The old name's folder becomes the TOC that keeps its saved variables (as in the release zip),
+    # so the old addon's code is no longer loaded beside this one.
+    legacy, stub = target.parent / "ForeverFlip", ROOT / "ForeverFlip" / "ForeverFlip.toc"
+    if not (legacy / stub.name).is_file() or (legacy / stub.name).read_bytes() != stub.read_bytes() or any(
+            p.name != stub.name for p in legacy.iterdir()):
+        shutil.rmtree(legacy, ignore_errors=True)
+        legacy.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(stub, legacy / stub.name)
+    version = next((line.split(":", 1)[1].strip() for line in (ADDON / "AuctionCodex.toc").read_text(
         encoding="utf-8").splitlines() if line.startswith("## Version:")), "?")
-    say(f"installed ForeverFlip {version} into {label} ({copied} files updated, {removed} removed). "
+    say(f"installed Auction Codex {version} into {label} ({copied} files updated, {removed} removed). "
         f"In game: /reload (a full restart when a file was added or removed)")
 
 
@@ -410,7 +424,7 @@ def message(index: bool) -> str:
         return ""
 
     def area(name: str) -> str:
-        for prefix, label in (("ForeverFlip/", "the addon"), ("tests/", "tests"), ("tools/", "tools"),
+        for prefix, label in (("AuctionCodex/", "the addon"), ("tests/", "tests"), ("tools/", "tools"),
                               ("sync/", "the Sync helper"), (".github/", "the build and the hooks"),
                               (".githooks/", "the build and the hooks")):
             if name.startswith(prefix):
@@ -452,9 +466,9 @@ def commit(text: str = "") -> int:
 
 # --- release -------------------------------------------------------------------------------------
 
-TOC = ADDON / "ForeverFlip.toc"
+TOC = ADDON / "AuctionCodex.toc"
 UTIL = ADDON / "Core" / "Util.lua"
-SYNC = ROOT / "sync" / "foreverflip_sync.py"
+SYNC = ROOT / "sync" / "auctioncodex_sync.py"
 CHANGELOG = ROOT / "CHANGELOG.md"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.]+))?$")
 
@@ -477,7 +491,7 @@ def version_key(version: str) -> tuple:
 _V = r"(\d+\.\d+\.\d+(?:-beta\.\d+)?)"
 # The text of a link names the release as players see it (0x34); the address keeps the tag (v3.4.0).
 _B = r"(?P<b>0x[0-9A-Z]+(?:\.\d+)?|" + _V[1:-1] + r")"
-_TAG = r"\]\(https://github\.com/ErorNya/ForeverFlip/releases/tag/v" + _V + r"\)"
+_TAG = r"\]\(https://github\.com/ErorNya/AuctionCodex/releases/tag/v" + _V + r"\)"
 DOC_FIELDS = {
     # Where the guides name the current stable release: a stable release writes it, a beta leaves it.
     "README.md": [r"Current stable release: \[" + _B + _TAG],
@@ -592,7 +606,7 @@ def wait_for_ci(sha: str, timeout: int = 900) -> str:
     The tests here run on Windows only: a test that breaks on Linux shows up only there."""
     if not shutil.which("gh"):
         say("release stopped: the GitHub CLI (gh) is not found, so the CI result cannot be read; "
-            "install it, or pass --no-ci after checking https://github.com/ErorNya/ForeverFlip/actions")
+            "install it, or pass --no-ci after checking https://github.com/ErorNya/AuctionCodex/actions")
         return "missing"
     import time
 
@@ -608,7 +622,7 @@ def wait_for_ci(sha: str, timeout: int = 900) -> str:
             break
         if time.monotonic() - start > timeout:
             say(f"release stopped: no CI result for {sha[:7]} after {timeout // 60} minutes "
-                "(https://github.com/ErorNya/ForeverFlip/actions)")
+                "(https://github.com/ErorNya/AuctionCodex/actions)")
             return verdict
         if not said:
             say(f"waiting for GitHub CI on {sha[:7]} (Windows and Linux, about 2 minutes)")
@@ -708,7 +722,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if current_version() != version or f'F.version = "{version}"' not in UTIL.read_text(encoding="utf-8") \
             or f'VERSION = "{version}"' not in SYNC.read_text(encoding="utf-8") or doc_problems(version):
         say("release stopped: the version was not written; check the TOC, Core/Util.lua, "
-            "sync/foreverflip_sync.py, README.md, docs/testing.md and docs/current-work.md")
+            "sync/auctioncodex_sync.py, README.md, docs/testing.md and docs/current-work.md")
         return 1
 
     build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist"],
@@ -716,12 +730,12 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if build.returncode != 0:
         sys.stdout.write(build.stdout[-2000:] + build.stderr[-2000:])
         say("release stopped: the package does not build; the version files are changed but not "
-            "committed (git checkout -- ForeverFlip sync CHANGELOG.md README.md docs undoes them)")
+            "committed (git checkout -- Auction Codex sync CHANGELOG.md README.md docs undoes them)")
         return build.returncode
     result = commit(f"Release {version}")
     if result != 0:
         return result
-    git("tag", "-a", f"v{version}", "-m", f"ForeverFlip {version}")
+    git("tag", "-a", f"v{version}", "-m", f"Auction Codex {version}")
     push()
     if ahead():
         say(f"release stopped: main is not on GitHub yet; the tag v{version} is made here, push "
@@ -734,7 +748,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
         say(f"the tag v{version} is made but not pushed: git push origin v{version}")
         return out.returncode
     say(f"pushed v{version}: GitHub Actions builds and publishes the release "
-        "(https://github.com/ErorNya/ForeverFlip/actions)")
+        "(https://github.com/ErorNya/AuctionCodex/actions)")
     return 0
 
 

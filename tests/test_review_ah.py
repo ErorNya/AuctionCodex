@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 from test_audit import AXE
 
-BASE = SETUP + '''local F, T = ForeverFlip, ForeverFlip.Trade
+BASE = SETUP + '''local F, T = AuctionCodex, AuctionCodex.Trade
 local c = F.Data.char(F.db, F.Engine.owner())
 local EMPTY = '|cff1eff00|Hitem:20::|h[]|h|r'
 '''

@@ -7,7 +7,7 @@ from test_addon import SETUP, run, runtime
 class GearKeyCacheTests(unittest.TestCase):
     GEAR = SETUP + '''enableBrowse()
     fullScan()
-    local F, D, U = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Util
+    local F, D, U = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Util
     F.db.settings.autoVerify = false
     local key = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
     local function browses()
@@ -42,7 +42,7 @@ class GearKeyCacheTests(unittest.TestCase):
 
 class CheckAllGivesWayTests(unittest.TestCase):
     BATCH = SETUP + '''fullScan()
-    local F, D, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.UI
+    local F, D, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.UI
     F.db.settings.autoVerify = false
     local keys = {}
     for _, d in ipairs(D.list) do keys[#keys + 1] = d.key end
@@ -75,20 +75,20 @@ class CheckAllGivesWayTests(unittest.TestCase):
 class NewPlayerDefaultsTests(unittest.TestCase):
     def test_nothing_runs_by_itself_and_scans_are_kept_for_sync(self):
         lua = runtime()
-        lua.execute('''local s = ForeverFlip.db.settings
+        lua.execute('''local s = AuctionCodex.db.settings
         assert(not s.autoScan and not s.sniper and not s.autoVerify and not s.shareAuto)
         assert(s.rawScans, 'full scans are kept for the Sync helper')''')
 
     def test_a_player_choice_is_kept(self):
         lua = runtime()
-        lua.execute('''local D = ForeverFlip.Data
+        lua.execute('''local D = AuctionCodex.Data
         local db = D.open({ settings = { autoScan = true, sniper = true, rawScans = false } })
         assert(db.settings.autoScan and db.settings.sniper and not db.settings.rawScans)''')
 
 
 class BidCandidateTests(unittest.TestCase):
     def test_bids_ending_within_two_hours_are_kept_until_they_end(self):
-        run(SETUP + '''local F, B = ForeverFlip, ForeverFlip.Bids
+        run(SETUP + '''local F, B = AuctionCodex, AuctionCodex.Bids
         local j = { scope = F.Engine.scope() }
         F.db.settings.minProfit = 1
         B.consider(j, 'i:30', 'item', { id = 30, band = 1, minBid = 100, count = 1 })
@@ -109,7 +109,7 @@ if __name__ == '__main__':
 
 class SellingPagesAndHoverTests(unittest.TestCase):
     def test_a_check_of_undercuts_goes_on_while_my_auctions_is_shown(self):
-        run(SETUP + '''local F, D, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.UI
+        run(SETUP + '''local F, D, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.UI
         UI.show('undercuts'); D.batch = { active = true, scope = 'undercuts', keySet = {}, total = 4, done = 1 }
         UI.show('auctions')
         assert(not D.batchPaused(), 'the selling pages share their checks')
@@ -120,7 +120,7 @@ class SellingPagesAndHoverTests(unittest.TestCase):
     def test_hovering_an_item_row_shows_the_item_tooltip_without_the_columns(self):
         # T17: the columns are on screen already; repeating Qty, Buy at, Profit, Sure and Status
         # under the item tooltip only made it longer.
-        run(SETUP + '''local F, D, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.UI
+        run(SETUP + '''local F, D, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.UI
         fullScan(); UI.show('deals'); UI.refresh()
         local r = UI.dealTable.rows[1]
         assert(r:IsShown())
@@ -132,7 +132,7 @@ class SellingPagesAndHoverTests(unittest.TestCase):
         assert(not all:find('Status=') and not all:find('Profit='), all)''')
 
     def test_hovering_the_status_shows_it_in_full(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         UI.show('deals'); UI.status:SetText('a very long status line that does not fit')
         local shown
         GameTooltip.SetText = function(_, text) shown = text end
@@ -142,7 +142,7 @@ class SellingPagesAndHoverTests(unittest.TestCase):
 
 class AuctionTotalTests(unittest.TestCase):
     def test_my_auctions_shows_total_on_sale_and_pending(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         F.Trade.owned = {
             { auctionID = 1, key = 'c:10', id = 10, qty = 164, price = 53, sold = false },
             { auctionID = 2, key = 'i:30', id = 30, qty = 1, price = 9800, sold = false },
@@ -157,7 +157,7 @@ class AuctionTotalTests(unittest.TestCase):
 
 class NoResaleReasonTests(unittest.TestCase):
     def test_the_empty_resale_page_names_the_reasons(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         local text = UI.noResaleText({ salesReady = 100, onePair = 90,
             reasons = { thin = 40, small = 12, not_selling = 300, no_gap = 5000 } })
         assert(text:find('300 are not bought'), text)
@@ -168,7 +168,7 @@ class NoResaleReasonTests(unittest.TestCase):
         assert(first < second, 'most common first')''')
 
     def test_one_scan_pair_reports_thin_not_unsold(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local h = {}
         M.recordSales(h, { [7700] = 40 }, 900, now)
         local ctx = { kind = 'commodity', vendor = 10, budget = 10000000, history = h, market = 7800, now = now,

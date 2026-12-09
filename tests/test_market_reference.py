@@ -1,4 +1,4 @@
-"""T24: the market reference of an item, from ForeverFlip's own data.
+"""T24: the market reference of an item, from Auction Codex's own data.
 
 Three sources, never mixed: the player's own full scans (the only source of what was listed at a
 scan), shared community scans (observations) and an external slot that stays empty (Undermine
@@ -12,7 +12,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+BASE = SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
 local today = math.floor(now / 86400)
 -- A reliable sales sample: pairs and hours above the thresholds, measured now.
 local function reliable(h)

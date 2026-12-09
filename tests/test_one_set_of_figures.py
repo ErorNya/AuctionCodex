@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local D,UI=F.Deals,F.UI
+BASE = '''local F=AuctionCodex;local D,UI=F.Deals,F.UI
 F.db.settings.vendorMargin=0
 addItem(80,'Giant Club',20000,'gear')
 D.scope=F.Engine.scope()

@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SHOP = SETUP + '''local F=ForeverFlip
+SHOP = SETUP + '''local F=AuctionCodex
 local Sh,D,T=F.Shopping,F.Deals,F.Trade
 '''
 
@@ -56,9 +56,9 @@ class LearningTests(unittest.TestCase):
 
 class BindingTests(unittest.TestCase):
     def test_bindings_file_calls_existing_functions(self):
-        xml = (pathlib.Path(__file__).resolve().parent.parent / 'ForeverFlip' / 'Bindings.xml').read_text(encoding='utf-8')
+        xml = (pathlib.Path(__file__).resolve().parent.parent / 'AuctionCodex' / 'Bindings.xml').read_text(encoding='utf-8')
         for name in ('keyBuy', 'keyPost', 'keyCancel', 'keyScan'):
-            self.assertIn('ForeverFlip.Engine.%s()' % name, xml)
+            self.assertIn('AuctionCodex.Engine.%s()' % name, xml)
         run(SHOP + '''for _,n in ipairs({'keyBuy','keyPost','keyCancel','keyScan'}) do assert(type(F.Engine[n])=='function') end
         assert(BINDING_NAME_FOREVERFLIP_BUY=='Buy or confirm the selected deal')''')
 

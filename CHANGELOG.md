@@ -15,10 +15,19 @@ All notable changes are listed here. The format follows
   game's marble. The rounded blocks are small pictures (`Media/Codex-*.tga`). It covers our windows,
   the side menu, the tables, buttons, check boxes and edit boxes, and the game's own auction house
   window, which is only recoloured and covered (never its code or rows). A full game restart is
-  needed once, because the pictures are new files. The folder, the saved variables and the
-  `/ff` commands keep their old names, so nothing saved is lost. The chat tab is now named Auction
-  Codex: the old ForeverFlip tab can be closed. ElvUI and EllesmereUI still style our widgets when
-  they run.
+  needed once, because the pictures are new files. The chat tab is now named Auction Codex: the
+  old ForeverFlip tab can be closed. ElvUI and EllesmereUI still style our widgets when they run.
+- **The addon itself is renamed too: folder `AuctionCodex`, saved data `AuctionCodexData` and
+  `AuctionCodexRaw`.** On the first login Auction Codex takes over everything ForeverFlip saved
+  (settings, journal, prices, scans), so nothing is lost. The release carries a `ForeverFlip`
+  folder with only a TOC in it: unpacked over an old install it replaces the old code, and it keeps
+  the old saved file readable until the data has moved. Install over the old one, never beside a
+  full copy of it. `/ff` and `/foreverflip` still work beside the new `/auctioncodex`, key bindings
+  are kept, other addons may still call `ForeverFlipAPI`, and prices are still shared with players
+  on older versions (the addon message names stay). **Sync users: update Sync first.** The new
+  helper reads both names, moves its settings, its Windows autostart entry and the shared-data
+  addon (`AuctionCodex_Shared`) over, and replaces the old addon folder with the TOC, keeping a
+  backup. Older helpers find the update as `ForeverFlipSync.exe` on the same release.
 - **The Codex look is closer to the concept.** Buttons, menu boxes, tabs and edit boxes are drawn
   from the concept's own colours with no step where their ends meet the stretched middle; the
   auction house tabs keep one font and a centred label; the Filter button gets a button face; table

@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run
 
 
-RESALE = SETUP + '''local F = ForeverFlip
+RESALE = SETUP + '''local F = AuctionCodex
 local D, M, S = F.Deals, F.Market, F.Scan
 addItem(40,'Resale Test Item',0,'item')
 addAuction(40,1000,1); addAuction(40,5000,10)
@@ -19,7 +19,7 @@ fullScan()
 
 class ResaleDiagnosticTests(unittest.TestCase):
     def test_unaffordable_first_lot_reports_budget_instead_of_no_price_gap(self):
-        run('''local deal, why = ForeverFlip.Market.evaluate({{unit=1000,qty=1},{unit=5000,qty=10}},
+        run('''local deal, why = AuctionCodex.Market.evaluate({{unit=1000,qty=1},{unit=5000,qty=10}},
             {kind='item',budget=484,itemBudget=181,market=5000,history={},settings={}})
         assert(not deal and why=='budget', 'the first lot cannot fit the spending limit')''')
 
@@ -46,7 +46,7 @@ class ResaleDiagnosticTests(unittest.TestCase):
 
 class WalletReevaluationTests(unittest.TestCase):
     def test_money_gain_cannot_resurrect_a_lot_disproved_by_a_newer_exact_check(self):
-        run(SETUP + '''local F,D=ForeverFlip,ForeverFlip.Deals
+        run(SETUP + '''local F,D=AuctionCodex,AuctionCodex.Deals
         fullScan();assert(D.get('c:10'))
         for i=#auctions,1,-1 do
             if auctions[i].item==10 and auctions[i].buyout<500 then table.remove(auctions,i) end

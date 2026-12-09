@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run, runtime
 
 # Linen Cloth (c:10) is shared by two recipes: a bolt takes 2, a bandage 1.
-CRAFT = SETUP + '''local F=ForeverFlip
+CRAFT = SETUP + '''local F=AuctionCodex
 addItem(50,'Bolt of Linen Cloth',100,'commodity')
 addItem(52,'Linen Bandage',5,'commodity')
 for i=1,4 do addAuction(50,900,5) end
@@ -28,7 +28,7 @@ class CraftingReviewTests(unittest.TestCase):
         GetProfessionInfo=function(id) return names[id],nil,100,300 end
         local function listed()
             local out={}
-            for _,p in ipairs(ForeverFlip.Crafting.professions()) do out[#out+1]=p.name end
+            for _,p in ipairs(AuctionCodex.Crafting.professions()) do out[#out+1]=p.name end
             return table.concat(out,',')
         end
         GetProfessions=function() return 171,164,nil,356,185,129 end
@@ -37,7 +37,7 @@ class CraftingReviewTests(unittest.TestCase):
         assert(listed()=='Cooking',listed())''')
 
     def test_gear_product_is_priced_at_its_auction_price_and_checked(self):
-        run(SETUP + '''local F=ForeverFlip
+        run(SETUP + '''local F=AuctionCodex
         addItem(70,'Heavy Copper Broadsword',500,'gear')
         for i=1,6 do addAuction(70,50000,1,'Seller'..i) end
         C_TradeSkillUI={
@@ -72,7 +72,7 @@ class CraftingReviewTests(unittest.TestCase):
 
 
 class DisenchantReviewTests(unittest.TestCase):
-    CASE = '''local F=ForeverFlip
+    CASE = '''local F=AuctionCodex
     local DE=F.Disenchant
     local info=F.Util.itemInfo
     F.Util.itemInfo=function(id)
@@ -109,7 +109,7 @@ class DisenchantReviewTests(unittest.TestCase):
 
 class AnalyticsReviewTests(unittest.TestCase):
     def test_shopping_and_disenchant_purchases_are_not_stock_to_sell(self):
-        run(SETUP + '''local F=ForeverFlip;local c=F.Data.char(F.db,F.Engine.owner());local day=86400
+        run(SETUP + '''local F=AuctionCodex;local c=F.Data.char(F.db,F.Engine.owner());local day=86400
         F.Data.addPosition(c,'c:10','Linen Cloth',20,2000,'shop',100,now-4*day,nil,'addon')
         F.Data.addPosition(c,'g:20:northern shortsword of healing','Northern Shortsword of Healing',1,800,
           'disenchant',1500,now-4*day,nil,'addon')
@@ -119,7 +119,7 @@ class AnalyticsReviewTests(unittest.TestCase):
         local realm=F.Analytics.realm(7,now);assert(realm.stock==700,realm.stock)''')
 
     # Silk keeps the house large enough that a scan without the wool is no partial answer (Scan.isShort).
-    MARKET = SETUP + '''local F=ForeverFlip;local A=F.Analytics
+    MARKET = SETUP + '''local F=AuctionCodex;local A=F.Analytics
     addItem(41,'Silk Cloth',0,'commodity')
     for i=1,30 do addAuction(41,200,1) end
     addItem(40,'Wool Cloth',0,'commodity')
@@ -153,7 +153,7 @@ class AnalyticsReviewTests(unittest.TestCase):
     def test_deposits_lost_without_stock_count_in_lost_most(self):
         # Data.addCost books such a loss straight into the item's profit and the journal entry
         # carries it as its (negative) profit; a loss on stock joins the stock's cost instead.
-        run(SETUP + '''local F=ForeverFlip;local D=F.Data;local c=D.char(F.db,F.Engine.owner())
+        run(SETUP + '''local F=AuctionCodex;local D=F.Data;local c=D.char(F.db,F.Engine.owner())
         -- A looted bag posted twice that expired, and a cancelled post of looted wool.
         for i=1,2 do
             D.log(c,{at=now,kind='expired',key='i:30',name='Linen Bag',qty=1,lossQty=1,amount=100,profit=-100})

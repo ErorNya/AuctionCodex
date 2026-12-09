@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SELL = SETUP + '''local F=ForeverFlip
+SELL = SETUP + '''local F=AuctionCodex
 local T=F.Trade
 local c=F.Data.char(F.db,F.Engine.owner())
 fullScan()

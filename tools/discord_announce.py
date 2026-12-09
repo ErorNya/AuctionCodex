@@ -68,7 +68,7 @@ def message(changelog: str, version: str, written: dict, repository: str = REPO)
     kind = ("Beta · for testing", "Бета · для тестування") if beta else ("Stable release", "Стабільний реліз")
     footer = ["Beta / Бета" if beta else "Stable / Стабільний реліз", dict(listed).get(version), f"GitHub {brand(version)}"]
     buttons = [
-        (f"Download {brand(version)}", f"{base}/releases/download/{tag}/ForeverFlip-{version}.zip"),
+        (f"Download {brand(version)}", f"{base}/releases/download/{tag}/AuctionCodex-{version}.zip"),
         ("Release notes", f"{base}/releases/tag/{tag}"),
         ("All releases", f"{base}/releases"),
         ("User guide", f"{base}/blob/{tag}/docs/user-guide.md"),
@@ -79,7 +79,7 @@ def message(changelog: str, version: str, written: dict, repository: str = REPO)
         "allowed_mentions": {"parse": []},
         "embeds": [
             {
-                "title": f"ForeverFlip {brand(version)} + Sync {sync_brand(version)}",
+                "title": f"Auction Codex {brand(version)} + Sync {sync_brand(version)}",
                 "url": f"{base}/releases/tag/{tag}",
                 "description": block(f"EN · {kind[0]}", english) + "\n\n" + block(f"UA · {kind[1]}", ukrainian),
                 "color": BETA_COLOR if beta else STABLE_COLOR,
@@ -111,11 +111,11 @@ def send(webhook: str, payload: dict, edit: str | None = None) -> int:
         raise ValueError("Invalid Discord webhook configuration.")
     target = webhook + (f"/messages/{int(edit)}" if edit else "") + "?with_components=true"
     if not edit:
-        payload = {"username": "ForeverFlip Releases", **payload}
+        payload = {"username": "Auction Codex Releases", **payload}
     request = urllib.request.Request(
         target,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "ForeverFlip-Release/1.0"},
+        headers={"Content-Type": "application/json", "User-Agent": "AuctionCodex-Release/1.0"},
         method="PATCH" if edit else "POST",
     )
     with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as response:

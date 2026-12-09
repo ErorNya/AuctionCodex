@@ -1,4 +1,4 @@
-"""Release posts and public numbers for promoting ForeverFlip, without any telemetry in the addon.
+"""Release posts and public numbers for promoting Auction Codex, without any telemetry in the addon.
 
     python tools/promo.py post --version 3.2.0 --channel reddit     # a post drafted from CHANGELOG.md
     python tools/promo.py metrics                                   # downloads and sharing players
@@ -22,8 +22,8 @@ sys.path.insert(0, str(ROOT / "sync"))
 from addon_update import brand  # noqa: E402
 from release_notes import render  # noqa: E402
 
-REPO = "ErorNya/ForeverFlip"
-DATA_REPO = "ErorNya/ForeverFlip-Data"
+REPO = "ErorNya/AuctionCodex"
+DATA_REPO = "ErorNya/AuctionCodex-Data"
 CHANNELS = ("reddit", "discord", "telegram")
 
 
@@ -47,8 +47,8 @@ def post(changelog: str, version: str, channel: str, repository: str = REPO) -> 
     release = f"https://github.com/{repository}/releases/tag/v{version}"
     added, fixed = news.get("Added", []), news.get("Fixed", [])
     if channel == "reddit":
-        lines = [f"# ForeverFlip {name}: a free auction-house flipping addon for WoW Forever", "",
-                 "ForeverFlip scans the auction house and shows, before you buy, what a flip should earn "
+        lines = [f"# Auction Codex {name}: a free auction-house flipping addon for WoW Forever", "",
+                 "Auction Codex scans the auction house and shows, before you buy, what a flip should earn "
                  "after the cut (Profit), how many sell a day (Est./day) and how likely it sells at that "
                  "price (Sure). Free, standalone, no TSM needed.", ""]
         if added:
@@ -59,12 +59,12 @@ def post(changelog: str, version: str, channel: str, repository: str = REPO) -> 
         lines += [f"Download and full notes: {release}", "",
                   "Feedback and numbers from your server are welcome in the comments or on GitHub Discussions."]
     elif channel == "discord":
-        lines = [f"**ForeverFlip {name} is out**"] + [f"• {h}" for h in added[:4]]
+        lines = [f"**Auction Codex {name} is out**"] + [f"• {h}" for h in added[:4]]
         if fixed:
             lines.append(f"…and {len(fixed)} fix{'' if len(fixed) == 1 else 'es'}.")
-        lines += [release, "Share your scans with ForeverFlip Sync: every player makes the community prices better."]
+        lines += [release, "Share your scans with Auction Codex Sync: every player makes the community prices better."]
     elif channel == "telegram":
-        lines = [f"🔄 ForeverFlip {name} — безкоштовний аддон для перепродажу на аукціоні WoW Forever", "",
+        lines = [f"🔄 Auction Codex {name} — безкоштовний аддон для перепродажу на аукціоні WoW Forever", "",
                  "Ще до покупки показує прибуток після комісії, скільки продається за день і наскільки "
                  "ймовірно продасться за цією ціною. Працює сам, без TSM.", ""]
         if added:
@@ -93,7 +93,7 @@ def houses(status: dict) -> list:
 
 
 def fetch_json(url: str):
-    request = urllib.request.Request(url, headers={"User-Agent": "ForeverFlip-promo",
+    request = urllib.request.Request(url, headers={"User-Agent": "AuctionCodex-promo",
                                                    "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)

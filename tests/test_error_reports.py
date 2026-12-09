@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BROKEN = SETUP + '''local F=ForeverFlip
+BROKEN = SETUP + '''local F=AuctionCodex
 local function broken() error('broken on purpose') end
 local function reportedAs(name)
     for _, e in ipairs(F.db.errors or {}) do

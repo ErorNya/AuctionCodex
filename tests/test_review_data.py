@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-DATA = SETUP + '''local F, D, T = ForeverFlip, ForeverFlip.Data, ForeverFlip.Trade
+DATA = SETUP + '''local F, D, T = AuctionCodex, AuctionCodex.Data, AuctionCodex.Trade
 local c = D.char(F.db, F.Engine.owner())
 c.journal, c.positions, c.stats, c.lots, c.daily = {}, {}, {}, nil, nil
 local today = math.floor(now / 86400)
@@ -166,7 +166,7 @@ class MarkReturnsTests(unittest.TestCase):
         end
         assert(marked() == 2, 'the mail of two cancelled posts')
         assert(marked({ merchant = true }) == 0, 'bought from a merchant')
-        assert(marked({ mode = 'flip' }) == 0, 'bought by ForeverFlip')
+        assert(marked({ mode = 'flip' }) == 0, 'bought by Auction Codex')
         assert(marked({ bid = true, mode = 'flip' }) == 0, 'won bids')
         assert(marked(nil, { at = now - 300, kind = 'sell', key = 'c:10', qty = 40, amount = 8000 }) == 0,
             'two buyer invoices of an item never posted')

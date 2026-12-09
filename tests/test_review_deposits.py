@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 import test_audit
 
-BASE = SETUP + '''local F = ForeverFlip
+BASE = SETUP + '''local F = AuctionCodex
 local M, T = F.Market, F.Trade
 '''
 

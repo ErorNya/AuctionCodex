@@ -24,9 +24,9 @@ def main():
     work = output/'helper-build'
     work.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onefile', '--windowed',
-               '--name', 'ForeverFlipSync', '--paths', str(ROOT/'sync'), '--distpath', str(output),
+               '--name', 'AuctionCodexSync', '--paths', str(ROOT/'sync'), '--distpath', str(output),
                '--workpath', str(work), '--specpath', str(work),
-               # the window's images (the ForeverFlip Sync asset kit) and the executable's icon
+               # the window's images (the Auction Codex Sync asset kit) and the executable's icon
                '--add-data', f'{ROOT/"sync/assets"}{os.pathsep}assets',
                '--icon', str(ROOT/'sync/assets/app-icon.ico'),
                # the tray icon (sync/tray.py): pystray picks its Windows backend at run time
@@ -37,9 +37,9 @@ def main():
     policy = pathlib.Path(ssl.__file__).with_name('codex-rejected-cas.pem')
     if policy.is_file():
         command += ['--add-data', f'{policy}{os.pathsep}.']
-    command.append(str(ROOT/'sync/foreverflip_sync.py'))
+    command.append(str(ROOT/'sync/auctioncodex_sync.py'))
     subprocess.run(command, cwd=ROOT, check=True)
-    executable = output/'ForeverFlipSync.exe'
+    executable = output/'AuctionCodexSync.exe'
     with tempfile.TemporaryDirectory(prefix='ff-helper-check-') as folder:
         report = pathlib.Path(folder)/'runtime.json'
         subprocess.run([str(executable), '--self-test', '--self-test-report', str(report)],

@@ -16,7 +16,7 @@ def clean(text):
     return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
-PURE = SETUP + '''local M = ForeverFlip.Market
+PURE = SETUP + '''local M = AuctionCodex.Market
 '''
 
 TIP = '''
@@ -71,7 +71,7 @@ class TooltipTests(unittest.TestCase):
         assert(calls == 1, 'new scan data: counted again')''')
 
     def test_no_route_says_so(self):
-        text = clean(run(SETUP + '''local F = ForeverFlip
+        text = clean(run(SETUP + '''local F = AuctionCodex
         fullScan()
         F.Trade.quote = function() return nil end
         F.Crafting.profits = function() return {} end

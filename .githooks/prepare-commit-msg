@@ -19,7 +19,7 @@ names=$(git diff --cached --name-only)
 # the rest is the body, so `git log --oneline` stays readable.
 area() {
     case "$1" in
-        ForeverFlip/*) echo "the addon" ;;
+        AuctionCodex/*) echo "the addon" ;;
         tests/*) echo "tests" ;;
         tools/*) echo "tools" ;;
         sync/*) echo "the Sync helper" ;;

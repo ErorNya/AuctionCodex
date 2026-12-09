@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local T,AH=F.Trade,F.AH
+BASE = '''local F=AuctionCodex;local T,AH=F.Trade,F.AH
 F.db.settings.vendorMargin=0
 addItem(2930,'Instant Poison',28,'commodity')
 addItem(2589,'Linen Cloth',13,'commodity')

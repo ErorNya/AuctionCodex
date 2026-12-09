@@ -137,7 +137,7 @@ class RestrictionTests(unittest.TestCase):
 
 class VendorProfitTests(unittest.TestCase):
     def test_profit_on_to_vendor_is_one_unit(self):
-        run(SETUP + """local F, UI, U = ForeverFlip, ForeverFlip.UI, ForeverFlip.Util
+        run(SETUP + """local F, UI, U = AuctionCodex, AuctionCodex.UI, AuctionCodex.Util
         fullScan()
         UI.show('deals:vendor'); UI.refresh()
         local checked = 0

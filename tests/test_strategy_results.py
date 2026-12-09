@@ -11,7 +11,7 @@ from test_median_resale import BASE
 
 class StrategyResultTests(unittest.TestCase):
     def test_each_strategy_shows_what_its_purchases_earned(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         local c = F.Data.char(F.db, F.Engine.owner())
         local D = F.Data
         -- Resale: 4 bought for 400, 3 sold for 900 after the cut, 1 left.
@@ -37,7 +37,7 @@ class StrategyResultTests(unittest.TestCase):
         assert(UI.marketText:GetText():find('Still in unsold units'), UI.marketText:GetText())''')
 
     def test_a_lot_bought_before_the_period_is_left_out(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 1, 100, 'flip', 300, now - 10 * 86400)
         assert(#F.Analytics.strategies(7, now) == 0)
@@ -46,7 +46,7 @@ class StrategyResultTests(unittest.TestCase):
 
 class ExpectedProfitTests(unittest.TestCase):
     def test_the_expected_profit_weighs_the_profit_by_sure(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         assert(M.expectedProfit(1000, 100, 0.5) == 450, M.expectedProfit(1000, 100, 0.5))
         assert(M.expectedProfit(1000, 100, nil) == 1000, 'no Sure: the profit')
         assert(M.expectedProfit(100, 1000, 0.1) < 0, 'rarely sold, dear deposits: a loss on average')
@@ -81,7 +81,7 @@ class MarketResetTests(unittest.TestCase):
 
 class ThinEstimateTests(unittest.TestCase):
     def test_a_thin_rate_leans_on_similar_items(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local p = M.PRIOR_HOURS
         assert(M.withPrior(0, 0, 6) == 6, 'no hours watched: the similar items')
         local long = M.withPrior(0, 1000, 6)
@@ -90,7 +90,7 @@ class ThinEstimateTests(unittest.TestCase):
         assert(M.withPrior(2, 1, nil) == 2, 'nothing similar: unchanged')''')
 
     def test_the_deals_figure_takes_the_prior_only_on_thin_data(self):
-        run(SETUP + '''local F, D = ForeverFlip, ForeverFlip.Deals
+        run(SETUP + '''local F, D = AuctionCodex, AuctionCodex.Deals
         local calls = 0
         D.siblingEstimate = function() calls = calls + 1 return { perDay = 6, n = 3 } end
         local market = F.Data.market(F.db, F.Engine.scope())

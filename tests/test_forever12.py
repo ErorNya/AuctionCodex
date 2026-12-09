@@ -10,7 +10,7 @@ buyback = {}
 function GetNumBuybackItems() return #buyback end
 function GetBuybackItemLink(i) return link(buyback[i][1]) end
 function GetBuybackItemInfo(i) local b = buyback[i]; return 'item', 0, b[2], b[3] end
-local F = ForeverFlip
+local F = AuctionCodex
 '''
 
 REAL_HOOKS = '''
@@ -18,8 +18,8 @@ function hooksecurefunc(t, name, fn)
     local orig = t[name]
     t[name] = function(...) local a, b, c = orig(...); fn(...); return a, b, c end
 end
-ForeverFlip.Engine.replicateHooked = false
-ForeverFlip.Engine.hookReplicate()
+AuctionCodex.Engine.replicateHooked = false
+AuctionCodex.Engine.hookReplicate()
 '''
 
 
@@ -58,15 +58,15 @@ class VendorPriceTests(unittest.TestCase):
         assert(not (d and d.mode == 'vendor'), 'cloth at 60c is no deal when a vendor pays 50c')''')
 
     def test_vendor_deals_with_an_estimated_price_are_marked(self):
-        run(SETUP + '''ForeverFlip.db.settings.vendorMargin = 10
+        run(SETUP + '''AuctionCodex.db.settings.vendorMargin = 10
         fullScan()
-        local d = ForeverFlip.Deals.get('c:10')
+        local d = AuctionCodex.Deals.get('c:10')
         assert(d and d.mode == 'vendor' and d.vendorHow == 'estimate')''')
 
 
 class ThrottleTests(unittest.TestCase):
     def test_a_stuck_throttle_lets_one_message_through(self):
-        run(SETUP + '''local A = ForeverFlip.AH
+        run(SETUP + '''local A = AuctionCodex.AH
         throttleReady = false
         assert(not A.ready())
         run(3); assert(not A.ready(), 'a short wait is normal'); assert((A.forced or 0) == 0)
@@ -74,7 +74,7 @@ class ThrottleTests(unittest.TestCase):
         assert(not A.ready(), 'then it waits again')''')
 
     def test_the_ready_event_clears_the_watch(self):
-        run(SETUP + '''local A = ForeverFlip.AH
+        run(SETUP + '''local A = AuctionCodex.AH
         throttleReady = false; run(4)
         fire('AUCTION_HOUSE_THROTTLED_SYSTEM_READY')
         run(2); assert(not A.ready(), 'the 5 seconds start again')''')
@@ -82,7 +82,7 @@ class ThrottleTests(unittest.TestCase):
 
 class OwnerTests(unittest.TestCase):
     def test_the_player_token_and_names_with_a_realm_are_the_player(self):
-        run(SETUP + '''local A = ForeverFlip.AH
+        run(SETUP + '''local A = AuctionCodex.AH
         local me = UnitName('player')
         assert(A.isPlayer('player') and A.isPlayer(me) and A.isPlayer(me .. '-' .. GetRealmName()))
         assert(not A.isPlayer(me .. '-OtherRealm'), 'names are not unique: another realm is somebody else')
@@ -96,14 +96,14 @@ class OwnLotTests(unittest.TestCase):
         addAuction(10, 11, 5, me .. '-' .. GetRealmName())
         addAuction(10, 12, 5, me .. '-OtherRealm')  -- a namesake
         fullScan()
-        assert(ForeverFlip.Scan.last.own == 3, ForeverFlip.Scan.last.own)''')
+        assert(AuctionCodex.Scan.last.own == 3, AuctionCodex.Scan.last.own)''')
 
 
 class GearSearchTests(unittest.TestCase):
     def test_gear_is_searched_by_browse_then_by_version(self):
         run(SETUP + '''enableBrowse()
         fullScan()
-        local D, U = ForeverFlip.Deals, ForeverFlip.Util
+        local D, U = AuctionCodex.Deals, AuctionCodex.Util
         local key = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
         assert(D.get(key))
         D.verify(key)
@@ -118,7 +118,7 @@ class GearSearchTests(unittest.TestCase):
     def test_gear_nobody_sells_is_known_at_once(self):
         run(SETUP + '''enableBrowse()
         fullScan()
-        local D, U = ForeverFlip.Deals, ForeverFlip.Util
+        local D, U = AuctionCodex.Deals, AuctionCodex.Util
         local key = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
         for i = #auctions, 1, -1 do if auctions[i].item == 20 then table.remove(auctions, i) end end
         local got
@@ -132,9 +132,9 @@ class GearSearchTests(unittest.TestCase):
             local orig = t[name]
             t[name] = function(...) local a, b = orig(...); fn(...); return a, b end
         end
-        ForeverFlip.AH.browseHooked = false; ForeverFlip.AH.hookBrowse()
+        AuctionCodex.AH.browseHooked = false; AuctionCodex.AH.hookBrowse()
         fullScan()
-        local D, U = ForeverFlip.Deals, ForeverFlip.Util
+        local D, U = AuctionCodex.Deals, AuctionCodex.Util
         local key = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
         for i = #auctions, 1, -1 do if auctions[i].item == 20 then table.remove(auctions, i) end end
         local got
@@ -149,9 +149,9 @@ class GearSearchTests(unittest.TestCase):
             local orig = t[name]
             t[name] = function(...) local a, b = orig(...); fn(...); return a, b end
         end
-        ForeverFlip.AH.browseHooked = false; ForeverFlip.AH.hookBrowse()
+        AuctionCodex.AH.browseHooked = false; AuctionCodex.AH.hookBrowse()
         fullScan()
-        local D, U = ForeverFlip.Deals, ForeverFlip.Util
+        local D, U = AuctionCodex.Deals, AuctionCodex.Util
         local key = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
         for i = #auctions, 1, -1 do if auctions[i].item == 20 then table.remove(auctions, i) end end
         C_AuctionHouse.SendBrowseQuery({ searchString = 'Linen' })  -- the player, a moment before
@@ -168,44 +168,44 @@ class GearSearchTests(unittest.TestCase):
 
     def test_without_browse_the_old_search_is_used(self):
         run(SETUP + '''fullScan()
-        local D, U = ForeverFlip.Deals, ForeverFlip.Util
+        local D, U = AuctionCodex.Deals, AuctionCodex.Util
         D.verify(U.key('gear', 20, 'Northern Shortsword of Nature Protection'))
         assert(lastCall('SendSellSearchQuery'))''')
 
 
 class FullScanTests(unittest.TestCase):
     def test_a_full_scan_another_addon_starts_is_caught_by_the_call(self):
-        run(SETUP + REAL_HOOKS + '''local S = ForeverFlip.Scan
+        run(SETUP + REAL_HOOKS + '''local S = AuctionCodex.Scan
         C_AuctionHouse.ReplicateItems()
-        assert(S.busy() and ForeverFlip.Engine.message == 'scan_other')
+        assert(S.busy() and AuctionCodex.Engine.message == 'scan_other')
         assert(S.cooldown() > 800, 'the account window is used')
         fire('REPLICATE_ITEM_LIST_UPDATE')
         local n = 0
         while S.busy() do run(0.05); n = n + 1; assert(n < 20000) end
-        assert(ForeverFlip.Deals.get('c:10'))''')
+        assert(AuctionCodex.Deals.get('c:10'))''')
 
     def test_our_own_scan_is_not_taken_for_another_addons(self):
-        run(SETUP + REAL_HOOKS + '''ForeverFlip.Engine.message = nil
-        assert(ForeverFlip.Scan.start())
-        assert(ForeverFlip.Engine.message ~= 'scan_other')''')
+        run(SETUP + REAL_HOOKS + '''AuctionCodex.Engine.message = nil
+        assert(AuctionCodex.Scan.start())
+        assert(AuctionCodex.Engine.message ~= 'scan_other')''')
 
     def test_waiting_shows_the_seconds(self):
-        run(SETUP + '''replicateIgnored = true; assert(ForeverFlip.Scan.start()); run(30)
-        local key, done, total = ForeverFlip.Scan.progress()
-        assert(key == 'scan_waiting' and done >= 29 and done <= 31 and total == ForeverFlip.Scan.ANSWER_WAIT)''')
+        run(SETUP + '''replicateIgnored = true; assert(AuctionCodex.Scan.start()); run(30)
+        local key, done, total = AuctionCodex.Scan.progress()
+        assert(key == 'scan_waiting' and done >= 29 and done <= 31 and total == AuctionCodex.Scan.ANSWER_WAIT)''')
 
 
 class DisenchantTests(unittest.TestCase):
     def test_green_weapons_21_to_30_give_greater_magic_essence(self):
-        run('''local DE = ForeverFlip.Disenchant
+        run('''local DE = AuctionCodex.Disenchant
         local w = DE.outcomes(2, 25, 2); assert(w[2][1] == 10939, w[2][1])
         w = DE.outcomes(2, 28, 2); assert(w[2][1] == 10939)
         local a = DE.outcomes(2, 25, 4); assert(a[2][1] == 10998, 'armor keeps the astral essence')
         assert(DE.outcomes(2, 32, 2)[2][1] ~= 10939)''')
 
     def test_an_essence_is_worth_at_most_what_its_other_form_allows(self):
-        run('''local DE = ForeverFlip.Disenchant
-        local h = ForeverFlip.Data.market(ForeverFlip.db, ForeverFlip.Engine.scope()).history
+        run('''local DE = AuctionCodex.Disenchant
+        local h = AuctionCodex.Data.market(AuctionCodex.db, AuctionCodex.Engine.scope()).history
         h['c:10938'] = { scan = { market = 500, at = now } }   -- lesser magic
         h['c:10939'] = { scan = { market = 900, at = now } }   -- greater magic
         assert(DE.materialPrice(h, 10938) == 300, 'three lesser make one greater')
@@ -214,7 +214,7 @@ class DisenchantTests(unittest.TestCase):
         assert(DE.materialPrice(h, 10939) == 600, 'a greater splits into three lesser')''')
 
     def test_own_disenchants_replace_the_table(self):
-        run('''local F = ForeverFlip
+        run('''local F = AuctionCodex
         local DE = F.Disenchant
         local info = F.Util.itemInfo
         F.Util.itemInfo = function(id)
@@ -256,7 +256,7 @@ class ShareChannelTests(unittest.TestCase):
         SendAddonMessage = function(prefix, text, channel, target)
             sentMessages[#sentMessages + 1] = { prefix, text, channel, target } end }
     function GetChannelName(name) return name == 'ForeverFlipPrices' and 5 or 0 end
-    local S = ForeverFlip.Share
+    local S = AuctionCodex.Share
     local function sent(kind)
         for _, m in ipairs(sentMessages) do if m[2]:sub(1, #kind) == kind then return m end end
     end
@@ -267,7 +267,7 @@ class ShareChannelTests(unittest.TestCase):
         run(SETUP + self.CHANNEL + '''fullScan(); drain()
         local h = sent('!H'); assert(h and h[3] == 'CHANNEL' and h[4] == 5, 'the new scan is announced')
         sentMessages = {}
-        local at = ForeverFlip.Scan.last.at
+        local at = AuctionCodex.Scan.last.at
         S.onMessage('ForeverFlip', '!R|' .. UnitName('player') .. '|' .. 'Realm-Alliance|' .. S.enc(at), 'CHANNEL', 'Other-Realm')
         drain()
         local data = 0
@@ -280,42 +280,42 @@ class ShareChannelTests(unittest.TestCase):
         drain()
         assert(sent('!H'), 'an older scan is asked for: we have a newer one')
         sentMessages = {}
-        S.heard['Realm-Alliance'] = ForeverFlip.Scan.last.at + 1
+        S.heard['Realm-Alliance'] = AuctionCodex.Scan.last.at + 1
         S.onMessage('ForeverFlip', '!Q|Realm-Alliance|0', 'CHANNEL', 'Other-Realm')
         drain()
         assert(not sent('!H'), 'someone already announced a newer scan')''')
 
     def test_an_announced_newer_scan_is_requested(self):
-        run(SETUP + self.CHANNEL + '''ForeverFlip.db.settings.shareChannel = true
+        run(SETUP + self.CHANNEL + '''AuctionCodex.db.settings.shareChannel = true
         S.onMessage('ForeverFlip', '!H|Realm-Alliance|' .. S.enc(now - 60), 'CHANNEL', 'Holder-Realm')
         drain()
         local r = sent('!R'); assert(r and r[2]:find('Holder', 1, true), 'asked the holder')''')
 
     def test_prices_far_from_the_known_ones_are_left_out(self):
         run(SETUP + '''fullScan()
-        local S = ForeverFlip.Share
+        local S = AuctionCodex.Share
         local snap = S.snapshot()
         snap.at = now + 300
         for _, it in ipairs(snap.items) do if it.key == 'c:10' then it.m = it.m * 50 end end
         S.merge(snap, 'Bad', 'CHANNEL')
-        local h = ForeverFlip.Data.market(ForeverFlip.db, 'Realm-Alliance').history['c:10']
+        local h = AuctionCodex.Data.market(AuctionCodex.db, 'Realm-Alliance').history['c:10']
         assert(not h.shared or h.shared.from ~= 'Bad', 'a 50x price is not merged')''')
 
 
 class SafetyTests(unittest.TestCase):
     def test_the_spending_limit_stops_buying(self):
-        run(SETUP + '''fullScan(); local D, T = ForeverFlip.Deals, ForeverFlip.Trade
-        ForeverFlip.db.settings.spendLimit = 1   -- 1 gold
-        ForeverFlip.Engine.spent = 10000
+        run(SETUP + '''fullScan(); local D, T = AuctionCodex.Deals, AuctionCodex.Trade
+        AuctionCodex.db.settings.spendLimit = 1   -- 1 gold
+        AuctionCodex.Engine.spent = 10000
         D.verify('c:10'); answer()
         local ok, why = T.buy('c:10'); assert(not ok and why == 'spend_limit', why)
-        ForeverFlip.Engine.spent = 9500 -- 5s left: the vendor deal shrinks to 8 cloth at 60c
+        AuctionCodex.Engine.spent = 9500 -- 5s left: the vendor deal shrinks to 8 cloth at 60c
         assert(T.buy('c:10') and T.op.qty == 8 and T.op.cost == 480, T.op and T.op.qty)
-        T.cancel(); ForeverFlip.Engine.spent = 0
+        T.cancel(); AuctionCodex.Engine.spent = 0
         assert(T.buy('c:10') and T.op.qty == 15)''')
 
     def test_cheap_lots_are_left_for_others(self):
-        run('''local M = ForeverFlip.Market
+        run('''local M = AuctionCodex.Market
         local rows = { { unit = 60, qty = 5 }, { unit = 60, qty = 5 }, { unit = 70, qty = 5 }, { unit = 200, qty = 5 } }
         local d = M.evaluate(rows, { kind = 'commodity', vendor = 100, budget = 1000000, settings = { leaveLots = 4 } })
         assert(d.mode == 'vendor' and d.qty == 11, d.qty)
@@ -323,24 +323,24 @@ class SafetyTests(unittest.TestCase):
         assert(not d, 'everything left')''')
 
     def test_buy_next_selects_checks_then_buys(self):
-        run(SETUP + '''fullScan(); local E, D, UI = ForeverFlip.Engine, ForeverFlip.Deals, ForeverFlip.UI
+        run(SETUP + '''fullScan(); local E, D, UI = AuctionCodex.Engine, AuctionCodex.Deals, AuctionCodex.UI
         UI.selected = nil
         E.keyBuyNext()
         local key = UI.selected; assert(key and D.searching(), 'the best deal is selected and checked')
         answer()
         E.keyBuyNext()
-        assert(ForeverFlip.Trade.op, 'the next press buys it')''')
+        assert(AuctionCodex.Trade.op, 'the next press buys it')''')
 
     def test_missing_saved_data_asks_the_player(self):
         lua = runtime(open_ah=False)
         lua.execute('''shown = nil
         StaticPopupDialogs = {}
         function StaticPopup_Show(name) shown = name end
-        ForeverFlipData = nil
-        fire('ADDON_LOADED', 'ForeverFlip')
-        assert(shown == 'FOREVERFLIP_NO_DATA' and ForeverFlip.Engine.noSavedData)
+        AuctionCodexData = nil
+        fire('ADDON_LOADED', 'AuctionCodex')
+        assert(shown == 'AUCTIONCODEX_NO_DATA' and AuctionCodex.Engine.noSavedData)
         shown = nil
-        fire('ADDON_LOADED', 'ForeverFlip')
+        fire('ADDON_LOADED', 'AuctionCodex')
         assert(not shown, 'data that was read is not questioned')''')
 
 
@@ -348,14 +348,14 @@ class OtherTests(unittest.TestCase):
     def test_hardcore_realms_have_their_own_house(self):
         run(SETUP + '''Enum = Enum or {}; Enum.GameRule = { HardcoreRuleset = 7 }
         C_GameRules = { IsGameRuleActive = function(rule) return rule == 7 end }
-        assert(ForeverFlip.Engine.scope() == 'Realm (HC)-Alliance', ForeverFlip.Engine.scope())
+        assert(AuctionCodex.Engine.scope() == 'Realm (HC)-Alliance', AuctionCodex.Engine.scope())
         C_GameRules = nil
-        assert(ForeverFlip.Engine.scope() == 'Realm-Alliance')''')
+        assert(AuctionCodex.Engine.scope() == 'Realm-Alliance')''')
 
     def test_tooltip_advice_names_the_best_way_to_sell(self):
         run(SETUP + '''fullScan()
-        local M = ForeverFlip.Market
-        local h = ForeverFlip.Data.market(ForeverFlip.db, ForeverFlip.Engine.scope()).history
+        local M = AuctionCodex.Market
+        local h = AuctionCodex.Data.market(AuctionCodex.db, AuctionCodex.Engine.scope()).history
         local a = M.advice(10, 'c:10', h['c:10'])
         assert(a and a.best == 'vendor' and a.value == 100, 'cloth: the vendor pays more than the AH after costs')
         h['i:30'] = { scan = { market = 50000, at = now } }
@@ -363,7 +363,7 @@ class OtherTests(unittest.TestCase):
         assert(a.best == 'auction' and a.auction < 50000)''')
 
     def test_seven_menu_entries_and_the_open_groups_pages_under_it(self):
-        run(SETUP + '''local UI = ForeverFlip.UI
+        run(SETUP + '''local UI = AuctionCodex.UI
         assert(#UI.categories == 7, #UI.categories) -- Deals ... Analytics, Advisor, Settings
         UI.show('bids')
         local deals = UI.categories[1]
@@ -387,13 +387,13 @@ class OtherTests(unittest.TestCase):
         run(SETUP + '''fullScan()
         function GetItemCount(id) return id == 10 and 7 or 0 end
         C_Item.GetItemCount = nil
-        local C = ForeverFlip.Crafting
+        local C = AuctionCodex.Crafting
         assert(C.have(10) == 7)''')
 
 
 class WholeCodeReviewTests(unittest.TestCase):
     def test_a_faction_auctioneer_means_the_faction_house_in_any_zone(self):
-        run(SETUP + '''local E = ForeverFlip.Engine
+        run(SETUP + '''local E = AuctionCodex.Engine
         C_Map = { GetBestMapForUnit = function() return 1434 end }  -- Stranglethorn Vale
         function UnitExists(u) return u == 'npc' end
         npcFaction = 'Alliance'
@@ -404,7 +404,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(E.detectHouse() == 'Neutral', 'a goblin auctioneer in a neutral town')''')
 
     def test_rows_that_never_loaded_are_not_booked_as_sold(self):
-        run(SETUP + '''enableTimeLeft(); local F = ForeverFlip
+        run(SETUP + '''enableTimeLeft(); local F = AuctionCodex
         fullScan()
         local h = F.Data.market(F.db, F.Engine.scope()).history['c:10']
         assert(h.lots, 'lots of the first scan')
@@ -415,7 +415,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(h.lots, 'the lots stay for the next full scan')''')
 
     def test_a_far_smaller_scan_books_no_vanished_sales(self):
-        run(SETUP + '''enableTimeLeft(); local F = ForeverFlip
+        run(SETUP + '''enableTimeLeft(); local F = AuctionCodex
         for i = 1, 40 do addAuction(30, 30000 + i, 1) end
         fullScan()
         for i = #auctions, 1, -1 do if auctions[i].item == 30 then table.remove(auctions, i) end end
@@ -425,7 +425,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(h.lots, 'the lots stay for the next full scan')''')
 
     def test_a_scan_survives_closing_the_auction_house(self):
-        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Scan
+        run(SETUP + """local F, S = AuctionCodex, AuctionCodex.Scan
         assert(S.start())
         fire('AUCTION_HOUSE_CLOSED')
         assert(not S.busy() and F.db.scanPending, 'the request is remembered')
@@ -439,7 +439,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(F.db.scanPending == nil and F.db.scanLog[1].outcome == 'read', tostring(F.db.scanLog[1].outcome))""")
 
     def test_a_refused_scan_is_not_waited_for(self):
-        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Scan
+        run(SETUP + """local F, S = AuctionCodex, AuctionCodex.Scan
         Enum.AuctionHouseError = { DatabaseError = 7, HasRestriction = 6 }
         C_AuctionHouse.GetNumReplicateItems = function() return 0 end
         C_AuctionHouse.ReplicateItems = function() end
@@ -459,7 +459,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(S.busy())""")
 
     def test_a_scan_with_no_answer_says_so_in_the_log(self):
-        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Scan
+        run(SETUP + """local F, S = AuctionCodex, AuctionCodex.Scan
         local real = C_AuctionHouse.GetNumReplicateItems
         C_AuctionHouse.GetNumReplicateItems = function() return 0 end
         C_AuctionHouse.ReplicateItems = function() end
@@ -470,7 +470,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         C_AuctionHouse.GetNumReplicateItems = real""")
 
     def test_the_end_of_a_scan_forgets_old_items_and_saves_on_logout(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local history = F.Data.market(F.db, F.Engine.scope()).history
         history['i:999'] = { scan = { at = now - 15 * 86400, market = 100 } }
         history['i:998'] = { scan = { at = now - 2 * 86400, market = 100 } }
@@ -483,7 +483,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(F.Data.market(F.db, F.Engine.scope()).last.total == F.Scan.last.total, 'saved on logout')''')
 
     def test_an_expired_auction_can_be_posted_again(self):
-        run(SETUP + '''local F, T = ForeverFlip, ForeverFlip.Trade
+        run(SETUP + '''local F, T = AuctionCodex, AuctionCodex.Trade
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'i:30', 'Linen Bag', 3, 3000, 'flip', 5000, now)
         bags[0] = { [1] = { itemID = 30, stackCount = 3 } }
@@ -494,7 +494,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(c.listings[1].open == 0 and listed(), 'expired and back: posted again')''')
 
     def test_an_expired_mail_is_booked_once_when_the_bags_are_full(self):
-        run(SETUP + """local F = ForeverFlip
+        run(SETUP + """local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         local function expired() local n = 0 for _, e in ipairs(c.journal) do if e.kind == 'expired' then n = n + 1 end end return n end
         inbox = { { sender = 'Auction House', subject = 'Auction expired: Linen Bag', money = 0, items = 1 } }
@@ -506,7 +506,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(expired() == 1 and #inbox == 0, 'taken later and booked once: ' .. expired())""")
 
     def test_a_cancel_and_its_mail_take_the_units_off_once(self):
-        run(SETUP + '''local F, T = ForeverFlip, ForeverFlip.Trade
+        run(SETUP + '''local F, T = AuctionCodex, AuctionCodex.Trade
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'i:30', 'Linen Bag', 4, 4000, 'flip', 5000, now)
         c.listings = {
@@ -519,7 +519,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(c.listings[2].open == 0)''')
 
     def test_opening_another_house_shows_its_own_scan(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         fullScan(); assert(#F.Deals.list > 0)
         fire('AUCTION_HOUSE_CLOSED')
         F.Engine.detectHouse = function() return 'Neutral' end
@@ -528,7 +528,7 @@ class WholeCodeReviewTests(unittest.TestCase):
         assert(F.Scan.last == nil and #F.Deals.list == 0, 'no Alliance deals at the neutral house')''')
 
     def test_an_invoice_after_the_owned_list_does_not_book_the_sale_twice(self):
-        run(SETUP + '''local F, T = ForeverFlip, ForeverFlip.Trade
+        run(SETUP + '''local F, T = AuctionCodex, AuctionCodex.Trade
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'i:30', 'Linen Bag', 3, 3000, 'flip', 5000, now)
         c.listings = { { key = 'i:30', name = 'Linen Bag', ids = { 77 }, open = 3, price = 5000, at = now } }
@@ -543,10 +543,10 @@ class WholeCodeReviewTests(unittest.TestCase):
 class SniperGearTests(unittest.TestCase):
     def test_a_sniper_check_of_gear_completes_without_an_error(self):
         run(SETUP + '''enableBrowse(); fullScan()
-        local D, U = ForeverFlip.Deals, ForeverFlip.Util
+        local D, U = AuctionCodex.Deals, AuctionCodex.Util
         local key = U.key('gear', 20, 'Northern Shortsword of Nature Protection')
         local errs = {}
-        ForeverFlip.Engine.report = function(e) errs[#errs + 1] = tostring(e) end
+        AuctionCodex.Engine.report = function(e) errs[#errs + 1] = tostring(e) end
         assert(D.request(key, D.verifyCallback, 'sniper', true))
         answer(); run(1); if D.search then answer() end
         assert(#errs == 0, table.concat(errs, ' | '))
@@ -555,9 +555,9 @@ class SniperGearTests(unittest.TestCase):
 
 class ScanAnswerTests(unittest.TestCase):
     def test_an_answer_of_the_same_size_is_noticed_without_the_event(self):
-        run(SETUP + '''local S = ForeverFlip.Scan
+        run(SETUP + '''local S = AuctionCodex.Scan
         fullScan()
-        now = now + 901; ForeverFlip.db.lastScan = 0
+        now = now + 901; AuctionCodex.db.lastScan = 0
         assert(S.start())
         -- The server's answer: the same number of auctions, one price changed (the fake client
         -- keeps references, so the change made now is what the answer holds).
@@ -566,13 +566,13 @@ class ScanAnswerTests(unittest.TestCase):
         assert(S.job == nil or S.job.state ~= 'waiting', 'the new list was noticed by polling')''')
 
     def test_searches_wait_for_the_whole_scan(self):
-        run(SETUP + '''local S = ForeverFlip.Scan
+        run(SETUP + '''local S = AuctionCodex.Scan
         replicateIgnored = true; assert(S.start()); run(90)
         assert(S.blocking(), 'the sniper and checks wait while the answer is awaited')''')
 
 
 class TrackingTests(unittest.TestCase):
-    MAIL = SETUP + """local F, T = ForeverFlip, ForeverFlip.Trade
+    MAIL = SETUP + """local F, T = AuctionCodex, AuctionCodex.Trade
     local c = F.Data.char(F.db, F.Engine.owner())
     function GetInboxItemLink(i) return inbox[i] and inbox[i].link end
     MailFrame:Show(); fire('MAIL_SHOW')
@@ -594,7 +594,7 @@ class TrackingTests(unittest.TestCase):
         assert(c.positions['c:10'].qty == 5, c.positions['c:10'].qty)""")
 
     def test_a_sale_to_a_merchant_by_hand_is_booked(self):
-        run(SETUP + """local F = ForeverFlip
+        run(SETUP + """local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 5, 300, 'vendor', 100, now)
         buyback = {}
@@ -609,7 +609,7 @@ class TrackingTests(unittest.TestCase):
         assert(e.kind == 'vendor' and e.amount == 500 and e.profit == 200)""")
 
     def test_the_sell_vendor_deals_button_is_not_booked_twice(self):
-        run(SETUP + """local F = ForeverFlip
+        run(SETUP + """local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 10, 600, 'vendor', 100, now)
         buyback = {}
@@ -637,7 +637,7 @@ class TooltipTests(unittest.TestCase):
 
     def test_the_tooltip_names_the_house_stock_and_auctions(self):
         text = self.lines("""fullScan()
-        local F = ForeverFlip
+        local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 4, 200, 'flip', 100, now)
         F.Trade.owned = { { key = 'c:10', qty = 2, price = 80, sold = false } }
@@ -650,7 +650,7 @@ class TooltipTests(unittest.TestCase):
         self.assertNotIn('= -', text.split('Recommendation')[1].split('##')[0], 'cloth posted as a stack does not lose to deposits')
 
     def test_an_item_without_history_still_shows_stock_and_vendor(self):
-        text = self.lines("""local F = ForeverFlip
+        text = self.lines("""local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'i:30', 'Linen Bag', 1, 1000, 'other', nil, now)
         F.Data.market(F.db, F.Engine.scope()).scannedAt = now -- a scan of today, no history for this item
@@ -665,7 +665,7 @@ class TooltipTests(unittest.TestCase):
 
 class HouseBadgeTests(unittest.TestCase):
     def test_the_corner_names_the_open_auction_house(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         UI.refresh()
         assert(UI.houseBadge:GetText():find('Alliance AH', 1, true), UI.houseBadge:GetText())
         F.Engine.house = 'Neutral'; UI.refresh()
@@ -674,7 +674,7 @@ class HouseBadgeTests(unittest.TestCase):
 
 class SellPageTests(unittest.TestCase):
     def test_bag_items_the_auction_house_does_not_know_yet_are_listed(self):
-        run(SETUP + '''local A = ForeverFlip.AH
+        run(SETUP + '''local A = AuctionCodex.AH
         addItem(77, 'Bruiseweed', 10, 'commodity')
         local info = C_AuctionHouse.GetItemKeyInfo
         C_AuctionHouse.GetItemKeyInfo = function(key) if key.itemID == 77 then return nil end return info(key) end
@@ -687,7 +687,7 @@ class SellPageTests(unittest.TestCase):
         assert(found and found.kind == 'commodity' and found.key == 'c:77')''')
 
     def test_the_reagent_bag_is_read(self):
-        run(SETUP + '''local A = ForeverFlip.AH
+        run(SETUP + '''local A = AuctionCodex.AH
         Enum = Enum or {}; Enum.BagIndex = { ReagentBag = 5 }
         putBag(5, 1, 10, 20)
         local found
@@ -699,7 +699,7 @@ class ReviewTests(unittest.TestCase):
     def test_hardcore_scans_are_merged_and_cuts_learned_for_the_hardcore_house(self):
         run(SETUP + '''Enum = Enum or {}; Enum.GameRule = { HardcoreRuleset = 7 }
         C_GameRules = { IsGameRuleActive = function(rule) return rule == 7 end }
-        local F = ForeverFlip
+        local F = AuctionCodex
         fullScan()
         local snap = F.Share.snapshot(); snap.at = now + 300
         assert(snap.scope == 'Realm (HC)-Alliance')
@@ -711,20 +711,20 @@ class ReviewTests(unittest.TestCase):
         C_ChatInfo = { RegisterAddonMessagePrefix = function() end,
             SendAddonMessage = function(_, text, ch) sentMessages[#sentMessages + 1] = text end }
         function GetChannelName() return 5 end
-        local S = ForeverFlip.Share
+        local S = AuctionCodex.Share
         fullScan()
-        local at = ForeverFlip.Scan.last.at
+        local at = AuctionCodex.Scan.last.at
         S.onMessage('ForeverFlip', '!R|' .. UnitName('player') .. '-' .. GetRealmName() .. '|Realm-Alliance|' .. S.enc(at),
             'CHANNEL', 'Other-Realm')
         assert(#S.outbox > 0, 'the scan is sent')''')
 
     def test_the_newest_scan_held_counts_merged_scans_after_a_reload(self):
-        run(SETUP + '''local S = ForeverFlip.Share
-        ForeverFlip.db.sharedSeen = { ['Realm-Alliance@' .. (now - 100)] = now }
+        run(SETUP + '''local S = AuctionCodex.Share
+        AuctionCodex.db.sharedSeen = { ['Realm-Alliance@' .. (now - 100)] = now }
         assert(S.newest('Realm-Alliance') == now - 100)''')
 
     def test_buy_next_skips_a_selected_deal_that_cannot_be_bought(self):
-        run(SETUP + '''fullScan(); local E, D, UI = ForeverFlip.Engine, ForeverFlip.Deals, ForeverFlip.UI
+        run(SETUP + '''fullScan(); local E, D, UI = AuctionCodex.Engine, AuctionCodex.Deals, AuctionCodex.UI
         local best = D.best(); assert(best)
         UI.selected = 'i:30'
         D.list[#D.list + 1] = { key = 'i:30', cost = money + 1, profit = 1, mode = 'vendor', qty = 1 }
@@ -733,7 +733,7 @@ class ReviewTests(unittest.TestCase):
 
     def test_a_gear_check_waits_for_the_sniper_query_in_flight(self):
         run(SETUP + '''enableBrowse(); fullScan()
-        local D, U, Sn = ForeverFlip.Deals, ForeverFlip.Util, ForeverFlip.Sniper
+        local D, U, Sn = AuctionCodex.Deals, AuctionCodex.Util, AuctionCodex.Sniper
         Sn.query = { kind = 'keys', at = GetTime(), read = 0 }
         assert(not D.request(U.key('gear', 20, 'Northern Shortsword of Nature Protection')),
             'not started while the sniper waits for its answer')
@@ -741,7 +741,7 @@ class ReviewTests(unittest.TestCase):
         assert(not D.search); assert(D.request(U.key('gear', 20, 'Northern Shortsword of Nature Protection')))''')
 
     def test_a_dropped_full_scan_request_is_tried_again_soon(self):
-        run(SETUP + '''replicateIgnored = true; local S = ForeverFlip.Scan
+        run(SETUP + '''replicateIgnored = true; local S = AuctionCodex.Scan
         assert(S.start()); fire('AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED')
         assert(not S.busy() and S.cooldown() <= 10, S.cooldown())''')
 

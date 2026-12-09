@@ -6,7 +6,7 @@ from test_addon import SETUP, run, runtime
 from test_fast_sniper import FAST
 
 # Linen Bag (i:30) whose lots were watched: 15-minute scans, `days` long, `hours` a day of them.
-WATCHED = SETUP + '''local F=ForeverFlip;local M=F.Market
+WATCHED = SETUP + '''local F=AuctionCodex;local M=F.Market
 function watched(days, hours, sales)
     local h={scan={at=now,market=3000}}
     local t=now
@@ -53,7 +53,7 @@ class UnseenSalesTests(unittest.TestCase):
         assert(math.abs(M.saleability(h,4000,now).quiet-h.sales.watched)<1e-9,'never sold that high')''')
 
     def test_saves_from_before_the_count_keep_working(self):
-        run(SETUP + '''local M=ForeverFlip.Market
+        run(SETUP + '''local M=AuctionCodex.Market
         local h={scan={at=now,market=3000},sales={hours=50,pairs=3,at=now,b={}}}
         local s=M.saleability(h,3000,now)
         assert(s.known and s.perDay==0 and s.quiet==nil and s.hours==50)
@@ -64,7 +64,7 @@ class UnseenSalesTests(unittest.TestCase):
 
     def test_flow_only_history_counts_its_hours_too(self):
         # Clients without the time left of full-scan rows measure sales by the level method only.
-        run(SETUP + '''local M=ForeverFlip.Market
+        run(SETUP + '''local M=AuctionCodex.Market
         local b={};M.bucketAdd(b,3000,20)
         local h={}
         local t=now
@@ -76,7 +76,7 @@ class UnseenSalesTests(unittest.TestCase):
 
 
 class OwnRateTests(unittest.TestCase):
-    SOLD = SETUP + '''local F=ForeverFlip;local M,U=F.Market,F.Util
+    SOLD = SETUP + '''local F=AuctionCodex;local M,U=F.Market,F.Util
     local c=F.Data.char(F.db,F.Engine.owner())
     -- The market sells the item (48 a day at 30 silver): only the player's own posts fail.
     local function sold()
@@ -104,7 +104,7 @@ class OwnRateTests(unittest.TestCase):
 
 class FlowTests(unittest.TestCase):
     def test_levels_keep_the_market_they_were_measured_against(self):
-        run('''local M=ForeverFlip.Market
+        run('''local M=AuctionCodex.Market
         local function book(list) local b={};for _,x in ipairs(list) do M.bucketAdd(b,x[1],x[2]) end;return b end
         -- 30 units at 1 silver are bought, 10 at 2 silver stay: the usual price doubles.
         local b1,b2=book({{100,30},{200,10}}),book({{200,10}})
@@ -119,7 +119,7 @@ class FlowTests(unittest.TestCase):
 
 class LearnLowTests(unittest.TestCase):
     def test_only_a_commodity_buyout_of_other_sellers_lowers_todays_cheapest(self):
-        run(SETUP + '''local M=ForeverFlip.Market
+        run(SETUP + '''local M=AuctionCodex.Market
         local day=math.floor(now/86400)
         local h={['c:10']={days={{d=day,min=100}}},['i:30']={days={{d=day,min=30000}}}}
         M.learnLow(h,{id=30,minPrice=5000,qty=1},now)
@@ -132,7 +132,7 @@ class LearnLowTests(unittest.TestCase):
 
 class BreakEvenTests(unittest.TestCase):
     def test_a_dear_commodity_takes_a_few_steps(self):
-        run('''local M=ForeverFlip.Market
+        run('''local M=AuctionCodex.Market
         local net,calls=M.net,0
         M.net=function(...) calls=calls+1;return net(...) end
         local p=M.breakEven(10000000,1,'commodity') -- 1000 gold
@@ -143,7 +143,7 @@ class BreakEvenTests(unittest.TestCase):
     def test_the_lowest_legal_price_that_returns_the_cost(self):
         # What the loop from the cost returned: the lowest legal price from the cost up that
         # returns it after the (rounded) cut.
-        run('''local M,U=ForeverFlip.Market,ForeverFlip.Util
+        run('''local M,U=AuctionCodex.Market,AuctionCodex.Util
         math.randomseed(7)
         for _,cut in ipairs({0.05,0.15,0.01,0.33}) do
             M.CUT=cut
@@ -163,7 +163,7 @@ class BreakEvenTests(unittest.TestCase):
 
 class EvaluateTests(unittest.TestCase):
     def test_a_deal_comes_without_a_reason(self):
-        run('''local M=ForeverFlip.Market
+        run('''local M=AuctionCodex.Market
         local rows={{unit=800,qty=2},{unit=900,qty=1},{unit=1200,qty=5}}
         local function ctx(extra)
             local c={kind='gear',vendor=1070,budget=100000,now=now,settings={vendorMinProfit=10}}
@@ -180,18 +180,18 @@ class EvaluateTests(unittest.TestCase):
 
 class ParseMoneyTests(unittest.TestCase):
     def test_a_number_after_the_last_coin_is_the_next_smaller_coin(self):
-        run('''local U=ForeverFlip.Util
+        run('''local U=AuctionCodex.Util
         assert(U.parseMoney('5g 50')==55000,tostring(U.parseMoney('5g 50')))
         assert(U.parseMoney('1g50')==15000 and U.parseMoney('20s 5')==2005 and U.parseMoney('2g 3s 4')==20304)
         assert(U.parseMoney('1g 20s 5c 7')==nil,'nothing is smaller than copper')''')
 
     def test_a_negative_amount_is_no_price(self):
-        run('''local U=ForeverFlip.Util
+        run('''local U=AuctionCodex.Util
         assert(U.parseMoney('-5g')==nil and U.parseMoney('-5')==nil and U.parseMoney('5g -50')==nil)
         assert(U.parseMoney(U.plainMoney(-12345))==nil)''')
 
     def test_documented_formats_still_work(self):
-        run('''local U=ForeverFlip.Util
+        run('''local U=AuctionCodex.Util
         assert(U.parseMoney('1g 20s 5c')==12005 and U.parseMoney('20s')==2000 and U.parseMoney('1.5g')==15000)
         assert(U.parseMoney('15')==1500 and U.parseMoney('1,5g')==15000 and U.parseMoney('12,5')==1250)
         assert(U.parseMoney('5gold')==50000 and U.parseMoney(' 7 ')==700)
@@ -204,7 +204,7 @@ class ParseMoneyTests(unittest.TestCase):
 class SniperDropTests(unittest.TestCase):
     def test_a_dropped_query_frees_the_auction_house_at_once(self):
         lua = runtime()
-        lua.execute(FAST + '''local F=ForeverFlip
+        lua.execute(FAST + '''local F=AuctionCodex
         run(0.1);assert(Sn.query and Sn.inFlight(),'a round is sent')
         Sn.onDropped()
         assert(not Sn.query and not Sn.inFlight(),'nothing answers a dropped query')
@@ -227,7 +227,7 @@ class SniperGateTests(unittest.TestCase):
         # With the throttle stuck, ready() lets one message through every 5 seconds: the Buy
         # click the hold waits for needs it.
         lua = runtime()
-        lua.execute(FAST + '''local A=ForeverFlip.AH
+        lua.execute(FAST + '''local A=AuctionCodex.AH
         run(0.1);assert(Sn.query and Sn.query.kind=='browse','a round is sent')
         browseAnswer();assert(Sn.query and Sn.query.more,'first page only')
         D.holding=function() return true end -- the pointer stays on Buy
@@ -238,8 +238,8 @@ class SniperGateTests(unittest.TestCase):
 
     def test_the_games_buy_tab_is_not_overwritten(self):
         lua = runtime()
-        lua.execute(FAST + '''local F=ForeverFlip
-        -- The player clicked the game's Buy tab: ForeverFlip's frame is hidden for it.
+        lua.execute(FAST + '''local F=AuctionCodex
+        -- The player clicked the game's Buy tab: Auction Codex's frame is hidden for it.
         AuctionHouseFrame.BrowseResultsFrame=CreateFrame('Frame');F.UI.frame:Hide()
         assert(F.AH.nativeShown() and not D.holding())
         local n=#calls
@@ -250,7 +250,7 @@ class SniperGateTests(unittest.TestCase):
 
     def test_no_next_page_while_the_games_page_is_shown(self):
         lua = runtime()
-        lua.execute(FAST + '''local F=ForeverFlip
+        lua.execute(FAST + '''local F=AuctionCodex
         Sn.threshold=function() return nil end -- nothing on these pages is a candidate
         run(0.1);assert(Sn.query and Sn.query.kind=='browse')
         browseAnswer();assert(Sn.query and Sn.query.more)
@@ -270,7 +270,7 @@ class SniperGateTests(unittest.TestCase):
 
 
 class SniperThresholdTests(unittest.TestCase):
-    GEM = FAST + '''local F=ForeverFlip;local M=F.Market
+    GEM = FAST + '''local F=AuctionCodex;local M=F.Market
     addItem(40,'Gem',100,'commodity')
     local hist=F.Data.market(F.db,F.Engine.scope()).history
     local h={scan={at=now,market=50000},sales={hours=24,pairs=5,at=now,b={}}}
@@ -321,7 +321,7 @@ class SniperThresholdTests(unittest.TestCase):
 class SniperShoppingGearTests(unittest.TestCase):
     def test_a_shopping_list_ending_no_scan_has_seen_is_sniped(self):
         lua = runtime()
-        lua.execute('''addItem(80,'Lionheart Helm',1,'gear')''' + FAST + '''local F=ForeverFlip
+        lua.execute('''addItem(80,'Lionheart Helm',1,'gear')''' + FAST + '''local F=AuctionCodex
         local key;F.Shopping.find(link(80),function(k) key=k end)
         assert(key=='g:80:lionheart helm' and not F.Data.market(F.db,F.Engine.scope()).history[key])
         F.Shopping.add(key,100000,1,'Lionheart Helm')

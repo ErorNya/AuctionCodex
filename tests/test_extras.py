@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-EXTRA = SETUP + '''local F=ForeverFlip
+EXTRA = SETUP + '''local F=AuctionCodex
 fullScan()
 '''
 
@@ -13,25 +13,25 @@ class ApiTests(unittest.TestCase):
     def test_undercut_scan_notification_uses_selected_locale(self):
         run(EXTRA + '''F.Locale.apply('uk');F.Trade.fightCount=function() return 1 end
         F.Trade.toldFights=nil;F.Trade.afterScan()
-        assert(ForeverFlip.Log.last('trade'):find(F.Locale.text('%d of your auctions were undercut and are worth answering: Selling, Undercuts.'):format(1),1,true))
+        assert(AuctionCodex.Log.last('trade'):find(F.Locale.text('%d of your auctions were undercut and are worth answering: Selling, Undercuts.'):format(1),1,true))
         ''')
 
     def test_cheapest_today_does_not_return_yesterdays_price(self):
         run(EXTRA + '''local h=F.Data.market(F.db,F.Engine.scope()).history['c:10']
         h.days={{d=math.floor(now/86400)-1,min=1,m=100,n=10}}
-        local usual,cheap=ForeverFlipAPI.GetPrice(10)
+        local usual,cheap=AuctionCodexAPI.GetPrice(10)
         assert(usual and cheap==nil,'historical daily minimum is not today')
         h.days[1].d=math.floor(now/86400)
-        local _,today=ForeverFlipAPI.GetPrice(10);assert(today==1)
+        local _,today=AuctionCodexAPI.GetPrice(10);assert(today==1)
         ''')
 
     def test_get_price_and_deal(self):
-        run(EXTRA + '''assert(ForeverFlipAPI.IsReady() and ForeverFlipAPI.version==1)
-        local usual,cheap,_,_,age=ForeverFlipAPI.GetPrice(link(10))
+        run(EXTRA + '''assert(AuctionCodexAPI.IsReady() and AuctionCodexAPI.version==1)
+        local usual,cheap,_,_,age=AuctionCodexAPI.GetPrice(link(10))
         assert(usual and cheap==60 and age and age<5,usual)
-        assert(ForeverFlipAPI.GetPrice(10)==usual and ForeverFlipAPI.GetPrice('item:10::::')==usual)
-        local mode,profit,_,qty=ForeverFlipAPI.GetDeal(10);assert(mode=='vendor' and profit==600 and qty==15)
-        assert(ForeverFlipAPI.GetPrice(99999)==nil and ForeverFlipAPI.GetPrice({})==nil)''')
+        assert(AuctionCodexAPI.GetPrice(10)==usual and AuctionCodexAPI.GetPrice('item:10::::')==usual)
+        local mode,profit,_,qty=AuctionCodexAPI.GetDeal(10);assert(mode=='vendor' and profit==600 and qty==15)
+        assert(AuctionCodexAPI.GetPrice(99999)==nil and AuctionCodexAPI.GetPrice({})==nil)''')
 
     def test_aux_price_is_a_fallback(self):
         run(EXTRA + '''assert(F.Engine.auxPrice(51)==nil)

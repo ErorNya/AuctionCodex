@@ -1,7 +1,7 @@
-"""T16: the Crafting row hover in the look of ForeverFlip's item tooltips.
+"""T16: the Crafting row hover in the look of Auction Codex's item tooltips.
 
 Before, a recipe row listed its table columns again under the name (Materials, Product, Profit,
-Est./day, Sell to). Now it has the ForeverFlip header, a Materials section (each material, its
+Est./day, Sell to). Now it has the Auction Codex header, a Materials section (each material, its
 price for the craft and where it is bought), a Product section (what it sells for, how fast) and
 the profit of one craft, money through U.money, each figure once."""
 

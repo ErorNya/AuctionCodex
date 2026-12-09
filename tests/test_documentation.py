@@ -13,8 +13,8 @@ RUNTIME_VERSION = re.compile(r'^F\.version\s*=\s*"([^"]+)"', re.M)
 
 class DocumentationTests(unittest.TestCase):
     def test_release_and_runtime_versions_match_documentation(self):
-        toc = (ROOT / "ForeverFlip/ForeverFlip.toc").read_text(encoding="utf-8")
-        util = (ROOT / "ForeverFlip/Core/Util.lua").read_text(encoding="utf-8")
+        toc = (ROOT / "AuctionCodex/AuctionCodex.toc").read_text(encoding="utf-8")
+        util = (ROOT / "AuctionCodex/Core/Util.lua").read_text(encoding="utf-8")
         toc_version = TOC_VERSION.search(toc)
         runtime_version = RUNTIME_VERSION.search(util)
         self.assertIsNotNone(toc_version)

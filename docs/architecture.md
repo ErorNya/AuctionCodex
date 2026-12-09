@@ -6,8 +6,8 @@ rules that keep the addon testable.
 ## Repository layout
 
 ```
-ForeverFlip/            the addon, exactly as it is installed in Interface/AddOns
-  ForeverFlip.toc       metadata and load order
+AuctionCodex/            the addon, exactly as it is installed in Interface/AddOns
+  AuctionCodex.toc       metadata and load order
   Bindings.xml          key bindings (loaded by the game automatically)
   Core/                 the base: Util, Compat, Log, Data, Raw, Report, and Core (the wiring, loaded last)
   Data/                 generated game tables (suffixes, never-disenchantable, merchant supplies, recipes)
@@ -21,7 +21,7 @@ tests/                  automated tests (Python + lupa running Lua 5.1)
 tools/                  developer tools (Python)
   devflow.py            checks before a commit, install into the game and push after it, releases
   build.py              checks and packages a release archive into dist/ (with LICENSE, README, CHANGELOG)
-  build_sync_helper.py  builds ForeverFlipSync.exe
+  build_sync_helper.py  builds AuctionCodexSync.exe
   release_notes.py      the release notes of one version, from CHANGELOG.md (used by CI)
   catalog_stage.py      prepares the zip for CurseForge, Wago and WoWInterface (used by CI)
   promo.py              release post drafts and download numbers
@@ -29,8 +29,8 @@ tools/                  developer tools (Python)
   check_savedata.py     holds your real saved data to rules and time budgets (reads only)
   backtest.py           replays the buying strategies on saved full scans
   calibrate.py          compares the sales estimates with TradeSkillMaster's region data
-  make_static.py        generates ForeverFlip/Data/*.lua (never edit those by hand)
-  make_icon.py          draws ForeverFlip/Media/Logo.tga
+  make_static.py        generates AuctionCodex/Data/*.lua (never edit those by hand)
+  make_icon.py          draws AuctionCodex/Media/Logo.tga
   probe_official.py     tries Blizzard's web API for official auction data
 .githooks/              the git hooks that call tools/devflow.py (git config core.hooksPath .githooks)
 sync/                   Auction Codex Sync helper and the community data aggregator (Python)
@@ -42,16 +42,16 @@ docs/                   documentation
 ## Modules and load order
 
 The TOC loads the files in this order (it writes their folders with the game's `\`,
-for example `Core\Util.lua`). Every module adds a table to the global `ForeverFlip`
+for example `Core\Util.lua`). Every module adds a table to the global `AuctionCodex`
 namespace, here written as `F`.
 
 | File | Namespace | Responsibility |
 |---|---|---|
-| `Util.lua` | `F.Util` | Creates `ForeverFlip`, `F.version`, item keys, legal price steps, money formatting and parsing, safe `itemInfo`. |
+| `Util.lua` | `F.Util` | Creates `AuctionCodex`, `F.version`, item keys, legal price steps, money formatting and parsing, safe `itemInfo`. |
 | `Data/*.lua` | `F.Static` | Generated tables: item suffixes, items that never disenchant, what merchants sell, recipes and recipe items. |
 | `Compat.lua` | `F.Compat` | **Client capabilities:** `caps` (fullScan, commodities, replicateCooldown, spellBook, item, container, tradeSkill, merchantFrame, addonMessages; read live) and the wrappers whose calls differ between clients (spells, item info, item count and icon, bags and the bag and bank numbers of the client, merchant items, calendar holidays). The documented `C_*` function first, the bare deprecated global only when its namespace is missing. Never calls `C_AuctionHouse`, only asks whether its functions exist. |
 | `Locale.lua` | `F.Locale` | English is the code text; Ukrainian translation table; language selection. |
-| `Log.lua` | `F.Log` | Messages in the Auction Codex chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
+| `Log.lua` | `F.Log` | Messages in the Auction Codex chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `AuctionCodexData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
 | `Market.lua` | `F.Market` | **Pure maths:** price histogram, usual price, sales between scans, demand, time-of-week pattern, deposit, cut, break-even, deal evaluation, the Sure maths (`saleChances`, `expectedSold`; `Trade` keeps the names as aliases). Calls no game API and no game-facing module: what it needs from them (item kind, vendor price, deposit, sale rate, durations, disenchant value, clock) comes through `M.env`, which `Core` sets with `M.use` (`Engine.wireMarket`). Unwired, it answers with defaults. |
 | `Data.lua` | `F.Data` | SavedVariables layout and defaults; schema version and ordered migrations (`D.MIGRATIONS`, run in `Data.open`); per-market and per-character tables; positions, journal, item statistics. |
 | `Shopping.lua` | `F.Shopping` | Shopping list, ignored items, shopping deals. Looks an item up by link, ID or name, the last through an auction house search. |
@@ -72,7 +72,7 @@ namespace, here written as `F`.
 | `Raw.lua` | `F.Raw` | Full scans auction by auction for the Sync helper; import of community data, a slice a frame at login. |
 | `Report.lua` | `F.Report` | The bug report text: versions, house, changed settings, errors, last requests and messages; no character or account name. |
 | `Transfer.lua` | `F.Transfer` | Between houses: the trip from the faction's auction house to the neutral one and back (plan within money and bag slots, shopping entries at the buying house, stock held out of the posting queues until the selling house). |
-| `Core.lua` | `F.Engine` | Wiring (`wireMarket`), events between services and UI (`emit`/`listen`, the `screen()` reader), event frame, event dispatch, the per-frame update loop, scope and cut, error reporting, key binding actions, `ForeverFlipAPI`, slash commands. |
+| `Core.lua` | `F.Engine` | Wiring (`wireMarket`), events between services and UI (`emit`/`listen`, the `screen()` reader), event frame, event dispatch, the per-frame update loop, scope and cut, error reporting, key binding actions, `AuctionCodexAPI`, slash commands. |
 | `UI.lua` | `F.UI` | The window: widgets (`text`, `button`, `table_`, ...), main frame, menu, page switching, status messages; `UI.shared` holds the locals the page files use. |
 | `UITheme.lua` | `F.UI.theme` | The Auction Codex look: palette, fonts, flat buttons, boxes, windows and the side menu, and the recolouring of the game's auction house (textures and fonts only). `UI.skin` falls back to it. |
 | `UISkin.lua` | `F.UI` | Hands our own widgets to ElvUI or EllesmereUI when one runs (`UI.skin`). |
@@ -113,10 +113,10 @@ A new UI file needs a game restart, not a `/reload`, to be loaded.
 ## Runtime flow
 
 ```
-ADDON_LOADED ──► Data.open(ForeverFlipData) ─► Locale.apply (UI.noSavedData when nothing was read)
+ADDON_LOADED ──► Data.open(AuctionCodexData) ─► Locale.apply (UI.noSavedData when nothing was read)
              ─► Engine.hookReplicate ─► AH.hookBrowse/hookRequests ─► Engine.rehome/applyCut
              ─► Mail.hook ─► Merchant.hook ─► Share.register
-             ─► Raw.startImport (ForeverFlip_Shared, a slice per frame) ─► Raw.announceUpdate/prune
+             ─► Raw.startImport (AuctionCodex_Shared, a slice per frame) ─► Raw.announceUpdate/prune
              ─► Bids.prune ─► UI.tooltips
 PLAYER_ENTERING_WORLD ──► Share.join (realm channel, 8 seconds later)
 AUCTION_HOUSE_SHOW ──► Engine.detectHouse ─► Engine.applyCut ─► Scan.restore(scope) ─► UI.attach

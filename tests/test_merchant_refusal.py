@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local T,UI=F.Trade,F.UI
+BASE = '''local F=AuctionCodex;local T,UI=F.Trade,F.UI
 F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 F.db.settings.vendorMargin=0
 addItem(2930,'Instant Poison',28,'commodity')
@@ -25,7 +25,7 @@ class RefusedByMerchantTests(unittest.TestCase):
         for _=1,200 do run(0.1);if not T.sellingToVendor() then break end end
         assert(F.AH.refusedItems()[2930],'the refusal is learned')
         assert(#T.vendorSellList()==0,'no longer offered')
-        local last=ForeverFlip.Log.last('trade')
+        local last=AuctionCodex.Log.last('trade')
         assert(last:find('does not buy',1,true),last)''')
 
     def test_the_refusal_drops_its_vendor_deal_and_no_scan_puts_it_back(self):
@@ -82,10 +82,10 @@ class RefusedCommandTests(unittest.TestCase):
     def test_the_command_lists_and_clears(self):
         run(BASE + '''F.AH.noteRefused(2930);F.AH.noteRefused(2589)
         printed={}
-        SlashCmdList.FOREVERFLIP('refused')
+        SlashCmdList.AUCTIONCODEX('refused')
         local text=table.concat(printed,' | ')
         assert(text:find('2',1,true),text)
-        SlashCmdList.FOREVERFLIP('refused clear')
+        SlashCmdList.AUCTIONCODEX('refused clear')
         assert(F.AH.refusedItems()[2930]==nil and F.AH.refusedItems()[2589]==nil,'both are forgotten')
         ''')
 
@@ -101,7 +101,7 @@ class RefusedCommandTests(unittest.TestCase):
         F.AH.noteRefused(2930)
         MerchantFrame:Show()
         assert(#T.vendorSellList()==0,'refused: not offered')
-        SlashCmdList.FOREVERFLIP('refused clear')
+        SlashCmdList.AUCTIONCODEX('refused clear')
         assert(#T.vendorSellList()==1,'forgotten: offered again')
         ''')
 

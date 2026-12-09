@@ -50,10 +50,10 @@ jobs:
             esac
           done
           # The zip players got from the GitHub release, not a new build of it.
-          gh release download "v$VERSION" --pattern "ForeverFlip-$VERSION.zip" --dir dist
+          gh release download "v$VERSION" --pattern "AuctionCodex-$VERSION.zip" --dir dist
           python tools/release_notes.py --version "$VERSION" --repository "$GITHUB_REPOSITORY" \
             --output release-notes.md
-          top=$(python tools/catalog_stage.py --zip "dist/ForeverFlip-$VERSION.zip" \
+          top=$(python tools/catalog_stage.py --zip "dist/AuctionCodex-$VERSION.zip" \
             --notes release-notes.md --out "$RUNNER_TEMP/stage")
           args="-t $top"
           sites=0

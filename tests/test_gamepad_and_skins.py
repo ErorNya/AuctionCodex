@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-PAD = """local UI = ForeverFlip.UI
+PAD = """local UI = AuctionCodex.UI
 local P = UI.pad
 listed, bound = {}, {}
 GamepadMode = { FrameControlsManager = {
@@ -37,7 +37,7 @@ class GamepadAndSkinTests(unittest.TestCase):
     def test_a_number_box_steps_with_the_dpad_and_undoes(self):
         run(SETUP + PAD + """assert(P.stepped('5', 1, 1) == '6' and P.stepped('0', -1, 1) == '0')
         assert(P.stepped('80%', -1, 1) == '79%' and P.stepped('abc', 1, 1) == nil)
-        assert(ForeverFlip.Util.parseMoney(P.stepped('2g', 1, 1)) == 20100, P.stepped('2g', 1, 1))
+        assert(AuctionCodex.Util.parseMoney(P.stepped('2g', 1, 1)) == 20100, P.stepped('2g', 1, 1))
         local box = CreateFrame('EditBox')
         box.SetText = function(self, v) self.text = v end
         box.GetText = function(self) return self.text end
@@ -45,8 +45,8 @@ class GamepadAndSkinTests(unittest.TestCase):
         box:SetText('3')
         UI.padBox(box)
         box:OnSmartNavClick()
-        assert(bound.PADDRIGHT == 'ForeverFlipPadMore')
-        ForeverFlipPadMore.scripts.OnClick(ForeverFlipPadMore, 'LeftButton', true)
+        assert(bound.PADDRIGHT == 'AuctionCodexPadMore')
+        AuctionCodexPadMore.scripts.OnClick(AuctionCodexPadMore, 'LeftButton', true)
         assert(box:GetText() == '4', box:GetText())
         P.endEdit(true)
         assert(box:GetText() == '3' and next(bound) == nil)""")
@@ -62,7 +62,7 @@ class GamepadAndSkinTests(unittest.TestCase):
         assert(P.edge(list, rows[1], -1) == nil)""")
 
     def test_elvui_styles_our_widgets_and_nothing_does_without_it(self):
-        run(SETUP + """local UI = ForeverFlip.UI
+        run(SETUP + """local UI = AuctionCodex.UI
         local plain = CreateFrame('Button')
         local bg = CreateFrame('Texture')
         UI.skin('window', plain, bg)

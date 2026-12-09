@@ -45,7 +45,7 @@ class LibTabOrderTests(unittest.TestCase):
         AHLIB:CreateTab('TSM', CreateFrame('Frame'), 'TSM4')
         fire('AUCTION_HOUSE_SHOW')
         local s = AHLIB.internalState
-        local mine, a, t = AHLIB:GetButton('ForeverFlip'), AHLIB:GetButton('Auctionator'), AHLIB:GetButton('TSM')
+        local mine, a, t = AHLIB:GetButton('AuctionCodex'), AHLIB:GetButton('Auctionator'), AHLIB:GetButton('TSM')
         assert(s.Tabs[1] == mine and s.Tabs[2] == a and s.Tabs[3] == t)
         assert(mine.anchor[2] == s.rootFrame and mine.anchor[4] == -14, 'ours at the root, the library gap')
         assert(a.anchor[2] == mine and a.anchor[3] == 'TOPRIGHT' and a.anchor[4] == -14)
@@ -54,7 +54,7 @@ class LibTabOrderTests(unittest.TestCase):
         AHLIB:CreateTab('Late', CreateFrame('Frame'), 'Late')
         local late = AHLIB:GetButton('Late')
         assert(late.anchor[2] == t, 'not after ours')
-        ForeverFlip.UI.tabFirst()
+        AuctionCodex.UI.tabFirst()
         assert(s.Tabs[1] == mine and s.Tabs[4] == late and late.anchor[2] == t)''')
 
     def test_a_broken_library_does_not_break_the_page(self):
@@ -62,8 +62,8 @@ class LibTabOrderTests(unittest.TestCase):
         lua.execute(LIB + '''
         fire('AUCTION_HOUSE_SHOW')
         AHLIB.internalState.Tabs[1].GetPoint = function() error('boom') end
-        ForeverFlip.UI.tabFirst()
-        assert(ForeverFlip.UI.tab == AHLIB)''')
+        AuctionCodex.UI.tabFirst()
+        assert(AuctionCodex.UI.tab == AHLIB)''')
 
 
 if __name__ == '__main__':

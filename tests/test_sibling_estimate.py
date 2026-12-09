@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + r'''local F, D, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.UI
+BASE = SETUP + r'''local F, D, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.UI
 local history = F.Data.market(F.db, F.Engine.scope()).history
 history['g:500:sword of the owl'] = { scan = { at = now, market = 10000 } }
 history['g:500:sword of the bear'] = { scan = { at = now, market = 20000 } }

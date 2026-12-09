@@ -6,7 +6,7 @@ import unittest
 
 from test_addon import run
 
-RETAIL = '''local F = ForeverFlip
+RETAIL = '''local F = AuctionCodex
 local DE = F.Disenchant
 GetBuildInfo = function() return '12.0.1', '1', 'Nov 1 2026', 120001 end
 local info = F.Util.itemInfo
@@ -61,7 +61,7 @@ class MidnightDisenchantTests(unittest.TestCase):
         assert(how == 'yours' and out[1][1] == 219946 and out[1][2] == 2, tostring(how))''')
 
     def test_wow_forever_keeps_the_classic_table(self):
-        run('''local DE = ForeverFlip.Disenchant
+        run('''local DE = AuctionCodex.Disenchant
         assert(DE.band(2, 25, 2) == '2:w:25' and DE.outcomes(2, 25, 2)[2][1] == 10939)''')
 
 

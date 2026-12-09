@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run
 
 
-BASE = SETUP + '''local F = ForeverFlip
+BASE = SETUP + '''local F = AuctionCodex
 local D, T, S = F.Deals, F.Trade, F.Sniper
 fullScan()
 '''
@@ -21,7 +21,7 @@ class ForegroundTests(unittest.TestCase):
         assert(not D.search, 'a recent scan needs no network check')''')
 
     def test_post_next_does_not_check_other_items_before_posting_a_ready_item(self):
-        run(SETUP + '''local F = ForeverFlip; local T = F.Trade
+        run(SETUP + '''local F = AuctionCodex; local T = F.Trade
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c,'i:30','Linen Bag',1,1000,'flip',5000,now-100)
         F.Data.addPosition(c,'c:10','Linen Cloth',1,60,'flip',150,now)

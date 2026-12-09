@@ -15,7 +15,7 @@ def clean(text):
     return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
-BASE = SETUP + '''local F, D = ForeverFlip, ForeverFlip.Data
+BASE = SETUP + '''local F, D = AuctionCodex, AuctionCodex.Data
 local c = D.char(F.db, F.Engine.owner())
 local function lotOf(key)
     for _, lot in ipairs(D.lots(c)) do if lot.key == key then return lot end end
@@ -96,7 +96,7 @@ class HookTests(unittest.TestCase):
         assert(not c.chains and not c.positions['c:50'])''')
 
     def test_a_disenchant_of_a_held_item(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local DE = F.Disenchant
         local info = F.Util.itemInfo
         addItem(41, 'Green Blade', 100, 'commodity')

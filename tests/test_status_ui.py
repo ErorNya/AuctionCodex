@@ -4,7 +4,7 @@ from test_addon import runtime
 
 
 SETUP = '''
-local F, D, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.UI
+local F, D, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.UI
 F.db.settings.autoVerify=false;F.db.settings.autoScan=false;F.db.settings.sniper=false
 local function deal(id, mode)
     addItem(id,'Item '..id,100,'commodity')
@@ -109,8 +109,8 @@ class CategoryStatusTests(unittest.TestCase):
         assert(UI.bulkButton:GetText()=='Перевірити все')
         ''')
         runtime(open_ah=False).execute('''
-        ForeverFlip.Locale.apply('uk');fire('AUCTION_HOUSE_SHOW')
-        assert(ForeverFlip.UI.dealTable.headers[6]:GetText()=='Оцін./д')
+        AuctionCodex.Locale.apply('uk');fire('AUCTION_HOUSE_SHOW')
+        assert(AuctionCodex.UI.dealTable.headers[6]:GetText()=='Оцін./д')
         ''')
 
 

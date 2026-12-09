@@ -7,20 +7,20 @@ from test_addon import SETUP, run
 
 class PriceChannelTests(unittest.TestCase):
     def test_the_join_waits_for_the_games_own_channels(self):
-        run('''local S=ForeverFlip.Share
+        run('''local S=AuctionCodex.Share
         local asked=0
         JoinTemporaryChannel=function() asked=asked+1 end
         S.canSend=function() return true end
         GetChannelName=function() return 0 end
         GetChannelList=function() end
-        ForeverFlip.db.settings.shareChannel=true
+        AuctionCodex.db.settings.shareChannel=true
         S.joined,S.joinTries=false,0
         assert(not S.join() and asked==0,'no channel yet: wait')
         GetChannelList=function() return 1,'General',false end
         assert(S.join() and asked==1,'joined behind General')''')
 
     def test_the_channel_is_left_at_logout(self):
-        run('''local S=ForeverFlip.Share
+        run('''local S=AuctionCodex.Share
         local left
         LeaveChannelByName=function(name) left=name end
         S.joined=true
@@ -30,7 +30,7 @@ class PriceChannelTests(unittest.TestCase):
 
 class ChannelOrderTests(unittest.TestCase):
     def test_the_channel_moves_behind_the_games_channels(self):
-        run("""local S=ForeverFlip.Share
+        run("""local S=AuctionCodex.Share
         -- As the client saved them: General 3, Trade 4; ours joined into the free slot 1.
         local slots={[1]=S.CHANNEL,[3]='General',[4]='Trade'}
         GetChannelName=function(name) for i=1,10 do if slots[i]==name then return i end end return 0 end
@@ -52,12 +52,12 @@ class ChannelOrderTests(unittest.TestCase):
 
 class QueuedMessageTests(unittest.TestCase):
     def test_a_waiting_message_follows_the_channel_to_its_new_number(self):
-        run('''local S=ForeverFlip.Share
+        run('''local S=AuctionCodex.Share
         local number,sent=1,{}
         GetChannelName=function() return number end
         C_ChatInfo=C_ChatInfo or {}
         C_ChatInfo.SendAddonMessage=function(_,_,_,target) sent[#sent+1]=target return 0 end
-        ForeverFlip.db.settings.shareChannel=true
+        AuctionCodex.db.settings.shareChannel=true
         assert(S.control('Q','test',0))
         number=4 -- moved behind the game's channels while the message waited
         S.nextSend=0
@@ -72,7 +72,7 @@ class QueuedMessageTests(unittest.TestCase):
 
 class SniperRoundTests(unittest.TestCase):
     def test_gear_is_not_checked_while_a_round_is_open(self):
-        run("""local S,D=ForeverFlip.Sniper,ForeverFlip.Deals
+        run("""local S,D=AuctionCodex.Sniper,AuctionCodex.Deals
         D.needsBrowse=function(key) return key:sub(1,2)=='g:' end
         S.candidates={{key='g:1:bandit',score=9},{key='c:10',score=1}}
         S.query={kind='browse',more=true,at=GetTime()}
@@ -82,7 +82,7 @@ class SniperRoundTests(unittest.TestCase):
         assert(S.next()=='g:1:bandit','checked once the round is over')""")
 
     def test_checks_do_not_hold_the_next_page_for_good(self):
-        run("""local S=ForeverFlip.Sniper
+        run("""local S=AuctionCodex.Sniper
         S.candidates={{key='c:10',score=1}}
         S.query={kind='browse',more=true,at=GetTime()-S.CHECK_WAIT-1}
         assert(S.next()==nil,'the page goes first now')
@@ -92,7 +92,7 @@ class SniperRoundTests(unittest.TestCase):
 
 class QueuedScanTests(unittest.TestCase):
     def test_a_click_during_a_sniper_check_scans_when_it_ends(self):
-        run("""local F=ForeverFlip
+        run("""local F=AuctionCodex
         local S,D=F.Scan,F.Deals
         F.db.settings.sniper=true
         F.AH.isOpen=function() return true end
@@ -111,7 +111,7 @@ class QueuedScanTests(unittest.TestCase):
         assert(S.job and not S.wanted,'sent once the way is free')""")
 
     def test_a_click_during_the_players_own_check_is_not_queued(self):
-        run("""local F=ForeverFlip
+        run("""local F=AuctionCodex
         local S,D=F.Scan,F.Deals
         F.AH.isOpen=function() return true end
         S.cooldown=function() return 0 end
@@ -122,7 +122,7 @@ class QueuedScanTests(unittest.TestCase):
 
 class SellingPageTests(unittest.TestCase):
     def test_a_sniper_gear_check_sends_no_version_on_a_selling_page(self):
-        run(SETUP + """local F=ForeverFlip
+        run(SETUP + """local F=AuctionCodex
         local D=F.Deals
         local sent=0
         F.AH.searchKey=function() sent=sent+1 end
@@ -144,7 +144,7 @@ class SellingPageTests(unittest.TestCase):
 
 class SellingPauseTests(unittest.TestCase):
     def test_the_status_says_the_sniper_rests_on_a_selling_page(self):
-        run("""local F=ForeverFlip
+        run("""local F=AuctionCodex
         local S,D=F.Sniper,F.Deals
         S.active=function() return true end
         F.AH.isOpen=function() return true end
@@ -156,7 +156,7 @@ class SellingPauseTests(unittest.TestCase):
 
 class PointerTests(unittest.TestCase):
     def test_the_sniper_rests_on_a_selling_page_only_under_the_pointer(self):
-        run("""local F=ForeverFlip
+        run("""local F=AuctionCodex
         local D,UI=F.Deals,F.UI
         UI.frame:Show();UI.show('sell')
         pointerAway=false
@@ -168,7 +168,7 @@ class PointerTests(unittest.TestCase):
 
 class ReadyDealTests(unittest.TestCase):
     def test_a_checked_deal_under_the_pointer_holds_the_sniper(self):
-        run("""local F=ForeverFlip
+        run("""local F=AuctionCodex
         local D,UI=F.Deals,F.UI
         F.Engine.interacting=function() return false end
         UI.frame:Show();UI.show('deals:all')
@@ -184,7 +184,7 @@ class ReadyDealTests(unittest.TestCase):
 
 class ChatWindowTests(unittest.TestCase):
     def test_the_channel_leaves_the_chat_windows_without_writing_into_them(self):
-        run('''local S=ForeverFlip.Share
+        run('''local S=AuctionCodex.Share
         local removed,touched=0,false
         RemoveChatWindowChannel=function(_,name) if name==S.CHANNEL then removed=removed+1 end end
         ChatFrame_RemoveChannel=function() touched=true end
@@ -195,21 +195,21 @@ class ChatWindowTests(unittest.TestCase):
 class MailButtonTests(unittest.TestCase):
     def test_the_button_belongs_to_the_inbox(self):
         run('''MailFrame:Show()
-        ForeverFlip.UI.mail(true)
-        local b=ForeverFlip.UI.mailButton
+        AuctionCodex.UI.mail(true)
+        local b=AuctionCodex.UI.mailButton
         assert(rawget(b,'parent')==InboxFrame)''')
 
 
 class RealmNameTests(unittest.TestCase):
     def test_the_short_name_stands_in_for_a_realm_never_seen(self):
-        run('''local E=ForeverFlip.Engine
+        run('''local E=AuctionCodex.Engine
         GetRealmName=function() return '' end
         GetNormalizedRealmName=function() return 'ShortName' end
-        ForeverFlip.db.realmName=nil
+        AuctionCodex.db.realmName=nil
         assert(E.realmName()=='ShortName',E.realmName())
-        ForeverFlip.db.realmName='Short Name'
+        AuctionCodex.db.realmName='Short Name'
         assert(E.realmName()=='Short Name','the saved name of this realm comes first')
-        ForeverFlip.db.realmName='Another Realm'
+        AuctionCodex.db.realmName='Another Realm'
         assert(E.realmName()=='ShortName','not another realm of the account')''')
 
 

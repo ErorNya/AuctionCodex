@@ -1,10 +1,10 @@
-"""Posting an item nobody sells on the auction house and ForeverFlip has no price for."""
+"""Posting an item nobody sells on the auction house and Auction Codex has no price for."""
 
 import unittest
 
 from test_addon import SETUP, run
 
-NONE = SETUP + '''local F=ForeverFlip
+NONE = SETUP + '''local F=AuctionCodex
 local T,UI=F.Trade,F.UI
 fullScan()
 -- a recipe nobody sells, never seen in a scan; a vendor pays 25c for it

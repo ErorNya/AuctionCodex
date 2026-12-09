@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import ffscan  # noqa: E402
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 import single_instance  # noqa: E402
 import sync_gui  # noqa: E402
 
@@ -15,7 +15,7 @@ import sync_gui  # noqa: E402
 class OneCopyTests(unittest.TestCase):
     @unittest.skipUnless(os.name == 'nt', 'Windows only')
     def test_a_second_start_asks_the_first_to_show(self):
-        name = f'ForeverFlipSync-test-{os.getpid()}'
+        name = f'AuctionCodexSync-test-{os.getpid()}'
         first = single_instance.Instance(name)
         second = single_instance.Instance(name)
         try:

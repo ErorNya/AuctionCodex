@@ -2,7 +2,7 @@
 fields, tiles, the window and its panels). The game cannot round a flat colour, so every block that has
 a rounded edge is a picture; UITheme.lua cuts it in three (or nine) pieces and stretches the middle.
 
-    python tools/make_textures.py        writes ForeverFlip/Media/Codex-*.tga and tools/mockup/png/*.png
+    python tools/make_textures.py        writes AuctionCodex/Media/Codex-*.tga and tools/mockup/png/*.png
 
 The PNG files are the same pictures for the mock-up and for looking at; the TGA files are what the game
 reads (32-bit, alpha, origin top left). Every picture is drawn four times larger and shrunk, so its
@@ -15,7 +15,7 @@ import struct
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MEDIA = ROOT / "ForeverFlip" / "Media"
+MEDIA = ROOT / "AuctionCodex" / "Media"
 PNG = ROOT / "tools" / "mockup" / "png"
 S = 4  # supersampling
 

@@ -1,5 +1,5 @@
 """Simulated play sessions: a living auction house (tests/sim.lua) where other players list, buy and
-let lots expire, while ForeverFlip scans, snipes, checks and buys deals, posts what it bought,
+let lots expire, while Auction Codex scans, snipes, checks and buys deals, posts what it bought,
 sells, takes the mail and sells vendor deals at a merchant. After every 15-minute tick everything
 that must always hold is checked, and every page and tooltip is drawn. Any Lua error fails the run.
 """
@@ -13,7 +13,7 @@ from test_addon import runtime
 HERE = pathlib.Path(__file__).resolve().parent
 
 SESSION = '''
-local F = ForeverFlip
+local F = AuctionCodex
 reported = {}
 F.Engine.report = function(err) reported[#reported + 1] = tostring(err) end
 F.db.settings.autoVerify = true
@@ -119,15 +119,15 @@ def fresh_runtime(saved_lua=None, open_ah=True):
         lua.execute(path.read_text(encoding='utf-8'))
     if saved_lua:
         lua.execute(saved_lua)
-    lua.execute("fire('ADDON_LOADED','ForeverFlip')")
+    lua.execute("fire('ADDON_LOADED','AuctionCodex')")
     lua.execute((HERE / 'sim.lua').read_text(encoding='utf-8'))
     if open_ah:
-        lua.execute("fire('AUCTION_HOUSE_SHOW');ForeverFlip.UI.frame:Show()")
+        lua.execute("fire('AUCTION_HOUSE_SHOW');AuctionCodex.UI.frame:Show()")
     return lua
 
 
 def saved_variables(lua):
-    """ForeverFlipData written like the game writes SavedVariables (a Lua table constructor)."""
+    """AuctionCodexData written like the game writes SavedVariables (a Lua table constructor)."""
     def lit(v):
         t = lua.eval('type')(v)
         if t == 'table':
@@ -142,7 +142,7 @@ def saved_variables(lua):
         if t == 'boolean':
             return 'true' if v else 'false'
         return 'nil'
-    return 'ForeverFlipData = ' + lit(lua.eval('ForeverFlipData')) + '\n'
+    return 'AuctionCodexData = ' + lit(lua.eval('AuctionCodexData')) + '\n'
 
 
 class ReloadAndHouseTests(unittest.TestCase):
@@ -152,7 +152,7 @@ class ReloadAndHouseTests(unittest.TestCase):
         lua.execute(SESSION % dict(seed=4, ticks=5, commodities=12, items=6, gear=4, start=400, perTick=80, buyers=60, chaos=0))
         lua.execute("fire('PLAYER_LOGOUT')")
         before = lua.eval("""(function()
-            local F = ForeverFlip; local c = F.Data.char(F.db, F.Engine.owner())
+            local F = AuctionCodex; local c = F.Data.char(F.db, F.Engine.owner())
             local n = 0; for _ in pairs(c.positions) do n = n + 1 end
             return table.concat({ F.Scan.last.at, F.Scan.last.total, #F.Deals.list, n, #c.journal }, ' ')
         end)()""")
@@ -160,22 +160,22 @@ class ReloadAndHouseTests(unittest.TestCase):
         clock = lua.eval('now')
         after_lua = fresh_runtime(text, open_ah=False)
         after_lua.execute('now = %r' % clock)
-        after_lua.execute("fire('AUCTION_HOUSE_SHOW');ForeverFlip.UI.frame:Show()")
+        after_lua.execute("fire('AUCTION_HOUSE_SHOW');AuctionCodex.UI.frame:Show()")
         after = after_lua.eval("""(function()
-            local F = ForeverFlip; local c = F.Data.char(F.db, F.Engine.owner())
+            local F = AuctionCodex; local c = F.Data.char(F.db, F.Engine.owner())
             local n = 0; for _ in pairs(c.positions) do n = n + 1 end
             return table.concat({ F.Scan.last and F.Scan.last.at or 0, F.Scan.last and F.Scan.last.total or 0,
                 #F.Deals.list, n, #c.journal }, ' ')
         end)()""")
         self.assertEqual(before, after, 'scan time, auctions, deals, positions and journal after /reload')
-        self.assertFalse(after_lua.eval('ForeverFlip.Engine.noSavedData'), 'saved data was read')
+        self.assertFalse(after_lua.eval('AuctionCodex.Engine.noSavedData'), 'saved data was read')
 
     def test_switching_houses_keeps_each_house_apart(self):
         lua = runtime()
         lua.execute((HERE / 'sim.lua').read_text(encoding='utf-8'))
         lua.execute(SESSION % dict(seed=5, ticks=3, commodities=10, items=5, gear=3, start=300, perTick=60, buyers=40, chaos=0))
         result = lua.eval("""(function()
-            local F = ForeverFlip
+            local F = AuctionCodex
             local allianceScan, allianceDeals = F.Scan.last.at, #F.Deals.list
             fire('AUCTION_HOUSE_CLOSED')
             F.Engine.detectHouse = function() return 'Neutral' end
@@ -195,21 +195,21 @@ class ReloadAndHouseTests(unittest.TestCase):
 class LargeScanTests(unittest.TestCase):
     def test_a_scan_of_100000_auctions_is_read_in_small_frames(self):
         lua = runtime()
-        lua.execute("""ForeverFlip.db.settings.autoScan=false;ForeverFlip.db.settings.sniper=false
-        ForeverFlip.db.settings.autoVerify=false
+        lua.execute("""AuctionCodex.db.settings.autoScan=false;AuctionCodex.db.settings.sniper=false
+        AuctionCodex.db.settings.autoVerify=false
         for id = 1000, 1999 do addItem(id, 'Ware ' .. id, 50 + id % 300, id % 3 == 0 and 'item' or 'commodity') end
         for i = 1, 100000 do addAuction(1000 + i % 1000, 100 + (i * 7) % 900, 1 + i % 20) end""")
         began = time.perf_counter()
         frames = lua.eval("""(function()
-            local S = ForeverFlip.Scan; assert(S.start()); fire('REPLICATE_ITEM_LIST_UPDATE')
+            local S = AuctionCodex.Scan; assert(S.start()); fire('REPLICATE_ITEM_LIST_UPDATE')
             local n = 0; while S.busy() do run(0.05); n = n + 1 end
             return n
         end)()""")
         took = time.perf_counter() - began
         per_frame_ms = took / frames * 1000
         print(f'\n100 000 auctions: {frames} frames, {took:.1f} s, {per_frame_ms:.2f} ms of work per frame')
-        self.assertEqual(lua.eval('ForeverFlip.Scan.last.total'), 100000)
-        budget = lua.eval('ForeverFlip.Scan.READ_MS')
+        self.assertEqual(lua.eval('AuctionCodex.Scan.last.total'), 100000)
+        budget = lua.eval('AuctionCodex.Scan.READ_MS')
         self.assertLess(per_frame_ms, budget * 1.5, f'no frame does much more than the {budget} ms budget')
 
 

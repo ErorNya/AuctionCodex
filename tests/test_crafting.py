@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-CRAFT = SETUP + '''local F=ForeverFlip
+CRAFT = SETUP + '''local F=AuctionCodex
 addItem(50,'Bolt of Linen Cloth',100,'commodity')
 addItem(51,'Coarse Thread',5,'commodity')
 for i=1,4 do addAuction(50,900,5) end
@@ -74,7 +74,7 @@ class CraftingTests(unittest.TestCase):
         assert(box.rowTexts[1]:GetText()==box.lines[2],'the list scrolls, no line runs off the window')''')
 
 
-UNLEARNED = SETUP + '''local F=ForeverFlip
+UNLEARNED = SETUP + '''local F=AuctionCodex
 addItem(50,'Bolt of Linen Cloth',100,'commodity')
 addItem(2840,'Copper Bar',100,'commodity')
 for i=1,3 do addAuction(50,900,5);addAuction(2840,900,5) end
@@ -144,7 +144,7 @@ class UnlearnedRecipeTests(unittest.TestCase):
         assert(UI.craftTable.empty:GetText():find('has not learned',1,true),UI.craftTable.empty:GetText())''')
 
 
-DE = SETUP + '''local F=ForeverFlip
+DE = SETUP + '''local F=AuctionCodex
 local DE=F.Disenchant
 function IsPlayerSpell(id) return id==13262 end
 addItem(10940,'Strange Dust',0,'commodity');addItem(10938,'Lesser Magic Essence',0,'commodity')
@@ -159,20 +159,20 @@ addAuction(60,400,1,'Seller','Rough Boots');addAuction(60,9000,1,'Seller','Rough
 
 class DisenchantTests(unittest.TestCase):
     def test_outcome_table(self):
-        run('''local DE=ForeverFlip.Disenchant
+        run('''local DE=AuctionCodex.Disenchant
         local o=DE.outcomes(2,12,4);assert(o[1][1]==10940 and math.abs(o[1][2]-1.2)<1e-9 and o[2][1]==10938)
         local w=DE.outcomes(2,12,2);assert(math.abs(w[1][2]-0.3)<1e-9,'weapons give essence more often')
         assert(DE.outcomes(3,60,4)[2][1]==20725 and DE.outcomes(2,12,7)==nil)''')
 
     def test_epics_and_the_levels_the_old_table_left_out(self):
-        run('''local DE=ForeverFlip.Disenchant
+        run('''local DE=AuctionCodex.Disenchant
         local e=DE.outcomes(4,60,4);assert(#e==1 and e[1][1]==20725 and e[1][2]==1)
         assert(DE.outcomes(4,42,2)[1][2]==3 and DE.outcomes(4,39,2)==nil,'epics from item level 40')
         assert(DE.outcomes(3,8,4)[1][1]==10978 and DE.outcomes(3,70,4)[1][1]==14344)
         assert(DE.outcomes(2,70,4)[1][1]==16204)''')
 
     def test_an_item_the_game_refuses_has_no_disenchant_value(self):
-        run('''local F=ForeverFlip;local DE=F.Disenchant
+        run('''local F=AuctionCodex;local DE=F.Disenchant
         assert(DE.never(11287) and DE.never(272716) and not DE.never(60) and not DE.never(7520))
         assert(DE.refuses(11287) and not DE.refuses(60))''')
 

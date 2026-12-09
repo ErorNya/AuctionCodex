@@ -12,7 +12,7 @@ def clean(text):
     return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
-BASE = SETUP + '''local F, M, D, UI = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.UI
+BASE = SETUP + '''local F, M, D, UI = AuctionCodex, AuctionCodex.Market, AuctionCodex.Deals, AuctionCodex.UI
 local market = F.Data.market(F.db, F.Engine.scope())
 -- Sales of item 10 at 100c: `pairs` scan pairs of 15 minutes, two units bought in part in each.
 local function sales(pairs)
@@ -97,7 +97,7 @@ class TooltipTests(unittest.TestCase):
 
 class PostJournalTests(unittest.TestCase):
     def test_a_post_keeps_its_sure_and_est_per_day(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'i:30', 'Linen Bag', 1, 20000, 'flip', 29900)
         local h = F.Data.market(F.db, F.Engine.scope()).history
@@ -141,7 +141,7 @@ class CalibrationTests(unittest.TestCase):
 
 class SettingsAndCommandTests(unittest.TestCase):
     def test_log_defaults_and_a_copy_per_profile(self):
-        run(SETUP + '''local D = ForeverFlip.Data
+        run(SETUP + '''local D = AuctionCodex.Data
         local db = D.open(nil)
         assert(db.settings.logEcho.error == true and db.settings.logSound == true and db.settings.logTabMade == false)
         db.settings.logEcho.error = false
@@ -150,18 +150,18 @@ class SettingsAndCommandTests(unittest.TestCase):
         assert(kept.settings.logSound == false and kept.settings.logEcho.trade and kept.settings.logEcho.error == nil)''')
 
     def test_stats_rollback_answers_in_the_log(self):
-        text = run(BASE + '''SlashCmdList.FOREVERFLIP('stats rollback')
+        text = run(BASE + '''SlashCmdList.AUCTIONCODEX('stats rollback')
         local first = F.Log.last('info')
         local h = sales(8)
         market.statsBackup = { items = { ['c:10'] = { sales = { pairs = 99, hours = 50, b = {}, at = now } } } }
-        SlashCmdList.FOREVERFLIP('stats rollback')
+        SlashCmdList.AUCTIONCODEX('stats rollback')
         assert(market.history['c:10'].sales.pairs == 99)
         return tostring(first and (first.text or first)) .. ' ## ' .. tostring(F.Log.last('info').text or F.Log.last('info'))''')
         self.assertIn('No earlier sales statistics are kept', text)
         self.assertIn('back as before the rebuild', text)
 
     def test_the_scan_button_reads_rebuilding(self):
-        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
         F.Scan.rebuild = { scopes = {} }
         local start = F.Scan.rebuildStep; F.Scan.rebuildStep = function() end
         UI.refresh()

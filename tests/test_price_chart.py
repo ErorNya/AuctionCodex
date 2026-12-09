@@ -8,7 +8,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+BASE = SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
 local today = math.floor(now / 86400)
 '''
 
@@ -48,7 +48,7 @@ class SeriesTests(unittest.TestCase):
         assert(s.empty, 'zero prices are no data')''')
 
 
-RAW = BASE + '''ForeverFlipRaw = { scans = {
+RAW = BASE + '''AuctionCodexRaw = { scans = {
     { scope = F.Engine.scope(), at = now - 900, rows = '10,5,500,,,3,0,c,\\n20,1,900,,,3,0,g,Northern Shortsword of Healing\\n10,2,300,,,3,1,c,\\n10,4,480,,,3,0,c,' },
     { scope = F.Engine.scope(), at = now - 1800, rows = '30,1,7000,,,3,0,i,\\n10,1,200,,,3,0,c,' },
     { scope = 'Other-Horde', at = now - 60, rows = '10,1,1,,,3,0,c,' },
@@ -75,7 +75,7 @@ class RawTests(unittest.TestCase):
         assert(chart.used > 10, 'a line of textures: ' .. chart.used)
         assert(not chart.empty:IsShown())
         h['c:30'] = { days = {} }
-        ForeverFlipRaw = nil
+        AuctionCodexRaw = nil
         F.UI.showHistory('c:30')
         assert(chart.used == 0 and chart.empty:IsShown(), 'no prices: the chart says so')''')
 

@@ -12,7 +12,7 @@ import unittest
 from test_addon import SETUP, run
 
 # Two cloth at 8c (a vendor pays 10c), the next lot at 50s, and 30 sold a day just below 50s.
-ROUTES = '''local F=ForeverFlip;local M=F.Market
+ROUTES = '''local F=AuctionCodex;local M=F.Market
 addItem(10,'Linen Cloth',1000,'commodity')
 local rows={{unit=800,qty=2},{unit=5000,qty=10}}
 local h={};M.recordSales(h,{[4999]=30},24*3600,now);h.sales.pairs=4
@@ -67,7 +67,7 @@ class DealListTests(unittest.TestCase):
         assert(D.get('c:10','vendor').mode=='vendor' and D.get('c:10','flip').mode=='flip')''')
 
     def test_all_names_the_other_route_of_a_lot_that_pays_both_ways(self):
-        out = run(DEALS + '''local UI = ForeverFlip.UI
+        out = run(DEALS + '''local UI = AuctionCodex.UI
         UI.show('deals'); UI.filter = 'all'; UI.refresh()
         local all
         for _, r in ipairs(UI.dealTable.rows) do if r:IsShown() and r.key == 'c:10' then all = r.name:GetText() end end
@@ -109,7 +109,7 @@ class DealListTests(unittest.TestCase):
         assert(saved.alt and saved.alt.mode=='vendor' and saved.rows==nil and saved.alt.rows==nil)''')
 
 
-SELL = '''local F=ForeverFlip;local UI=F.UI
+SELL = '''local F=AuctionCodex;local UI=F.UI
 -- As T.sellWay: both routes passing and no choice made is "undecided" (no price: the player decides).
 local function w(q,count) local r={name=q.best or 'auction',value=q.value,quote=q}
     r.routes=F.Market.sellRoutes(q,count,F.db.settings)
@@ -156,7 +156,7 @@ class SellRouteTests(unittest.TestCase):
 
 class VendorMinimumPerUnitTests(unittest.TestCase):
     def test_the_vendor_minimum_is_per_unit(self):
-        run(SETUP + """local M = ForeverFlip.Market
+        run(SETUP + """local M = AuctionCodex.Market
         local s = { vendorMinProfit = 15, minProfit = 100, minROI = 0.2 }
         local ctx = { kind = 'gear', vendor = 100, budget = 100000, now = now, settings = s, vendorOnly = true }
         -- 6 units at 7c profit each: 42c in all, but no unit earns 15c.

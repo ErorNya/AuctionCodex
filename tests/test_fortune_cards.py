@@ -53,7 +53,7 @@ class FortuneCardTests(unittest.TestCase):
     def test_the_tooltip_follows_a_merchant_seen_refusing_an_item(self):
         text = run(SETUP + """addItem(194830, 'Odd Trinket', 50000, 'commodity')
         addAuction(194830, 124100, 5); fullScan()
-        local db = ForeverFlip.db
+        local db = AuctionCodex.db
         db.vendorSeen = db.vendorSeen or {}
         db.vendorSeen[194830] = { p = 0 }
         tooltipLines = {}

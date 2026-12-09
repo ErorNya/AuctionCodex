@@ -1,10 +1,12 @@
 """Release notes select the requested beta; the archive contains the current addon."""
 
 import importlib.util
+import os
 import pathlib
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -20,7 +22,7 @@ class ReleaseNotesTests(unittest.TestCase):
     def test_exact_beta_section_precedes_base_version(self):
         notes = tool('release_notes')
         text = '# Changelog\n\n## [Unreleased]\nfuture\n\n## [1.2.0-beta.4] - 2026-11-12\n\n### Fixed\n\n- New scheduler.\n\n## [1.2.0]\nold notes\n'
-        result = notes.render(text, '1.2.0-beta.4', 'ErorNya/ForeverFlip')
+        result = notes.render(text, '1.2.0-beta.4', 'ErorNya/AuctionCodex')
         self.assertIn('New scheduler.', result)
         self.assertNotIn('old notes', result)
         self.assertNotIn('future', result)
@@ -50,6 +52,13 @@ class ReleaseCommandTests(unittest.TestCase):
     TEXT = ('# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- A fix.\n\n## [3.0.0] - 2026-11-17\n\nold\n\n'
             '[Unreleased]: ../../compare/v3.0.0...HEAD\n[3.0.0]: ../../compare/v2.3.0-beta.1...v3.0.0\n')
 
+    def setUp(self):
+        # A commit made with FF_NO_PUSH runs these tests from its hook: the release must not see it.
+        variables = patch.dict(os.environ)
+        variables.start()
+        self.addCleanup(variables.stop)
+        os.environ.pop('FF_NO_PUSH', None)
+
     def test_the_unreleased_notes_become_the_version_and_the_links_follow(self):
         flow = tool('devflow')
         self.assertEqual(flow.unreleased(self.TEXT), '### Fixed\n\n- A fix.')
@@ -58,7 +67,7 @@ class ReleaseCommandTests(unittest.TestCase):
         self.assertIn('## [Unreleased]\n\n## [3.1.0] - 2026-12-01\n\n### Fixed\n\n- A fix.', text)
         self.assertIn('[Unreleased]: ../../compare/v3.1.0...HEAD\n'
                       '[3.1.0]: ../../compare/v3.0.0...v3.1.0\n[3.0.0]:', text)
-        notes = tool('release_notes').render(text, '3.1.0', 'ErorNya/ForeverFlip')
+        notes = tool('release_notes').render(text, '3.1.0', 'ErorNya/AuctionCodex')
         self.assertEqual(notes, '### Fixed\n\n- A fix.\n')
 
     def test_the_ci_runs_of_a_commit_say_one_word(self):
@@ -92,7 +101,7 @@ class ReleaseCommandTests(unittest.TestCase):
             flow.TOC, flow.UTIL, flow.CHANGELOG = folder / 'a.toc', folder / 'Util.lua', folder / 'CHANGELOG.md'
             flow.TOC.write_text('## Version: 3.0.0\n', encoding='utf-8')
             flow.UTIL.write_text('F.version = "3.0.0"\n', encoding='utf-8')
-            flow.SYNC = folder / 'foreverflip_sync.py'
+            flow.SYNC = folder / 'auctioncodex_sync.py'
             flow.SYNC.write_text('VERSION = "3.0.0"\n', encoding='utf-8')
             flow.CHANGELOG.write_text(self.TEXT, encoding='utf-8')
             answers = {('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH, ('rev-parse', 'HEAD'): 'abc1234'}
@@ -112,18 +121,18 @@ class ReleaseCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = pathlib.Path(folder)
             game, root = folder / 'game', folder / 'backups'
-            target = game / 'Interface' / 'AddOns' / 'ForeverFlip'
+            target = game / 'Interface' / 'AddOns' / 'AuctionCodex'
             target.mkdir(parents=True)
-            (target / 'ForeverFlip.toc').write_text('## Version: 3.0.0\n', encoding='utf-8')
+            (target / 'AuctionCodex.toc').write_text('## Version: 3.0.0\n', encoding='utf-8')
             saved = game / 'WTF' / 'Account' / 'A#1' / 'SavedVariables'
             saved.mkdir(parents=True)
-            (saved / 'ForeverFlip.lua').write_text('ForeverFlipData = {}\n', encoding='utf-8')
+            (saved / 'AuctionCodex.lua').write_text('AuctionCodexData = {}\n', encoding='utf-8')
             (saved / 'Other.lua').write_text('x = 1\n', encoding='utf-8')
             (root / 'by-hand').mkdir(parents=True)
             for i in range(7):
                 kept = flow.backup_before_install(game, target, root, stamp=f'2026111{i}-000000')
-            self.assertTrue((kept / 'ForeverFlip' / 'ForeverFlip.toc').is_file())
-            self.assertTrue((kept / 'SavedVariables' / 'A#1' / 'ForeverFlip.lua').is_file())
+            self.assertTrue((kept / 'AuctionCodex' / 'AuctionCodex.toc').is_file())
+            self.assertTrue((kept / 'SavedVariables' / 'A#1' / 'AuctionCodex.lua').is_file())
             self.assertFalse((kept / 'SavedVariables' / 'A#1' / 'Other.lua').exists(), 'only our files')
             names = sorted(p.name for p in root.iterdir())
             self.assertEqual(len(names), flow.AUTO_KEEP + 1, names)
@@ -134,7 +143,7 @@ class ReleaseCommandTests(unittest.TestCase):
             # Retail is backed up apart and pruned apart: the same second keeps both copies.
             retail = flow.backup_before_install(game, target, root, stamp='20261116-000000', flavor='retail')
             self.assertEqual(retail.name, flow.AUTO_BACKUP + '20261116-000000-retail')
-            self.assertTrue((root / (flow.AUTO_BACKUP + '20261116-000000') / 'ForeverFlip').is_dir())
+            self.assertTrue((root / (flow.AUTO_BACKUP + '20261116-000000') / 'AuctionCodex').is_dir())
             for i in range(7):
                 flow.backup_before_install(game, target, root, stamp=f'2026112{i}-000000', flavor='retail')
             names = sorted(p.name for p in root.iterdir())
@@ -158,7 +167,7 @@ class ReleaseCommandTests(unittest.TestCase):
             self.assertEqual(len(flow.doc_problems('9.9.0', root)), fields, 'a mention is not a field')
             flow.set_doc_versions('9.9.0', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [])
-            self.assertIn('[0x99](https://github.com/ErorNya/ForeverFlip/releases/tag/v9.9.0)',
+            self.assertIn('[0x99](https://github.com/ErorNya/AuctionCodex/releases/tag/v9.9.0)',
                           readme.read_text(encoding='utf-8'))
             flow.set_doc_versions('10.0.0-beta.1', root)
             self.assertEqual(flow.doc_problems('9.9.0', root), [], 'a beta writes nothing')
@@ -182,18 +191,18 @@ class PackageTests(unittest.TestCase):
             archive = build.package(version, files, pathlib.Path(folder))
             with zipfile.ZipFile(archive) as package:
                 names = set(package.namelist())
-                self.assertIn('ForeverFlip/Bindings.xml', names)
-                self.assertIn('ForeverFlip/LICENSE', names)
-                for name in ['ForeverFlip.toc'] + [f.replace('\\', '/') for f in files]:
-                    self.assertEqual(package.read('ForeverFlip/' + name), (ROOT / 'ForeverFlip' / name).read_bytes())
+                self.assertIn('AuctionCodex/Bindings.xml', names)
+                self.assertIn('AuctionCodex/LICENSE', names)
+                for name in ['AuctionCodex.toc'] + [f.replace('\\', '/') for f in files]:
+                    self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / 'AuctionCodex' / name).read_bytes())
                 for name in ('README.md', 'CHANGELOG.md'):
-                    self.assertEqual(package.read('ForeverFlip/' + name), (ROOT / name).read_bytes())
+                    self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / name).read_bytes())
                 self.assertFalse(any(name.startswith(('tests/', 'tools/')) for name in names))
-                self.assertIn(('## Version: ' + version).encode(), package.read('ForeverFlip/ForeverFlip.toc'))
-                self.assertIn('ForeverFlip/Media/Logo.tga', names, 'the AddOns list icon is packaged')
+                self.assertIn(('## Version: ' + version).encode(), package.read('AuctionCodex/AuctionCodex.toc'))
+                self.assertIn('AuctionCodex/Media/Logo.tga', names, 'the AddOns list icon is packaged')
 
     def test_addons_list_shows_it_under_auctions_with_its_icon(self):
-        toc = (ROOT / 'ForeverFlip' / 'ForeverFlip.toc').read_text(encoding='utf-8')
+        toc = (ROOT / 'AuctionCodex' / 'AuctionCodex.toc').read_text(encoding='utf-8')
         self.assertIn('## Category-enUS: Auctions', toc)
         self.assertIn('## Category-ruRU: Лоты', toc)
         icon = [line for line in toc.splitlines() if line.startswith('## IconTexture:')]
@@ -207,7 +216,7 @@ class PackageTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / 'sync'))
         import ffscan
         self.assertIn('## Category-enUS: Auctions', ffscan.SHARED_TOC)
-        self.assertIn('## Group: ForeverFlip', ffscan.SHARED_TOC)
+        self.assertIn('## Group: AuctionCodex', ffscan.SHARED_TOC)
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=ForeverFlip;local D=F.Deals
+BASE = '''local F=AuctionCodex;local D=F.Deals
 F.db.settings.autoScan=false;F.db.settings.sniper=false
 addItem(2589,'Linen Cloth',100,'commodity')
 for i=1,3 do addAuction(2589,900,5) end

@@ -5,7 +5,7 @@ import unittest
 from test_addon import run
 
 
-WOOL = '''local F=ForeverFlip;local T,UI=F.Trade,F.UI
+WOOL = '''local F=AuctionCodex;local T,UI=F.Trade,F.UI
 F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 F.db.settings.vendorMargin=0
 addItem(3530,'Wool Bandage',28,'commodity');putBag(0,1,3530,41)
@@ -99,7 +99,7 @@ if __name__ == '__main__':
 class VendorOfferTests(unittest.TestCase):
     """A vendor offer is sure money: it is listed whatever the purse holds, and bought in part."""
 
-    OFFER = '''local F=ForeverFlip
+    OFFER = '''local F=AuctionCodex
 addItem(11,'Cheap Cloth',90000,'commodity')
 for i=1,3 do addAuction(11,9000,5) end
 fullScan()

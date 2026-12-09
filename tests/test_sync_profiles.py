@@ -1,4 +1,4 @@
-"""ForeverFlip Sync: several game installations as profiles, and the beta channel chosen from the
+"""Auction Codex Sync: several game installations as profiles, and the beta channel chosen from the
 installed build when the player never chose one (T09, T15)."""
 
 import pathlib
@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import addon_update  # noqa: E402
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 import profiles  # noqa: E402
 
 
@@ -85,9 +85,9 @@ class BetaChannelTests(unittest.TestCase):
             game = pathlib.Path(tmp)
             folder = addon_update.addon_folder(game)
             folder.mkdir(parents=True)
-            (folder / 'ForeverFlip.toc').write_text('## Interface: 16001\n## Version: 2.3.0-beta.1\n', encoding='utf-8')
+            (folder / 'AuctionCodex.toc').write_text('## Interface: 16001\n## Version: 2.3.0-beta.1\n', encoding='utf-8')
             releases = [{'tag_name': 'v2.3.0-beta.2', 'prerelease': True,
-                         'assets': [{'name': 'ForeverFlip-2.3.0-beta.2.zip', 'browser_download_url': 'https://github.com/x'}]}]
+                         'assets': [{'name': 'AuctionCodex-2.3.0-beta.2.zip', 'browser_download_url': 'https://github.com/x'}]}]
             original = addon_update.fetch_releases
             addon_update.fetch_releases = lambda *a, **k: releases
             try:
@@ -107,9 +107,9 @@ class BetaChannelTests(unittest.TestCase):
             game = pathlib.Path(tmp)
             folder = addon_update.addon_folder(game)
             folder.mkdir(parents=True)
-            (folder / 'ForeverFlip.toc').write_text('## Interface: 16001\n## Version: 3.0.0\n', encoding='utf-8')
+            (folder / 'AuctionCodex.toc').write_text('## Interface: 16001\n## Version: 3.0.0\n', encoding='utf-8')
             releases = [{'tag_name': 'v3.1.0', 'html_url': 'https://github.com/r/releases/tag/v3.1.0',
-                         'assets': [{'name': 'ForeverFlip-3.1.0.zip', 'browser_download_url': 'https://github.com/x'}]}]
+                         'assets': [{'name': 'AuctionCodex-3.1.0.zip', 'browser_download_url': 'https://github.com/x'}]}]
             original = addon_update.fetch_releases
             addon_update.fetch_releases = lambda *a, **k: releases
             try:

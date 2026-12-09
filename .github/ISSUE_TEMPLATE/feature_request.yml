@@ -1,11 +1,11 @@
 name: Feature request
-description: An idea that would make ForeverFlip better
+description: An idea that would make Auction Codex better
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Not sure yet? Start a thread in [Ideas](https://github.com/ErorNya/ForeverFlip/discussions/categories/ideas) first. ForeverFlip never trades on its own: ideas that need automatic buying, posting or cancelling cannot be done.
+        Not sure yet? Start a thread in [Ideas](https://github.com/ErorNya/AuctionCodex/discussions/categories/ideas) first. Auction Codex never trades on its own: ideas that need automatic buying, posting or cancelling cannot be done.
   - type: textarea
     id: problem
     attributes:

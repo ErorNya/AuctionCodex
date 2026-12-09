@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 from test_hidden_items import HIDE
 
-BASE = SETUP + r'''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
+BASE = SETUP + r'''local F, D, T, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade, AuctionCodex.UI
 F.db.settings.autoVerify = false; F.db.settings.sniper = false
 local function count(name)
     local n = 0

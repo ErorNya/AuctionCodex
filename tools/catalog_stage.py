@@ -1,9 +1,9 @@
 """Stage the packaged addon for the addon sites (CurseForge, Wago, WoWInterface).
 
-    python tools/catalog_stage.py --zip dist/ForeverFlip-3.2.0.zip --notes release-notes.md --out stage
+    python tools/catalog_stage.py --zip dist/AuctionCodex-3.2.0.zip --notes release-notes.md --out stage
 
 The BigWigs packager uploads to the sites, but it packages a git repository whose top folder holds
-the TOC. Ours keeps the addon in ForeverFlip/ beside the tests and tools, so this unpacks the zip
+the TOC. Ours keeps the addon in AuctionCodex/ beside the tests and tools, so this unpacks the zip
 that tools/build.py made (the same files as the GitHub release) into a small repository of its
 own, tagged v<version>, with a .pkgmeta that uses the release notes as the site changelog.
 Prints the staged folder, which the packager takes as its top directory (-t).
@@ -17,9 +17,13 @@ import subprocess
 import sys
 import zipfile
 
-ADDON = "ForeverFlip"
+ADDON = "AuctionCodex"
+OLD_NAME = "ForeverFlip"  # the old name's folder (a TOC only): the packager moves it beside the addon
 NOTES = "RELEASE_NOTES.md"
 PKGMETA = f"""package-as: {ADDON}
+
+move-folders:
+  {ADDON}/{OLD_NAME}: {OLD_NAME}
 
 manual-changelog:
   filename: {NOTES}
@@ -38,7 +42,7 @@ def toc_version(toc: pathlib.Path) -> str:
 
 
 def git(folder: pathlib.Path, *args: str) -> None:
-    subprocess.run(["git", "-c", "user.name=ForeverFlip release", "-c", "user.email=release@localhost",
+    subprocess.run(["git", "-c", "user.name=AuctionCodex release", "-c", "user.email=release@localhost",
                     "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
                    cwd=folder, check=True, stdout=subprocess.DEVNULL)
 
@@ -53,6 +57,8 @@ def stage(archive: pathlib.Path, notes: pathlib.Path, out: pathlib.Path, tag: bo
     toc = top / f"{ADDON}.toc"
     if not toc.is_file():
         raise SystemExit(f"{archive} has no {ADDON}/{ADDON}.toc")
+    if (out / OLD_NAME).is_dir():
+        shutil.move(str(out / OLD_NAME), str(top / OLD_NAME))
     version = toc_version(toc)
     shutil.copyfile(notes, top / NOTES)
     (top / ".pkgmeta").write_text(PKGMETA, encoding="utf-8", newline="\n")

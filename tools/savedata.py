@@ -1,4 +1,4 @@
-"""Copies of ForeverFlip's saved data (WTF/.../SavedVariables/ForeverFlip.lua), kept outside the game.
+"""Copies of Auction Codex's saved data (WTF/.../SavedVariables/AuctionCodex.lua), kept outside the game.
 
 A copy inside the game is not possible: the saved file is already tens of megabytes, near what the
 client can read back (Data.fitSave), and a second copy in it would double that. So the snapshot is a
@@ -27,11 +27,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import devflow  # noqa: E402
 
 PREFIX = "savedata-"
-FILES = ("ForeverFlip.lua", "ForeverFlip.lua.bak")
+FILES = ("AuctionCodex.lua", "AuctionCodex.lua.bak")
 
 
 def saved_files(game: pathlib.Path) -> list[pathlib.Path]:
-    """ForeverFlip's saved files of every account (not the per-character folders: it has none)."""
+    """Auction Codex's saved files of every account (not the per-character folders: it has none)."""
     found = []
     for folder in sorted((game / "WTF" / "Account").glob("*/SavedVariables")):
         for name in FILES:
@@ -55,7 +55,7 @@ def game_running() -> bool:
 def backup(game: pathlib.Path, label: str = "", now: datetime.datetime | None = None) -> pathlib.Path | None:
     files = saved_files(game)
     if not files:
-        print("no saved ForeverFlip data found under", game / "WTF")
+        print("no saved Auction Codex data found under", game / "WTF")
         return None
     stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
     clean = "".join(c for c in label if c.isalnum() or c in "-_")
@@ -98,7 +98,7 @@ def restore(game: pathlib.Path, name: str) -> int:
         return 1
     files = [f for f in source.rglob("*") if f.is_file() and f.name in FILES]
     if not files:
-        print("the copy holds no ForeverFlip files:", source)
+        print("the copy holds no Auction Codex files:", source)
         return 1
     backup(game, "before-restore")
     for src in files:

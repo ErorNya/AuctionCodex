@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run
 
 
-BASE = SETUP + '''local F=ForeverFlip;local D,T,UI=F.Deals,F.Trade,F.UI
+BASE = SETUP + '''local F=AuctionCodex;local D,T,UI=F.Deals,F.Trade,F.UI
 F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 local key='g:20:northern shortsword of nature protection'
 fullScan();D.verify(key);answer();UI.show('deals:all')

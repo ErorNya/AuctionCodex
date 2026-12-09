@@ -8,7 +8,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
+BASE = SETUP + '''local F, D, T, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade, AuctionCodex.UI
 F.db.settings.autoVerify = false; F.db.settings.sniper = false
 '''
 
@@ -179,7 +179,7 @@ class AnalyticsInFramesTests(unittest.TestCase):
 
 class VendorMarginTests(unittest.TestCase):
     def test_the_old_default_margin_is_reset_once(self):
-        run('''local D = ForeverFlip.Data
+        run('''local D = AuctionCodex.Data
         local db = D.open({ settings = { vendorMargin = 20 } })
         assert(db.settings.vendorMargin == 0 and db.vendorMarginReset, 'the old default goes')
         db.settings.vendorMargin = 20
@@ -317,7 +317,7 @@ class MerchantLayoutTests(unittest.TestCase):
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         assert(UI.merchantButton:IsShown(), 'the Merchant tab has the button')
         UI.merchantTab:Click()
-        assert(not UI.merchantButton:IsShown(), 'the ForeverFlip tab has Sell all instead')
+        assert(not UI.merchantButton:IsShown(), 'the Auction Codex tab has Sell all instead')
         UI.merchantSelect(false)
         assert(UI.merchantButton:IsShown(), 'back on the Merchant tab')
         local row = UI.merchantView.sellRows[1]
@@ -482,7 +482,7 @@ class GearSellTests(unittest.TestCase):
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         assert(UI.gearButton == nil, 'no gear button over the merchant tabs')
         UI.merchantSelect(true)
-        assert(UI.merchantView.sellGear:IsEnabled(), 'sold from the ForeverFlip tab')
+        assert(UI.merchantView.sellGear:IsEnabled(), 'sold from the Auction Codex tab')
         UI.merchantView.sellGear:Click()
         assert(#soldToVendor == 2)''')
 
@@ -551,7 +551,7 @@ class MerchantScrollTests(unittest.TestCase):
 
 class CoinTests(unittest.TestCase):
     def test_money_shows_coins_and_edit_boxes_get_plain_text(self):
-        run('''local U = ForeverFlip.Util
+        run('''local U = AuctionCodex.Util
         U.coins = true
         local shown = U.money(123456)
         assert(shown:find('12|T', 1, true) and shown:find('UI-GoldIcon', 1, true) and shown:find('34|T', 1, true) and not shown:find('CopperIcon', 1, true), 'gold and silver, the copper left out: ' .. shown)
@@ -621,12 +621,12 @@ class LookReportTests(unittest.TestCase):
     def test_the_look_report_runs_without_the_buy_tab(self):
         run(BASE + '''local lines = UI.lookReport()
         assert(#lines >= 1 and lines[1]:find('category list'), lines[1])
-        SlashCmdList.FOREVERFLIP('look')''')
+        SlashCmdList.AUCTIONCODEX('look')''')
 
 
 class DumpTests(unittest.TestCase):
     def test_the_dump_opens_a_box_to_copy(self):
-        run(BASE + '''SlashCmdList.FOREVERFLIP('dump')
+        run(BASE + '''SlashCmdList.AUCTIONCODEX('dump')
         local w = UI.exportFrame
         assert(w and w:IsShown(), 'a box to copy')
         assert(w.box:GetText():find('dump of the auction house window', 1, true), w.box:GetText():sub(1, 200))''')
@@ -906,7 +906,7 @@ class PacedVendorSaleTests(unittest.TestCase):
         assert(T.sellingToVendor())
         for _ = 1, 100 do run(0.1); if not T.sellingToVendor() then break end end
         assert(not T.sellingToVendor() and #soldToVendor == 24, #soldToVendor .. ' of 24 sold')
-        local last = ForeverFlip.Log.last('trade')
+        local last = AuctionCodex.Log.last('trade')
         assert(last:find('sold 24 stacks'), last)''')
 
     def test_stock_left_in_the_bags_is_not_booked_as_sold(self):
@@ -918,4 +918,4 @@ class PacedVendorSaleTests(unittest.TestCase):
         MerchantFrame:Show(); T.sellAllToVendor()
         for _ = 1, 100 do run(0.1); if not T.sellingToVendor() then break end end
         assert(c.positions['c:71'] and c.positions['c:71'].qty == 4, 'still held')
-        assert(ForeverFlip.Log.last('trade'):find('did not sell'), ForeverFlip.Log.last())''')
+        assert(AuctionCodex.Log.last('trade'):find('did not sell'), AuctionCodex.Log.last())''')

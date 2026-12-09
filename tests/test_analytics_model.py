@@ -6,7 +6,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F, M, D, S, R = ForeverFlip, ForeverFlip.Market, ForeverFlip.Data, ForeverFlip.Scan, ForeverFlip.Raw
+BASE = SETUP + '''local F, M, D, S, R = AuctionCodex, AuctionCodex.Market, AuctionCodex.Data, AuctionCodex.Scan, AuctionCodex.Raw
 local scope = F.Engine.scope()
 local market = D.market(F.db, scope)
 local function seq(t) local s={} for _,l in ipairs(t) do s[#s+1]=l[1];s[#s+1]=l[2];s[#s+1]=l[3] end return s end
@@ -50,8 +50,8 @@ F.db.chars['Me-Realm'] = { journal = { { at = now, kind = 'buy', key = 'c:10', q
 
 class RebuildTests(unittest.TestCase):
     def test_rebuild_measures_from_raw_and_leaves_raw_journals_and_settings_alone(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
-        local rawBefore, journalBefore, settingsBefore = dump(ForeverFlipRaw), dump(F.db.chars), dump(F.db.settings)
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
+        local rawBefore, journalBefore, settingsBefore = dump(AuctionCodexRaw), dump(F.db.chars), dump(F.db.settings)
         rebuild()
         local h = market.history['c:10']
         assert(market.statsVersion == D.STATS_VERSION and market.statsBuilt.scans == 3)
@@ -60,10 +60,10 @@ class RebuildTests(unittest.TestCase):
         assert(math.abs(part - 3) < 0.01 and math.abs(lot - 5) < 0.01, part .. ' ' .. lot)
         assert(h.days[1].s == nil or h.days[1].s ~= 77, 'the old daily count is replaced')
         assert(market.statsBackup.items['c:10'].sales.pairs == 99, 'the old tables are kept')
-        assert(dump(ForeverFlipRaw) == rawBefore and dump(F.db.chars) == journalBefore and dump(F.db.settings) == settingsBefore)''')
+        assert(dump(AuctionCodexRaw) == rawBefore and dump(F.db.chars) == journalBefore and dump(F.db.settings) == settingsBefore)''')
 
     def test_rebuild_is_idempotent(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         rebuild()
         local first = dump(market.history['c:10'].sales) .. dump(market.history['c:10'].days)
         market.statsVersion = 0
@@ -72,22 +72,22 @@ class RebuildTests(unittest.TestCase):
         assert(first == second, first .. ' / ' .. second)''')
 
     def test_a_scan_saved_twice_counts_once(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         rebuild()
         local once = dump(market.history['c:10'].sales)
         local scans = standard(); scans[#scans+1] = rawScan(scope, t0 + 900, B)
-        ForeverFlipRaw.scans = scans; market.statsVersion = 0
+        AuctionCodexRaw.scans = scans; market.statsVersion = 0
         rebuild()
         assert(dump(market.history['c:10'].sales) == once)''')
 
     def test_scans_of_another_realm_never_mix(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         rebuild()
         local alone = dump(market.history['c:10'].sales)
         local scans = standard()
         scans[#scans+1] = rawScan('Other Realm-Horde', t0 + 2700, {{20, 1}})
         scans[#scans+1] = rawScan('Other Realm-Horde', t0 + 3600, {})
-        ForeverFlipRaw.scans = scans; market.statsVersion = 0
+        AuctionCodexRaw.scans = scans; market.statsVersion = 0
         rebuild()
         assert(dump(market.history['c:10'].sales) == alone)
         assert(F.db.markets['Other Realm-Horde'] == nil, 'no house is made for raw scans alone')''')
@@ -95,7 +95,7 @@ class RebuildTests(unittest.TestCase):
     def test_an_item_no_raw_scan_covers_keeps_its_sales_marked_legacy(self):
         run(BASE + '''market.history['i:30'] = { sales = { pairs = 12, hours = 6, b = {}, at = now }, days = { { d = math.floor(now / 86400), s = 3 } } }
         M.bucketAdd(market.history['i:30'].sales.b, 2000, 3)
-        ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         rebuild()
         local h = market.history['i:30']
         assert(h.sales.pairs == 12 and h.sales.legacy and h.days[1].s == 3, dump(h))
@@ -108,7 +108,7 @@ class RebuildTests(unittest.TestCase):
         assert(not h.sales.legacy, 'measured again by the new formulas')''')
 
     def test_a_house_without_raw_scans_is_only_stamped(self):
-        run(BASE + '''ForeverFlipRaw = nil
+        run(BASE + '''AuctionCodexRaw = nil
         local before = dump(market.history)
         rebuild()
         assert(dump(market.history) == before, dump(market.history))
@@ -116,13 +116,13 @@ class RebuildTests(unittest.TestCase):
 
     def test_a_scan_with_unreadable_rows_takes_nothing_off_the_house(self):
         run(BASE + '''local junk = {} for i = 1, 20 do junk[i] = '' end
-        ForeverFlipRaw = { format = R.FORMAT, scans = { rawScan(scope, t0, A), rawScan(scope, t0 + 900, B), rawScan(scope, t0 + 1800, {}, junk) } }
+        AuctionCodexRaw = { format = R.FORMAT, scans = { rawScan(scope, t0, A), rawScan(scope, t0 + 900, B), rawScan(scope, t0 + 1800, {}, junk) } }
         rebuild()
         local part, lot = M.soldAbove(market.history['c:10'].sales, 1)
         assert(math.abs(part - 3) < 0.01 and lot == 0, part .. ' ' .. lot)''')
 
     def test_rollback_puts_back_the_old_tables_and_holds_them(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         rebuild()
         assert(D.rollbackStats(market))
         local h = market.history['c:10']
@@ -133,13 +133,13 @@ class RebuildTests(unittest.TestCase):
         assert(not D.rollbackStats(market), 'one generation only')''')
 
     def test_backups_go_after_a_week(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         rebuild()
         D.dropStatsBackups(F.db, now + D.STATS_KEEP - 1); assert(market.statsBackup)
         D.dropStatsBackups(F.db, now + D.STATS_KEEP + 1); assert(market.statsBackup == nil)''')
 
     def test_full_scans_wait_for_the_rebuild_and_a_new_house_needs_none(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         S.rebuild, S.rebuildChecked = nil, nil; S.planRebuild(now)
         assert(S.rebuilding())
         local ok, why = S.canStart(); assert(not ok and why == 'rebuilding')
@@ -147,7 +147,7 @@ class RebuildTests(unittest.TestCase):
         assert(D.market(F.db, 'Fresh-Alliance').statsVersion == D.STATS_VERSION)''')
 
     def test_a_failed_rebuild_keeps_the_old_tables(self):
-        run(BASE + '''ForeverFlipRaw = { format = R.FORMAT, scans = standard() }
+        run(BASE + '''AuctionCodexRaw = { format = R.FORMAT, scans = standard() }
         local trackLots = S.trackLots
         S.trackLots = function() error('boom') end
         rebuild()

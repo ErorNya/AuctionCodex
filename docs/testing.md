@@ -3,7 +3,7 @@
 ## Поточна версія: 0x34
 
 Актуальний стабільний випуск —
-[Auction Codex 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)
+[Auction Codex 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)
 Автоматичні тести працюють із симульованим клієнтом і не підтверджують поведінку справжнього
 аукціону, захищених дій чи вигляд вікон: це перевіряється в грі за списком нижче.
 
@@ -67,14 +67,14 @@
 <a id="beta-testing"></a>
 ## Як повідомити про помилку
 
-У [звіті про помилку](https://github.com/ErorNya/ForeverFlip/issues/new/choose) або в
+У [звіті про помилку](https://github.com/ErorNya/AuctionCodex/issues/new/choose) або в
 [Discord](https://discord.gg/4GCQkCXE2S) вкажіть ID перевірки, версії, кроки, очікуване й
 фактичне та чи повторюється. Для візуальної помилки додайте знімок.
 
 - Вікно «Auction Codex has been blocked from an action only available to the Blizzard UI»:
   натисніть «Ignore», введіть `/ff diag` і додайте рядки з «forbidden» або «blocked» (українською — «заборонено» або «заблоковано»).
 - Помилка Lua: введіть `/reload` і надайте записи `errors` з
-  `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua` та `/ff diag`.
+  `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua` та `/ff diag`.
 - Sync: додайте рядки з **Show activity**. Не надсилайте токени й коди входу.
 
 Бета-версії аддона пропонує перемикач **Beta versions** у
@@ -89,7 +89,7 @@ python -m pip install -r requirements-dev.txt
 python tools/devflow.py test              # увесь набір
 python tools/devflow.py test test_bids    # один модуль або тест
 python -m pyflakes sync tools tests
-stylua --check Auction Codex
+stylua --check AuctionCodex
 python tools/build.py                     # перевірки й ZIP аддона
 ```
 

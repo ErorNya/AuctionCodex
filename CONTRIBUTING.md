@@ -4,7 +4,7 @@ Thank you for helping. Bug reports with an error log, in-game observations of ho
 server behaves, and pull requests are all welcome. Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md); security problems are reported privately as the
 [security policy](SECURITY.md) explains. Questions are welcome in
-[Discussions](https://github.com/ErorNya/ForeverFlip/discussions).
+[Discussions](https://github.com/ErorNya/AuctionCodex/discussions).
 
 ## Community
 
@@ -24,7 +24,7 @@ You need Python 3.12 and, for formatting, [StyLua](https://github.com/JohnnyMorg
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # the whole suite, one process per module
 python tools/devflow.py test test_bids  # only a module or a test name
-stylua --check Auction Codex
+stylua --check AuctionCodex
 python -m pyflakes sync tools tests
 ```
 
@@ -54,8 +54,8 @@ Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.p
 | Hook | What it does |
 |---|---|
 | `prepare-commit-msg` | When the message is empty, writes one from what is staged (the areas that moved and the files), so `Commit` with nothing typed still leaves a readable history. A typed message is never touched. |
-| `pre-commit` | When code changed (`ForeverFlip/`, `sync/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
-| `post-commit` | Copies the installed addon and its `ForeverFlip*.lua` saved data to `..\..\backups\auto-install-<time>` (the last five are kept; `FF_BACKUPS` moves them), installs `ForeverFlip/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
+| `pre-commit` | When code changed (`AuctionCodex/`, `sync/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
+| `post-commit` | Copies the installed addon and its `Auction Codex*.lua` saved data to `..\..\backups\auto-install-<time>` (the last five are kept; `FF_BACKUPS` moves them), installs `AuctionCodex/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
 
 Nothing else is published automatically: a release needs a tag (see [Releasing](#releasing)), which
 the hooks never push. `FF_NO_PUSH=1` or `FF_NO_INSTALL=1` skip a step for one commit. A push that
@@ -88,7 +88,7 @@ simulated client (`tests/mock.lua`). Reuse `runtime()` from `tests/test_addon.py
 from test_addon import runtime
 
 lua = runtime()
-lua.execute("assert(ForeverFlip.Util.money(12345) ~= nil)")
+lua.execute("assert(AuctionCodex.Util.money(12345) ~= nil)")
 ```
 
 If you add a game API call, add a fake for it to `mock.lua`, based on behaviour you have seen in game.
@@ -113,7 +113,7 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
    pending (documentation too; `-m "text"` gives that commit its message), writes the version into
-   `ForeverFlip/ForeverFlip.toc`, `ForeverFlip/Core/Util.lua`, `sync/foreverflip_sync.py` and the
+   `AuctionCodex/AuctionCodex.toc`, `AuctionCodex/Core/Util.lua`, `sync/auctioncodex_sync.py` and the
    documents that name the current version, turns the `Unreleased` notes into
    a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,
    commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3` and pushes the
@@ -121,7 +121,7 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
    tag exists, the notes are empty, or GitHub has commits this copy lacks.
 
 By hand, the same is: the version in the TOC, `Core/Util.lua` and
-`sync/foreverflip_sync.py` (the build fails if they differ), the changelog
+`sync/auctioncodex_sync.py` (the build fails if they differ), the changelog
 heading, a commit, then `git tag v1.2.3` and `git push origin v1.2.3`.
 
 For a beta, set the version to `x.y.z-beta.N` in the same three files, give it its own dated changelog
@@ -131,14 +131,14 @@ back to the `x.y.z` notes. Empty or missing notes stop publication. Set the vers
 `x.y.z` for the stable release itself.
 
 The `Release` workflow checks that the tag matches the TOC version, runs the tests, builds
-`ForeverFlip-x.y.z.zip` and `ForeverFlipSync.exe` and publishes a GitHub release (GitHub shows the
+`AuctionCodex-x.y.z.zip` and `AuctionCodexSync.exe` and publishes a GitHub release (GitHub shows the
 SHA-256 of each file). The release notes
 come from that version's section of the changelog.
 
 To build an archive locally:
 
 ```bash
-python tools/build.py            # tests, checks and dist/ForeverFlip-x.y.z.zip
+python tools/build.py            # tests, checks and dist/AuctionCodex-x.y.z.zip
 python tools/build.py --skip-tests
 ```
 

@@ -6,7 +6,7 @@ from test_addon import SETUP, run
 
 # Searches answered in pages of two results: `shown` of them have arrived, `asked` counts the next
 # pages requested. No deal is listed, so only a complete answer ends a search before three pages.
-PAGES = SETUP + '''local F = ForeverFlip
+PAGES = SETUP + '''local F = AuctionCodex
 local D, T, U = F.Deals, F.Trade, F.Util
 fullScan()
 T.ownedDue = now + 1000 -- no own-auction refresh in between
@@ -105,7 +105,7 @@ class BrowseLearnTests(unittest.TestCase):
     """The Core part of V20-f: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED is a new list for AH.browseAnswer."""
 
     def test_a_new_browse_list_is_learned_from_its_first_row(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local list = {}
         local function fill(first)
             list = {}

@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F = ForeverFlip
+BASE = SETUP + '''local F = AuctionCodex
 local T, D = F.Trade, F.Deals
 local c = F.Data.char(F.db, F.Engine.owner())
 c.recount, c.returnsMarked = T.RECOUNT, true -- no journal recount in these synthetic states
@@ -68,7 +68,7 @@ money = money - 900; run(31)
 assert(#c.unknown == 1 and F.Engine.message == 'buy_unknown')
 '''
 
-# One Linen Bag (cost 20000) on sale in auction 77, posted with ForeverFlip (deposit 100).
+# One Linen Bag (cost 20000) on sale in auction 77, posted with Auction Codex (deposit 100).
 LISTED = BASE + '''F.Data.addPosition(c, 'i:30', 'Linen Bag', 1, 20000, 'flip', 30000, now)
 F.Data.log(c, { at = now, kind = 'buy', key = 'i:30', name = 'Linen Bag', qty = 1, amount = 20000 })
 c.listings = { { key = 'i:30', name = 'Linen Bag', ids = { 77 }, qty = 1, open = 1, auctions = 1, price = 30000,

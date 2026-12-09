@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F = ForeverFlip
+BASE = SETUP + '''local F = AuctionCodex
 local A, UI = F.Analytics, F.UI
 local c = F.Data.char(F.db, F.Engine.owner())
 local function sell(at, profit, key)
@@ -47,7 +47,7 @@ class TodayTests(unittest.TestCase):
         local sum = 0
         for _, h in ipairs(r.hours) do sum = sum + h.profit end
         assert(sum == r.profit, 'the hours add up to the day')
-        UI = ForeverFlip.UI
+        UI = AuctionCodex.UI
         UI.show('analytics'); UI.analyticsDays = 1; UI.refreshAnalytics()
         local shown = 0
         for _, bar in ipairs(UI.bars) do if bar:IsShown() then shown = shown + 1 end end

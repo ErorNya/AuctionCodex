@@ -16,7 +16,7 @@ select(2, ...).LoadData("AUCTIONDB_REGION_STAT","Forever-EU",[[return {downloadT
 fields={"itemString","regionMarketValue"},data={{789,1000000A},{2589,C8}}}]]) --<y>
 '''
 
-SAVE = '''ForeverFlipData = { markets = {
+SAVE = '''AuctionCodexData = { markets = {
   ["Realm-Alliance"] = { history = {
     ["c:2589"] = { scan = { at = 1000, market = 400, above = { 0, 0, 0, 0 }, low = 390 } },
     ["i:789"] = { scan = { at = 1000, market = 2000, above = { 0, 0, 0, 0 } },
@@ -39,7 +39,7 @@ class CalibrateToolTests(unittest.TestCase):
         self.cal = tool()
         self.tmp = tempfile.TemporaryDirectory()
         base = pathlib.Path(self.tmp.name)
-        self.tsm, self.save = base / 'AppData.lua', base / 'ForeverFlip.lua'
+        self.tsm, self.save = base / 'AppData.lua', base / 'AuctionCodex.lua'
         self.tsm.write_text(APPDATA, encoding='utf-8')
         self.save.write_text(SAVE, encoding='utf-8')
 

@@ -6,7 +6,7 @@ import test_audit
 from test_addon import SETUP, run
 from test_selling_rules import SELL
 
-BASE = SETUP + '''local F = ForeverFlip
+BASE = SETUP + '''local F = AuctionCodex
 local T, D, UI = F.Trade, F.Deals, F.UI
 local c = F.Data.char(F.db, F.Engine.owner())
 c.recount, c.returnsMarked = T.RECOUNT, true -- no journal recount in these synthetic states
@@ -138,7 +138,7 @@ class GearSaleTests(unittest.TestCase):
         assert(T.sellAllToVendor() == 0 and T.sellUnusableGear() == 0, 'one merchant sale at a time')
         for _ = 1, 100 do run(0.1); if not T.sellingToVendor() then break end end
         assert(#soldToVendor == listed and #T.unusableGearList() == 0, #soldToVendor .. ' of ' .. listed)
-        assert(ForeverFlip.Log.last('trade'):find('sold ' .. listed .. ' pieces of gear', 1, true), ForeverFlip.Log.last())''')
+        assert(AuctionCodex.Log.last('trade'):find('sold ' .. listed .. ' pieces of gear', 1, true), AuctionCodex.Log.last())''')
 
 
 class LateVendorAnswerTests(unittest.TestCase):
@@ -148,7 +148,7 @@ class LateVendorAnswerTests(unittest.TestCase):
         run(SLOW + '''now = now + 0.2; T.stepVendor()
         assert(not T.vendorJob and sent == 1, 'not sent again')
         assert(c.stats['c:71'].sold == 1 and not c.positions['c:71'], 'booked as sold')
-        assert(ForeverFlip.Log.last('trade'):find('sold 1 stacks', 1, true), tostring(ForeverFlip.Log.last()))''')
+        assert(AuctionCodex.Log.last('trade'):find('sold 1 stacks', 1, true), tostring(AuctionCodex.Log.last()))''')
 
     def test_when_the_merchant_closes(self):
         run(SLOW + '''MerchantFrame:Hide(); T.stepVendor()

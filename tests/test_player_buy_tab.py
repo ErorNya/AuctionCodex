@@ -4,13 +4,13 @@ import unittest
 
 from test_addon import SETUP, runtime
 
-# The player is on the game's Buy tab: ForeverFlip's page is hidden. The hooks listen for real
+# The player is on the game's Buy tab: Auction Codex's page is hidden. The hooks listen for real
 # (enableHooks) and are installed again over the browse API the mock adds after loading.
 BUY = SETUP + '''
 enableBrowse(2)
 fullScan()
-ForeverFlip.db.settings.autoVerify=false;ForeverFlip.db.settings.sniper=true
-local F=ForeverFlip
+AuctionCodex.db.settings.autoVerify=false;AuctionCodex.db.settings.sniper=true
+local F=AuctionCodex
 local Sn,D,A=F.Sniper,F.Deals,F.AH
 D.list={}
 enableHooks();A.browseHooked=false;A.hookBrowse()
@@ -80,7 +80,7 @@ class PlayerBuyTabTests(unittest.TestCase):
         lua.execute(BUY + '''
         playerBrowse('Linen');browseAnswer();Sn.candidates={}
         F.UI.frame:Show();local n=#calls;run(3)
-        assert(#queriesSince(n)>0,'ForeverFlip page shown: the sniper goes on')
+        assert(#queriesSince(n)>0,'Auction Codex page shown: the sniper goes on')
         while browsePendingNow() do browseAnswer();run(0.1) end
         Sn.reset()
         -- The game's Buy list reads as hidden (another tab of the game): the player left it.

@@ -11,7 +11,7 @@ import lupa.lua51 as lupa
 from test_addon import HERE, SETUP, run, toc_files
 from test_median_resale import BASE
 
-ADVISOR = SETUP + '''local F, A, M, D, T = ForeverFlip, ForeverFlip.Advisor, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.Trade
+ADVISOR = SETUP + '''local F, A, M, D, T = AuctionCodex, AuctionCodex.Advisor, AuctionCodex.Market, AuctionCodex.Deals, AuctionCodex.Trade
 local market = F.Data.market(F.db, F.Engine.scope())
 local c = F.Data.char(F.db, F.Engine.owner())
 -- An item that sells about 24 a day at 1g: sales seen at 1g over many scan pairs.
@@ -28,19 +28,19 @@ end
 
 class VendorDealMinimumTests(unittest.TestCase):
     def test_a_vendor_offer_below_the_whole_deal_minimum_is_left_out(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local rows = { { unit = 1000, qty = 64 } }
         local s = { vendorMinProfit = 1, vendorMinDeal = 1000, vendorMinROI = 0.05 }
         local d, why = M.evaluate(rows, { kind = 'gear', vendor = 1006, budget = 10^9, now = now, settings = s })
         assert(not d and why == 'small', '64 lots for 3.84 silver: ' .. tostring(why))
         d = M.evaluate({ { unit = 800, qty = 64 } }, { kind = 'gear', vendor = 1006, budget = 10^9, now = now, settings = s })
         assert(d and d.mode == 'vendor' and d.profit == 64 * 206, 'a real deal stays')
-        assert(ForeverFlip.Data.DEFAULTS.vendorMinDeal == 1000 and ForeverFlip.Data.DEFAULTS.vendorMinROI == 0.05)''')
+        assert(AuctionCodex.Data.DEFAULTS.vendorMinDeal == 1000 and AuctionCodex.Data.DEFAULTS.vendorMinROI == 0.05)''')
 
 
 class GapRuleTests(unittest.TestCase):
     def test_the_gap_is_where_cheap_lots_end_and_asking_prices_begin(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         assert(M.gapPrice({ { unit = 100, qty = 5 }, { unit = 110, qty = 5 }, { unit = 400, qty = 5 } }) == 110)
         assert(M.gapPrice({ { unit = 100, qty = 1 }, { unit = 400, qty = 20 } }) == nil, 'under 15% of the units: not yet')
         assert(M.gapPrice({ { unit = 100, qty = 5 }, { unit = 120, qty = 5 } }) == nil, 'no jump')''')
@@ -59,7 +59,7 @@ class GapRuleTests(unittest.TestCase):
 
 class LongPriceTests(unittest.TestCase):
     def test_the_long_price_moves_slowly_towards_the_usual_price(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local h = { days = {} }
         M.recordLong(h, 1000, now, nil)
         assert(h.lp == 1000, 'the first price')
@@ -70,7 +70,7 @@ class LongPriceTests(unittest.TestCase):
         assert(bare.lp == nil, 'items without daily records keep no long price')''')
 
     def test_a_peak_or_dip_is_told_once_the_long_price_is_a_week_old(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local h = { days = {}, scan = { at = now, market = 2600 } }
         M.recordLong(h, 2000, now - 86400, nil)
         assert(h.lpAt == now - 86400 and M.longTrend(h, now) == nil, 'a day-old long price says nothing')
@@ -86,7 +86,7 @@ class LongPriceTests(unittest.TestCase):
         assert(old.lpAt == now, 'a long price kept before lpAt counts from now')''')
 
     def test_a_resale_on_a_peak_is_less_sure_above_the_long_price(self):
-        run(SETUP + '''local M = ForeverFlip.Market
+        run(SETUP + '''local M = AuctionCodex.Market
         local rows = { { unit = 900, qty = 2 }, { unit = 999, qty = 1 }, { unit = 7800, qty = 16 } }
         local h = { days = {}, scan = { at = now, market = 7800 },
             flow = { hours = 24, sold = { 30, 30, 30, 30 }, pairs = 4, at = now, market = 7800 } }
@@ -164,12 +164,12 @@ class AdaptivePriceTests(unittest.TestCase):
         local p2, _, _, why2 = T.suggest(item)
         assert(why1 == 'undercut' and p1 == 99, why1 .. ' ' .. p1)
         if why2 == 'adaptive' then assert(p2 > 100, p2) end
-        assert(ForeverFlip.UI.priceWhy(110, 'adaptive', 100, nil):find('nearly always'))''')
+        assert(AuctionCodex.UI.priceWhy(110, 'adaptive', 100, nil):find('nearly always'))''')
 
 
 class GroupTests(unittest.TestCase):
     def test_items_of_a_group_share_its_rule_and_their_own_rule_wins(self):
-        run(SETUP + '''local T = ForeverFlip.Trade
+        run(SETUP + '''local T = AuctionCodex.Trade
         T.setGroup('c:10', 'cloth', { min = 50, keep = 2 })
         T.setGroup('c:40', 'cloth')
         assert(T.groupOf('c:40') == 'cloth' and T.rule('c:40').min == 50, 'the group rule')
@@ -239,7 +239,7 @@ class CommunitySalesTests(unittest.TestCase):
 
 class BidChanceTests(unittest.TestCase):
     def test_a_bid_ending_soon_goes_first_at_the_same_profit(self):
-        run(SETUP + '''local B = ForeverFlip.Bids
+        run(SETUP + '''local B = AuctionCodex.Bids
         assert(B.WIN[0] > B.WIN[1])''')
 
 
@@ -324,7 +324,7 @@ class LoginReportTests(unittest.TestCase):
 
 class HolidayTests(unittest.TestCase):
     def test_holidays_come_from_the_calendar_when_the_client_has_one(self):
-        run(SETUP + '''local C = ForeverFlip.Compat
+        run(SETUP + '''local C = AuctionCodex.Compat
         assert(#C.holidays(14) == 0, 'no calendar: none')
         local t = os.date('*t', now)
         C_Calendar = {
@@ -342,16 +342,16 @@ class HolidayTests(unittest.TestCase):
 
 class PresetTests(unittest.TestCase):
     def test_a_hardcore_preset_and_a_new_profile_with_the_sniper(self):
-        run(SETUP + '''local D, A = ForeverFlip.Data, ForeverFlip.Advisor
+        run(SETUP + '''local D, A = AuctionCodex.Data, AuctionCodex.Advisor
         assert(D.PRESETS.hardcore.spendShare < D.PRESETS.careful.spendShare)
         assert(A.hardcore() == false)''')
         lua = lupa.LuaRuntime(unpack_returned_tuples=True)
         lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
         for path in toc_files():
             lua.execute(path.read_text(encoding='utf-8'))
-        lua.execute("ForeverFlipData=nil;fire('ADDON_LOADED','ForeverFlip')")
-        self.assertTrue(lua.eval('ForeverFlip.db.settings.sniper'))
-        lua.execute("ForeverFlipData={settings={sniper=false}};fire('ADDON_LOADED','ForeverFlip')")
+        lua.execute("AuctionCodexData=nil;fire('ADDON_LOADED','AuctionCodex')")
+        self.assertTrue(lua.eval('AuctionCodex.db.settings.sniper'))
+        lua.execute("AuctionCodexData={settings={sniper=false}};fire('ADDON_LOADED','AuctionCodex')")
 
 
 class PageTests(unittest.TestCase):
@@ -530,7 +530,7 @@ class DevTraceTests(unittest.TestCase):
         assert(F.Log.action('fine', function(a) return a, 2 end, 1) == 1)
         F.AH.cancel(5)
         assert(table.concat(F.db.trace, ' '):find('ah.cancel auction 5'))
-        SlashCmdList.FOREVERFLIP('log')
+        SlashCmdList.AUCTIONCODEX('log')
         assert(table.concat(F.db.trace, ' '):find('slash /ff log'), 'the slash command')''')
 
     def test_an_item_not_loaded_is_never_shown_as_its_key(self):
@@ -617,7 +617,7 @@ class AuditTests(unittest.TestCase):
 
 class RealmNameTests(unittest.TestCase):
     def test_an_empty_realm_name_keeps_the_house_and_the_character(self):
-        run(SETUP + '''local E = ForeverFlip.Engine
+        run(SETUP + '''local E = AuctionCodex.Engine
         local house, owner = E.scope(), E.owner()
         local real = GetRealmName
         GetRealmName = function() return '' end

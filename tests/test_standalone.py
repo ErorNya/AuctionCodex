@@ -1,4 +1,4 @@
-"""ForeverFlip needs no other addon: players install it alone. Other addons (TSM, Auctionator, ...)
+"""Auction Codex needs no other addon: players install it alone. Other addons (TSM, Auctionator, ...)
 may help development (tools/calibrate.py), never the addon at run time."""
 
 import pathlib
@@ -20,7 +20,7 @@ def code_lines(path: pathlib.Path):
 
 class StandaloneTests(unittest.TestCase):
     def test_the_toc_requires_no_other_addon(self):
-        toc = (ADDON / 'ForeverFlip.toc').read_text(encoding='utf-8')
+        toc = (ADDON / 'AuctionCodex.toc').read_text(encoding='utf-8')
         self.assertNotRegex(toc, r'(?im)^##\s*(RequiredDeps|Dependencies|Dep\w*)\s*:')
 
     def test_no_code_calls_another_auction_addon(self):
@@ -32,7 +32,7 @@ class StandaloneTests(unittest.TestCase):
         G = lua.globals()
         self.assertIsNone(G.LibStub)
         lua.execute("fire('AUCTION_HOUSE_SHOW')")
-        self.assertTrue(G.ForeverFlip.UI.frame)
+        self.assertTrue(G.AuctionCodex.UI.frame)
 
 
 if __name__ == '__main__':

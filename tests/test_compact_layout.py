@@ -7,7 +7,7 @@ from pathlib import Path
 from test_addon import SETUP, run
 
 # UI.lua and its page files (UI*.lua): the window's whole source.
-ADDON = Path(__file__).resolve().parent.parent / 'ForeverFlip'
+ADDON = Path(__file__).resolve().parent.parent / 'AuctionCodex'
 UI = ''.join(path.read_text(encoding='utf-8') for path in sorted((ADDON / 'UI').glob('*.lua')))
 PAGE = 432  # height of a page (the Crafting page's note: 432 - 108 = 324 = 24 + 15 x 20)
 HEADER, ROW = 24, 20
@@ -42,7 +42,7 @@ class CompactListTests(unittest.TestCase):
                     self.assertLess(room - used, ROW, '%s leaves a whole row empty' % name)
 
     def test_the_tables_have_the_rows(self):
-        run(SETUP + '''local UI = ForeverFlip.UI
+        run(SETUP + '''local UI = AuctionCodex.UI
         assert(#UI.shopTable.rows == 15, #UI.shopTable.rows)
         assert(#UI.bidTable.rows == 15 and #UI.myBidTable.rows == 15, #UI.bidTable.rows)''')
 

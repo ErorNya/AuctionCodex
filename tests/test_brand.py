@@ -1,4 +1,4 @@
-"""Version names: the addon is 0x34 upwards, ForeverFlip Sync 0xAB upwards; numbers underneath."""
+"""Version names: the addon is 0x34 upwards, Auction Codex Sync 0xAB upwards; numbers underneath."""
 import pathlib
 import sys
 import unittest
@@ -20,7 +20,7 @@ class BrandTests(unittest.TestCase):
 
     def test_the_addon_names_versions_the_same_way(self):
         for number, addon, _ in NAMES:
-            run("assert(ForeverFlip.Util.brand('%s') == '%s')" % (number, addon))
+            run("assert(AuctionCodex.Util.brand('%s') == '%s')" % (number, addon))
 
 
 if __name__ == '__main__':

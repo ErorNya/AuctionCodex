@@ -7,7 +7,7 @@ from test_addon import SETUP, run
 
 class LauncherAndReportTests(unittest.TestCase):
     def test_report_is_short_and_names_no_character(self):
-        run(SETUP + """local F = ForeverFlip
+        run(SETUP + """local F = AuctionCodex
         UnitName = function() return 'Zyxwen' end
         local me = UnitName('player')
         F.db.errors = { { at = F.Engine.clock(), version = F.version,
@@ -20,7 +20,7 @@ class LauncherAndReportTests(unittest.TestCase):
         assert(not text:find(me, 1, true), text)""")
 
     def test_options_welcome_and_buttons(self):
-        run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + """local F, UI = AuctionCodex, AuctionCodex.UI
         local added
         Settings = { RegisterCanvasLayoutCategory = function(p, name)
             return { GetID = function() return name end } end,
@@ -37,10 +37,10 @@ class LauncherAndReportTests(unittest.TestCase):
         F.db.settings.minimapButton = false
         UI.updateMinimap()
         assert(not UI.minimapButton:IsShown())
-        ForeverFlip_OnCompartmentClick('ForeverFlip', 'RightButton')
+        AuctionCodex_OnCompartmentClick('AuctionCodex', 'RightButton')
         assert(added.opened == 'Auction Codex')
-        ForeverFlip_OnCompartmentEnter('ForeverFlip', Minimap)
-        ForeverFlip_OnCompartmentLeave()""")
+        AuctionCodex_OnCompartmentEnter('AuctionCodex', Minimap)
+        AuctionCodex_OnCompartmentLeave()""")
 
 
 if __name__ == "__main__":

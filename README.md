@@ -6,12 +6,12 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/ForeverFlip?display_name=release&label=release&color=f5b52e" alt="Latest release" /></a>
-  <a href="https://github.com/ErorNya/ForeverFlip/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ErorNya/ForeverFlip/ci.yml?branch=main&label=tests" alt="Tests" /></a>
-  <a href="https://github.com/ErorNya/ForeverFlip/releases"><img src="https://img.shields.io/github/downloads/ErorNya/ForeverFlip/total?color=2ea44f" alt="Downloads" /></a>
+  <a href="https://github.com/ErorNya/AuctionCodex/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/AuctionCodex?display_name=release&label=release&color=f5b52e" alt="Latest release" /></a>
+  <a href="https://github.com/ErorNya/AuctionCodex/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ErorNya/AuctionCodex/ci.yml?branch=main&label=tests" alt="Tests" /></a>
+  <a href="https://github.com/ErorNya/AuctionCodex/releases"><img src="https://img.shields.io/github/downloads/ErorNya/AuctionCodex/total?color=2ea44f" alt="Downloads" /></a>
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>
   <a href="https://www.lua.org/manual/5.1/"><img src="https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white" alt="Lua 5.1" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/ErorNya/ForeverFlip?color=blue" alt="MIT license" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ErorNya/AuctionCodex?color=blue" alt="MIT license" /></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/how-it-works.md">How it works</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest">Download</a>
+  <a href="https://github.com/ErorNya/AuctionCodex/releases/latest">Download</a>
 </p>
 
 > [!IMPORTANT]
@@ -34,9 +34,9 @@
 > or key press. In the background it only reads the auction house, at the pace the server allows.
 
 > [!CAUTION]
-> Download Auction Codex only from the [Releases](https://github.com/ErorNya/ForeverFlip/releases) page
+> Download Auction Codex only from the [Releases](https://github.com/ErorNya/AuctionCodex/releases) page
 > of this repository. GitHub shows the SHA-256 of every file on the release page; compare it with
-> `certutil -hashfile ForeverFlip-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
+> `certutil -hashfile AuctionCodex-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
 
 ## Why Auction Codex
 
@@ -123,25 +123,25 @@
 - **History:** a 14-day price chart for any item (right-click), and tooltip prices with their age.
 - **Shared scans:** pool full scans with every Auction Codex user of your realm over a hidden channel,
   with your guild, group or friends, or with the whole community through GitHub ([Auction Codex Sync](docs/community.md)); full scans are archived unchanged
-  in [ForeverFlip-Data](https://github.com/ErorNya/ForeverFlip-Data).
+  in [AuctionCodex-Data](https://github.com/ErorNya/AuctionCodex-Data).
 - **Export:** the journal as CSV.
 - **Safety:** a spending limit per visit, cheap lots left for others, and tooltip advice: vendor,
   disenchant or auction house.
 - **Comfort:** key bindings (including "buy the next best deal"), Careful / Balanced / Aggressive
-  presets, `ForeverFlipAPI` for other addons, English and Ukrainian.
+  presets, `AuctionCodexAPI` for other addons, English and Ukrainian.
 
 ## Installation
 
-1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
+1. Download `AuctionCodex-<version>.zip` from the [latest release](https://github.com/ErorNya/AuctionCodex/releases/latest).
 2. Unpack it into `Interface/AddOns/` of your WoW Forever client, so that the file
-   `Interface/AddOns/ForeverFlip/ForeverFlip.toc` exists.
+   `Interface/AddOns/AuctionCodex/AuctionCodex.toc` exists.
 3. Restart the game or type `/reload`, and make sure Auction Codex is enabled in the AddOns list.
 4. Optional:
    - bind keys under **Key Bindings → AddOns → Auction Codex**;
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
-> **Current stable release: [0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
+> **Current stable release: [0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)** (8 December 2026),
 > shown as **0x34** in game; Auction Codex Sync is **0xAB**.
 > The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
 > ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
@@ -150,10 +150,10 @@
 > See the [0x34 changelog](CHANGELOG.md#340---2026-12-08).
 
 > [!TIP]
-> To update, replace the `ForeverFlip` folder, or let the
+> To update, replace the `AuctionCodex` folder, or let the
 > [Auction Codex Sync helper](docs/community.md#addon-updates-and-beta-testing) do it: it installs new
 > releases by itself, and new betas too if you tick **Beta versions**. Your data lives in
-> `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua` and is kept.
+> `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua` and is kept.
 
 | Requirement | |
 |---|---|
@@ -204,10 +204,10 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 | [How it works](docs/how-it-works.md) | Scans, the sniper, sales tracking, deal maths, limits and safety rules |
 | [Sales model](docs/analytics-model.md) | What **Sure** and **Est./day** are made of |
 | [Architecture](docs/architecture.md) | Modules, load order, events and data flow |
-| [Saved data](docs/saved-data.md) | Layout of the `ForeverFlipData` SavedVariables file |
+| [Saved data](docs/saved-data.md) | Layout of the `AuctionCodexData` SavedVariables file |
 | [Community scans](docs/community.md) | The Auction Codex Sync helper and the community data repository |
 | [Promotion](docs/promotion.md) | Addon-site uploads, release posts, the shot list and the public numbers |
-| [API](docs/api.md) | `ForeverFlipAPI` for other addons |
+| [API](docs/api.md) | `AuctionCodexAPI` for other addons |
 | [Testing](docs/testing.md) | The in-game checks and the automated tests (Ukrainian) |
 
 ## Questions and answers
@@ -261,11 +261,11 @@ See [Safeguards](docs/community.md#safeguards).
 ### How do I report a bug?
 
 1. Type `/reload`.
-2. Copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`, plus the
+2. Copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`, plus the
    output of `/ff diag`.
-3. Paste both into a [bug report](https://github.com/ErorNya/ForeverFlip/issues/new/choose).
+3. Paste both into a [bug report](https://github.com/ErorNya/AuctionCodex/issues/new/choose).
 
-Questions go to [Discussions](https://github.com/ErorNya/ForeverFlip/discussions). A security
+Questions go to [Discussions](https://github.com/ErorNya/AuctionCodex/discussions). A security
 problem is reported privately: see the [security policy](SECURITY.md).
 
 ## Local development
@@ -277,13 +277,13 @@ and auction house.
 ```bash
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # one process per module; `test <word>` narrows it
-stylua --check Auction Codex
+stylua --check AuctionCodex
 python -m pyflakes sync tools tests
 python tools/build.py
 python tools/savedata.py backup       # copy the saved data out of the game (`list`, `restore <name>`)
 ```
 
-`tools/build.py` checks the TOC and the version, runs the tests, writes `dist/ForeverFlip-<version>.zip`
+`tools/build.py` checks the TOC and the version, runs the tests, writes `dist/AuctionCodex-<version>.zip`
 and prints its SHA-256.
 
 ## Community Discord
@@ -303,13 +303,13 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 - [Contributing guide](CONTRIBUTING.md): the code style, tests, the local flow and releases.
 - [Code of conduct](CODE_OF_CONDUCT.md): how we talk to each other.
 - [Security policy](SECURITY.md): how to report a security problem privately.
-- [Discussions](https://github.com/ErorNya/ForeverFlip/discussions): questions, ideas and beta
+- [Discussions](https://github.com/ErorNya/AuctionCodex/discussions): questions, ideas and beta
   feedback that is not a bug.
 
 ## License
 
 Auction Codex is released under the [MIT license](LICENSE). It embeds LibStub (public domain) and LibAHTab
-(MIT, [its licence](ForeverFlip/Libs/LibAHTab/LICENSE)) in `ForeverFlip/Libs/`, unchanged.
+(MIT, [its licence](AuctionCodex/Libs/LibAHTab/LICENSE)) in `AuctionCodex/Libs/`, unchanged.
 
 <sub>World of Warcraft is a trademark of Blizzard Entertainment. Auction Codex is a fan-made addon and
 is not affiliated with or endorsed by Blizzard Entertainment.</sub>

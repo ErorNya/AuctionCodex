@@ -6,7 +6,7 @@ from test_addon import SETUP, run
 
 # A Linen Bag (vendor 20s) with a 5s bid, ending within 30 minutes, no buyout (as in test_bids.py).
 BIDS = SETUP + '''enableTimeLeft()
-local F=ForeverFlip
+local F=AuctionCodex
 local B=F.Bids
 local c=F.Data.char(F.db,F.Engine.owner())
 local a=addAuction(30,0,1);a.buyout=0;a.minBid=500;a.timeLeft=1
@@ -16,7 +16,7 @@ local function sent(name) for _,call in ipairs(calls) do if call[1]==name then r
 '''
 
 # The player's bid on auction 77, a Linen Bag (as in test_my_bids.py).
-MY_BIDS = SETUP + '''local F, B = ForeverFlip, ForeverFlip.Bids
+MY_BIDS = SETUP + '''local F, B = AuctionCodex, AuctionCodex.Bids
 local c = F.Data.char(F.db, F.Engine.owner())
 local function live(minBid, bid, bidder, buyout, band)
     myBids = { { auctionID = 77, itemKey = { itemID = 30 }, itemLink = '[Linen Bag]', minBid = minBid,
@@ -32,7 +32,7 @@ c.bids = { [77] = { key = 'i:30', name = 'Linen Bag', qty = 1, amount = 500, at 
 # A Silk Bag bid placed in the game's own window, first read while the item is not loaded: the
 # row's link (a Lua expression) can be missing too.
 def native(link):
-    return SETUP + '''local F, B = ForeverFlip, ForeverFlip.Bids
+    return SETUP + '''local F, B = AuctionCodex, AuctionCodex.Bids
 local c = F.Data.char(F.db, F.Engine.owner())
 addItem(40, 'Silk Bag', 500, 'item'); items[40].cached = false
 myBids = { { auctionID = 88, itemKey = { itemID = 40 }, itemLink = %s, minBid = 600, bidAmount = 500,
@@ -57,7 +57,7 @@ class CandidateTests(unittest.TestCase):
 
     def test_a_candidate_a_check_drops_stays_dropped_after_reload(self):
         run(SETUP + '''enableTimeLeft()
-        local F, B = ForeverFlip, ForeverFlip.Bids
+        local F, B = AuctionCodex, AuctionCodex.Bids
         addItem(40, 'Small Bag', 3000, 'item')
         local x = addAuction(30, 0, 1); x.buyout = 0; x.minBid = 500; x.timeLeft = 1 -- ends within 30 min
         local y = addAuction(40, 0, 1); y.buyout = 0; y.minBid = 500; y.timeLeft = 2 -- within 2 hours
@@ -71,7 +71,7 @@ class CandidateTests(unittest.TestCase):
         assert(#B.current() == 0, 'the saved list lost it too')''')
 
     def test_scan_end_reckons_an_items_worth_once_and_keeps_the_best(self):
-        run(SETUP + '''local F, B = ForeverFlip, ForeverFlip.Bids
+        run(SETUP + '''local F, B = AuctionCodex, AuctionCodex.Bids
         local bids = {}
         for i = 1, 150 do
             addItem(1000 + i, 'Ring ' .. i, 1000 + i * 10, 'item')
@@ -97,7 +97,7 @@ class CandidateTests(unittest.TestCase):
 class PlaceTests(unittest.TestCase):
     def test_a_bid_waits_for_a_new_check_after_another_item_was_searched(self):
         run(SETUP + '''enableTimeLeft()
-        local F, B = ForeverFlip, ForeverFlip.Bids
+        local F, B = AuctionCodex, AuctionCodex.Bids
         addItem(40, 'Small Bag', 3000, 'item')
         local x = addAuction(30, 0, 1); x.buyout = 0; x.minBid = 500; x.timeLeft = 1
         local y = addAuction(40, 0, 1); y.buyout = 0; y.minBid = 500; y.timeLeft = 1

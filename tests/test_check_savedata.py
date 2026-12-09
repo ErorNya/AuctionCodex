@@ -12,10 +12,10 @@ import check_savedata  # noqa: E402
 def account(language_key):
     folder = tempfile.TemporaryDirectory()
     game = pathlib.Path(folder.name)
-    saved = game / 'WTF' / 'Account' / 'ONE' / 'SavedVariables' / 'ForeverFlip.lua'
+    saved = game / 'WTF' / 'Account' / 'ONE' / 'SavedVariables' / 'AuctionCodex.lua'
     saved.parent.mkdir(parents=True)
     (game / 'WTF' / 'Config.wtf').write_text('SET textLocale "enUS"', encoding='utf-8')
-    saved.write_text('''ForeverFlipData = { markets = { ["EU-Alliance"] = {
+    saved.write_text('''AuctionCodexData = { markets = { ["EU-Alliance"] = {
         history = { ["%s"] = { scan = { at = 1000, market = 500 } } },
         last = { at = 1000, stats = {}, deals = { { key = "c:5", mode = "flip", profit = 1 } } },
     } } }''' % language_key, encoding='utf-8')

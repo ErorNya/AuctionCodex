@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT/'sync'))
-import foreverflip_sync as helper
+import auctioncodex_sync as helper
 
 
 class RuntimeCheckTests(unittest.TestCase):

@@ -21,10 +21,10 @@ class CatalogStageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.base = pathlib.Path(self.tmp.name)
-        self.zip = self.base / 'ForeverFlip-9.8.7.zip'
+        self.zip = self.base / 'AuctionCodex-9.8.7.zip'
         with zipfile.ZipFile(self.zip, 'w') as z:
-            z.writestr('ForeverFlip/ForeverFlip.toc', '## Interface: 16001\n## Version: 9.8.7\nCore/Util.lua\n')
-            z.writestr('ForeverFlip/Core/Util.lua', 'local F = {}\n')
+            z.writestr('AuctionCodex/AuctionCodex.toc', '## Interface: 16001\n## Version: 9.8.7\nCore/Util.lua\n')
+            z.writestr('AuctionCodex/Core/Util.lua', 'local F = {}\n')
         self.notes = self.base / 'notes.md'
         self.notes.write_text('### Added\n- Something\n', encoding='utf-8')
 
@@ -33,12 +33,12 @@ class CatalogStageTests(unittest.TestCase):
 
     def test_the_addon_folder_is_its_own_repository_tagged_with_the_toc_version(self):
         top = tool().stage(self.zip, self.notes, self.base / 'stage')
-        self.assertTrue((top / 'ForeverFlip.toc').is_file())
+        self.assertTrue((top / 'AuctionCodex.toc').is_file())
         self.assertTrue((top / 'Core' / 'Util.lua').is_file())
         tag = subprocess.run(['git', 'describe', '--tags'], cwd=top, capture_output=True, text=True, check=True)
         self.assertEqual(tag.stdout.strip(), 'v9.8.7')
         pkgmeta = (top / '.pkgmeta').read_text(encoding='utf-8')
-        self.assertIn('package-as: ForeverFlip', pkgmeta)
+        self.assertIn('package-as: AuctionCodex', pkgmeta)
         self.assertIn('filename: RELEASE_NOTES.md', pkgmeta)
         self.assertEqual((top / 'RELEASE_NOTES.md').read_text(encoding='utf-8'), '### Added\n- Something\n')
 

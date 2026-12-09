@@ -25,7 +25,7 @@ def literals():
 class LocaleTest(unittest.TestCase):
     def test_every_literal_is_translated(self):
         lua = runtime()
-        uk = lua.eval('ForeverFlip.Locale.uk')
+        uk = lua.eval('AuctionCodex.Locale.uk')
         missing = sorted(s for s in literals() if uk[s] is None)
         self.assertEqual(missing, [], 'missing Ukrainian translations')
 

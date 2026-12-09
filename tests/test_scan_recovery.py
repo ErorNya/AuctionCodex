@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 
 # 3000 lots of an uncached commodity and 400 of another, besides the usual few.
-BASE = SETUP + '''local F, S = ForeverFlip, ForeverFlip.Scan
+BASE = SETUP + '''local F, S = AuctionCodex, AuctionCodex.Scan
 addItem(40, 'Wool Cloth', 33, 'commodity'); addItem(41, 'Silk Cloth', 150, 'commodity')
 for i = 1, 3000 do addAuction(40, 100 + i % 7, 20) end
 for i = 1, 400 do addAuction(41, 300 + i % 5, 10) end
@@ -69,7 +69,7 @@ class RecoveryTests(unittest.TestCase):
         assert(now - start < S.RECOVER_FEW_IDLE + 3, 'no 30 second wait: ' .. (now - start))
         assert(S.last.skipped == 400 and S.last.unread[41] and S.listedUnits('c:40') == 60000)
         local found = false
-        for _, line in ipairs(ForeverFlip.db.trace) do
+        for _, line in ipairs(AuctionCodex.db.trace) do
             found = found or line:find('scan.unread 400 rows unread', 1, true) and line:find('items 41', 1, true)
         end
         assert(found, 'the unread items are traced')''')
@@ -129,7 +129,7 @@ class PrefetchTests(unittest.TestCase):
     """While the full scan's answer is awaited, items this house listed before are loaded."""
 
     def test_known_items_are_asked_for_during_the_wait(self):
-        run(SETUP + '''local F, S = ForeverFlip, ForeverFlip.Scan
+        run(SETUP + '''local F, S = AuctionCodex, AuctionCodex.Scan
         addItem(40, 'Wool Cloth', 33, 'commodity'); addItem(41, 'Silk Cloth', 150, 'commodity')
         items[40].cached, items[41].cached = false, true
         local history = F.Data.market(F.db, F.Engine.scope()).history
@@ -151,7 +151,7 @@ class ItemRequestTests(unittest.TestCase):
     """Item data requests follow the game's answers: a batch every 0.1 s while places are free."""
 
     def test_requests_go_in_batches_up_to_the_unanswered_limit(self):
-        run(SETUP + '''local A = ForeverFlip.AH
+        run(SETUP + '''local A = AuctionCodex.AH
         local asked = {}
         C_Item.IsItemDataCachedByID = function() return false end
         C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end

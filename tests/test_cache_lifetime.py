@@ -7,7 +7,7 @@ from test_addon import SETUP, run
 
 class CacheLifetimeTests(unittest.TestCase):
     def test_historical_only_shared_item_survives_scan_tidy_then_expires(self):
-        run(SETUP + '''local F=ForeverFlip;local S=F.Share
+        run(SETUP + '''local F=AuctionCodex;local S=F.Share
         local snap=S.decode('FF3|'..F.Engine.scope()..'|'..S.enc(now-600)..'|c:99,0,0,0,1.2s.2s.a.1')
         assert(S.merge(snap,'Friend','import')==1)
         local history=F.Data.market(F.db,F.Engine.scope()).history
@@ -17,7 +17,7 @@ class CacheLifetimeTests(unittest.TestCase):
         assert(F.Scan.stale(h,now+15*86400),'history still expires after its retention window')''')
 
     def test_scan_groups_release_after_consumers_expire(self):
-        run(SETUP + '''fullScan();local F=ForeverFlip;local last=F.Scan.last
+        run(SETUP + '''fullScan();local F=AuctionCodex;local last=F.Scan.last
         local listed,history=last.listed,F.Data.market(F.db,last.scope).history
         last.checkedGroups={['c:10']=last.groups['c:10']}
         local groups=last.groups
@@ -28,7 +28,7 @@ class CacheLifetimeTests(unittest.TestCase):
         assert(last.listed==listed and history['c:10'],'summary counts and market history remain')''')
 
     def test_market_cache_refreshes_time_dependent_timing(self):
-        run('''local F=ForeverFlip;local M=F.Market
+        run('''local F=AuctionCodex;local M=F.Market
         local h={scan={at=now,market=1000},flow={hours=24,sold={2,2,2,2},pairs=3,at=now,market=1000},
           t={w={1,1,1,1,1,1,1},wn={1,1,1,1,1,1,1},p={0.8,1,1.2,1},pn={2,2,2,2}}}
         F.Data.market(F.db,F.Engine.scope()).history['c:10']=h

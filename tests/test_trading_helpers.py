@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F=ForeverFlip;local C,T,M=F.Crafting,F.Trade,F.Market
+BASE = SETUP + '''local F=AuctionCodex;local C,T,M=F.Crafting,F.Trade,F.Market
 '''
 
 # Bolt (50) from 2 cloth (10); Shirt (60) from 3 bolts and a thread.

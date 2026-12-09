@@ -20,7 +20,7 @@ def clean(text):
 
 class PostPriceTests(unittest.TestCase):
     def test_the_rule(self):
-        out = run(SETUP + '''local M = ForeverFlip.Market
+        out = run(SETUP + '''local M = AuctionCodex.Market
         local function p(o) o.kind = 'gear'; local price, why = M.postPrice(o); return tostring(price) .. ' ' .. tostring(why) end
         return table.concat({
             p({ usual = 13474, cheapest = 13000, limit = 26948 }),
@@ -42,7 +42,7 @@ class PostPriceTests(unittest.TestCase):
         self.assertEqual(none, 'nil nil')
 
     def test_the_sell_page_and_the_resale_exit_agree(self):
-        out = run(SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+        out = run(SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
         local h = { scan = { market = 13474, at = 0 } }
         M.saleCap = function() return 6950 end
         M.demandAt = function() return { perDay = 5, pairs = 3, sold = 10 } end
@@ -59,7 +59,7 @@ class PostPriceTests(unittest.TestCase):
 
     def test_resale_sells_where_sure_expects_the_most_money(self):
         def pick(sure, per_day=5, rows='{ unit = 4000, qty = 3 }, { unit = 20000, qty = 1 }'):
-            return run(SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
+            return run(SETUP + '''local F, M = AuctionCodex, AuctionCodex.Market
             local h = { scan = { market = 13474, at = 0 } }
             M.demandAt = function() return { perDay = %s, pairs = 3, sold = 10 } end
             M.confidence = function(_, price) return %s end
@@ -82,7 +82,7 @@ class PostPriceTests(unittest.TestCase):
 
 class TooltipTests(unittest.TestCase):
     def test_a_resale_deal_sets_the_recommendation(self):
-        text = clean(run(SETUP + '''fullScan(); local F = ForeverFlip
+        text = clean(run(SETUP + '''fullScan(); local F = AuctionCodex
         F.Deals.get = function() return { key = 'c:10', kind = 'commodity', mode = 'flip', qty = 2, exit = 75,
             exitWhy = 'undercut', exitNext = 76, profit = 30 } end
         F.Deals.sure = function() return 0.5 end
@@ -99,7 +99,7 @@ class TooltipTests(unittest.TestCase):
 
 
     def test_the_vendor_price_is_for_the_stack_and_sure_is_coloured(self):
-        raw = run(SETUP + """fullScan(); local F = ForeverFlip
+        raw = run(SETUP + """fullScan(); local F = AuctionCodex
         F.Deals.sureAt = function() return 0.9 end
         tooltipLines = {}
         GameTooltip.itemLink = link(10)
@@ -107,11 +107,11 @@ class TooltipTests(unittest.TestCase):
         return table.concat(tooltipLines, ' ## ')""")
         text = clean(raw)
         self.assertIn('Vendor price = (3 x 1s 00c)  3s 00c', text)
-        self.assertIn(ForeverFlip_good() + '90%', raw.split('Sells at')[1].split(' ## ')[0])
+        self.assertIn(AuctionCodex_good() + '90%', raw.split('Sells at')[1].split(' ## ')[0])
 
 
-def ForeverFlip_good():
-    return run(SETUP + 'return ForeverFlip.UI.C.good')
+def AuctionCodex_good():
+    return run(SETUP + 'return AuctionCodex.UI.C.good')
 
 
 if __name__ == '__main__':

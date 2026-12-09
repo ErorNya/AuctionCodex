@@ -8,7 +8,7 @@ import unittest
 from test_addon import SETUP, run, runtime
 from test_locale import unescape
 
-BASE = SETUP + r'''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
+BASE = SETUP + r'''local F, D, T, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade, AuctionCodex.UI
 -- The game's Hide: OnHide runs for the frame and for every descendant that was on screen.
 local function gameHide(frame)
     local gone = {}
@@ -140,7 +140,7 @@ class MerchantPageTests(unittest.TestCase):
         UI.merchantSelect(true); assert(not MerchantRepairAllButton:IsShown(), 'the pages are hidden under the view')
         UI.merchantSelect(false)
         assert(shown() == 10 and not MerchantRepairAllButton:IsShown() and updates == 0,
-            'ForeverFlip shows the item frames and leaves the rest and the update to the game')''')
+            'Auction Codex shows the item frames and leaves the rest and the update to the game')''')
 
 
 class RefreshTests(unittest.TestCase):
@@ -194,7 +194,7 @@ class UndercutCountTests(unittest.TestCase):
 
 class TooltipDealTests(unittest.TestCase):
     def test_a_closed_neutral_houses_deal_is_not_in_the_tooltip(self):
-        runtime(open_ah=False).execute(SETUP + r'''local F = ForeverFlip
+        runtime(open_ah=False).execute(SETUP + r'''local F = AuctionCodex
         F.db.settings.tooltipPrices = true
         function GetSubZoneText() return 'Ironforge' end
         fire('AUCTION_HOUSE_SHOW'); F.UI.frame:Show(); fullScan()
@@ -234,12 +234,12 @@ class BidCheckTests(unittest.TestCase):
 
 class MessageTests(unittest.TestCase):
     def test_every_status_message_is_translated(self):
-        source = (pathlib.Path(__file__).resolve().parent.parent / 'ForeverFlip' / 'UI' / 'UI.lua').read_text(encoding='utf-8')
+        source = (pathlib.Path(__file__).resolve().parent.parent / 'AuctionCodex' / 'UI' / 'UI.lua').read_text(encoding='utf-8')
         block = re.search(r'^local MESSAGES = \{\n(.*?)^\}', source, re.S | re.M).group(1)
         messages = dict(re.findall(r'^    (\w+) = "((?:[^"\\]|\\.)*)",', block, re.M))
         self.assertIn('not_number', messages)
         self.assertIn('share_too_large', messages)
-        uk = runtime().eval('ForeverFlip.Locale.uk')
+        uk = runtime().eval('AuctionCodex.Locale.uk')
         missing = sorted(key for key, text in messages.items() if uk[unescape(text)] is None)
         self.assertEqual(missing, [])
 

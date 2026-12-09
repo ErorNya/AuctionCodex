@@ -30,9 +30,9 @@ local function write(t, out)
   out[#out + 1] = '}'
 end
 function savedText(data, raw)
-  local out = { 'ForeverFlipData = ' }
+  local out = { 'AuctionCodexData = ' }
   write(data, out)
-  out[#out + 1] = '\nForeverFlipRaw = '
+  out[#out + 1] = '\nAuctionCodexRaw = '
   if raw then write(raw, out) else out[#out + 1] = 'nil' end
   return table.concat(out)
 end
@@ -42,7 +42,7 @@ function loads(text)
 end
 -- A house of `items` items whose sales estimates are all different fractions, as in game.
 function bigHouse(items, at)
-  local F = ForeverFlip
+  local F = AuctionCodex
   local m = F.Data.market(F.db, 'Realm-Alliance')
   for i = 1, items do
     m.history['i:' .. i] = {
@@ -62,7 +62,7 @@ class SaveLimitTests(unittest.TestCase):
         lua = runtime()
         lua.execute(WRITE)
         lua.execute(r'''
-        local F, D = ForeverFlip, ForeverFlip.Data
+        local F, D = AuctionCodex, AuctionCodex.Data
         local m = bigHouse(30000, 1000000)
         -- unrounded, this is the file the client refused in game
         local ok, err = loads(savedText(F.db))
@@ -79,7 +79,7 @@ class SaveLimitTests(unittest.TestCase):
         lua = runtime()
         lua.execute(WRITE)
         lua.execute(r'''
-        local F, D = ForeverFlip, ForeverFlip.Data
+        local F, D = AuctionCodex, AuctionCodex.Data
         local m = bigHouse(30000, 1000000)
         local n, dropped = D.fitSave(F.db)
         assert(dropped == 0 and n <= D.SAVE_LIMIT, n .. ' ' .. dropped)
@@ -90,7 +90,7 @@ class SaveLimitTests(unittest.TestCase):
     def test_round4_keeps_four_significant_digits(self):
         lua = runtime()
         lua.execute(r'''
-        local r = ForeverFlip.Data.round4
+        local r = AuctionCodex.Data.round4
         assert(r(4.4394340882289) == 4.439 and r(933.28240391891) == 933.3 and r(0.99703014391463) == 0.997)
         assert(r(1794890526) == 1794890526 and r(945) == 945 and r(0) == 0, 'whole numbers stay')
         assert(r(r(1.0043456654039)) == r(1.0043456654039), 'rounding again changes nothing')''')
@@ -99,14 +99,14 @@ class SaveLimitTests(unittest.TestCase):
         lua = runtime()
         lua.execute(WRITE)
         lua.execute(r'''
-        local F, D = ForeverFlip, ForeverFlip.Data
+        local F, D = AuctionCodex, AuctionCodex.Data
         bigHouse(100, 1000000)
         D.SAVE_LIMIT, D.SAVE_TARGET = 300, 250
         fire('PLAYER_LOGOUT')
         assert(F.db.fitDropped and F.db.fitDropped.items > 0, 'dropped at logout')
-        assert(D.countConstants(F.db, ForeverFlipRaw) <= 300)
-        ForeverFlipData = F.db
-        fire('ADDON_LOADED', 'ForeverFlip')
+        assert(D.countConstants(F.db, AuctionCodexRaw) <= 300)
+        AuctionCodexData = F.db
+        fire('ADDON_LOADED', 'AuctionCodex')
         assert(not F.db.fitDropped, 'told once')
         local told
         for _, e in ipairs(F.Log.history) do

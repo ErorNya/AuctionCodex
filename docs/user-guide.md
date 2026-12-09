@@ -4,7 +4,7 @@ This guide covers everything you see in game: the auction house tab and its page
 merchant and profession window, tooltips, alerts, key bindings, settings and slash commands. To learn
 how the numbers are calculated, read [How it works](how-it-works.md).
 
-- [The Auction Codex tab](#the-foreverflip-tab)
+- [The Auction Codex tab](#the-auction-codex-tab)
 - [Top bar](#top-bar)
 - [Deals pages](#deals-pages) (Deals)
 - [Buying](#buying)
@@ -31,7 +31,7 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 ## Version names
 
 Players see short version names: addon **0x34** and Auction Codex Sync **0xAB** are release 3.4.0.
-Files, tags and the TOC keep the numbers (`ForeverFlip-3.4.0.zip`, `v3.4.0`). The next releases are
+Files, tags and the TOC keep the numbers (`AuctionCodex-3.4.0.zip`, `v3.4.0`). The next releases are
 0x35 and 0xAC.
 
 ## The Auction Codex tab
@@ -357,7 +357,7 @@ out.
 | Column | Meaning |
 |---|---|
 | Qty | Units in the bags. |
-| Cost each | What you paid per unit, if it was bought through ForeverFlip. |
+| Cost each | What you paid per unit, if it was bought through Auction Codex. |
 | Listed | Units you already have on the auction house. |
 | Best | Where one unit brings the most, and how much: **Vendor** (a merchant pays at least what the auction house leaves after the cut and the deposits), **AH** (the auction house pays more), **Disenchant** (a character who can disenchant), or *AH: no price yet* when no scan priced the item. It is the same comparison as the item tooltip. |
 | Note | Whether the item was bought for resale or as a vendor deal. |
@@ -395,7 +395,7 @@ At the bottom:
 - **Post next bought (N)** handles the items you bought for resale, oldest first, still in the bags
   and not yet listed. N is how many are waiting.
 - **Post all (N)** handles every sellable item in the bags, also items you did not buy through
-  ForeverFlip. Vendor-deal stock, shopping purchases, ignored items and the units of a *keep* rule
+  Auction Codex. Vendor-deal stock, shopping purchases, ignored items and the units of a *keep* rule
   are left out.
 - **Post AH-worthy (N)** is Post all without the items whose Best is **Vendor**: only what the
   auction house pays more for is posted, and the rest stays in the bags for a merchant. Items with no
@@ -521,11 +521,11 @@ One row per item you have traded through Auction Codex:
 
 | Column | Meaning |
 |---|---|
-| Bought | Units bought through ForeverFlip. |
+| Bought | Units bought through Auction Codex. |
 | Sold | Units sold (auction house and vendor). |
 | Stock | Units bought and not sold yet. **Red** when they have been held for 3 days or more without a sale. |
 | Profit | Money received minus the cost of the units sold. `-` while nothing has sold. |
-| Days | Average days between buying and selling a unit; only for units bought through ForeverFlip. |
+| Days | Average days between buying and selling a unit; only for units bought through Auction Codex. |
 | Sell % | Share of your posts that sold, from auction mail (sold against expired and cancelled). Shown after 3 posts. |
 
 `-` means "nothing yet". Each ending of a gear item ("of the Bear", "of the Wolf") has its own row;
@@ -825,7 +825,7 @@ Each item alerts once, and alerts again only after 10 minutes or if the profit g
 ### Item tooltips
 
 Item tooltips get a **Auction Codex** block, headed with the auction house its prices belong to
-(for example `ForeverFlip: Alliance AH`; outside the auction house, your faction's house). Each line
+(for example `Auction Codex: Alliance AH`; outside the auction house, your faction's house). Each line
 appears only when there is something to show, so items you only hold or could sell to a vendor get
 a block too.
 
@@ -939,7 +939,7 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 
 | Command | Action |
 |---|---|
-| `/ff`, `/foreverflip` | Version and a short hint. |
+| `/ff`, `/auctioncodex` (the old `/foreverflip` too) | Version and a short hint. |
 | `/ff dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Auction Codex's look. Open it on the Buy tab. |
 | `/ff diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
 | `/ff rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
@@ -979,7 +979,7 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 | The spending limit of this auction house visit is reached. | Settings → General: raise the limit, or close and reopen the auction house for a new visit. |
 | No deal to buy right now. | The Buy next key found no deal you can afford. |
 
-Errors inside the addon are printed once in chat, as `ForeverFlip error: ...`. The latest 20 are
+Errors inside the addon are printed once in chat, as `Auction Codex error: ...`. The latest 20 are
 saved in the SavedVariables file (see [Troubleshooting](#troubleshooting)).
 
 ## Troubleshooting
@@ -1018,9 +1018,9 @@ Careful preset to be more careful.
 
 **Reporting a bug.** Type `/ff trace` for timing diagnostics and `/ff diag` for scan results.
 If you need an extended trace, reproduce the problem with `/ff dev` enabled, then turn it off
-again. Diagnostic entries are saved in `ForeverFlipData` and may include item keys, search names
+again. Diagnostic entries are saved in `AuctionCodexData` and may include item keys, search names
 and timestamps; review them before sharing publicly. Type `/reload`, then open
-`WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua` and copy the `errors` section into an issue.
+`WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua` and copy the `errors` section into an issue.
 The result of `/ff diag` helps too.
 
 ## A typical session

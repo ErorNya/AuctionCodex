@@ -14,7 +14,7 @@ class LotWorkTests(unittest.TestCase):
         end
         local instructions = 0
         debug.sethook(function() instructions = instructions + 100 end, '', 100)
-        local sold, prices, gone, fresh = ForeverFlip.Market.trackSales(prev, cur, 900)
+        local sold, prices, gone, fresh = AuctionCodex.Market.trackSales(prev, cur, 900)
         debug.sethook()
         assert(sold == 300 and prices[100] == 300 and #gone == 900 and fresh['100:2'] == 300)
         assert(instructions < 200000, 'incompatible stacks used '..instructions..' Lua instructions')''')
@@ -23,12 +23,12 @@ class LotWorkTests(unittest.TestCase):
 class InputWorkTests(unittest.TestCase):
     def test_opening_the_sell_page_does_not_search_all_bag_items(self):
         run(SETUP + '''putBag(0,1,30,1); putBag(0,2,10,20)
-        local F = ForeverFlip
+        local F = AuctionCodex
         F.UI.show('sell')
         assert(not F.Deals.search and not F.Deals.pending(), 'rendering a page must not start a bag-wide job')''')
 
     def test_background_slice_shrinks_while_a_user_action_is_pending(self):
-        run('''local F = ForeverFlip
+        run('''local F = AuctionCodex
         local saved, profile = debugprofilestop, 0
         debugprofilestop = function() return profile end
         F.Engine.input()
@@ -40,7 +40,7 @@ class InputWorkTests(unittest.TestCase):
         assert(exhausted, 'interactive work limits a background slice to two milliseconds')''')
 
     def test_button_feedback_is_painted_on_the_next_frame(self):
-        run(SETUP + '''fullScan();local F, UI = ForeverFlip, ForeverFlip.UI
+        run(SETUP + '''fullScan();local F, UI = AuctionCodex, AuctionCodex.UI
         UI.show('deals'); F.Deals.verify('c:10'); answer(); UI.selectDeal('c:10')
         F.Engine.update(0.3)
         local paints = 0; UI.refresh = function() paints = paints + 1 end
@@ -49,7 +49,7 @@ class InputWorkTests(unittest.TestCase):
         assert(paints == 1, 'a click must not wait for the normal 250ms paint interval')''')
 
     def test_auto_scan_does_not_start_while_a_ready_purchase_is_selected(self):
-        run(SETUP + '''fullScan(); local F = ForeverFlip
+        run(SETUP + '''fullScan(); local F = AuctionCodex
         F.db.lastScan = 0; F.db.settings.autoScan = true
         F.Deals.get('c:10').verified = now
         F.UI.show('deals'); F.UI.selectDeal('c:10')
@@ -59,7 +59,7 @@ class InputWorkTests(unittest.TestCase):
 
 class AnalyticsWorkTests(unittest.TestCase):
     def test_first_medium_history_result_is_built_between_frames(self):
-        run('''local F = ForeverFlip
+        run('''local F = AuctionCodex
         local history = F.Data.market(F.db, F.Engine.scope()).history
         for i=1,1000 do history['c:'..i]={scan={at=now,market=1000}} end
         local result, pending = F.Analytics.market(now)
@@ -69,7 +69,7 @@ class AnalyticsWorkTests(unittest.TestCase):
         assert(result and result.items==1000 and not pending, 'the local job completes between frames')''')
 
     def test_rankings_sort_only_the_top_fifty_and_keep_ties_deterministic(self):
-        run('''local F = ForeverFlip
+        run('''local F = AuctionCodex
         local history = F.Data.market(F.db, F.Engine.scope()).history
         for i=1, 100 do
             history[string.format('c:%03d', i)] = {scan={at=now, market=1000},
@@ -89,7 +89,7 @@ class AnalyticsWorkTests(unittest.TestCase):
 
 class BrowseWorkTests(unittest.TestCase):
     def test_large_sniper_reply_is_judged_in_slices_instead_of_one_event(self):
-        run(SETUP + '''enableBrowse(); fullScan(); local F = ForeverFlip
+        run(SETUP + '''enableBrowse(); fullScan(); local F = AuctionCodex
         local S = F.Sniper; F.db.settings.sniper = true
         local rows = {}; for i=1,1000 do rows[i]={id=10,minPrice=150,qty=1} end
         F.AH.browseResults = function() return rows end
@@ -104,7 +104,7 @@ class BrowseWorkTests(unittest.TestCase):
 
 class RecoveryWorkTests(unittest.TestCase):
     def test_unloaded_rows_at_the_front_do_not_starve_loaded_rows_at_the_tail(self):
-        run(SETUP + '''local F = ForeverFlip
+        run(SETUP + '''local F = AuctionCodex
         local deferred = {}; for i=1,350 do deferred[i]=i end
         local j = {state='recovering',scope=F.Engine.scope(),recoverUntil=now+30,
             deferred=deferred,groups={},order={},read=0,skipped=0,own=0}
@@ -119,7 +119,7 @@ class RecoveryWorkTests(unittest.TestCase):
 
 class OwnedWorkTests(unittest.TestCase):
     def test_alone_compares_with_the_own_units_saved_with_the_scan(self):
-        run('''local F = ForeverFlip; local T = F.Trade
+        run('''local F = AuctionCodex; local T = F.Trade
         local reads = 0
         T.owned = {}
         local own = {}

@@ -2,7 +2,7 @@
 import unittest
 from test_addon import SETUP, run
 
-EVENTS = SETUP + '''local F, D, UI = ForeverFlip, ForeverFlip.Data, ForeverFlip.UI
+EVENTS = SETUP + '''local F, D, UI = AuctionCodex, AuctionCodex.Data, AuctionCodex.UI
 local c = D.char(F.db, F.Engine.owner())
 local function buy(key, qty, cost, at, mode, bid)
     D.addPosition(c,key,'Linen Cloth',qty,cost,mode or 'flip',nil,at,bid)

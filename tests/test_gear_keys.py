@@ -7,7 +7,7 @@ from test_addon import SETUP, run
 
 class GearKeyTests(unittest.TestCase):
     def test_a_learned_ending_moves_saved_data_at_the_next_login(self):
-        run(SETUP + """local F, U = ForeverFlip, ForeverFlip.Util
+        run(SETUP + """local F, U = AuctionCodex, AuctionCodex.Util
         F.db.gearEndings, F.db.gearPending = {}, nil
         U.endingsChanged()
         local old = U.key('gear', 527, 'Wolf Blade of the Tiger')
@@ -34,7 +34,7 @@ class GearKeyTests(unittest.TestCase):
         assert(U.currentKey(old) == new)""")
 
     def test_another_client_language_keeps_the_numbered_data(self):
-        run(SETUP + """local F, U = ForeverFlip, ForeverFlip.Util
+        run(SETUP + """local F, U = AuctionCodex, AuctionCodex.Util
         F.db.gearEndings, F.db.gearPending, F.db.gearLocale = {}, nil, nil
         U.endingsChanged()
         U.learnEnding(527, 14307, 'Blade of the Tiger')

@@ -1,4 +1,4 @@
-"""ForeverFlip Sync updating itself: the running build is found by its SHA-256, only a newer build
+"""Auction Codex Sync updating itself: the running build is found by its SHA-256, only a newer build
 of the chosen channel is offered, and a download is installed only when it matches the SHA-256
 GitHub published. The network is faked."""
 
@@ -12,7 +12,7 @@ import urllib.error
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
 import addon_update  # noqa: E402
-import foreverflip_sync as helper  # noqa: E402
+import auctioncodex_sync as helper  # noqa: E402
 import self_update  # noqa: E402
 
 OLD, NEW, BETA = b'old build', b'new build' * 1000, b'beta build'
@@ -23,8 +23,8 @@ def sha(data):
 
 
 def release(version, data, prerelease=False, digest=True):
-    asset = {'name': 'ForeverFlipSync.exe', 'size': len(data),
-             'browser_download_url': f'https://github.com/o/r/releases/download/v{version}/ForeverFlipSync.exe'}
+    asset = {'name': 'AuctionCodexSync.exe', 'size': len(data),
+             'browser_download_url': f'https://github.com/o/r/releases/download/v{version}/AuctionCodexSync.exe'}
     if digest:
         asset['digest'] = 'sha256:' + sha(data)
     return {'tag_name': f'v{version}', 'prerelease': prerelease, 'assets': [asset]}
@@ -45,7 +45,7 @@ class CheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.exe = pathlib.Path(self.tmp.name) / 'ForeverFlipSync.exe'
+        self.exe = pathlib.Path(self.tmp.name) / 'AuctionCodexSync.exe'
         self.exe.write_bytes(OLD)
 
     def test_the_running_build_is_known_by_its_sha256_not_by_the_constant(self):
@@ -76,7 +76,7 @@ class DownloadTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = pathlib.Path(self.tmp.name)
-        self.exe = self.folder / 'ForeverFlipSync.exe'
+        self.exe = self.folder / 'AuctionCodexSync.exe'
         self.exe.write_bytes(OLD)
         self.new = self_update.newer(RELEASES, False, '2.2.0')
 
@@ -97,17 +97,17 @@ class DownloadTests(unittest.TestCase):
                                     progress=lambda done, total: seen.append((done, total)))
         self.assertEqual(result, {'version': '2.3.0', 'restart': True})
         self.assertEqual(self.exe.read_bytes(), NEW)
-        self.assertEqual(self.leftovers(), ['ForeverFlipSync.exe', 'ForeverFlipSync.exe.old'])
+        self.assertEqual(self.leftovers(), ['AuctionCodexSync.exe', 'AuctionCodexSync.exe.old'])
         self.assertEqual(seen[-1], (len(NEW), len(NEW)))
         self.assertEqual(self.requests[0].get_header('User-agent'), 'test')
         self_update.cleanup(self.exe)
-        self.assertEqual(self.leftovers(), ['ForeverFlipSync.exe'])
+        self.assertEqual(self.leftovers(), ['AuctionCodexSync.exe'])
 
     def test_a_download_that_does_not_match_is_refused_and_leaves_nothing(self):
         with self.assertRaisesRegex(addon_update.UpdateError, 'SHA-256'):
             self_update.update(self.new, self.exe, 'test', opener=self.opener(b'tampered'))
         self.assertEqual(self.exe.read_bytes(), OLD)
-        self.assertEqual(self.leftovers(), ['ForeverFlipSync.exe'])
+        self.assertEqual(self.leftovers(), ['AuctionCodexSync.exe'])
 
     def test_without_a_published_sha256_nothing_is_downloaded(self):
         unsigned = addon_update.candidates([release('2.3.0', NEW, digest=False)], False,
@@ -117,7 +117,7 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(self.requests, [])
 
     def test_only_github_is_trusted(self):
-        elsewhere = dict(self.new, url='https://example.com/ForeverFlipSync.exe')
+        elsewhere = dict(self.new, url='https://example.com/AuctionCodexSync.exe')
         with self.assertRaises(addon_update.UpdateError):
             self_update.download(elsewhere, self.folder / 'x', 'test', opener=self.opener(NEW))
 
@@ -125,7 +125,7 @@ class DownloadTests(unittest.TestCase):
         with self.assertRaises(self_update.Cancelled):
             self_update.update(self.new, self.exe, 'test', opener=self.opener(NEW), cancelled=lambda: True)
         self.assertEqual(self.exe.read_bytes(), OLD)
-        self.assertEqual(self.leftovers(), ['ForeverFlipSync.exe'])
+        self.assertEqual(self.leftovers(), ['AuctionCodexSync.exe'])
 
     def test_a_network_error_keeps_the_build(self):
         def offline(req, timeout=None):
@@ -133,14 +133,14 @@ class DownloadTests(unittest.TestCase):
         with self.assertRaises(urllib.error.URLError):
             self_update.update(self.new, self.exe, 'test', opener=offline)
         self.assertEqual(self.exe.read_bytes(), OLD)
-        self.assertEqual(self.leftovers(), ['ForeverFlipSync.exe'])
+        self.assertEqual(self.leftovers(), ['AuctionCodexSync.exe'])
 
     def test_a_failed_swap_puts_the_running_build_back(self):
-        missing = self.folder / 'ForeverFlipSync.exe.new'  # never written: the second rename fails
+        missing = self.folder / 'AuctionCodexSync.exe.new'  # never written: the second rename fails
         with self.assertRaises(OSError):
             self_update.install(self.exe, missing)
         self.assertEqual(self.exe.read_bytes(), OLD)
-        self.assertEqual(self.leftovers(), ['ForeverFlipSync.exe'])
+        self.assertEqual(self.leftovers(), ['AuctionCodexSync.exe'])
 
 
 if __name__ == '__main__':

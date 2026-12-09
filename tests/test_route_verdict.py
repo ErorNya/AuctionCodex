@@ -8,7 +8,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-VERDICT = SETUP + '''local F=ForeverFlip;local M=F.Market
+VERDICT = SETUP + '''local F=AuctionCodex;local M=F.Market
 local function routes(vendor, revenue)
     local cut=math.floor(revenue*0.05)
     return {both=true, vendor={revenue=vendor,cost=0,cut=0,lost=0,profit=vendor},

@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-NAV = SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+NAV = SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
 local analytics
 for _, c in ipairs(UI.categories) do
     if c.group.label == 'Analytics' then analytics = c end
@@ -55,7 +55,7 @@ class JournalNavigationTests(unittest.TestCase):
 
 
 class JournalCheckAllTests(unittest.TestCase):
-    BUY = SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+    BUY = SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
 local c = F.Data.char(F.db, F.Engine.owner())
 F.Data.addPosition(c, 'c:10', 'Linen Cloth', 10, 600, 'flip', 150, now)
 F.Data.log(c, { at = now, kind = 'buy', key = 'c:10', name = 'Linen Cloth', qty = 10, amount = 600, mode = 'flip' })

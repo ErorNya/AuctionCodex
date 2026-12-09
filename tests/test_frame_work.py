@@ -19,7 +19,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SCENARIO = SETUP + '''local F, E, UI = ForeverFlip, ForeverFlip.Engine, ForeverFlip.UI
+SCENARIO = SETUP + '''local F, E, UI = AuctionCodex, AuctionCodex.Engine, AuctionCodex.UI
 Enum = Enum or {}; Enum.GameRule = { HardcoreRuleset = 7 }
 C_GameRules = { IsGameRuleActive = function(rule) return rule == 7 end }
 fullScan()
@@ -47,7 +47,7 @@ class ScopeMemoTests(unittest.TestCase):
         self.assertLessEqual(asked, 1)
 
     def test_a_change_of_house_or_rules_gives_the_new_scope(self):
-        run(SETUP + '''local E = ForeverFlip.Engine
+        run(SETUP + '''local E = AuctionCodex.Engine
         assert(E.scope() == 'Realm-Alliance')
         E.house = 'Neutral'; assert(E.scope() == 'Realm-Neutral')
         E.house = nil; assert(E.scope() == 'Realm-Alliance')

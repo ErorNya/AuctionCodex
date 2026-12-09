@@ -1,4 +1,4 @@
-"""Core.lua: event wiring, the frame update, key bindings and ForeverFlipAPI (review fixes)."""
+"""Core.lua: event wiring, the frame update, key bindings and AuctionCodexAPI (review fixes)."""
 
 import unittest
 
@@ -18,7 +18,7 @@ def load(before=''):
     return lua
 
 
-SCAN = SETUP + '''local F=ForeverFlip;local E,D,T,S,UI=F.Engine,F.Deals,F.Trade,F.Scan,F.UI
+SCAN = SETUP + '''local F=AuctionCodex;local E,D,T,S,UI=F.Engine,F.Deals,F.Trade,F.Scan,F.UI
 fullScan()
 '''
 
@@ -58,16 +58,16 @@ class SavedDataDialogTests(unittest.TestCase):
     def test_no_saved_data_dialog_uses_the_client_language(self):
         lua = load('''function GetLocale() return "ukUA" end
         StaticPopupDialogs={};function StaticPopup_Show(name) popup=StaticPopupDialogs[name] end''')
-        lua.execute('''ForeverFlipData=nil;fire('ADDON_LOADED','ForeverFlip')
-        local L=ForeverFlip.Locale
-        assert(ForeverFlip.Engine.noSavedData and popup)
+        lua.execute('''AuctionCodexData=nil;fire('ADDON_LOADED','AuctionCodex')
+        local L=AuctionCodex.Locale
+        assert(AuctionCodex.Engine.noSavedData and popup)
         assert(popup.button1==L.uk['Reload'] and popup.button2==L.uk['Continue'],popup.button1)
         assert(not popup.text:find('found no saved data',1,true),popup.text)''')
 
 
 class ApiDealTests(unittest.TestCase):
     def test_deals_of_a_closed_neutral_house_are_not_reported(self):
-        runtime(open_ah=False).execute(SETUP + '''local F,E,API=ForeverFlip,ForeverFlip.Engine,ForeverFlipAPI
+        runtime(open_ah=False).execute(SETUP + '''local F,E,API=AuctionCodex,AuctionCodex.Engine,AuctionCodexAPI
         function GetSubZoneText() return 'Ironforge' end
         fire('AUCTION_HOUSE_SHOW');F.UI.frame:Show();fullScan()
         assert(API.GetDeal(10)=='vendor')
@@ -84,7 +84,7 @@ class ApiDealTests(unittest.TestCase):
 
 
 class RecipeTests(unittest.TestCase):
-    RECIPES = SETUP + '''local F=ForeverFlip
+    RECIPES = SETUP + '''local F=AuctionCodex
     local ready,reads=false,0
     C_TradeSkillUI={
       GetAllRecipeIDs=function() reads=reads+1;if ready then return {2963} end;return {} end,
@@ -112,7 +112,7 @@ class RecipeTests(unittest.TestCase):
 
 class HouseChangeTests(unittest.TestCase):
     def test_price_checks_are_forgotten_when_another_house_opens(self):
-        runtime().execute(SETUP + '''local F=ForeverFlip
+        runtime().execute(SETUP + '''local F=AuctionCodex
         local forgot=0
         F.Trade.forgetHouse=function() forgot=forgot+1 end
         fire('AUCTION_HOUSE_CLOSED');fire('AUCTION_HOUSE_SHOW')
@@ -127,9 +127,9 @@ class HouseChangeTests(unittest.TestCase):
 
     def test_checked_price_of_another_house_is_not_used(self):
         lua = runtime()
-        if not lua.eval('ForeverFlip.Trade.forgetHouse'):
+        if not lua.eval('AuctionCodex.Trade.forgetHouse'):
             self.skipTest('Trade.forgetHouse is not there yet')
-        lua.execute(SETUP + '''local T=ForeverFlip.Trade
+        lua.execute(SETUP + '''local T=AuctionCodex.Trade
         T.prices['c:10']={rows={{unit=60,qty=5}},at=time()}
         assert(T.freshCheapest('c:10')==60)
         fire('AUCTION_HOUSE_CLOSED');fire('AUCTION_HOUSE_SHOW')
@@ -164,13 +164,13 @@ class EventNoiseTests(unittest.TestCase):
              'UNIT_SPELLCAST_FAILED')
 
     def test_casts_are_registered_for_the_player_only(self):
-        registered = load('UNIT_EVENTS=true\n' + self.RECORD).eval('ForeverFlip.frame.registered')
+        registered = load('UNIT_EVENTS=true\n' + self.RECORD).eval('AuctionCodex.frame.registered')
         for event in self.CASTS:
             self.assertEqual(registered[event], 'player', event)
         self.assertEqual(registered['LOOT_OPENED'], 'all')
 
     def test_casts_are_registered_for_every_unit_without_register_unit_event(self):
-        registered = load('UNIT_EVENTS=false\n' + self.RECORD).eval('ForeverFlip.frame.registered')
+        registered = load('UNIT_EVENTS=false\n' + self.RECORD).eval('AuctionCodex.frame.registered')
         for event in self.CASTS:
             self.assertEqual(registered[event], 'all', event)
 
@@ -198,7 +198,7 @@ class EventNoiseTests(unittest.TestCase):
 
 class FrameUpdateTests(unittest.TestCase):
     def test_frame_handler_adds_no_garbage_to_the_update(self):
-        runtime(open_ah=False).execute(SETUP + '''local F=ForeverFlip
+        runtime(open_ah=False).execute(SETUP + '''local F=AuctionCodex
         local handler=F.frame.scripts.OnUpdate
         local function bytes(fn)
           collectgarbage('collect');collectgarbage('stop')

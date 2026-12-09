@@ -7,8 +7,8 @@ from test_addon import SETUP, runtime
 FAST = SETUP + '''
 enableBrowse(2)
 fullScan()
-ForeverFlip.db.settings.autoVerify=false;ForeverFlip.db.settings.sniper=true
-local Sn,D=ForeverFlip.Sniper,ForeverFlip.Deals
+AuctionCodex.db.settings.autoVerify=false;AuctionCodex.db.settings.sniper=true
+local Sn,D=AuctionCodex.Sniper,AuctionCodex.Deals
 D.list={}
 '''
 
@@ -17,8 +17,8 @@ class FastSniperTests(unittest.TestCase):
     def test_quick_scan_reads_one_round_checks_its_candidates_and_ends(self):
         lua = runtime()
         lua.execute(FAST + '''
-        ForeverFlip.db.settings.sniper=false
-        assert(not Sn.active() and ForeverFlip.Scan.cooldown()>0,'full scan waits')
+        AuctionCodex.db.settings.sniper=false
+        assert(not Sn.active() and AuctionCodex.Scan.cooldown()>0,'full scan waits')
         assert(Sn.canQuick() and Sn.startQuick() and Sn.active())
         assert(not Sn.canQuick(),'one at a time')
         run(0.1);assert(lastCall('SendBrowseQuery'),'the browse starts')
@@ -28,7 +28,7 @@ class FastSniperTests(unittest.TestCase):
             run(0.5);guard=guard+1;assert(guard<300,'quick scan never ended')
         end
         assert(Sn.rounds==1,'one round only')
-        assert(ForeverFlip.Engine.message=='quick_done',ForeverFlip.Engine.message)
+        assert(AuctionCodex.Engine.message=='quick_done',AuctionCodex.Engine.message)
         assert(D.get('c:10') and D.get('c:10').verified,'its candidate was checked')
         assert(Sn.low(10) and Sn.low(10).price==60,'the lowest price is kept')
         assert(Sn.lastQuick and Sn.lastQuick.items>=3)
@@ -37,7 +37,7 @@ class FastSniperTests(unittest.TestCase):
     def test_quick_scan_checks_its_candidates_on_a_house_without_a_saved_scan(self):
         lua = runtime()
         lua.execute(FAST + '''
-        ForeverFlip.db.settings.sniper=false
+        AuctionCodex.db.settings.sniper=false
         D.scope=nil
         assert(Sn.startQuick())
         local guard=0
@@ -45,12 +45,12 @@ class FastSniperTests(unittest.TestCase):
             if D.searching() then answer() elseif browsePendingNow() then browseAnswer() end
             run(0.5);guard=guard+1;assert(guard<300,'quick scan never ended')
         end
-        assert(ForeverFlip.Engine.message=='quick_done',ForeverFlip.Engine.message)''')
+        assert(AuctionCodex.Engine.message=='quick_done',AuctionCodex.Engine.message)''')
 
     def test_quick_scan_reads_every_page_before_checking_and_reads_each_row_once(self):
         lua = runtime()
         lua.execute(FAST + '''
-        ForeverFlip.db.settings.sniper=false
+        AuctionCodex.db.settings.sniper=false
         local get, reads = C_AuctionHouse.GetBrowseResults, 0
         C_AuctionHouse.GetBrowseResults = function() reads = reads + 1 return get() end
         assert(Sn.startQuick())
@@ -63,14 +63,14 @@ class FastSniperTests(unittest.TestCase):
             run(0.5);guard=guard+1;assert(guard<300,'quick scan never ended')
         end
         assert(not searchedEarly, 'no exact check before the last page')
-        assert(ForeverFlip.Engine.message=='quick_done',ForeverFlip.Engine.message)
+        assert(AuctionCodex.Engine.message=='quick_done',AuctionCodex.Engine.message)
         assert(D.get('c:10') and D.get('c:10').verified,'its candidate was checked')
         assert(reads == 1, 'the whole list read once, at the first page: ' .. reads)''')
 
     def test_quick_scan_lists_its_finds_before_the_house_is_read(self):
         lua = runtime()
         lua.execute(FAST + '''
-        local F, UI = ForeverFlip, ForeverFlip.UI
+        local F, UI = AuctionCodex, AuctionCodex.UI
         F.db.settings.sniper=false
         assert(Sn.startQuick())
         local listedEarly, statusEarly, guard = false, nil, 0
@@ -95,7 +95,7 @@ class FastSniperTests(unittest.TestCase):
     def test_quick_scan_lists_no_resale_for_an_unknown_ending(self):
         lua = runtime()
         lua.execute('''addItem(80,'Giant Club',1,'gear')''' + FAST + '''
-        local F = ForeverFlip
+        local F = AuctionCodex
         F.db.settings.sniper=false
         local endings = { 'g:80:giant club of the bear', 'g:80:giant club of the monkey', 'g:80:giant club of the tiger' }
         for _, key in ipairs(endings) do F.Shopping.add(key, 100000, 1, 'Giant Club') end
@@ -111,7 +111,7 @@ class FastSniperTests(unittest.TestCase):
     def test_quick_scan_status_says_what_is_left_to_check(self):
         lua = runtime()
         lua.execute(FAST + '''
-        local F, UI = ForeverFlip, ForeverFlip.UI
+        local F, UI = AuctionCodex, AuctionCodex.UI
         F.db.settings.sniper=false
         assert(Sn.startQuick())
         UI.show('deals')
@@ -125,7 +125,7 @@ class FastSniperTests(unittest.TestCase):
     def test_the_player_can_stop_a_quick_scan(self):
         lua = runtime()
         lua.execute(FAST + '''
-        local F, UI = ForeverFlip, ForeverFlip.UI
+        local F, UI = AuctionCodex, AuctionCodex.UI
         F.db.settings.sniper=false
         assert(Sn.startQuick())
         run(0.1); browseAnswer(); run(0.2)
@@ -142,7 +142,7 @@ class FastSniperTests(unittest.TestCase):
     def test_a_checked_deal_stays_ready_for_five_minutes(self):
         lua = runtime()
         lua.execute(FAST + '''
-        local F = ForeverFlip
+        local F = AuctionCodex
         local d = { key = 'c:10', id = 10, kind = 'commodity', mode = 'flip', qty = 1, cost = 10, profit = 50,
             exit = 60, maxUnit = 10, roi = 5, verified = F.Engine.clock() - 200, found = F.Engine.clock() - 200 }
         D.replace({ d }, F.Engine.scope())
@@ -166,9 +166,9 @@ class FastSniperTests(unittest.TestCase):
             run(0.5);guard=guard+1;assert(guard<300,'quick scan never ended')
         end
         assert(Sn.rounds>=2,'the round under way, then its own: '..Sn.rounds)
-        assert(ForeverFlip.Engine.message=='quick_done',ForeverFlip.Engine.message)
+        assert(AuctionCodex.Engine.message=='quick_done',AuctionCodex.Engine.message)
         assert(D.get('c:10'),'its find is listed')
-        assert(ForeverFlip.db.settings.sniper and Sn.active(),'the sniper goes on')''')
+        assert(AuctionCodex.db.settings.sniper and Sn.active(),'the sniper goes on')''')
 
     def test_switching_the_sniper_off_keeps_a_quick_scan(self):
         lua = runtime()
@@ -203,23 +203,23 @@ class FastSniperTests(unittest.TestCase):
     def test_unchanged_price_is_not_checked_again_right_away(self):
         lua = runtime()
         lua.execute(FAST + '''
-        assert(Sn.judge('c:10',10,60,ForeverFlip.Data.market(ForeverFlip.db,ForeverFlip.Engine.scope()).history))
+        assert(Sn.judge('c:10',10,60,AuctionCodex.Data.market(AuctionCodex.db,AuctionCodex.Engine.scope()).history))
         Sn.candidates={}
-        assert(not Sn.judge('c:10',10,60,ForeverFlip.Data.market(ForeverFlip.db,ForeverFlip.Engine.scope()).history))
-        assert(Sn.judge('c:10',10,50,ForeverFlip.Data.market(ForeverFlip.db,ForeverFlip.Engine.scope()).history),
+        assert(not Sn.judge('c:10',10,60,AuctionCodex.Data.market(AuctionCodex.db,AuctionCodex.Engine.scope()).history))
+        assert(Sn.judge('c:10',10,50,AuctionCodex.Data.market(AuctionCodex.db,AuctionCodex.Engine.scope()).history),
           'a lower price is judged again')''')
 
     def test_expensive_items_are_not_candidates(self):
         lua = runtime()
         lua.execute(FAST + '''
-        local h=ForeverFlip.Data.market(ForeverFlip.db,ForeverFlip.Engine.scope()).history
+        local h=AuctionCodex.Data.market(AuctionCodex.db,AuctionCodex.Engine.scope()).history
         assert(not Sn.judge('c:10',10,150,h),'150c is above the 100c vendor price')
         assert(not Sn.judge('i:30',30,30000,h))''')
 
     def test_hot_items_are_read_in_key_batches_during_the_pause(self):
         lua = runtime()
         lua.execute(FAST + '''
-        ForeverFlip.Scan.hot={'c:10','i:30'}
+        AuctionCodex.Scan.hot={'c:10','i:30'}
         Sn.nextRound=GetTime()+60;run(1.1)
         local c=lastCall('SearchForItemKeys');assert(c and c[2]==2,'two keys in one query')
         browseAnswer();assert(not Sn.query and #Sn.candidates>=0)''')
@@ -233,7 +233,7 @@ class FastSniperTests(unittest.TestCase):
     def test_player_browsing_feeds_the_candidates(self):
         lua = runtime()
         lua.execute(FAST + '''
-        D.setSniper(false);ForeverFlip.db.settings.sniper=true;Sn.reset()
+        D.setSniper(false);AuctionCodex.db.settings.sniper=true;Sn.reset()
         C_AuctionHouse.SendBrowseQuery({});browseAnswer();run(0.1)
         local found=false;for _,c in ipairs(Sn.candidates) do if c.key=='c:10' then found=true end end
         assert(found,'a browse of the game UI is read too')''')

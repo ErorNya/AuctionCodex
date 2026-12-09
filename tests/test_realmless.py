@@ -13,7 +13,7 @@ GetNormalizedRealmName = function() return '' end
 GetCurrentRegionName = function() return 'EU' end
 Enum.GameRule = { PvPRuleset = 1, RPRuleset = 2 }
 C_GameRules = { IsGameRuleActive = function() return false end }
-local F = ForeverFlip
+local F = AuctionCodex
 local E, db = F.Engine, F.db
 db.realmName = nil
 """
@@ -36,7 +36,7 @@ class RealmlessTests(unittest.TestCase):
         db.chars['-Me'] = { journal = { { at = 10 } }, invoices = { { at = 10 } }, positions = { b = 1 } }
         local rows = '1,1,100,0,0,3,0,c,'
         local old = F.Raw.chain(F.Raw.chain(0, rows), '?-Alliance|500|1')
-        ForeverFlipRaw = { scans = { { scope = '?-Alliance', realm = '?', at = 500, count = 1, seal = old, rows = rows } } }
+        AuctionCodexRaw = { scans = { { scope = '?-Alliance', realm = '?', at = 500, count = 1, seal = old, rows = rows } } }
         assert(E.rehome() == true)
         local h = db.markets['EU Normal-Alliance'].history
         assert(h.a.n == 'new' and h.b.n == 'kept', 'the newer record stays, the rest is added')
@@ -46,7 +46,7 @@ class RealmlessTests(unittest.TestCase):
         assert(c.journal[1].at == 10 and c.journal[2].at == 20 and c.invoices[1].at == 20 and c.positions.b == 1)
         assert(c.listings[1].scope == 'EU Normal-Alliance')
         assert(E.rehome() == false, 'once')
-        local s = ForeverFlipRaw.scans[1]
+        local s = AuctionCodexRaw.scans[1]
         return s.scope, s.at, s.count, s.seal, s.realm""")
         scan = ffscan.RawScan(scope=scope, at=at, realm=realm, faction='Alliance', addon='x',
                               rows=ffscan.parse_rows('1,1,100,0,0,3,0,c,'))
@@ -58,9 +58,9 @@ class RealmlessTests(unittest.TestCase):
         scope, at, seal, realm = run(REALMLESS + """
         local rows = '1,1,100,0,0,3,0,c,'
         local old = F.Raw.chain(F.Raw.chain(0, rows), '-Horde|500|1')
-        ForeverFlipRaw = { scans = { { scope = '-Horde', realm = '', at = 500, count = 1, seal = old, rows = rows } } }
+        AuctionCodexRaw = { scans = { { scope = '-Horde', realm = '', at = 500, count = 1, seal = old, rows = rows } } }
         assert(E.rehome() == true)
-        local s = ForeverFlipRaw.scans[1]
+        local s = AuctionCodexRaw.scans[1]
         return s.scope, s.at, s.seal, s.realm""")
         scan = ffscan.RawScan(scope=scope, at=at, realm=realm, faction='Horde', addon='3.4.0',
                               rows=ffscan.parse_rows('1,1,100,0,0,3,0,c,'))
@@ -70,13 +70,13 @@ class RealmlessTests(unittest.TestCase):
         self.assertNotEqual(ffscan.check(scan, 600), 'bad auction house name')
 
     def test_a_realm_with_a_name_is_left_alone(self):
-        run("""local F = ForeverFlip
+        run("""local F = AuctionCodex
         F.db.markets['?-Alliance'] = { history = {} }
         assert(F.Engine.rehome() == false and F.db.markets['?-Alliance'])""")
 
     def test_own_auctions_under_a_surname(self):
         run("""UnitName = function() return 'Me', 'Surname' end
-        local A = ForeverFlip.AH
+        local A = AuctionCodex.AH
         A.refreshPlayer()
         assert(A.isPlayer('Me Surname') and A.isPlayer('Me') and not A.isPlayer('Me Other'))""")
 

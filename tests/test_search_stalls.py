@@ -5,7 +5,7 @@ import unittest
 from test_addon import SETUP, run
 
 
-BASE = SETUP + '''local F=ForeverFlip;local D,T=F.Deals,F.Trade
+BASE = SETUP + '''local F=AuctionCodex;local D,T=F.Deals,F.Trade
 F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 '''
 

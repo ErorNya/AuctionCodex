@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-ORDER = SETUP + '''local F=ForeverFlip
+ORDER = SETUP + '''local F=AuctionCodex
 local T,UI,U=F.Trade,F.UI,F.Util
 fullScan()
 F.Scan.last.groups=nil
@@ -23,7 +23,7 @@ end
 
 class ListOrderTests(unittest.TestCase):
     def test_in_order_puts_the_shown_rows_first_and_keeps_the_rest(self):
-        run(SETUP + '''local U=ForeverFlip.Util
+        run(SETUP + '''local U=AuctionCodex.Util
         local out=U.inOrder({'a','b','c','d'},{c=1,a=2})
         assert(table.concat(out)=='cabd',table.concat(out))
         assert(table.concat(U.inOrder({'a','b'},nil))=='ab')''')
@@ -59,7 +59,7 @@ class ListOrderTests(unittest.TestCase):
         end''')
 
     def test_check_all_on_deals_follows_the_sorted_page(self):
-        run(SETUP + '''local F=ForeverFlip;local UI=F.UI
+        run(SETUP + '''local F=AuctionCodex;local UI=F.UI
         fullScan();UI.show('deals:all')
         local list=F.Deals.visible('all');assert(#list>=2,'deals to sort')
         for _,desc in ipairs({false,true}) do

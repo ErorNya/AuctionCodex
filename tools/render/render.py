@@ -1,7 +1,7 @@
 """Draws the addon's own windows without the game: the real Lua (UI.lua, UITheme.lua ...) runs against the
 simulated client of tests/mock.lua, whose widgets remember their anchors, sizes, textures and texts
 (render_patch.lua); this file lays them out like the game does and paints them with the real pictures
-(ForeverFlip/Media/Codex-*.tga). What it cannot show: the game's own windows and pictures (atlases),
+(AuctionCodex/Media/Codex-*.tga). What it cannot show: the game's own windows and pictures (atlases),
 its fonts, and anything that needs the client; those places stay empty here.
 
     python tools/render/render.py OUT.png [what]
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-ADDON = ROOT / "ForeverFlip"
+ADDON = ROOT / "AuctionCodex"
 TESTS = ROOT / "tests"
 FONT_FILE = "C:/Windows/Fonts/arial.ttf"
 FONT_BOLD = "C:/Windows/Fonts/arialbd.ttf"
@@ -35,13 +35,13 @@ def load():
     lua.execute((TESTS / "mock.lua").read_text(encoding="utf-8"))
     lua.execute((HERE / "render_patch.lua").read_text(encoding="utf-8"))
     lua.execute("enableHooks()")
-    toc = (ADDON / "ForeverFlip.toc").read_text(encoding="utf-8")
+    toc = (ADDON / "AuctionCodex.toc").read_text(encoding="utf-8")
     for line in toc.splitlines():
         if line.strip().endswith(".lua") and not line.startswith("#"):
             lua.execute((ADDON / line.strip().replace("\\", "/")).read_text(encoding="utf-8"))
-    lua.execute("fire('ADDON_LOADED','ForeverFlip')")
-    lua.execute("local s=ForeverFlip.db.settings;s.sniper=false;s.mode='expert'")
-    lua.execute("ForeverFlip.db.introSeen=true")
+    lua.execute("fire('ADDON_LOADED','AuctionCodex')")
+    lua.execute("local s=AuctionCodex.db.settings;s.sniper=false;s.mode='expert'")
+    lua.execute("AuctionCodex.db.introSeen=true")
     return lua
 
 
@@ -356,7 +356,7 @@ class Painter:
         d = ImageDraw.Draw(self.img)
         for t, c in runs:
             if t == "rule":
-                image = texture_file("ForeverFlip/Media/Codex-tooltip-rule.tga").resize((round(c * self.z), 2), Image.LANCZOS)
+                image = texture_file("AuctionCodex/Media/Codex-tooltip-rule.tga").resize((round(c * self.z), 2), Image.LANCZOS)
                 self.img.alpha_composite(image, (round(x), round(y + size * 0.62)))
                 x += c * self.z
                 continue
@@ -374,7 +374,7 @@ class Painter:
 
 # Auctions for the simulated house: cheap commodities, some gear: a full scan finds deals in them.
 DATA = """
-local s=ForeverFlip.db.settings
+local s=AuctionCodex.db.settings
 s.autoVerify=false;s.autoScan=false;s.vendorMinDeal=0;s.vendorMinROI=0
 local goods={{'Raw Tooth',695,13,28},{'Rich Oil',13,498,898},{'Garden Stone',10,1566,1999},
  {'Copper Slime',21,100,159},{'Magnetite',173,106,124},{'Swiftthistle',4,345,939},{'Minor Potion',138,68,88},
@@ -389,7 +389,7 @@ fullScan()
 """
 
 DETAILS = """
-local F, ui = ForeverFlip, ForeverFlip.UI
+local F, ui = AuctionCodex, AuctionCodex.UI
 ui.tooltips()
 F.db.settings.tooltipPrices = true
 local function place(frame, x, y)
@@ -454,7 +454,7 @@ tip:SetHeight(22 + line * 16)
 """
 
 MERCHANT = """
-local ui = ForeverFlip.UI
+local ui = AuctionCodex.UI
 MerchantFrame:SetSize(400, 530)
 MerchantFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 18, -20)
 local title = MerchantFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -483,18 +483,18 @@ def build(lua, what):
     lua.execute("AuctionHouseFrame.width, AuctionHouseFrame.height = 800, 538")
     lua.execute("AuctionHouseFrame.points = {{point='TOPLEFT', rel=UIParent, relPoint='TOPLEFT', x=20, y=-20}}")
     if what == "simple":
-        lua.execute("ForeverFlip.db.settings.mode='simple'")
+        lua.execute("AuctionCodex.db.settings.mode='simple'")
     lua.execute("fire('AUCTION_HOUSE_SHOW')")
     if what != "simple":
-        lua.execute("ForeverFlip.UI.frame:Show()")
-    lua.execute("ForeverFlip.UI.refresh()")
+        lua.execute("AuctionCodex.UI.frame:Show()")
+    lua.execute("AuctionCodex.UI.refresh()")
     # The mock knows no frame heights: the menu panel is given the height the layout works out, so
     # the summary under the menu keeps only the lines that fit, as in the game.
-    left = lua.eval("ForeverFlip.UI.leftPanel")
+    left = lua.eval("AuctionCodex.UI.leftPanel")
     if left is not None and what != "simple":
         x0, y0, x1, y1 = Layout(lua).rect(left)
-        lua.execute("local h = ...; ForeverFlip.UI.leftPanel.GetHeight = function() return h end", abs(y1 - y0))
-        lua.execute("ForeverFlip.UI.refresh()")
+        lua.execute("local h = ...; AuctionCodex.UI.leftPanel.GetHeight = function() return h end", abs(y1 - y0))
+        lua.execute("AuctionCodex.UI.refresh()")
 
 def main(out, what="expert"):
     lua = load()

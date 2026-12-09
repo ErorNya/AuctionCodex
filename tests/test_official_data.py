@@ -1,10 +1,10 @@
-"""Blizzard's data from the ForeverFlip_Official addon: its sales, and Between houses without a scan."""
+"""Blizzard's data from the AuctionCodex_Official addon: its sales, and Between houses without a scan."""
 
 import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F, R, A = ForeverFlip, ForeverFlip.Raw, ForeverFlip.Advisor
+BASE = SETUP + '''local F, R, A = AuctionCodex, AuctionCodex.Raw, AuctionCodex.Advisor
 local home, neutral = F.Engine.realm() .. '-Alliance', F.Engine.realm() .. '-Neutral'
 '''
 
@@ -23,7 +23,7 @@ class OfficialDataTests(unittest.TestCase):
         F.db.settings.shareReceive = true
         local S = F.Share
         local text = 'FF1|' .. home .. '|' .. S.enc(now - 600) .. '|c:10,2s,2s,5'
-        ForeverFlipShared = { generated = now, scans = { text }, sales = { [home] = 'c:10,u,6o' } }
+        AuctionCodexShared = { generated = now, scans = { text }, sales = { [home] = 'c:10,u,6o' } }
         assert(R.importCommunity() == 1)
         local c = F.db.markets[home].history['c:10'].community
         assert(c and c.s == 30 and c.h == 24, 'one scan makes no pair: the official figure must stand')''')
@@ -53,7 +53,7 @@ class OfficialDataTests(unittest.TestCase):
 
     def test_the_source_is_named_blizzard(self):
         run(BASE + '''assert(R.official(home) == nil)
-        ForeverFlipShared = { official = { [home] = now - 60 }, scans = {} }
+        AuctionCodexShared = { official = { [home] = now - 60 }, scans = {} }
         assert(R.official(home) == now - 60)''')
 
 

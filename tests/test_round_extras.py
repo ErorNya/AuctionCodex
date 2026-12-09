@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import SETUP, run, runtime
 
-BASE = SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+BASE = SETUP + r'''local F, UI = AuctionCodex, AuctionCodex.UI
 ERR_AUCTION_OUTBID_S = "You have been outbid on %s."
 local function box(page, setting)
     for _, b in ipairs(UI.settingFrames[page].optionBoxes) do
@@ -190,9 +190,9 @@ class HeaderFitTests(unittest.TestCase):
         lua = runtime(open_ah=False)
         pages = '{' + ','.join("'%s'" % p for p in PAGES) + '}'
         return lua.execute(r'''measureText = true
-        ForeverFlip.db.settings.language = '%s'; ForeverFlip.Locale.apply('%s')
-        fire('AUCTION_HOUSE_SHOW'); ForeverFlip.UI.frame:Show()
-        for _, id in ipairs(%s) do ForeverFlip.UI.show(id) end
+        AuctionCodex.db.settings.language = '%s'; AuctionCodex.Locale.apply('%s')
+        fire('AUCTION_HOUSE_SHOW'); AuctionCodex.UI.frame:Show()
+        for _, id in ipairs(%s) do AuctionCodex.UI.show(id) end
         local bad = {}
         for _, w in ipairs(widgets) do
             local width = rawget(w, 'columnWidth')

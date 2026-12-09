@@ -16,7 +16,7 @@ def clean(text):
     return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
-BASE = SETUP + '''local F, M, D, UI = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.UI
+BASE = SETUP + '''local F, M, D, UI = AuctionCodex, AuctionCodex.Market, AuctionCodex.Deals, AuctionCodex.UI
 local market = F.Data.market(F.db, F.Engine.scope())
 local today = math.floor(now / 86400)
 -- Item 10: usual price 1g on each of the last five days, and `pairs` scan pairs of sales at 1g.
@@ -140,7 +140,7 @@ class DealsTests(unittest.TestCase):
         run(DEALS + '''assert(F.db.settings.median == true and F.db.settings.medianShare == 0.5)''')
 
     def test_the_old_saved_defaults_move_to_the_new_ones_once(self):
-        run(SETUP + '''local D = ForeverFlip.Data
+        run(SETUP + '''local D = AuctionCodex.Data
         local db = D.open({ schemaVersion = 2, settings = { median = false, medianShare = 0.2 } })
         assert(db.settings.median == true and db.settings.medianShare == 0.5 and db.medianDefaults)
         local kept = D.open({ schemaVersion = 2, settings = { median = false, medianShare = 0.3 } })

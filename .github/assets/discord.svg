@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="104" viewBox="0 0 900 104" role="img" aria-labelledby="t">
-  <title id="t">New: the ForeverFlip Discord (EN / UA) - join the community</title>
+  <title id="t">New: the Auction Codex Discord (EN / UA) - join the community</title>
   <rect width="900" height="104" rx="18" fill="#5865f2"/>
   <!-- speech bubble -->
   <path d="M40 27h50a12 12 0 0 1 12 12v22a12 12 0 0 1-12 12H62L46 86V73h-6a12 12 0 0 1-12-12V39a12 12 0 0 1 12-12z" fill="#ffffff"/>
@@ -9,7 +9,7 @@
   <g font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif">
     <rect x="124" y="22" width="52" height="22" rx="11" fill="#fee75c"/>
     <text x="150" y="37.5" font-size="13" font-weight="800" fill="#23272a" text-anchor="middle">NEW</text>
-    <text x="186" y="42" font-size="26" font-weight="700" fill="#ffffff">Join the ForeverFlip Discord</text>
+    <text x="186" y="42" font-size="26" font-weight="700" fill="#ffffff">Join the Auction Codex Discord</text>
     <text x="124" y="74" font-size="16" fill="#e0e3ff">Help · auction strategies · shared scans · beta feedback · EN / UA</text>
     <rect x="718" y="28" width="154" height="48" rx="24" fill="#ffffff"/>
     <text x="795" y="59" font-size="19" font-weight="700" fill="#4752c4" text-anchor="middle">Join now →</text>

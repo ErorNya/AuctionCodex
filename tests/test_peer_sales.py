@@ -9,7 +9,7 @@ from test_addon import SETUP, run
 
 # Five commodities that sold 2 units each in 6 hours at their usual price 1000, 10 units listed:
 # 2 / (6 + 4) * 24 = 4.8 a day each. c:99 is like them and sold none.
-BASE = SETUP + r'''local F, M, D = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals
+BASE = SETUP + r'''local F, M, D = AuctionCodex, AuctionCodex.Market, AuctionCodex.Deals
 local history = F.Data.market(F.db, F.Engine.scope()).history
 local function item(sold)
     local s = { hours = 6, watched = 6, pairs = 24, at = now, b = sold > 0 and { [10] = sold, [11] = 1000 } or {} }
@@ -23,7 +23,7 @@ local function near(a, b) return math.abs(a - b) < 1e-9 end
 
 class PeerRateTests(unittest.TestCase):
     def test_similar_items_are_averaged_geometrically(self):
-        run(SETUP + r'''local M = ForeverFlip.Market
+        run(SETUP + r'''local M = AuctionCodex.Market
         local sum = 4 * M.peerValue(0) + M.peerValue(99.9)
         local rate = M.peerRate(sum, 5)
         assert(math.abs(rate - 0.298) < 0.001, 'one fast seller does not make four slow ones fast: ' .. rate)

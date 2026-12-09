@@ -1,8 +1,8 @@
-"""Development only: replay ForeverFlip's buying strategies on saved full scans.
+"""Development only: replay Auction Codex's buying strategies on saved full scans.
 
     python tools/backtest.py [--save FILE ...] [--scope SCOPE] [--cut 0.05] [--hours 24]
 
-Reads the raw full scans (ForeverFlipRaw) of one or more saved files, oldest first, and for each
+Reads the raw full scans (AuctionCodexRaw) of one or more saved files, oldest first, and for each
 scan asks: what would a strategy have bought here, and did the market take it back afterwards?
 
   resale   buy the cheapest lots while selling one step under the next lot left (never above the
@@ -147,7 +147,7 @@ def read_scans(saves: list[pathlib.Path], scope: str | None) -> tuple[str, list[
     for save in saves:
         lua = lupa.LuaRuntime(unpack_returned_tuples=True)
         lua.execute(save.read_text(encoding="utf-8", errors="replace"))
-        raw = lua.globals().ForeverFlipRaw
+        raw = lua.globals().AuctionCodexRaw
         scans = raw and raw.scans
         if not scans:
             continue
@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     saves = args.save
     if not saves:
         game = devflow.game_folder()
-        saves = sorted((game / "WTF" / "Account").glob("*/SavedVariables/ForeverFlip.lua")) if game else []
+        saves = sorted((game / "WTF" / "Account").glob("*/SavedVariables/AuctionCodex.lua")) if game else []
     if not saves:
         raise SystemExit("no saved file: give --save")
     scope, scans = read_scans(saves, args.scope)

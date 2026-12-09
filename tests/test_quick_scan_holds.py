@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = '''local F=ForeverFlip;local D,S,U=F.Deals,F.Sniper,F.Util
+BASE = '''local F=AuctionCodex;local D,S,U=F.Deals,F.Sniper,F.Util
 '''
 
 

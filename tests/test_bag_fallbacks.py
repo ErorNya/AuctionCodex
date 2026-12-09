@@ -9,7 +9,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F=ForeverFlip
+BASE = SETUP + '''local F=AuctionCodex
 local T,S=F.Trade,F.Scan
 local history=F.Data.market(F.db,F.Engine.scope()).history
 '''
