@@ -27,7 +27,9 @@ All notable changes are listed here. The format follows
   on older versions (the addon message names stay). **Sync users: update Sync first.** The new
   helper reads both names, moves its settings, its Windows autostart entry and the shared-data
   addon (`AuctionCodex_Shared`) over, and replaces the old addon folder with the TOC, keeping a
-  backup. Older helpers find the update as `ForeverFlipSync.exe` on the same release.
+  backup. Older helpers find the update as `ForeverFlipSync.exe` on the same release. The old
+  `ForeverFlipSync` settings folder is removed at every start, even when an old helper wrote it
+  again beside the new one: what the new folder lacks is copied over first, nothing is lost.
 - **The Codex look is closer to the concept.** Buttons, menu boxes, tabs and edit boxes are drawn
   from the concept's own colours with no step where their ends meet the stretched middle; the
   auction house tabs keep one font and a centred label; the Filter button gets a button face; table

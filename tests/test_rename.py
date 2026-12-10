@@ -131,6 +131,28 @@ class HelperTests(unittest.TestCase):
         self.assertTrue((folder / 'config.json').is_file())
         self.assertFalse(old.exists())
 
+    def test_an_old_folder_left_beside_the_new_one_is_merged_and_removed(self):
+        old, new = self.root / 'ForeverFlipSync', self.root / 'AuctionCodexSync'
+        (old / 'addon-backups' / 'v1').mkdir(parents=True)
+        (old / 'addon-backups' / 'v1' / 'a.toc').write_text('old', encoding='utf-8')
+        (old / 'state.json').write_text('old', encoding='utf-8')
+        new.mkdir()
+        (new / 'state.json').write_text('new', encoding='utf-8')
+        with patch.dict(os.environ, {'APPDATA': str(self.root)}):
+            folder = helper.config_dir()
+        self.assertFalse(old.exists())
+        self.assertEqual((folder / 'state.json').read_text(encoding='utf-8'), 'new')
+        self.assertEqual((folder / 'addon-backups' / 'v1' / 'a.toc').read_text(encoding='utf-8'), 'old')
+
+    def test_the_old_folder_stays_when_its_files_cannot_be_copied(self):
+        old, new = self.root / 'ForeverFlipSync', self.root / 'AuctionCodexSync'
+        old.mkdir()
+        (old / 'config.json').write_text('{}', encoding='utf-8')
+        new.mkdir()
+        with patch.object(helper.shutil, 'copy2', side_effect=OSError('locked')):
+            helper.take_over_old_folder(old, new)
+        self.assertTrue((old / 'config.json').is_file())
+
     def test_the_old_data_addon_is_removed_only_when_it_is_the_helpers(self):
         old = self.root / 'ForeverFlip_Shared'
         old.mkdir()
