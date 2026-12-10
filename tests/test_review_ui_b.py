@@ -117,7 +117,7 @@ class SettingsSaveTests(unittest.TestCase):
 
 
 class MerchantPageTests(unittest.TestCase):
-    def test_closing_the_merchant_on_the_foreverflip_tab_gives_the_next_one_its_items(self):
+    def test_closing_the_merchant_on_the_auction_codex_tab_gives_the_next_one_its_items(self):
         run(BASE + r'''MERCHANT_ITEMS_PER_PAGE = 10
         for i = 1, 10 do CreateFrame('Frame', 'MerchantItem' .. i, MerchantFrame) end
         -- The game's update shows the buttons inside MerchantItem1..10, never those frames.

@@ -42,7 +42,7 @@ class SaveDataToolTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             return fn(*args)
 
-    def test_backup_copies_only_foreverflip_files_of_every_account(self):
+    def test_backup_copies_only_auction_codex_files_of_every_account(self):
         target = self.quiet(self.sd.backup, self.game, 'my label!', datetime.datetime(2026, 11, 17, 14, 5, 9))
         self.assertEqual(target.name, 'savedata-20261117-140509-mylabel')
         names = sorted(p.name for p in target.rglob('*') if p.is_file())

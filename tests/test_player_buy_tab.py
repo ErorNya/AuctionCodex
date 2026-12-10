@@ -75,7 +75,7 @@ class PlayerBuyTabTests(unittest.TestCase):
         assert(#queriesSince(n)>0,'resumes after a minute without a search of the player')
         assert(not Sn.paused())''')
 
-    def test_back_on_foreverflip_or_off_the_buy_tab_resumes_at_once(self):
+    def test_back_on_auction_codex_or_off_the_buy_tab_resumes_at_once(self):
         lua = runtime()
         lua.execute(BUY + '''
         playerBrowse('Linen');browseAnswer();Sn.candidates={}
@@ -90,7 +90,7 @@ class PlayerBuyTabTests(unittest.TestCase):
         browse:Hide();run(3)
         assert(#queriesSince(n)>0,'Buy list hidden: the sniper goes on')''')
 
-    def test_foreverflip_own_queries_are_not_the_players(self):
+    def test_auction_codex_own_queries_are_not_the_players(self):
         lua = runtime()
         lua.execute(BUY + '''
         F.UI.frame:Hide()
