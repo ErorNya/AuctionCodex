@@ -116,6 +116,8 @@ local GOTO = {
     craft = "crafting",
     goodday = "sell",
     total = "deals:all",
+    siteplan = "deals:shop",
+    siteitem = "deals:shop",
 }
 
 -- The picture of each action of the plan.
@@ -392,6 +394,15 @@ function refresh.plan(t)
         end
         rows[#rows + 1] = { id = "total", items = all, basket = basket }
     end
+    -- The site's plans for this auction house (F.Plans), with what is left to buy of each item.
+    for _, p in ipairs(F.Plans.list(F.Engine.scope())) do
+        rows[#rows + 1] = { id = "siteplan", plan = p }
+        for _, row in ipairs(p.items) do
+            if tonumber(row.item) then
+                rows[#rows + 1] = { id = "siteitem", plan = p, row = row, left = F.Plans.left(p, row) }
+            end
+        end
+    end
     fillRows(t, rows, function(r, a)
         r.icon:SetTexture(nil)
         r.action, r.fastKey, r.items = a.id, nil, a.items
@@ -401,6 +412,23 @@ function refresh.plan(t)
             r.cols[1]:SetText(UI.C.gold .. L("Expected") .. "|r")
             r.cols[2]:SetText(UI.C.gold .. L("Sells in") .. "|r")
             r.cols[3]:SetText(UI.C.gold .. L("Return") .. "|r")
+        elseif a.id == "siteplan" then
+            r.name:SetText(UI.C.gold .. string.format(L("Site plan: %s"), tostring(a.plan.title or a.plan.id)) .. "|r")
+            r.cols[1]:SetText(UI.C.gold .. L("Buy up to") .. "|r")
+            r.cols[2]:SetText(UI.C.gold .. L("Left") .. "|r")
+            r.cols[3]:SetText(UI.C.gold .. L("Sell at") .. "|r")
+        elseif a.id == "siteitem" then
+            local id, row = tonumber(a.row.item), a.row
+            r.icon:SetTexture(icon(id) or 134400)
+            r.name:SetText(nameOf("i:" .. id))
+            r.cols[1]:SetText(money(tonumber(row.max)))
+            local want = tonumber(row.quantity)
+            r.cols[2]:SetText(
+                a.left == nil and "-"
+                    or a.left == 0 and (UI.C.good .. L("done") .. "|r")
+                    or string.format("%d / %d", a.left, want)
+            )
+            r.cols[3]:SetText(row.action == "buy_and_vendor" and L("merchant") or money(tonumber(row.target)))
         elseif a.id == "fast" then
             local d = a.fast.deal
             local item = U.parseKey(d.key)

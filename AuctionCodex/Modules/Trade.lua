@@ -1132,6 +1132,11 @@ function T.floorFor(item)
     if usual and (s.minPricePercent or 0) > 0 then
         floor = math.max(floor or 0, U.stepUp(usual * s.minPricePercent, item.kind))
     end
+    -- A site plan that resells the item: never below what its buy price needs to break even.
+    local plan = F.Plans.sell(item.key, item.kind)
+    if plan and plan.floor then
+        floor = math.max(floor or 0, plan.floor)
+    end
     return floor
 end
 
@@ -1466,6 +1471,10 @@ function T.quote(key, id)
         floor = floor,
         guess = T.GUESSES[why] or false,
     }
+    local plan = F.Plans.sell(key, item.kind)
+    if plan then
+        q.planTitle, q.planTarget = plan.plan.title, plan.target
+    end
     if price and floor and price < floor then
         q.market, q.belowFloor = price, true
         price = U.stepUp(floor, item.kind)

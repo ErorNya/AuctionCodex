@@ -7,6 +7,18 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Plans you make on aucodex.duckdns.org come into the game.** Sign in to the site from Sync's
+  sharing panel once; after that every Sync pass brings your active plans for this realm and sends
+  your journal back, so the site can show what each plan has bought and earned. A plan's buy rows
+  show up on the Shopping list with its price limit and the quantity still to buy, your own rule for
+  the same item still comes first, and the row disappears once the quantity is bought. Selling never
+  suggests a price below what the plan paid for an item it means to resell, and shows the plan's
+  target price. Advisor → Plan lists each plan with what is left to buy. Nothing is bought or posted
+  on its own: the live check before Buy and the price checks are the same as before. `/reload`
+  after Sync brings a new plan.
+
 ### Changed
 
 - **ForeverFlip is now Auction Codex.** The name players see, the new mark and the look follow the

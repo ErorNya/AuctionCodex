@@ -254,7 +254,8 @@ function S.order(key, max, qty, name, resell)
     return true
 end
 function S.entry(key)
-    return S.orders[key] or F.db and (F.Transfer.order(key) or resolved(key, list()[key])) or nil
+    -- The player's own rule comes before a site plan's row (F.Plans) for the same item.
+    return S.orders[key] or F.db and (F.Transfer.order(key) or resolved(key, list()[key]) or F.Plans.order(key)) or nil
 end
 
 -- The rule the player saved for the item, never a session order: what the list page shows and

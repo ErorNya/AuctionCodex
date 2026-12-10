@@ -1383,6 +1383,12 @@ T.uk = {
     ["5 undercuts in 7 days: reposting only lowers the price. Hold the item or sell another."] = "5 перебивань за 7 днів: перевиставлення лише знижує ціну. Притримайте предмет або продавайте інший.",
     ["Good day to sell (%d)"] = "Вдалий день для продажу (%d)",
     ["Best buys for your gold"] = "Найкращі купівлі на ваше золото",
+    -- Plans from the Auction Codex site (F.Plans)
+    ["Site plan: %s"] = "План із сайту: %s",
+    ["Left"] = "Лишилось",
+    ["done"] = "готово",
+    ["Site plan"] = "План із сайту",
+    ["%s: sell at %s, not below %s"] = "%s: продавати за %s, не нижче %s",
     ["In all: %d deals for %s"] = "Разом: угод %d за %s",
     ["This item has lost you %s so far (%d sold of %d bought)."] = "Цей предмет уже приніс вам %s збитку (продано %d з %d куплених).",
     ["While you were away: %d sold for %s, %d auctions came back."] = "Поки вас не було: продано %d за %s, повернулося лотів: %d.",

@@ -575,6 +575,16 @@ function UI.choiceLines(item, w)
             m(v.profit),
             L("at once")
         )
+    if q.planTitle then
+        lines[#lines + 1] = gold(L("Site plan"))
+            .. " "
+            .. string.format(
+                L("%s: sell at %s, not below %s"),
+                tostring(q.planTitle),
+                q.planTarget and U.money(q.planTarget) or "-",
+                q.floor and U.money(q.floor) or "-"
+            )
+    end
     local sure = post > 0 and F.Deals.sureAt(item.key, post, n) or nil
     if U.finite(sure) then
         local expected = sure * (a.revenue - a.cut) + (1 - sure) * v.revenue - a.lost - a.cost

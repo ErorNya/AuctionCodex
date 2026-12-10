@@ -919,8 +919,19 @@ end
 function D.log(char, entry)
     -- A purchase names the auction house it was made at: a full scan of one house counts only the
     -- player's purchases there as its own (F.Scan.ownBought).
-    if entry.kind == "buy" and entry.scope == nil and F.Engine and F.Engine.scope then
+    -- Posts and cancels happen at the house the player stands at too; sales and expiries come by mail
+    -- from any house, so they stay without one.
+    local here = entry.kind == "buy" or entry.kind == "post" or entry.kind == "cancel"
+    if here and entry.scope == nil and F.Engine and F.Engine.scope then
         entry.scope = F.Engine.scope()
+    end
+    -- An item of a site plan: the site counts this entry toward the plan (Sync sends the journal).
+    if entry.plan == nil and entry.key and F.Plans then
+        local plan = F.Plans.find(entry.key, entry.scope)
+        entry.plan = plan and plan.id or nil
+        if plan and entry.kind == "buy" then
+            F.Plans.changed()
+        end
     end
     D.logLotEvent(char, entry)
     D.daily(char)

@@ -33,6 +33,7 @@ Core\Log.lua
 Modules\Market.lua
 Core\Data.lua
 Modules\Shopping.lua
+Modules\Plans.lua
 Modules\AH.lua
 Modules\Scan.lua
 Modules\Deals.lua
