@@ -35,7 +35,8 @@ class CatalogStageTests(unittest.TestCase):
         top = tool().stage(self.zip, self.notes, self.base / 'stage')
         self.assertTrue((top / 'AuctionCodex.toc').is_file())
         self.assertTrue((top / 'Core' / 'Util.lua').is_file())
-        tag = subprocess.run(['git', 'describe', '--tags'], cwd=top, capture_output=True, text=True, check=True)
+        tag = subprocess.run(['git', 'describe', '--tags'], cwd=top, capture_output=True, text=True, check=True,
+                             env=tool().git_env())
         self.assertEqual(tag.stdout.strip(), 'v9.8.7')
         pkgmeta = (top / '.pkgmeta').read_text(encoding='utf-8')
         self.assertIn('package-as: AuctionCodex', pkgmeta)
@@ -44,7 +45,8 @@ class CatalogStageTests(unittest.TestCase):
 
     def test_the_dry_run_leaves_the_commit_untagged(self):
         top = tool().stage(self.zip, self.notes, self.base / 'stage', tag=False)
-        tags = subprocess.run(['git', 'tag'], cwd=top, capture_output=True, text=True, check=True)
+        tags = subprocess.run(['git', 'tag'], cwd=top, capture_output=True, text=True, check=True,
+                             env=tool().git_env())
         self.assertEqual(tags.stdout.strip(), '')
 
     def test_a_zip_without_the_addon_toc_is_refused(self):

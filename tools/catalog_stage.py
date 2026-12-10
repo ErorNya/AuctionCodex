@@ -10,6 +10,7 @@ Prints the staged folder, which the packager takes as its top directory (-t).
 """
 
 import argparse
+import os
 import pathlib
 import re
 import shutil
@@ -41,10 +42,20 @@ def toc_version(toc: pathlib.Path) -> str:
     return match.group(1)
 
 
+# Set by git for its hooks: run from the pre-commit check, they would point the staging repository's
+# `git add` at the addon's own temporary index, and the addon's commit then fails on a missing object.
+OUTER_GIT = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX",
+             "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+def git_env() -> dict:
+    return {k: v for k, v in os.environ.items() if k not in OUTER_GIT}
+
+
 def git(folder: pathlib.Path, *args: str) -> None:
     subprocess.run(["git", "-c", "user.name=AuctionCodex release", "-c", "user.email=release@localhost",
                     "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
-                   cwd=folder, check=True, stdout=subprocess.DEVNULL)
+                   cwd=folder, check=True, stdout=subprocess.DEVNULL, env=git_env())
 
 
 def stage(archive: pathlib.Path, notes: pathlib.Path, out: pathlib.Path, tag: bool = True) -> pathlib.Path:
