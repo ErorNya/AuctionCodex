@@ -1,6 +1,6 @@
 # Current development status
 
-Updated: 9 December 2026. The latest published stable release is
+Updated: 10 December 2026. The latest published stable release is
 [Auction Codex 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0).
 Players see 3.4.0 as **0x34**, Sync as **0xAB**. 3.4.0 is on GitHub, CurseForge, Wago and
 WoWInterface.
@@ -8,6 +8,9 @@ WoWInterface.
 The TOC and `Core/Util.lua` both declare `3.5.0-beta.1`, and so does the Sync helper's `VERSION`
 (a release writes all three), shown as **0x35b**: see its [changelog section](../CHANGELOG.md). Work
 on `main` after it is under Unreleased there.
+
+The next release will be **0x36b** (3.6.0-beta.1) with Sync **0xADb**. Not released yet: wait for
+the maintainer to say so. It ships the rename to Auction Codex and the `AuctionCodexSync.exe` helper.
 
 ## Current priorities
 
