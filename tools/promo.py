@@ -18,8 +18,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "sync"))
-from addon_update import brand  # noqa: E402
+from version_names import brand  # noqa: E402
 from release_notes import render  # noqa: E402
 
 REPO = "ErorNya/AuctionCodex"

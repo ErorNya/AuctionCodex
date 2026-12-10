@@ -25,16 +25,17 @@ python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # the whole suite, one process per module
 python tools/devflow.py test test_bids  # only a module or a test name
 stylua --check AuctionCodex
-python -m pyflakes sync tools tests
+python -m pyflakes tools tests
 ```
 
-The `sync/` folder (the Sync helper and the community aggregator) needs only the Python standard
-library; the tray icon and the smooth drawing of the window also use pystray and Pillow when they
-are installed (`sync/requirements-helper.txt`, bundled into the packaged helper). Its tests run with
-the others.
+The Sync helper and the community aggregator live in their own repository,
+[AuctionCodexSync](https://github.com/ErorNya/AuctionCodexSync). Clone it beside this one as
+`..\sync` (or set `ACX_SYNC`, or `git config acx.sync <folder>`): the build checks that its version
+matches, and a release tags it together with the addon. Its tests run the addon's Lua from this
+checkout.
 
 The suite is one process per module, so it takes about half a minute instead of a minute
-(`FF_JOBS` sets how many run at once). `test_simulation` is run last and alone: it measures how long
+(`ACX_JOBS` sets how many run at once). `test_simulation` is run last and alone: it measures how long
 a frame takes, and on a busy processor that number would be the neighbours', not the addon's. A module
 that fails is then run again alone, so its output is whole and not mixed with the others.
 `python -m unittest discover -s tests -p "test_*.py"` still runs everything in one process when a
@@ -46,7 +47,7 @@ Turn on the repository's git hooks once per clone:
 
 ```bash
 git config core.hooksPath .githooks
-git config ff.game "C:/World of Warcraft/_forever_"
+git config acx.game "C:/World of Warcraft/_forever_"
 ```
 
 Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.py`](tools/devflow.py):
@@ -54,11 +55,12 @@ Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.p
 | Hook | What it does |
 |---|---|
 | `prepare-commit-msg` | When the message is empty, writes one from what is staged (the areas that moved and the files), so `Commit` with nothing typed still leaves a readable history. A typed message is never touched. |
-| `pre-commit` | When code changed (`AuctionCodex/`, `sync/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
-| `post-commit` | Copies the installed addon and its `Auction Codex*.lua` saved data to `..\..\backups\auto-install-<time>` (the last five are kept; `FF_BACKUPS` moves them), installs `AuctionCodex/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
+| `pre-commit` | When code changed (`AuctionCodex/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
+| `post-commit` | Copies the installed addon and its `Auction Codex*.lua` saved data to `..\backups\auto-install-<time>` (the last five are kept; `ACX_BACKUPS` moves them), installs `AuctionCodex/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
 
 Nothing else is published automatically: a release needs a tag (see [Releasing](#releasing)), which
-the hooks never push. `FF_NO_PUSH=1` or `FF_NO_INSTALL=1` skip a step for one commit. A push that
+the hooks never push. `ACX_NO_PUSH=1` or `ACX_NO_INSTALL=1` skip a step for one commit (the `FF_*` names from before the
+rename still work). A push that
 fails (no network) is retried at the next commit, or with `python tools/devflow.py push`.
 
 Assistant and editor settings are local, not tracked repository files. A clean checkout does not
@@ -113,16 +115,18 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
    pending (documentation too; `-m "text"` gives that commit its message), writes the version into
-   `AuctionCodex/AuctionCodex.toc`, `AuctionCodex/Core/Util.lua`, `sync/auctioncodex_sync.py` and the
+   `AuctionCodex/AuctionCodex.toc`, `AuctionCodex/Core/Util.lua`, Sync's `auctioncodex_sync.py` and the
    documents that name the current version, turns the `Unreleased` notes into
    a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,
-   commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3` and pushes the
-   tag. It stops before changing anything when the version is older than the current one, the
-   tag exists, the notes are empty, or GitHub has commits this copy lacks.
+   commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3`, commits and
+   tags the same version in the Sync repository and pushes it, then pushes the addon tag (the release
+   workflow builds the exe from Sync at that tag). It stops before changing anything when the version is older than the current one, the
+   tag exists in either repository, the notes are empty, the Sync checkout is missing or has
+   uncommitted changes, or GitHub has commits this copy lacks.
 
-By hand, the same is: the version in the TOC, `Core/Util.lua` and
-`sync/auctioncodex_sync.py` (the build fails if they differ), the changelog
-heading, a commit, then `git tag v1.2.3` and `git push origin v1.2.3`.
+By hand, the same is: the version in the TOC, `Core/Util.lua` and Sync's
+`auctioncodex_sync.py` (the build fails if they differ), the changelog heading, a commit in each
+repository, `git tag v1.2.3` in each, then push Sync's `main` and tag first and the addon's tag last.
 
 For a beta, set the version to `x.y.z-beta.N` in the same three files, give it its own dated changelog
 section and tag `vx.y.z-beta.N`. The workflow publishes it as a pre-release, using that exact

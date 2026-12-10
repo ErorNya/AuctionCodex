@@ -1,15 +1,8 @@
 """Review fixes of the full scan (Scan.lua) and the raw scans for the Sync helper (Raw.lua)."""
 
-import pathlib
-import sys
-import time
 import unittest
 
 from test_addon import SETUP, run, runtime
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'sync'))
-import ffscan  # noqa: E402
-from test_sync import RAW, saved_variables  # noqa: E402
 
 BASE = '''AuctionCodex.db.settings.autoVerify=false;AuctionCodex.db.settings.autoScan=false
 AuctionCodex.db.settings.sniper=false
@@ -334,16 +327,6 @@ class RawTests(unittest.TestCase):
         self.assertEqual(sliced, whole)
         self.assertEqual(sliced[0], 23)
         self.assertEqual(len(sliced[2].split('\n')), 23)
-
-    def test_own_uploaded_scans_are_not_merged_as_community_data(self):
-        lua = runtime()
-        lua.execute(RAW)
-        scan = ffscan.scans_from_saved_variables(saved_variables(lua))[0]
-        text = ffscan.encode_summary(scan.scope, scan.at, ffscan.summarize(scan))
-        lua.execute(ffscan.lua_data_file([text], time.time(), [f'{scan.scope}@{scan.at}']))
-        lua.execute('AuctionCodex.Scan.last=nil')  # at login: the last scan is not restored yet
-        self.assertEqual(lua.eval('AuctionCodex.Raw.importCommunity()'), 0)
-        self.assertIsNone(lua.eval("AuctionCodex.Data.market(AuctionCodex.db,'Realm-Alliance').history['c:10'].shared"))
 
 
 if __name__ == '__main__':

@@ -26,13 +26,15 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from sync_repo import HELPER, sync_folder  # noqa: E402
+
 ADDON = ROOT / "AuctionCodex"
 TOC = ADDON / "AuctionCodex.toc"
 OLD_TOC = ROOT / "ForeverFlip" / "ForeverFlip.toc"  # the old name's folder: a TOC only
 # The player's documents travel in the addon folder too, as other addons ship theirs.
 EXTRA_FILES = [ROOT / "LICENSE", ROOT / "README.md", ROOT / "CHANGELOG.md"]
 UTIL = ADDON / "Core" / "Util.lua"
-SYNC = ROOT / "sync" / "auctioncodex_sync.py"  # its helper is built from the same tag
 
 
 def fail(message: str) -> None:
@@ -76,9 +78,15 @@ def check_sources(version: str, files: list[str]) -> None:
     match = re.search(r'F\.version\s*=\s*"([^"]+)"', util)
     if not match or match.group(1) != version:
         fail(f"F.version in Core/Util.lua does not match the TOC version {version}")
-    helper = re.search(r'^VERSION = "([^"]+)"', SYNC.read_text(encoding="utf-8"), re.M)
+    # Sync is built from the same tag, in its own repository: its version has to match too.
+    sync = sync_folder()
+    if sync is None or not (sync / HELPER).is_file():
+        print(f"build: the Sync repository is not found ({sync or '../sync'}, or set ACX_SYNC): "
+              "its version is not checked")
+        return
+    helper = re.search(r'^VERSION = "([^"]+)"', (sync / HELPER).read_text(encoding="utf-8"), re.M)
     if not helper or helper.group(1) != version:
-        fail(f"VERSION in sync/auctioncodex_sync.py does not match the TOC version {version}")
+        fail(f"VERSION in {sync / HELPER} does not match the TOC version {version}")
 
 
 def run_tests() -> None:

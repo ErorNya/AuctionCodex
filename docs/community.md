@@ -77,7 +77,7 @@ off turns it off. A packaged helper that was moved or updated points the entry a
 ### Updating the helper
 
 The helper is built from the same tag as the addon and carries the same version: a release writes
-it into `sync/auctioncodex_sync.py`, and the build stops when it differs from the TOC.
+it into Sync's `auctioncodex_sync.py`, and the build stops when it differs from the TOC.
 
 
 Download **AuctionCodexSync.exe** from the
@@ -138,7 +138,7 @@ A folder that is a developer's checkout (a link or a `.git` folder inside) is ne
    scans the published prices rest on (`uploaders` in the market's `status.json`); while full
    scans are off it adds a line inviting the player to add theirs.
 
-A sign-in of the [GitHub CLI](https://cli.github.com) (`gh auth login`), `FF_GITHUB_TOKEN` or a
+A sign-in of the [GitHub CLI](https://cli.github.com) (`gh auth login`), `ACX_GITHUB_TOKEN` or a
 `token` in `config.json` also works; the window shows which one is used and never displays it.
 
 A failed upload is not acknowledged as sent. Completed uploads are saved immediately, even if a
@@ -176,7 +176,7 @@ GitHub CLI sign-in or an environment credential rather than putting a new secret
 
 ### Build and diagnose the helper
 
-On Windows, install PyInstaller and run `python tools/build_sync_helper.py`. The build bundles any
+In the Sync repository on Windows, install PyInstaller and run `python tools/build_sync_helper.py`. The build bundles any
 SSL runtime resource required by the active Python distribution, then runs the frozen executable's
 TLS-verification and GUI smoke check. HTTPS certificate and hostname checks remain enabled.
 The release workflow uses the same builder.
@@ -263,13 +263,18 @@ layers make a changed scan useless instead.
 | File | Role |
 |---|---|
 | `AuctionCodex/Core/Raw.lua` | Captures and seals full scans into `AuctionCodexRaw`; imports `AuctionCodexShared` |
-| `sync/ffscan.py` | Formats: SavedVariables reader, FFR1 full scans, the seal, the checks, FF1 summaries, `Data.lua` |
-| `sync/auctioncodex_sync.py` | Transfer engine, retry state and command-line entrypoint |
-| `sync/game_location.py` | Forever-specific validation and bounded installation discovery |
-| `sync/sync_gui.py` | Desktop window and background worker |
-| `sync/assets/` | The window's images (1x to 4x) and the app icon |
+
+The rest is in the [Sync repository](https://github.com/ErorNya/AuctionCodexSync) (`..\sync` beside
+this checkout):
+
+| File | Role |
+|---|---|
+| `ffscan.py` | Formats: SavedVariables reader, FFR1 full scans, the seal, the checks, FF1 summaries, `Data.lua` |
+| `auctioncodex_sync.py` | Transfer engine, retry state and command-line entry point |
+| `game_location.py` | Finding and checking the WoW Forever installation |
+| `sync_gui.py` | Desktop window and background worker |
 | `tools/build_sync_helper.py` | Windows executable packaging and frozen-runtime verification |
-| `sync/aggregate.py` | The aggregator, run by the data repository's workflow on every upload issue and every 30 minutes |
-| `sync/addon_update.py` | Addon updates from the GitHub releases: version order, beta channel, checks, install with backup |
-| `sync/github_login.py` | Signing in to GitHub from the helper (device flow) and keeping the token encrypted |
-| `tests/test_sync.py` | Tests of all of the above, including the addon reading what Python writes |
+| `aggregate.py` | The aggregator, run by the data repository's workflow on every upload issue and every 30 minutes |
+| `addon_update.py` | Addon updates from the GitHub releases: version order, beta channel, checks, install with backup |
+| `github_login.py` | Signing in to GitHub from the helper (device flow) and keeping the token encrypted |
+| `tests/` | Tests of all of the above, including the addon reading what Python writes |

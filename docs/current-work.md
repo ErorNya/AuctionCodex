@@ -39,11 +39,11 @@ the maintainer to say so. It ships the rename to Auction Codex and the `AuctionC
   names they send on import. The game client was 1.60.1.71309 on 8 December 2026.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it
   after changes to scans, keys or saved data.
-- Official prices: a collector outside this repository (`C:\AllProjects\FF\collector`) writes
+- Official prices: a collector outside this repository (`C:\AllProjects\ACX\site`) writes
   Blizzard's hourly data into a `AuctionCodex_Official` addon on the maintainer's PC only. Check in
   game: the prices, the "Blizzard" labels, and Between houses (it needs 12 hours of sales).
-- Verify Retail 12.x capability-dependent features in a live client before claiming
-  comprehensive compatibility.
+- Check the Retail 12.x features that depend on what the client offers in a live client before
+  calling Retail supported.
 - Reproduce or resolve the earlier report of `That action is currently restricted`
   while posting outside combat; simulated tests alone do not establish a fix.
 - The CAMWOW beta records stay apart from the "EU Normal" history.
@@ -56,3 +56,10 @@ the maintainer to say so. It ships the rename to Auction Codex and the `AuctionC
 - [Testing](testing.md): the in-game checks and the automated tests.
 
 Completed development notes and superseded documents are in Git history.
+
+## Where things are
+
+Since 10 December 2026 the Sync helper and the aggregator are their own repository
+(`C:\AllProjects\ACX\sync`, to be pushed as ErorNya/AuctionCodexSync). `tools/devflow.py release`
+writes the version there, commits and tags it and pushes it before the addon tag; the release workflow
+builds the exe from it. The collector and the analytics site are in `C:\AllProjects\ACX\site`.

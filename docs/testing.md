@@ -88,7 +88,7 @@
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test              # увесь набір
 python tools/devflow.py test test_bids    # один модуль або тест
-python -m pyflakes sync tools tests
+python -m pyflakes tools tests
 stylua --check AuctionCodex
 python tools/build.py                     # перевірки й ZIP аддона
 ```
@@ -100,9 +100,10 @@ python tools/build.py                     # перевірки й ZIP аддон
 - Віконні тести Tk можуть пропускатися без дисплея — це не перевірка вигляду.
 - Кожна зміна поведінки має тест; тест прибирають лише разом із кодом, який він захищає.
 
-Помічник Windows збирається окремо, збірка запускає самоперевірку готового EXE:
+Помічник Sync — окремий репозиторій (`..\sync`). Його збірка запускає самоперевірку готового EXE:
 
 ```powershell
-python -m pip install pyinstaller -r sync/requirements-helper.txt
+cd ..\sync
+python -m pip install pyinstaller -r requirements-helper.txt
 python tools/build_sync_helper.py --output dist
 ```

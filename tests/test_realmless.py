@@ -1,11 +1,7 @@
 """WoW Forever without realms: the house is named after the region and ruleset."""
-import sys
 import unittest
 
-from test_addon import HERE, run
-
-sys.path.insert(0, str(HERE.parent / 'sync'))
-import ffscan  # noqa: E402
+from test_addon import run
 
 REALMLESS = """
 GetRealmName = function() return '' end
@@ -27,7 +23,8 @@ class RealmlessTests(unittest.TestCase):
         assert(E.realmName() == 'EU PvP', E.realmName())""")
 
     def test_what_was_saved_without_a_name_moves_there(self):
-        scope, at, count, seal, realm = run(REALMLESS + """
+        """The Sync repository also checks the renamed scans against its own seal (test_sync_realmless.py)."""
+        run(REALMLESS + """
         db.markets['?-Alliance'] = { history = { a = { n = 'new' } } }
         db.markets['-Alliance'] = { history = { a = { n = 'old' }, b = { n = 'kept' } } }
         db.cuts = { ['?-Alliance'] = 0.05 }
@@ -47,27 +44,19 @@ class RealmlessTests(unittest.TestCase):
         assert(c.listings[1].scope == 'EU Normal-Alliance')
         assert(E.rehome() == false, 'once')
         local s = AuctionCodexRaw.scans[1]
-        return s.scope, s.at, s.count, s.seal, s.realm""")
-        scan = ffscan.RawScan(scope=scope, at=at, realm=realm, faction='Alliance', addon='x',
-                              rows=ffscan.parse_rows('1,1,100,0,0,3,0,c,'))
-        self.assertEqual((scope, realm, count), ('EU Normal-Alliance', 'EU Normal', 1))
-        self.assertEqual(ffscan.compute_seal(scan), seal, 'the renamed scan can still be shared')
+        assert(s.scope == 'EU Normal-Alliance' and s.realm == 'EU Normal' and s.count == 1, s.scope)
+        assert(s.seal == F.Raw.chain(F.Raw.chain(0, rows), 'EU Normal-Alliance|500|1'), 'sealed under the new name')""")
 
-    def test_a_scan_refused_for_its_empty_name_is_shared_after_the_move(self):
+    def test_a_scan_refused_for_its_empty_name_is_renamed_too(self):
         """Issue 3: 3.3.0 kept scans of "-Horde", which Sync refused as a bad auction house name."""
-        scope, at, seal, realm = run(REALMLESS + """
+        run(REALMLESS + """
         local rows = '1,1,100,0,0,3,0,c,'
         local old = F.Raw.chain(F.Raw.chain(0, rows), '-Horde|500|1')
         AuctionCodexRaw = { scans = { { scope = '-Horde', realm = '', at = 500, count = 1, seal = old, rows = rows } } }
         assert(E.rehome() == true)
         local s = AuctionCodexRaw.scans[1]
-        return s.scope, s.at, s.seal, s.realm""")
-        scan = ffscan.RawScan(scope=scope, at=at, realm=realm, faction='Horde', addon='3.4.0',
-                              rows=ffscan.parse_rows('1,1,100,0,0,3,0,c,'))
-        scan.seal = seal
-        self.assertEqual(scope, 'EU Normal-Horde')
-        self.assertEqual(ffscan.compute_seal(scan), seal)
-        self.assertNotEqual(ffscan.check(scan, 600), 'bad auction house name')
+        assert(s.scope == 'EU Normal-Horde' and s.realm == 'EU Normal', s.scope)
+        assert(s.seal == F.Raw.chain(F.Raw.chain(0, rows), 'EU Normal-Horde|500|1'), 'sealed under the new name')""")
 
     def test_a_realm_with_a_name_is_left_alone(self):
         run("""local F = AuctionCodex

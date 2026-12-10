@@ -28,27 +28,31 @@ Other commands:
                                       the version into the TOC, Core/Util.lua and CHANGELOG.md
                                       (the [Unreleased] notes become the version's section),
                                       checks the package builds, commits "Release X.Y.Z", tags
-                                      vX.Y.Z and pushes main and the tag. GitHub Actions then
+                                      vX.Y.Z and pushes main and the tag, here and in the
+                                      Sync repository. GitHub Actions then
                                       publishes the release with those notes. It asks to type the
                                       version again first (--yes skips that). X.Y.Z-beta.N is a beta.
 
 Only `release` pushes a tag, and only after the version is typed again; commits and hooks never do.
 
 The whole suite takes about a minute, so the hooks and a quick loop run `test` the same way: one
-process per module in parallel (FF_JOBS, default: the processors, at most 8). A module that fails
+process per module in parallel (ACX_JOBS, default: the processors, at most 8). A module that fails
 is then run again alone, so its output is readable and not mixed with the others.
 
-Settings (environment variables or `git config`):
+Settings (environment variables or `git config`; the FF_* and ff.* names from before the rename
+still count):
 
-    FF_GAME / ff.game         the WoW Forever folder (default: C:\\World of Warcraft\\_forever_ and
+    ACX_GAME / acx.game       the WoW Forever folder (default: C:\\World of Warcraft\\_forever_ and
                               other usual places); install is skipped when none is found
-    FF_RETAIL / ff.retail     the Retail folder (default: C:\\WOW\\World of Warcraft\\_retail_ and
+    ACX_RETAIL / acx.retail   the Retail folder (default: C:\\WOW\\World of Warcraft\\_retail_ and
                               other usual places); the addon is installed there too when found
-    FF_STYLUA / ff.stylua     the StyLua executable (default: ..\\..\\.tools\\stylua\\stylua.exe or
+    ACX_STYLUA / acx.stylua   the StyLua executable (default: ..\\.tools\\stylua\\stylua.exe or
                               stylua on PATH); the style check is skipped when none is found
-    FF_NO_PUSH=1              commit without pushing
-    FF_NO_INSTALL=1           commit without installing into the game
-    FF_BACKUPS / ff.backups   where install keeps its copies (default: ..\\..\\backups); before it
+    ACX_SYNC / acx.sync       the Sync repository (default: ..\\sync); release writes the version
+                              there too, commits, tags and pushes it with the addon
+    ACX_NO_PUSH=1             commit without pushing
+    ACX_NO_INSTALL=1          commit without installing into the game
+    ACX_BACKUPS / acx.backups where install keeps its copies (default: ..\\backups); before it
                               replaces files it copies the installed addon and the Auction Codex
                               SavedVariables into auto-install-<time>, and keeps the last 5
 """
@@ -65,8 +69,9 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "sync"))
-from addon_update import brand  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+from sync_repo import HELPER, sync_folder  # noqa: E402
+from version_names import brand  # noqa: E402
 ADDON = ROOT / "AuctionCodex"
 BRANCH = "main"
 GAME_PATHS = [
@@ -82,9 +87,9 @@ RETAIL_PATHS = [
     r"C:\Program Files\World of Warcraft\_retail_",
     r"D:\World of Warcraft\_retail_",
 ]
-STYLUA_PATHS = [str(ROOT.parents[1] / ".tools" / "stylua" / "stylua.exe")]
+STYLUA_PATHS = [str(ROOT.parent / ".tools" / "stylua" / "stylua.exe")]
 PAPERS = ("LICENSE", "README.md", "CHANGELOG.md")
-CODE = ("AuctionCodex/", "ForeverFlip/", "sync/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
+CODE = ("AuctionCodex/", "ForeverFlip/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
 
 
 def git(*args: str, check: bool = True, timeout: int = 120) -> str:
@@ -94,11 +99,20 @@ def git(*args: str, check: bool = True, timeout: int = 120) -> str:
     return out.stdout.strip()
 
 
-def setting(env: str, key: str) -> str | None:
-    value = os.environ.get(env)
+def old_name(name: str) -> str:
+    """The setting's name from before the rename: ACX_GAME was FF_GAME, acx.game was ff.game."""
+    return re.sub(r"^ACX_", "FF_", re.sub(r"^acx\.", "ff.", name))
+
+
+def env(name: str) -> str:
+    return os.environ.get(name) or os.environ.get(old_name(name)) or ""
+
+
+def setting(name: str, key: str) -> str | None:
+    value = env(name)
     if value:
         return value
-    return git("config", "--get", key, check=False) or None
+    return git("config", "--get", key, check=False) or git("config", "--get", old_name(key), check=False) or None
 
 
 def say(message: str) -> None:
@@ -113,7 +127,7 @@ def staged_code() -> bool:
 
 
 def stylua() -> str | None:
-    given = setting("FF_STYLUA", "ff.stylua")
+    given = setting("ACX_STYLUA", "acx.stylua")
     for candidate in ([given] if given else []) + STYLUA_PATHS:
         if candidate and pathlib.Path(candidate).is_file():
             return candidate
@@ -140,7 +154,7 @@ TIMED = {"test_simulation"}
 
 
 def jobs() -> int:
-    given = os.environ.get("FF_JOBS", "").strip()
+    given = env("ACX_JOBS").strip()
     if given.isdigit() and int(given) > 0:
         return int(given)
     return max(1, min(8, os.cpu_count() or 1))
@@ -247,14 +261,14 @@ def check() -> int:
 
 
 def pyflakes() -> int:
-    """Unused imports and undefined names in the Python: the tests, the Sync helper and the tools."""
+    """Unused imports and undefined names in the Python: the tests and the tools."""
     try:
         import pyflakes  # noqa: F401  # only asks whether the checker is installed
         del pyflakes
     except ImportError:
         say("pyflakes is not installed: the Python check is skipped (pip install -r requirements-dev.txt)")
         return 0
-    out = subprocess.run([sys.executable, "-m", "pyflakes", "sync", "tools", "tests"], cwd=ROOT,
+    out = subprocess.run([sys.executable, "-m", "pyflakes", "tools", "tests"], cwd=ROOT,
                          capture_output=True, text=True)
     if out.returncode != 0:
         sys.stdout.write(out.stdout)
@@ -264,9 +278,9 @@ def pyflakes() -> int:
 
 # --- install -------------------------------------------------------------------------------------
 
-def game_folder(env: str = "FF_GAME", key: str = "ff.game",
+def game_folder(name: str = "ACX_GAME", key: str = "acx.game",
                 paths: list[str] | None = None) -> pathlib.Path | None:
-    given = setting(env, key)
+    given = setting(name, key)
     for candidate in ([given] if given else []) + (GAME_PATHS if paths is None else paths):
         if candidate and (pathlib.Path(candidate) / "Interface" / "AddOns").is_dir():
             return pathlib.Path(candidate)
@@ -274,7 +288,7 @@ def game_folder(env: str = "FF_GAME", key: str = "ff.game",
 
 
 def retail_folder() -> pathlib.Path | None:
-    return game_folder("FF_RETAIL", "ff.retail", RETAIL_PATHS)
+    return game_folder("ACX_RETAIL", "acx.retail", RETAIL_PATHS)
 
 
 AUTO_BACKUP = "auto-install-"  # the backups install makes; only these are pruned
@@ -282,8 +296,8 @@ AUTO_KEEP = 5
 
 
 def backups_folder() -> pathlib.Path:
-    given = setting("FF_BACKUPS", "ff.backups")
-    return pathlib.Path(given) if given else ROOT.parents[1] / "backups"
+    given = setting("ACX_BACKUPS", "acx.backups")
+    return pathlib.Path(given) if given else ROOT.parent / "backups"
 
 
 def backup_before_install(game: pathlib.Path, target: pathlib.Path, root: pathlib.Path | None = None,
@@ -322,13 +336,13 @@ def backup_before_install(game: pathlib.Path, target: pathlib.Path, root: pathli
 def install() -> int:
     """Into WoW Forever and into Retail: the addon runs on both, and a fix made for one is tried on
     the other with the same files."""
-    if os.environ.get("FF_NO_INSTALL"):
+    if env("ACX_NO_INSTALL"):
         return 0
     game = game_folder()
     if game:
         install_into(game, "WoW Forever")
     else:
-        say("WoW Forever not found (set FF_GAME or git config ff.game): not installed")
+        say("WoW Forever not found (set ACX_GAME or git config acx.game): not installed")
     retail = retail_folder()
     if retail:
         install_into(retail, "Retail", "retail")
@@ -393,7 +407,7 @@ def ahead() -> int:
 
 
 def push() -> int:
-    if os.environ.get("FF_NO_PUSH"):
+    if env("ACX_NO_PUSH"):
         return 0
     if git("rev-parse", "--abbrev-ref", "HEAD") != BRANCH:
         say(f"not on {BRANCH}: not pushed")
@@ -425,7 +439,7 @@ def message(index: bool) -> str:
 
     def area(name: str) -> str:
         for prefix, label in (("AuctionCodex/", "the addon"), ("tests/", "tests"), ("tools/", "tools"),
-                              ("sync/", "the Sync helper"), (".github/", "the build and the hooks"),
+                              (".github/", "the build and the hooks"),
                               (".githooks/", "the build and the hooks")):
             if name.startswith(prefix):
                 return label
@@ -468,7 +482,7 @@ def commit(text: str = "") -> int:
 
 TOC = ADDON / "AuctionCodex.toc"
 UTIL = ADDON / "Core" / "Util.lua"
-SYNC = ROOT / "sync" / "auctioncodex_sync.py"
+SYNC = (sync_folder() or ROOT.parent / "sync") / HELPER  # the Sync repository, released with the addon
 CHANGELOG = ROOT / "CHANGELOG.md"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.]+))?$")
 
@@ -663,8 +677,19 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
         problems.append(f"not on {BRANCH}")
     if version and git("tag", "--list", f"v{version}", check=False):
         problems.append(f"the tag v{version} already exists")
-    if os.environ.get("FF_NO_PUSH"):
-        problems.append("FF_NO_PUSH is set: a release has to be pushed")
+    if env("ACX_NO_PUSH"):
+        problems.append("ACX_NO_PUSH is set: a release has to be pushed")
+    if not SYNC.is_file():
+        problems.append(f"the Sync repository is not found at {SYNC.parent} (set ACX_SYNC or git config acx.sync)")
+    else:
+        if sync_git("status", "--porcelain"):
+            problems.append(f"the Sync repository ({SYNC.parent}) has uncommitted changes: commit them first")
+        if version and sync_git("tag", "--list", f"v{version}"):
+            problems.append(f"the tag v{version} already exists in the Sync repository")
+        if not sync_git("remote", "get-url", "origin"):
+            problems.append("the Sync repository has no GitHub remote (origin): the release builds Sync from its tag")
+        if sync_git("rev-parse", "--abbrev-ref", "HEAD") != BRANCH:
+            problems.append(f"the Sync repository is not on {BRANCH}: the release pushes its HEAD as {BRANCH}")
     changelog = CHANGELOG.read_text(encoding="utf-8")
     if not unreleased(changelog):
         problems.append("CHANGELOG.md has nothing under ## [Unreleased]: write the notes first")
@@ -673,6 +698,8 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
         problems.extend("the guides: " + p for p in doc_problems(version) if p.endswith("the field is missing"))
     if not problems and ahead_of_us():
         problems.append("GitHub has commits this copy lacks: pull first")
+    if not problems and sync_behind():
+        problems.append("GitHub has Sync commits the Sync copy lacks: pull Sync first")
     if problems:
         for problem in problems:
             say("release stopped: " + problem)
@@ -722,7 +749,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if current_version() != version or f'F.version = "{version}"' not in UTIL.read_text(encoding="utf-8") \
             or f'VERSION = "{version}"' not in SYNC.read_text(encoding="utf-8") or doc_problems(version):
         say("release stopped: the version was not written; check the TOC, Core/Util.lua, "
-            "sync/auctioncodex_sync.py, README.md, docs/testing.md and docs/current-work.md")
+            f"{SYNC}, README.md, docs/testing.md and docs/current-work.md")
         return 1
 
     build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist"],
@@ -730,12 +757,18 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if build.returncode != 0:
         sys.stdout.write(build.stdout[-2000:] + build.stderr[-2000:])
         say("release stopped: the package does not build; the version files are changed but not "
-            "committed (git checkout -- Auction Codex sync CHANGELOG.md README.md docs undoes them)")
+            "committed (git checkout -- AuctionCodex CHANGELOG.md README.md docs undoes them here, "
+            f"git checkout -- {HELPER} in the Sync repository)")
         return build.returncode
     result = commit(f"Release {version}")
     if result != 0:
         return result
     git("tag", "-a", f"v{version}", "-m", f"Auction Codex {version}")
+    # Sync first: the addon's tag starts the release workflow, which builds Sync from this tag.
+    if not release_sync(version):
+        say(f"release stopped: the addon's tag v{version} is made here but not pushed; once Sync is "
+            f"pushed: git push origin {BRANCH} v{version}")
+        return 1
     push()
     if ahead():
         say(f"release stopped: main is not on GitHub yet; the tag v{version} is made here, push "
@@ -752,9 +785,39 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     return 0
 
 
+def sync_git(*args: str) -> str:
+    """git in the Sync repository; an empty answer when it fails."""
+    out = subprocess.run(["git", *args], cwd=SYNC.parent, capture_output=True, text=True, timeout=180)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def sync_behind() -> int:
+    """How many commits GitHub's main of Sync has that the Sync copy lacks."""
+    sync_git("fetch", "--quiet", "origin", BRANCH)
+    try:
+        return int(sync_git("rev-list", "--left-right", "--count", f"origin/{BRANCH}...{BRANCH}").split()[0])
+    except (ValueError, IndexError):
+        return 0
+
+
+def release_sync(version: str) -> bool:
+    """Commit the version written into Sync, tag it v<version> and push main and the tag."""
+    steps = (("add", HELPER), ("commit", "--quiet", "-m", f"Release {version}"),
+             ("tag", "-a", f"v{version}", "-m", f"Auction Codex Sync {version}"),
+             ("push", "--quiet", "origin", f"HEAD:{BRANCH}", f"v{version}"))
+    for step in steps:
+        out = subprocess.run(["git", *step], cwd=SYNC.parent, capture_output=True, text=True, timeout=180)
+        if out.returncode != 0:
+            sys.stdout.write(out.stdout[-1000:] + out.stderr[-1000:])
+            say(f"Sync: git {' '.join(step)} failed in {SYNC.parent}")
+            return False
+    say(f"Sync: committed, tagged and pushed v{version}")
+    return True
+
+
 # --- prepare-message -----------------------------------------------------------------------------
 
-TEMPLATE = ROOT / ".git" / "ff-commit-message.txt"
+TEMPLATE = ROOT / ".git" / "acx-commit-message.txt"
 
 
 def prepare_message(copy: bool = True) -> int:

@@ -4,7 +4,7 @@ Reads Auction Codex's saved data (and AuctionCodex_Shared) into the simulated cl
 A language of gear names that matched no lot filled the Deals page with finds that vanished at their
 check; no test could see it, because no test holds your data.
 
-    python tools/check_savedata.py [game folder]     default: FF_GAME / ff.game, as devflow.py
+    python tools/check_savedata.py [game folder]     default: ACX_GAME / acx.game, as devflow.py
 
 Exit code 1 when a rule is broken. The times are this PC's in the simulator: compare runs, not frames.
 """
@@ -150,7 +150,7 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
 def main(args: list[str]) -> int:
     game = pathlib.Path(args[0]) if args else devflow.game_folder()
     if not game:
-        print("WoW Forever not found (set FF_GAME or git config ff.game)")
+        print("WoW Forever not found (set ACX_GAME or git config acx.game)")
         return 1
     files = [f for f in savedata.saved_files(game) if f.name == "AuctionCodex.lua"]
     if not files:

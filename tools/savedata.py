@@ -11,7 +11,7 @@ copy of the file, made here:
                                               file at logout and would overwrite it); what is there
                                               now is copied first, as savedata-...-before-restore
 
-Settings: FF_GAME / ff.game (the game folder, as devflow.py), FF_BACKUPS / ff.backups (default ..\\..\\backups).
+Settings: ACX_GAME / acx.game (the game folder, as devflow.py), ACX_BACKUPS / acx.backups (default ..\\backups).
 """
 
 from __future__ import annotations
@@ -118,7 +118,7 @@ def main(args: list[str]) -> int:
         return 2
     game = devflow.game_folder()
     if not game:
-        print("WoW Forever not found (set FF_GAME or git config ff.game)")
+        print("WoW Forever not found (set ACX_GAME or git config acx.game)")
         return 1
     if command == "backup":
         return 0 if backup(game, args[1] if len(args) > 1 else "") else 1

@@ -30,7 +30,7 @@ class SaveDataToolTests(unittest.TestCase):
         (self.saved / 'AuctionCodex.lua').write_text('AuctionCodexData = {a=1}', encoding='utf-8')
         (self.saved / 'AuctionCodex.lua.bak').write_text('AuctionCodexData = {a=0}', encoding='utf-8')
         (self.saved / 'Other.lua').write_text('other addon', encoding='utf-8')
-        self.env = mock.patch.dict(os.environ, {'FF_BACKUPS': str(self.backups)})
+        self.env = mock.patch.dict(os.environ, {'ACX_BACKUPS': str(self.backups)})
         self.env.start()
         self.sd = tool()
 

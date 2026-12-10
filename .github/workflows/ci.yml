@@ -12,8 +12,8 @@ permissions:
 jobs:
   test:
     name: Format, test and package
-    # The local flow, the hooks and the Sync helper (tkinter, the tray) are Windows-only: one OS
-    # would leave the way the addon is actually built and installed unchecked.
+    # The local flow and the hooks are Windows-only: one OS would leave the way the addon is
+    # actually built and installed unchecked. Sync is tested in its own repository.
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +49,7 @@ jobs:
         run: stylua --check AuctionCodex
 
       - name: Check the Python (unused imports, undefined names)
-        run: python -m pyflakes sync tools tests
+        run: python -m pyflakes tools tests
 
       - name: Run tests and package
         run: python tools/build.py --output dist

@@ -21,7 +21,6 @@ tests/                  automated tests (Python + lupa running Lua 5.1)
 tools/                  developer tools (Python)
   devflow.py            checks before a commit, install into the game and push after it, releases
   build.py              checks and packages a release archive into dist/ (with LICENSE, README, CHANGELOG)
-  build_sync_helper.py  builds AuctionCodexSync.exe
   release_notes.py      the release notes of one version, from CHANGELOG.md (used by CI)
   catalog_stage.py      prepares the zip for CurseForge, Wago and WoWInterface (used by CI)
   promo.py              release post drafts and download numbers
@@ -33,8 +32,6 @@ tools/                  developer tools (Python)
   make_icon.py          draws AuctionCodex/Media/Logo.tga
   probe_official.py     tries Blizzard's web API for official auction data
 .githooks/              the git hooks that call tools/devflow.py (git config core.hooksPath .githooks)
-sync/                   Auction Codex Sync helper and the community data aggregator (Python)
-                        (single_instance.py: one running copy; smooth.py: anti-aliased drawing)
 docs/                   documentation
 .github/                CI, release workflow, issue and PR templates, README images (assets/)
 ```

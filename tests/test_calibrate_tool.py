@@ -60,7 +60,7 @@ class CalibrateToolTests(unittest.TestCase):
         self.assertNotIn(791, sale['items'])  # an item string with bonus IDs is not a plain item
 
     def test_an_item_without_own_sales_but_selling_in_the_region_is_counted_as_cold(self):
-        scope, rows = self.cal.ff_estimates(self.cal.load_addon(self.save), None)
+        scope, rows = self.cal.addon_estimates(self.cal.load_addon(self.save), None)
         self.assertEqual(scope, 'Realm-Alliance')
         self.assertEqual(sorted(r['key'] for r in rows), ['c:2589', 'i:789'])  # gear versions are left out
         result = self.cal.compare(rows, self.cal.read_tsm(self.tsm), 'Forever-EU')
@@ -69,7 +69,7 @@ class CalibrateToolTests(unittest.TestCase):
         self.assertIn(400 / 392, result['market'])
 
     def test_sales_are_compared_with_their_limits_and_by_the_regions_volume(self):
-        _, rows = self.cal.ff_estimates(self.cal.load_addon(self.save), None)
+        _, rows = self.cal.addon_estimates(self.cal.load_addon(self.save), None)
         sold = next(r for r in rows if r['key'] == 'i:789')
         self.assertAlmostEqual(sold['perDay'], 8 / (20 + 4) * 24)  # 8 units in 20 hours, 4 prior hours
         self.assertEqual(sold['hours'], 20)

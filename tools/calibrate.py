@@ -9,7 +9,7 @@ reports where Auction Codex's own estimates disagree, to tune the formulas' para
     python tools/calibrate.py [--save FILE] [--tsm FILE] [--scope SCOPE] [--region NAME]
                               [--top N] [--csv FILE]
 
-Defaults: the first saved file under the game's WTF (FF_GAME / ff.game, as devflow.py) and the game's
+Defaults: the first saved file under the game's WTF (ACX_GAME / acx.game, as devflow.py) and the game's
 TSM AppHelper data. Both files are only read. Run it with the game closed or on a copy: the game
 rewrites the saved file at logout.
 """
@@ -83,7 +83,7 @@ def load_addon(save: pathlib.Path):
     return lua
 
 
-def ff_estimates(lua, scope: str | None) -> tuple[str, list[dict]]:
+def addon_estimates(lua, scope: str | None) -> tuple[str, list[dict]]:
     """Per plain item of one house: usual price and units sold per day at that price."""
     data = lua.globals().AuctionCodexData
     markets = data and data.markets
@@ -271,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     if not any(realm == a.region for _, realm in tsm):
         print("TSM data has no region %r; it has: %s" % (a.region, ", ".join(sorted({r for _, r in tsm}))))
         return 2
-    scope, rows = ff_estimates(load_addon(save), a.scope)
+    scope, rows = addon_estimates(load_addon(save), a.scope)
     result = compare(rows, tsm, a.region)
     report(scope, a.region, result, a.top)
     if a.csv:

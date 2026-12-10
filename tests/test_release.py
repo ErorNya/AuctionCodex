@@ -1,6 +1,8 @@
 """Release notes select the requested beta; the archive contains the current addon."""
 
+import contextlib
 import importlib.util
+import io
 import os
 import pathlib
 import tempfile
@@ -53,11 +55,12 @@ class ReleaseCommandTests(unittest.TestCase):
             '[Unreleased]: ../../compare/v3.0.0...HEAD\n[3.0.0]: ../../compare/v2.3.0-beta.1...v3.0.0\n')
 
     def setUp(self):
-        # A commit made with FF_NO_PUSH runs these tests from its hook: the release must not see it.
+        # A commit made with ACX_NO_PUSH runs these tests from its hook: the release must not see it.
         variables = patch.dict(os.environ)
         variables.start()
         self.addCleanup(variables.stop)
-        os.environ.pop('FF_NO_PUSH', None)
+        for name in ('ACX_NO_PUSH', 'FF_NO_PUSH'):
+            os.environ.pop(name, None)
 
     def test_the_unreleased_notes_become_the_version_and_the_links_follow(self):
         flow = tool('devflow')
@@ -106,6 +109,8 @@ class ReleaseCommandTests(unittest.TestCase):
             flow.CHANGELOG.write_text(self.TEXT, encoding='utf-8')
             answers = {('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH, ('rev-parse', 'HEAD'): 'abc1234'}
             flow.git = lambda *args, **_: answers.get(args, '')
+            flow.sync_git = lambda *args: {('remote', 'get-url', 'origin'): 'https://github.com/x/sync',
+                                           ('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH}.get(args, '')
             flow.ahead_of_us = lambda: 0
             flow.doc_problems = lambda *_: []
             flow.push = lambda: 0
@@ -115,6 +120,42 @@ class ReleaseCommandTests(unittest.TestCase):
             self.assertEqual(waited, ['abc1234'])
             self.assertEqual(flow.TOC.read_text(encoding='utf-8'), '## Version: 3.0.0\n')
             self.assertEqual(flow.CHANGELOG.read_text(encoding='utf-8'), self.TEXT)
+
+    def test_a_sync_repository_that_is_not_ready_stops_the_release_before_anything_changes(self):
+        # Sync is tagged and pushed with the addon: a release that cannot do that must not begin.
+        flow = tool('devflow')
+        ready = {('remote', 'get-url', 'origin'): 'https://github.com/x/sync',
+                 ('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH}
+        cases = {
+            'missing': ({}, 'the Sync repository is not found'),
+            'changes': ({('status', '--porcelain'): ' M aggregate.py'}, 'has uncommitted changes'),
+            'tag': ({('tag', '--list', 'v3.1.0'): 'v3.1.0'}, 'the tag v3.1.0 already exists in the Sync'),
+            'origin': ({('remote', 'get-url', 'origin'): ''}, 'has no GitHub remote'),
+            'branch': ({('rev-parse', '--abbrev-ref', 'HEAD'): 'try-tray'}, 'is not on main'),
+            'behind': ({('rev-list', '--left-right', '--count', 'origin/main...main'): '2\t0'},
+                       'GitHub has Sync commits the Sync copy lacks'),
+        }
+        for name, (answers, message) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                folder = pathlib.Path(folder)
+                flow.TOC, flow.UTIL, flow.CHANGELOG = folder / 'a.toc', folder / 'Util.lua', folder / 'CHANGELOG.md'
+                flow.TOC.write_text('## Version: 3.0.0\n', encoding='utf-8')
+                flow.UTIL.write_text('F.version = "3.0.0"\n', encoding='utf-8')
+                flow.CHANGELOG.write_text(self.TEXT, encoding='utf-8')
+                flow.SYNC = folder / 'auctioncodex_sync.py'
+                if name != 'missing':
+                    flow.SYNC.write_text('VERSION = "3.0.0"\n', encoding='utf-8')
+                flow.git = lambda *args, **_: {('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH}.get(args, '')
+                flow.sync_git = lambda *args, a=answers: {**ready, **a}.get(args, '')
+                flow.ahead_of_us = lambda: 0
+                flow.doc_problems = lambda *_: []
+                flow.wait_for_ci = lambda sha: self.fail('the release went on to the CI check')
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(flow.release('3.1.0', yes=True), 2)
+                self.assertIn(message, out.getvalue())
+                self.assertEqual(flow.TOC.read_text(encoding='utf-8'), '## Version: 3.0.0\n')
+                self.assertEqual(flow.CHANGELOG.read_text(encoding='utf-8'), self.TEXT)
 
     def test_an_install_keeps_a_copy_of_the_addon_and_the_saved_data_first(self):
         flow = tool('devflow')
@@ -212,11 +253,6 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(logo.is_file(), logo)
         header = logo.read_bytes()[:18]
         self.assertEqual((header[2], header[12], header[14], header[16]), (2, 64, 64, 32), 'a 64x64 32-bit TGA')
-        import sys
-        sys.path.insert(0, str(ROOT / 'sync'))
-        import ffscan
-        self.assertIn('## Category-enUS: Auctions', ffscan.SHARED_TOC)
-        self.assertIn('## Group: AuctionCodex', ffscan.SHARED_TOC)
 
 
 if __name__ == '__main__':

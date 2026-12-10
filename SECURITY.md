@@ -10,7 +10,7 @@
 
 ## What counts as a security problem
 
-- The **Auction Codex Sync** helper (`AuctionCodexSync.exe`, `sync/`) leaking or misusing your GitHub
+- The **Auction Codex Sync** helper (`AuctionCodexSync.exe`, [its repository](https://github.com/ErorNya/AuctionCodexSync)) leaking or misusing your GitHub
   token; writing outside the game's `Interface/AddOns`, `%APPDATA%\AuctionCodexSync`, its own
   executable (when you accept its update) and its own startup entry (**Start with Windows**); or
   running anything it downloads other than that update, checked against the SHA-256 GitHub publishes.

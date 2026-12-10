@@ -278,7 +278,7 @@ and auction house.
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # one process per module; `test <word>` narrows it
 stylua --check AuctionCodex
-python -m pyflakes sync tools tests
+python -m pyflakes tools tests
 python tools/build.py
 python tools/savedata.py backup       # copy the saved data out of the game (`list`, `restore <name>`)
 ```

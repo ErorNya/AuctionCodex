@@ -15,9 +15,9 @@ Add Auction Codex as an optional dependency in your TOC, so it loads first when 
 Check that it is there before calling it:
 
 ```lua
-local ff = AuctionCodexAPI
-if ff and ff.IsReady() then
-    local usual, cheapest, sellsAt, perDay, age = ff.GetPrice(itemLink)
+local codex = AuctionCodexAPI
+if codex and codex.IsReady() then
+    local usual, cheapest, sellsAt, perDay, age = codex.GetPrice(itemLink)
     if usual then
         print(("Auction Codex: %d copper, seen %d min ago"):format(usual, age / 60))
     end
