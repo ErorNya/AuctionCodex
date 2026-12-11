@@ -312,6 +312,12 @@ function UI.placeHouse()
         UI.status:SetWordWrap(false)
     end
     if UI.expertWallet then
+        -- The auction house's own money display sits on the same spot of the footer and draws over
+        -- it, so the wallet shows only where the game has none: two amounts overlapped there.
+        local ah = AuctionHouseFrame
+        local game = type(ah) == "table" and rawget(ah, "MoneyFrameBorder")
+        local gameShown = type(game) == "table" and type(game.IsVisible) == "function" and game:IsVisible()
+        UI.expertWallet:SetShown(not gameShown)
         UI.expertWallet:SetText(U.wallet(GetMoney and GetMoney() or 0))
     end
 end

@@ -112,6 +112,7 @@ local function ownFace(color)
     return color == C.gold and INTER_BOLD or INTER
 end
 T.INTER, T.INTER_BOLD = INTER, INTER_BOLD
+local fontLooks = setmetatable({}, { __mode = "k" })
 
 local function nativeFont(key, base, color, size, flags, fontFile)
     if not base then
@@ -127,6 +128,14 @@ local function nativeFont(key, base, color, size, flags, fontFile)
     if not f then
         return base
     end
+    -- Set up once per look: copying the game's font back and setting Inter again on every call
+    -- made the game redraw each string of that font, which reset their alpha, so the summary's
+    -- hidden source text showed under its own lines.
+    local look =
+        table.concat({ tostring(base), tostring(color), tostring(size), tostring(flags), tostring(fontFile) }, "|")
+    if fontLooks[f] == look then
+        return f
+    end
     local ok = try(function()
         if f.CopyFontObject then
             f:CopyFontObject(base)
@@ -136,6 +145,9 @@ local function nativeFont(key, base, color, size, flags, fontFile)
         f:SetFont(file, size or baseSize or 12, flags or inheritedFlags or "")
         f:SetTextColor(color[1], color[2], color[3])
     end)
+    if ok then
+        fontLooks[f] = look
+    end
     return ok and f or base
 end
 function T.fontName(name)
@@ -493,7 +505,10 @@ local function look(b)
     slice:set(name)
     local violet = rawget(b, "codexVioletTint")
     if violet then
+        -- Hidden, not only clear: in the game the tint's alpha did not stay at 0 and every plain
+        -- button turned violet.
         violet:SetAlpha(variant == "primary" and (enabled and 0.92 or 0.34) or 0)
+        violet:SetShown(variant == "primary")
     end
     if not enabled then
         b.codexPressed:show(false)

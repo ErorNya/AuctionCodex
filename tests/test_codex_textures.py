@@ -71,6 +71,13 @@ class CodexTextureTests(unittest.TestCase):
         local native = theme.face("CodexTestFace", 13, { 1, 1, 1 })
         GetLocale = locale
         assert(native.file == "Fonts\\\\FRIZQT__.TTF", tostring(native.file))
+        -- Asked again, the copy is left as it is: setting it again made the game redraw every string
+        -- in that font and give hidden text its alpha back.
+        local calls = 0
+        local setFont = f.SetFont
+        f.SetFont = function(self, ...) calls = calls + 1 return setFont(self, ...) end
+        theme.fontName("GameFontDisableLarge")
+        assert(calls == 0, "the font was set again " .. calls .. " times")
         CreateFont = function() error("no fonts in this client") end
         assert(theme.fontName("GameFontNormalSmall") == "GameFontNormalSmall", "without a copy the game's font")
         """)

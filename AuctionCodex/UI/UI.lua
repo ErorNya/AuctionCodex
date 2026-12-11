@@ -2279,6 +2279,9 @@ function UI.paintSummary()
         return
     end
     local shown = UI.summary:IsShown()
+    -- The source text only feeds the rows. A change of its font gives it its alpha back, and it
+    -- drew a second copy under the rows, so it is cleared on each paint.
+    UI.summary:SetAlpha(0)
     local limit = UI.summaryLines or math.huge
     local n, y = 0, 0
     for line in ((UI.summary:GetText() or "") .. "\n"):gmatch("(.-)\n") do
