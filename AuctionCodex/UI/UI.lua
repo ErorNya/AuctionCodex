@@ -1758,7 +1758,8 @@ function UI.create()
     UI.applyScale()
     local layout, theme = UI.theme.expert, UI.theme
     f.codexSkip = true
-    theme.surface(f, theme.rgb.ink, theme.rgb.hair)
+    -- The window as the site draws it: cut corners, two of them lit in the accent.
+    f.codexBg = theme.slice9(f, "BACKGROUND", -8, "window").mid
     local toolbar = CreateFrame("Frame", nil, f)
     toolbar:SetPoint("TOPLEFT", f, "TOPLEFT", layout.inset, 0)
     toolbar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -layout.inset, 0)

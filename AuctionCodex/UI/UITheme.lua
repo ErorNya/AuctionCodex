@@ -11,45 +11,51 @@ local U = F.Util
 local T = {}
 UI.theme = T
 
--- The colours sampled from the concept.
+-- The colours of the web model (studio/addon/sketches/auction_codex_web.html), the site's Terminal
+-- look: near-black greys, a violet accent, green, red and amber for what a value means.
 local function hex(s)
     return { tonumber(s:sub(2, 3), 16) / 255, tonumber(s:sub(4, 5), 16) / 255, tonumber(s:sub(6, 7), 16) / 255 }
 end
 local C = {
-    ink = hex("#0E0E13"),
-    plate = hex("#17171D"),
-    panel = hex("#1D1D24"),
-    hair = hex("#41414E"),
-    line = hex("#2E2E38"),
-    edge = hex("#0E0E13"),
-    grayA = hex("#2E2E38"),
-    grayB = hex("#1D1D24"),
-    white = hex("#ECECF2"),
-    bone = hex("#ECECF2"),
-    muted = hex("#A9A9B5"),
-    soft = hex("#CDCDD6"),
-    off = hex("#6E6E7C"),
-    dim = hex("#A9A9B5"),
-    gold = hex("#9784FF"),
-    goldLine = hex("#9784FF"),
-    goldFill = hex("#2E2E38"),
-    goldDeep = hex("#17171D"),
-    amber = hex("#E8B64C"),
-    blue = hex("#7863ED"),
-    word = hex("#9784FF"),
-    subA = hex("#24242C"),
-    subB = hex("#17171D"),
-    blueA = hex("#8B78FF"),
-    blueB = hex("#6A55E0"),
-    blueEdge = hex("#9784FF"),
-    redA = hex("#E5534B"),
-    redB = hex("#8F302C"),
-    redEdge = hex("#E5534B"),
-    red = hex("#E5534B"),
-    green = hex("#4FCB7E"),
+    ink = hex("#0E0E0E"),
+    plate = hex("#141414"),
+    plateHi = hex("#161616"),
+    panel = hex("#181818"),
+    panel2 = hex("#222222"),
+    head = hex("#1E1E1E"),
+    hair = hex("#4A4A4A"),
+    line = hex("#2B2B2B"),
+    edge = hex("#0E0E0E"),
+    grayA = hex("#222222"),
+    grayB = hex("#1C1C1C"),
+    white = hex("#EEEEEE"),
+    bone = hex("#EEEEEE"),
+    muted = hex("#A4A4A4"),
+    soft = hex("#D0D0D0"),
+    off = hex("#7A7A7A"),
+    dim = hex("#7A7A7A"),
+    gold = hex("#A5A3FF"),
+    goldLine = hex("#7775FF"),
+    goldFill = hex("#29283B"),
+    goldDeep = hex("#141414"),
+    accentSoft = hex("#29283B"),
+    amber = hex("#E3A008"),
+    coin = hex("#E6B84D"),
+    blue = hex("#7775FF"),
+    word = hex("#A5A3FF"),
+    subA = hex("#222222"),
+    subB = hex("#1C1C1C"),
+    blueA = hex("#5D55D6"),
+    blueB = hex("#5149C8"),
+    blueEdge = hex("#5D55D6"),
+    redA = hex("#FF5A4F"),
+    redB = hex("#5A1F1B"),
+    redEdge = hex("#FF5A4F"),
+    red = hex("#FF5A4F"),
+    green = hex("#85CA70"),
 }
 T.rgb = C
--- Violet Intelligence: compact native layout with an 8 px rhythm.
+-- The expert window's layout, on an 8 px rhythm.
 T.expert = {
     top = 58,
     bottom = 5,
@@ -105,6 +111,9 @@ local FONT_MAP = {
 -- keeps the game's fonts.
 local INTER = "Interface\\AddOns\\AuctionCodex\\Media\\Inter-Regular.ttf"
 local INTER_BOLD = "Interface\\AddOns\\AuctionCodex\\Media\\Inter-SemiBold.ttf"
+-- Labels, column names and tab captions are monospaced, as on the site: Cascadia Mono (SIL OFL,
+-- Media/CascadiaMono.ttf, Latin and Cyrillic).
+local MONO = "Interface\\AddOns\\AuctionCodex\\Media\\CascadiaMono.ttf"
 local LATIN = { enUS = 1, enGB = 1, deDE = 1, esES = 1, esMX = 1, frFR = 1, itIT = 1, ptBR = 1, ruRU = 1 }
 local function ownFace(color)
     if type(GetLocale) ~= "function" or not LATIN[GetLocale()] then
@@ -112,10 +121,16 @@ local function ownFace(color)
     end
     return color == C.gold and INTER_BOLD or INTER
 end
-T.INTER, T.INTER_BOLD = INTER, INTER_BOLD
+local function ownMono()
+    if type(GetLocale) ~= "function" or not LATIN[GetLocale()] then
+        return nil
+    end
+    return MONO
+end
+T.INTER, T.INTER_BOLD, T.MONO = INTER, INTER_BOLD, MONO
 local fontLooks = setmetatable({}, { __mode = "k" })
 
-local function nativeFont(key, base, color, size, flags, fontFile)
+local function nativeFont(key, base, color, size, flags, fontFile, mono)
     if not base then
         return _G[key]
     end
@@ -132,8 +147,14 @@ local function nativeFont(key, base, color, size, flags, fontFile)
     -- Set up once per look: copying the game's font back and setting Inter again on every call
     -- made the game redraw each string of that font, which reset their alpha, so the summary's
     -- hidden source text showed under its own lines.
-    local look =
-        table.concat({ tostring(base), tostring(color), tostring(size), tostring(flags), tostring(fontFile) }, "|")
+    local look = table.concat({
+        tostring(base),
+        tostring(color),
+        tostring(size),
+        tostring(flags),
+        tostring(fontFile),
+        tostring(mono),
+    }, "|")
     if fontLooks[f] == look then
         return f
     end
@@ -142,7 +163,7 @@ local function nativeFont(key, base, color, size, flags, fontFile)
             f:CopyFontObject(base)
         end
         local _, baseSize, inheritedFlags = base:GetFont()
-        local file = ownFace(color) or fontFile or "Fonts\\FRIZQT__.TTF"
+        local file = mono and ownMono() or ownFace(color) or fontFile or "Fonts\\FRIZQT__.TTF"
         f:SetFont(file, size or baseSize or 12, flags or inheritedFlags or "")
         f:SetTextColor(color[1], color[2], color[3])
     end)
@@ -182,7 +203,12 @@ function T.bodyFont()
     return face("CodexBody", 12, C.white)
 end
 function T.sectionFont()
-    return face("CodexSection", 13, C.gold)
+    return nativeFont("CodexSection", GameFontHighlight, C.gold, 11, "", nil, true)
+end
+-- Column names and small labels: monospaced and muted, as the site's table heads.
+function T.monoFont(color)
+    local key = color and "CodexMonoAccent" or "CodexMono"
+    return nativeFont(key, GameFontHighlightSmall, color or C.muted, 10, "", nil, true)
 end
 
 -- The scan summary under the menu is set a size below the menu and a little further apart, as in the
@@ -193,7 +219,7 @@ end
 
 -- A field's gold label beside its box (Sell at): the concept sets it in the regular weight.
 function T.labelFont()
-    return face("CodexLabel", 12, C.gold)
+    return nativeFont("CodexLabel", GameFontHighlightSmall, C.gold, 11, "", nil, true)
 end
 
 -- Textures -----------------------------------------------------------------------------------------
@@ -300,32 +326,34 @@ local ICONS = UI.ICONS or {}
 local ICON_GRID, ICON_CELL = 8, 1 / 8
 
 -- What each block of the look is: its fill, and the colour of its outline (none when absent).
+-- A fifth field "frame" cuts the block from the windows' deeper corner (Codex-frame*).
 local STYLE = {
-    window = { C.ink, 1, C.hair, 0.9 },
-    modal = { C.ink, 1, C.hair, 0.9 },
-    panel = { C.plate, 1, C.line, 1 },
+    window = { C.plate, 1, C.line, 1, "frame" },
+    modal = { C.plate, 1, C.hair, 1, "frame" },
+    panel = { C.panel, 1, C.line, 1 },
     editor = { C.ink, 1, C.line, 1 },
     tooltip = { C.ink, 0.97, C.hair, 1 },
     tile = { C.panel, 1, C.line, 1 },
+    thead = { C.head, 1, nil },
     status = { C.ink, 1, C.line, 1 },
     field = { C.ink, 1, C.hair, 1 },
-    ["field-focus"] = { C.ink, 1, C.blueA, 1 },
+    ["field-focus"] = { C.ink, 1, C.word, 1 },
     money = { C.ink, 1, C.line, 1 },
-    ["btn-gray"] = { C.panel, 1, C.hair, 1 },
-    ["btn-off"] = { C.plate, 1, C.line, 1 },
-    ["btn-blue"] = { C.blue, 1, C.blueA, 1 },
-    ["btn-blue-off"] = { C.blueB, 0.35, nil },
-    ["btn-red"] = { { 0.36, 0.13, 0.13 }, 1, C.red, 1 },
-    ["btn-light"] = { C.white, 0.07, nil },
+    ["btn-gray"] = { C.grayA, 1, C.hair, 1 },
+    ["btn-off"] = { C.grayB, 0.6, C.line, 1 },
+    ["btn-blue"] = { C.blueA, 1, C.blueA, 1 },
+    ["btn-blue-off"] = { C.blueB, 0.42, nil },
+    ["btn-red"] = { C.redB, 1, C.red, 1 },
+    ["btn-light"] = { C.white, 0.04, nil },
     ["btn-pressed"] = { { 0, 0, 0 }, 0.3, nil },
-    ["tab-idle"] = { C.plate, 1, C.line, 1 },
-    ["tab-active"] = { C.goldFill, 1, C.blueA, 1 },
-    ["nav-select"] = { C.blue, 1, C.blueA, 1 },
-    ["merchant-slot"] = { C.plate, 1, nil },
-    ["merchant-item"] = { C.panel, 1, nil },
+    ["tab-idle"] = { C.panel, 1, C.line, 1 },
+    ["tab-active"] = { C.panel, 1, C.blue, 1 },
+    ["nav-select"] = { C.accentSoft, 1, nil },
+    ["merchant-slot"] = { C.panel, 1, nil },
+    ["merchant-item"] = { C.panel2, 1, nil },
     ["item-rim"] = { nil, 0, C.hair, 1 },
-    ["scroll-track"] = { C.white, 0.05, nil },
-    ["scroll-thumb"] = { C.white, 0.28, nil },
+    ["scroll-track"] = { C.white, 0.04, nil },
+    ["scroll-thumb"] = { C.hair, 1, nil },
     ["chart-bar"] = { C.white, 1, nil },
 }
 T.STYLE = STYLE
@@ -387,7 +415,9 @@ local function sliced(texture, file)
     texture:SetTexture(PATH .. file)
     texture:SetTexCoord(0, 1, 0, 1)
     if texture.SetTextureSliceMargins then
-        try(texture.SetTextureSliceMargins, texture, 8, 8, 8, 8)
+        -- The windows' cut is 18 px of a 64 px picture; the cards' 7 px of 32.
+        local m = file:find("^frame") and 20 or 8
+        try(texture.SetTextureSliceMargins, texture, m, m, m, m)
     end
     if texture.SetTextureSliceMode then
         try(texture.SetTextureSliceMode, texture, 0)
@@ -453,8 +483,14 @@ function T.box(owner, layer, sub, name, target, h, outset)
         end
         return t
     end
-    s.m = piece("round", sub)
-    s.ring = piece("ring", math.min(7, sub + 1))
+    local shape = (STYLE[name] or {})[5] == "frame" and "frame" or nil
+    s.m = piece(shape or "round", sub)
+    s.ring = piece(shape and "frame-ring" or "ring", math.min(7, sub + 1))
+    if shape then
+        -- The window's two cut corners lit in the accent, as on the site.
+        s.lit = piece("frame-lit", math.min(7, sub + 2))
+        s.lit:SetVertexColor(C.blue[1], C.blue[2], C.blue[3], 0.7)
+    end
     s.mid, s.l, s.r = s.m, s.m, s.m
     s.on = true
     function s:set(style)
@@ -485,6 +521,9 @@ function T.box(owner, layer, sub, name, target, h, outset)
         self.on = on
         self.m:SetShown(on and self.hasFill ~= false)
         self.ring:SetShown(on and self.hasRing)
+        if self.lit then
+            self.lit:SetShown(on)
+        end
     end
     s:set(name)
     return s
@@ -764,8 +803,8 @@ local function stripChrome(frame)
     hideRegions(frame)
 end
 
--- The header of a window: the wordmark, the tagline under it and the thin line with a glint of blue
--- and red, as in the concept. `size` is the wordmark's height in pixels.
+-- The header of a window: the emblem, the wordmark and, along the window's top edge, a violet line
+-- that fades out at both ends, as on the site. `size` is the wordmark's height in pixels.
 local function header(w, size, x, y)
     if rawget(w, "codexHeader") then
         return
@@ -782,26 +821,39 @@ local function header(w, size, x, y)
     rule:SetSize(1, size + 10)
     rule:SetPoint("LEFT", emblem, "RIGHT", 9, 0)
     x = x + size + 34
-    -- Native Friz wordmark and tracked tagline; the accent is a real text colour, not a baked image.
+    -- The wordmark in Inter SemiBold (Friz where Inter has no letters); CODEX is a text colour.
     local mark = w:CreateFontString(nil, "OVERLAY")
-    mark:SetFont("Fonts\\FRIZQT__.TTF", size + 9, "OUTLINE")
+    mark:SetFont(ownFace(C.white) and INTER_BOLD or "Fonts\\FRIZQT__.TTF", size + 4, "")
     mark:SetText(T.wordmark())
     mark:SetJustifyH("LEFT")
     if mark.SetJustifyV then
         mark:SetJustifyV("TOP")
     end
     mark:SetWordWrap(false)
-    mark:SetSize(size * 8.6, size + 12)
+    mark:SetSize(size * 12, size + 12)
     mark:SetPoint("TOPLEFT", w, "TOPLEFT", x, y)
     w.codexMark = mark
-    local tag = w:CreateFontString(nil, "OVERLAY")
-    tag:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
-    tag:SetText("T H E  C O D E  O F  V A L U E")
-    tag:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
-    tag:SetJustifyH("LEFT")
-    tag:SetPoint("TOPLEFT", w, "TOPLEFT", x + 2, y - 34)
-    tag:SetHeight(12)
-    w.codexTagline = tag
+    local left, right = T.rect(w, "OVERLAY", 2, C.blue), T.rect(w, "OVERLAY", 2, C.blue)
+    for _, piece in ipairs({ left, right }) do
+        piece:SetHeight(1)
+        if piece.SetGradient and CreateColor then
+            local clear, full =
+                CreateColor(C.blue[1], C.blue[2], C.blue[3], 0), CreateColor(C.blue[1], C.blue[2], C.blue[3], 0.8)
+            try(
+                piece.SetGradient,
+                piece,
+                "HORIZONTAL",
+                piece == left and clear or full,
+                piece == left and full or clear
+            )
+        else
+            piece:SetAlpha(0.4)
+        end
+    end
+    left:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -1)
+    left:SetPoint("TOPRIGHT", w, "TOP", 0, -1)
+    right:SetPoint("TOPLEFT", w, "TOP", 0, -1)
+    right:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -1)
     return mark
 end
 -- The two straight runs resize with the window. The step between them keeps its shape. The left run
@@ -816,8 +868,10 @@ local function headerLine(w, y, offset)
     low:SetHeight(1)
     local glow = picture(w, "ARTWORK", 1, "fracture-run")
     glow:SetHeight(12)
+    glow:SetAlpha(0)
     local line = T.rect(w, "ARTWORK", 2, C.goldLine)
     line:SetHeight(1)
+    line:SetAlpha(0)
     for _, piece in ipairs({ glow, line }) do
         if piece.SetGradient and CreateColor then
             local c = C.goldLine
@@ -848,9 +902,8 @@ local function headerLine(w, y, offset)
 end
 
 local function footerAccent(w)
-    local accent = T.rect(w, "OVERLAY", 1, C.goldLine)
-    accent:SetSize(64, 2)
-    accent:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -10, 5)
+    -- The site has no mark at the foot; the lit corner says it.
+    return w
 end
 
 function T.window(w, background)
@@ -865,7 +918,7 @@ function T.window(w, background)
     if background and background.SetColorTexture then
         background:SetColorTexture(0, 0, 0, 0)
     end
-    w.codexBg = T.slice9(w, "BACKGROUND", -8, "window", 64, 16).mid
+    w.codexBg = T.slice9(w, "BACKGROUND", -8, "window").mid
     local title = rawget(w, "TitleContainer")
     local caption = title and rawget(title, "TitleText")
     local name = caption and caption.GetText and caption:GetText() or ""
@@ -956,15 +1009,19 @@ function T.panel(frame, color, line)
     return frame
 end
 
--- The side menu: boxes, as in the concept. A top entry has gold text, a sub entry white; the page that
--- is open has a gold border and an olive fill.
+-- The side menu, as on the site: the open page has a violet wash fading to the right and a 3 px bar
+-- in the accent on its left edge; the others are muted text with a faint hover.
 function T.nav(row)
     -- The open page sits in a violet rounded pill with a white label and icon; others are muted
     -- text on the panel, with a faint pill on hover.
     clear(row.normal)
     local selected, highlight = row.selected, row.highlight
     local function paint(on)
-        local c = on and C.white or C.muted
+        local c = on and C.word or C.muted
+        local bar = rawget(row, "codexBar")
+        if bar then
+            bar:SetShown(on)
+        end
         if row.label then
             local t = on and C.white or C.soft
             row.label:SetTextColor(t[1], t[2], t[3])
@@ -978,7 +1035,23 @@ function T.nav(row)
         selected:ClearAllPoints()
         selected:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
         selected:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
-        T.asset(selected, "nav-select")
+        selected:SetTexture(nil)
+        selected:SetColorTexture(C.accentSoft[1], C.accentSoft[2], C.accentSoft[3], 1)
+        if selected.SetGradient and CreateColor then
+            local a = C.accentSoft
+            try(
+                selected.SetGradient,
+                selected,
+                "HORIZONTAL",
+                CreateColor(a[1], a[2], a[3], 1),
+                CreateColor(a[1], a[2], a[3], 0)
+            )
+        end
+        local bar = T.rect(row, "ARTWORK", 1, C.blue)
+        bar:SetWidth(3)
+        bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+        row.codexBar = bar
         highlight:ClearAllPoints()
         highlight:SetAllPoints(row)
         T.asset(highlight, "btn-light")
@@ -1011,7 +1084,7 @@ function T.navIcon(row, name)
     icon:SetPoint("LEFT", row, "LEFT", 9, 0)
     local selected = row.selected
     local on = selected and selected.IsShown and selected:IsShown()
-    local c = on and C.white or C.muted
+    local c = on and C.word or C.muted
     icon:SetVertexColor(c[1], c[2], c[3])
     row.codexNavIcon = icon
     if row.label then
@@ -1043,15 +1116,13 @@ function T.buttonIcon(button, name, color)
     return icon
 end
 
--- A column header of a results table: a dark tile with white text, as in the concept.
+-- A column header of a results table: monospaced muted text on the head grey, as on the site.
 function T.header(h)
     for _, key in ipairs({ "Left", "Middle", "Right" }) do
         clear(rawget(h, key))
     end
     hideRegions(h)
-    -- The template's small serif becomes the table's own face, as large as the rows under it and in
-    -- the same regular weight, as the concept's column names are.
-    local font = T.tableFont() or T.fontObject("GameFontHighlight")
+    local font = T.monoFont() or T.fontObject("GameFontHighlightSmall")
     if font and h.SetNormalFontObject then
         h:SetNormalFontObject(font)
         h:SetHighlightFontObject(font)
@@ -1062,10 +1133,11 @@ function T.header(h)
         fs:SetFontObject(font)
     end
     if fs and fs.SetTextColor then
-        fs:SetTextColor(C.white[1], C.white[2], C.white[3])
+        fs:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
     end
     if not rawget(h, "codexTile") then
-        h.codexTile = T.slice3(h, "BACKGROUND", -6, 20, "tile", nil, 0).m
+        h.codexTile = T.rect(h, "BACKGROUND", -6, C.head)
+        h.codexTile:SetAllPoints(h)
     end
 end
 
@@ -1738,11 +1810,6 @@ function T.houseBrand()
     end
     mark:SetSize(width, 32)
     mark:SetPoint("TOPLEFT", house, "TOPLEFT", x, y)
-    local tagline = house.codexTagline
-    if tagline then
-        tagline:ClearAllPoints()
-        tagline:SetPoint("TOPLEFT", house, "TOPLEFT", x + 2, y - 32)
-    end
     -- Keep the hairline below the tagline while giving the wordmark enough room.
     house.codexHeaderLine(math.floor(y - 228 / 4 * 0.6 + 1), 271)
     T.houseDrop(house)
@@ -1829,7 +1896,7 @@ function T.house()
                     p:Hide()
                 end
             end
-            T.surface(house, C.ink, C.hair)
+            house.codexBg = T.slice9(house, "BACKGROUND", -8, "window").mid
             -- The wordmark where the game's portrait and title were.
             local title = rawget(house, "TitleContainer")
             local caption = title and rawget(title, "TitleText")

@@ -40,6 +40,27 @@ Next phases, one commit each, every page built on `T.box` and the icon sheet onl
 Each phase replaces the page's layout code in `UI/`, keeps its behaviour tests and adds a render test
 of the page through `tools/render/render.py`.
 
+### Terminal retheme (12 December 2026, not committed, not checked in game)
+
+The maintainer asked for the addon to take the look of the web model,
+`studio/addon/sketches/auction_codex_web.html` (the site's Terminal look). Done in the theme layer:
+
+- The palette in `UITheme.lua` is the model's: greys from #0E0E0E to #222222, lines #2B2B2B and
+  #4A4A4A, accent #7775FF / #A5A3FF, green #85CA70, red #FF5A4F, amber #E3A008.
+- Cut corners instead of round ones: `Codex-round`/`Codex-ring` cut 7 px at top-left and
+  bottom-right; windows use `Codex-frame`, `Codex-frame-ring` (18 px cut, sliced at 20) and
+  `Codex-frame-lit`, the two cut edges tinted in the accent. A STYLE entry's fifth field `"frame"`
+  picks the window shape.
+- `Media/CascadiaMono.ttf` (SIL OFL, `Cascadia-OFL.txt`) for section headings, labels and column
+  heads (`T.monoFont`), on Latin clients only, as Inter is.
+- The wordmark in Inter SemiBold without the tagline, an accent line fading out at both ends on the
+  window's top edge, the violet header run removed; the open menu entry is a violet wash with a
+  3 px accent bar; column heads are muted mono on #1E1E1E.
+
+Left for later: column heads in capitals (tests find headers by their text), the primary buttons'
+gradient, KPI tiles, chip tabs and the sidebar scan card of the model. In game check: the frame's
+slicing at 20 px, the lit corners' placement, and that Cascadia Mono loads.
+
 ## Current priorities
 
 - Check the Auction Codex look in game (it was only run against the simulated client): every window
