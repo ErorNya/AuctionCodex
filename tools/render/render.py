@@ -110,7 +110,9 @@ class Layout:
             return (0, 0, 0, 0)
         stack = stack + (w,)
         parent = get(w, "parent")
-        points = [p for p in (get(w, "points") or {}).values()]
+        # An addon may keep its own `points` field on a frame (Cell does); only anchors SetPoint made count.
+        pts = get(w, "points")
+        points = [p for p in pts.values() if lupa.lua_type(p) == "table" and isinstance(p["point"], str)] if lupa.lua_type(pts) == "table" else []
         width, height = get(w, "width"), get(w, "height")
         kind = get(w, "kind")
         if kind == "FontString":
