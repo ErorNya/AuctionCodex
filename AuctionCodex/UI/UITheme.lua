@@ -57,16 +57,16 @@ local C = {
 T.rgb = C
 -- The expert window's layout, on an 8 px rhythm.
 T.expert = {
-    top = 58,
-    bottom = 5,
-    inset = 4,
+    top = 44,
+    bottom = 8,
+    inset = 8,
     toolbar = 34,
-    footer = 24,
-    sidebar = 168,
+    chips = 26,
+    sidebar = 160,
     gap = 8,
-    summary = 112,
-    menuStep = 19,
-    menuTop = 8,
+    summary = 150,
+    menuStep = 24,
+    menuTop = 6,
 }
 
 local function code(c)
@@ -211,6 +211,10 @@ function T.monoFont(color)
     return nativeFont(key, GameFontHighlightSmall, color or C.muted, 10, "", nil, true)
 end
 
+function T.mono(key, size, color)
+    return nativeFont(key, GameFontHighlightSmall, color or C.muted, size or 10, "", nil, true)
+end
+
 -- The scan summary under the menu is set a size below the menu and a little further apart, as in the
 -- concept: at the menu's size its seven lines do not fit above the Simple mode button.
 function T.summaryFont()
@@ -348,6 +352,14 @@ local STYLE = {
     ["btn-pressed"] = { { 0, 0, 0 }, 0.3, nil },
     ["tab-idle"] = { C.panel, 1, C.line, 1 },
     ["tab-active"] = { C.panel, 1, C.blue, 1 },
+    ["tab-flat"] = { C.white, 0.03, nil },
+    chip = { C.panel, 1, C.line, 1 },
+    ["chip-on"] = { C.panel, 1, C.line, 1 },
+    ["badge"] = { C.panel2, 1, nil },
+    tile = { C.panel, 1, C.line, 1 },
+    ["tile-icon"] = { C.accentSoft, 1, nil },
+    ["badge-on"] = { C.blue, 1, nil },
+    ["badge-red"] = { C.red, 1, nil },
     ["nav-select"] = { C.accentSoft, 1, nil },
     ["merchant-slot"] = { C.panel, 1, nil },
     ["merchant-item"] = { C.panel2, 1, nil },
@@ -820,6 +832,7 @@ local function header(w, size, x, y)
     local rule = T.rect(w, "OVERLAY", 0, C.line)
     rule:SetSize(1, size + 10)
     rule:SetPoint("LEFT", emblem, "RIGHT", 9, 0)
+    w.codexRule = rule
     x = x + size + 34
     -- The wordmark in Inter SemiBold (Friz where Inter has no letters); CODEX is a text colour.
     local mark = w:CreateFontString(nil, "OVERLAY")
@@ -1024,7 +1037,14 @@ function T.nav(row)
         end
         if row.label then
             local t = on and C.white or C.soft
+            if rawget(row, "codexChip") then
+                t = on and C.word or C.muted
+            end
             row.label:SetTextColor(t[1], t[2], t[3])
+        end
+        local box = rawget(row, "codexChipBox")
+        if box then
+            box:set(on and "chip-on" or "chip")
         end
         local icon = rawget(row, "codexNavIcon")
         if icon then
@@ -1093,6 +1113,132 @@ function T.navIcon(row, name)
         row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     end
     return icon
+end
+
+-- A page of the open menu group as the site's chip: a square tab on the panel with a thin outline;
+-- the open one has a violet edge on the left and a violet label. The row keeps its menu parts
+-- (selected, label, icon), so whatever shows or hides `selected` also paints the chip.
+function T.chip(row)
+    if rawget(row, "codexChip") then
+        return row
+    end
+    row.codexChip = true
+    T.nav(row)
+    row.selected:SetAlpha(0)
+    row.codexChipBox = T.box(row, "BACKGROUND", -2, "chip")
+    local bar = rawget(row, "codexBar")
+    if bar then
+        bar:SetWidth(2)
+    end
+    local icon = rawget(row, "codexNavIcon")
+    row.label:ClearAllPoints()
+    if icon then
+        icon:ClearAllPoints()
+        icon:SetSize(12, 12)
+        icon:SetPoint("LEFT", row, "LEFT", 9, 0)
+        row.label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    else
+        row.label:SetPoint("LEFT", row, "LEFT", 10, 0)
+    end
+    row.label:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    local paint = rawget(row, "codexPaint")
+    if paint then
+        paint(row.selected:IsShown() and true or false)
+    end
+    return row
+end
+
+-- The width a chip needs for its label (and icon).
+function T.chipWidth(row)
+    local w = tonumber((row.label:GetStringWidth())) or 0
+    if w <= 0 then
+        w = #(row.label:GetText() or "") * 6
+    end
+    return math.ceil(w) + (rawget(row, "codexNavIcon") and 44 or 28)
+end
+
+-- The count at the right of a menu entry (the site's .b): grey, violet on the open entry, red when
+-- it asks for action. Nil or zero hides it.
+function T.badge(row, value, red)
+    local b = rawget(row, "codexBadge")
+    if not b then
+        b = { text = row:CreateFontString(nil, "OVERLAY") }
+        b.text:SetFontObject(T.mono("CodexBadge", 10, C.muted) or T.fontObject("GameFontHighlightSmall"))
+        b.text:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        b.box = T.box(row, "ARTWORK", 3, "badge", b.text, 14, 6)
+        row.codexBadge = b
+    end
+    local n = tonumber(value)
+    local shown = n ~= nil and n > 0
+    b.text:SetText(shown and tostring(n) or "")
+    b.text:SetShown(shown)
+    local on = row.selected and row.selected.IsShown and row.selected:IsShown()
+    b.box:set(red and "badge-red" or on and "badge-on" or "badge")
+    b.box:show(shown)
+    local c = (red or on) and C.white or C.muted
+    b.text:SetTextColor(c[1], c[2], c[3])
+    return b
+end
+
+-- The site's figure tiles (Deals, All cost, Profit, Expected) in a row across `parent`, `h` high:
+-- each a panel with an icon in a violet square, a small grey label and the figure under it.
+-- Returns the tiles; tile:set(value, color) writes the figure.
+function T.kpis(parent, specs, h)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetHeight(h)
+    local tiles, gap = {}, 8
+    local function place()
+        local w = tonumber((row:GetWidth())) or 0
+        if w <= 0 then
+            w = 600
+        end
+        local each = (w - gap * (#tiles - 1)) / #tiles
+        for i, tile in ipairs(tiles) do
+            tile:ClearAllPoints()
+            tile:SetPoint("TOPLEFT", row, "TOPLEFT", math.floor((i - 1) * (each + gap)), 0)
+            tile:SetSize(math.floor(each), h)
+        end
+    end
+    for i, spec in ipairs(specs) do
+        local tile = CreateFrame("Frame", nil, row)
+        T.box(tile, "BACKGROUND", 0, "tile")
+        local square = CreateFrame("Frame", nil, tile)
+        square:SetSize(h - 16, h - 16)
+        square:SetPoint("LEFT", tile, "LEFT", 8, 0)
+        T.box(square, "BACKGROUND", 1, "tile-icon")
+        local icon = square:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(14, 14)
+        icon:SetPoint("CENTER", square, "CENTER", 0, 0)
+        T.asset(icon, "icon-" .. spec[1])
+        icon:SetVertexColor(C.word[1], C.word[2], C.word[3])
+        local label = tile:CreateFontString(nil, "OVERLAY")
+        label:SetFontObject(T.mono("CodexKpiLabel", 10, C.dim) or T.fontObject("GameFontHighlightSmall"))
+        label:SetPoint("TOPLEFT", square, "TOPRIGHT", 9, 1)
+        label:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
+        label:SetJustifyH("LEFT")
+        label:SetWordWrap(false)
+        label:SetText(spec[2])
+        local value = tile:CreateFontString(nil, "OVERLAY")
+        value:SetFontObject(face("CodexKpiValue", 14, C.white) or T.fontObject("GameFontHighlight"))
+        value:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
+        value:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
+        value:SetJustifyH("LEFT")
+        value:SetWordWrap(false)
+        tile.label, tile.value = label, value
+        function tile:set(text, color)
+            local c = color or C.white
+            self.value:SetText(text or "")
+            self.value:SetTextColor(c[1], c[2], c[3])
+        end
+        tile:set("-")
+        tiles[i] = tile
+    end
+    row:SetScript("OnSizeChanged", place)
+    row:SetScript("OnShow", place)
+    row.place = place
+    place()
+    row.tiles = tiles
+    return row
 end
 
 -- A line icon on the left of a text button (Full scan, Sniper, Check all), the text moved right of it.
@@ -1200,7 +1346,7 @@ function T.itemRim(owner, icon)
     return rim
 end
 
-function T.tab(tab, selected)
+function T.tab(tab, selected, flat)
     local plate = rawget(tab, "codexTabPlate")
     if not plate then
         for _, field in ipairs({
@@ -1218,9 +1364,26 @@ function T.tab(tab, selected)
             clear(rawget(tab, field))
         end
         hideRegions(tab)
-        plate = T.slice3(tab, "BACKGROUND", -6, 21, "tab-idle")
+        plate = T.slice3(tab, "BACKGROUND", -6, flat and 26 or 21, flat and "tab-flat" or "tab-idle")
         tab.codexTabPlate = plate
-        T.slice3(tab, "HIGHLIGHT", 0, 21, "btn-light")
+        T.slice3(tab, "HIGHLIGHT", 0, flat and 26 or 21, "btn-light")
+        if flat then
+            -- The site's open tab: a violet line under the label.
+            local line = T.rect(tab, "ARTWORK", 2, C.blue)
+            line:SetHeight(2)
+            line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 12, 3)
+            line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -12, 3)
+            tab.codexTabLine = line
+        end
+    end
+    if flat then
+        plate:set("tab-flat")
+        plate:show(selected and true or false)
+        local line = rawget(tab, "codexTabLine")
+        if line then
+            line:SetShown(selected and true or false)
+        end
+        return plate
     end
     plate:set(selected and "tab-active" or "tab-idle")
     return plate
@@ -1713,16 +1876,21 @@ end
 
 -- Put the plates on each tab so Blizzard's label draws above them.
 local TAB_MIN, TAB_PAD = 84, 36
-local function houseTabLook(tab)
+local function houseTabLook(tab, sub)
     if type(tab) ~= "table" then
         return
     end
     local open = tab.IsEnabled and not tab:IsEnabled()
-    T.tab(tab, open)
+    T.tab(tab, open, not sub)
     -- The game gives the open tab (a disabled button) a smaller font and drops its label 3 px (top
     -- tabs, Auctions and Bids, 8 px when closed); the concept's tabs keep one size and a centred
     -- label, white when closed and gold when open.
     local font, gold = buttonFont("normal"), buttonFont("tab")
+    if not sub then
+        -- The header's tabs are the site's: monospaced captions, grey, white while open.
+        font = T.mono("CodexTabFlat", 11, C.muted) or font
+        gold = T.mono("CodexTabFlatOpen", 11, C.white) or gold
+    end
     local fs = tab.GetFontString and tab:GetFontString()
     local function settle()
         if rawget(tab, "codexSettling") then
@@ -1758,7 +1926,7 @@ local function houseTabLook(tab)
         if fs.SetWidth then
             pcall(fs.SetWidth, fs, 0)
         end
-        local need = math.max(TAB_MIN, math.ceil(tonumber((fs:GetStringWidth())) or 0) + TAB_PAD)
+        local need = math.max(sub and TAB_MIN or 60, math.ceil(tonumber((fs:GetStringWidth())) or 0) + TAB_PAD)
         if math.abs(need - (tonumber((tab:GetWidth())) or 0)) > 0.5 then
             pcall(tab.SetWidth, tab, need)
         end
@@ -1781,9 +1949,26 @@ function T.tabs()
     for _, key in ipairs({ "AuctionsTab", "BidsTab" }) do
         local tab = type(sub) == "table" and rawget(sub, key)
         if tab then
-            houseTabLook(tab)
+            houseTabLook(tab, true)
         end
     end
+    T.houseTabsUp(house)
+end
+
+-- The house's display tabs (Buy, Sell, Auctions; ours and other addons' follow them) sit in the
+-- header row after the wordmark, as on the site, instead of hanging under the window. Only the first
+-- tab's own anchor moves, through the widget API: the others are chained to it by the game.
+T.TABS_X, T.TABS_Y = 186, -6
+function T.houseTabsUp(house)
+    local first = type(house) == "table" and house.Tabs and house.Tabs[1]
+    if type(first) ~= "table" or not first.SetPoint or rawget(first, "codexUp") then
+        return
+    end
+    first.codexUp = true
+    try(function()
+        first:ClearAllPoints()
+        first:SetPoint("TOPLEFT", house, "TOPLEFT", T.TABS_X, T.TABS_Y)
+    end)
 end
 
 function T.houseBrand()
@@ -1795,23 +1980,28 @@ function T.houseBrand()
         return
     end
     house.codexBranded = true
-    -- One header on every tab, the addon's and the game's: a 280 px wordmark, 33 from
-    -- the window's left and 10 down, and the line from the window's edge a little under the tagline,
-    -- stepping up 28% across. The game's pages start lower to make room (houseDrop).
+    -- One header row on every tab, the addon's and the game's, as on the site: a small emblem and
+    -- wordmark at the left, the house's tabs after them (houseTabsUp), the house and the gold at the
+    -- right, a hairline under the row. The game's pages start lower to make room (houseDrop).
     local mark = house.codexMark
-    local width, x, y = 280, 33, -10
-    -- The emblem takes the left 56 px; the wordmark and the tagline follow it.
+    local x, y = 14, -11
     local emblem = rawget(house, "codexEmblem")
     if emblem then
-        emblem:SetSize(42, 42)
+        emblem:SetSize(24, 24)
         emblem:ClearAllPoints()
-        emblem:SetPoint("TOPLEFT", house, "TOPLEFT", x - 6, y + 2)
-        x = x + 50
+        emblem:SetPoint("TOPLEFT", house, "TOPLEFT", x, y + 3)
+        x = x + 32
     end
-    mark:SetSize(width, 32)
+    local rule = rawget(house, "codexRule")
+    if rule then
+        rule:Hide()
+    end
+    mark:SetFont(ownFace(C.white) and INTER_BOLD or "Fonts\\FRIZQT__.TTF", 14, "")
+    mark:SetSize(140, 20)
+    mark:ClearAllPoints()
     mark:SetPoint("TOPLEFT", house, "TOPLEFT", x, y)
-    -- Keep the hairline below the tagline while giving the wordmark enough room.
-    house.codexHeaderLine(math.floor(y - 228 / 4 * 0.6 + 1), 271)
+    house.codexHeaderLine(-29, 6)
+    T.houseTabsUp(house)
     T.houseDrop(house)
 end
 
@@ -1819,7 +2009,7 @@ end
 -- form (Sell) and the auctions page. Everything else is anchored to them or to the money frame, so
 -- moving those three tops down makes room for the full header, and the lists under them grow
 -- shorter. Only their own anchors move, through the widget API, once.
-local HOUSE_DROP = 28
+local HOUSE_DROP = 16
 function T.houseDrop(house)
     for _, key in ipairs({ "SearchBar", "ItemSellFrame", "AuctionsFrame" }) do
         local f = rawget(house, key)
@@ -1857,13 +2047,19 @@ function T.houseMoney(house, border)
     if rawget(house, "codexMoney") or type(display) ~= "table" or not CreateFrame then
         return
     end
-    local font = face("CodexMoney", 14, C.white, nil, true)
+    local font = face("CodexMoney", 13, C.white, nil, true)
     local f = CreateFrame("Frame", nil, house)
-    f:SetAllPoints(border)
+    f:SetSize(150, 20)
+    local close = rawget(house, "CloseButton")
+    if type(close) == "table" and close.GetObjectType then
+        f:SetPoint("RIGHT", close, "LEFT", -36, 0)
+    else
+        f:SetPoint("TOPRIGHT", house, "TOPRIGHT", -64, -10)
+    end
     f:SetFrameLevel((border.GetFrameLevel and border:GetFrameLevel() or 1) + 2)
     local text = f:CreateFontString(nil, "OVERLAY")
     text:SetFontObject(font or T.fontObject("GameFontHighlightLarge"))
-    text:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    text:SetPoint("RIGHT", f, "RIGHT", 0, 0)
     text:SetJustifyH("RIGHT")
     f.text = text
     local function update()
@@ -1909,14 +2105,8 @@ function T.house()
             -- The rule above the money frame, and the one between the menu and the pages.
             local money = rawget(house, "MoneyFrameBorder")
             if type(money) == "table" and money.GetObjectType then
-                -- In from the window's edge and a little narrower than the game's frame, as in the concept.
-                T.slice3(house, "BACKGROUND", -5, 22, "money", money, -4)
                 T.houseMoney(house, money)
             end
-            local foot = T.rect(house, "ARTWORK", 0, C.hair, 1)
-            foot:SetPoint("BOTTOMLEFT", house, "BOTTOMLEFT", 2, 30)
-            foot:SetPoint("BOTTOMRIGHT", house, "BOTTOMRIGHT", -2, 30)
-            foot:SetHeight(1)
             local close = rawget(house, "CloseButton")
             if close then
                 T.closeButton(close)

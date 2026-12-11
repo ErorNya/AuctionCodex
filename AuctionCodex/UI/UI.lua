@@ -1760,20 +1760,28 @@ function UI.create()
     f.codexSkip = true
     -- The window as the site draws it: cut corners, two of them lit in the accent.
     f.codexBg = theme.slice9(f, "BACKGROUND", -8, "window").mid
+    -- The site's layout: the menu runs down the left from the header to the foot; on the right the
+    -- scan bar, the chips of the open group's pages and the page under them.
     local toolbar = CreateFrame("Frame", nil, f)
-    toolbar:SetPoint("TOPLEFT", f, "TOPLEFT", layout.inset, 0)
+    toolbar:SetPoint("TOPLEFT", f, "TOPLEFT", layout.inset + layout.sidebar + layout.gap, 0)
     toolbar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -layout.inset, 0)
     toolbar:SetHeight(layout.toolbar - layout.gap)
-    theme.surface(toolbar, theme.rgb.panel, theme.rgb.line)
     UI.toolbar = toolbar
+    -- The gold and the house are in the header now (UITheme.houseMoney, UI.placeHouse); the old
+    -- footer stays as an empty, hidden frame for the wallet the header falls back to.
     local bottom = CreateFrame("Frame", nil, f)
     bottom:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", layout.inset, 0)
     bottom:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -layout.inset, 0)
-    bottom:SetHeight(layout.footer)
-    theme.surface(bottom, theme.rgb.panel, theme.rgb.line)
+    bottom:SetHeight(1)
     UI.expertFooter = bottom
-    UI.expertWallet = text(bottom, "GameFontHighlightSmall")
-    UI.expertWallet:SetPoint("LEFT", bottom, "LEFT", 8, 0)
+    UI.expertWallet = text(f, "GameFontHighlightSmall")
+    UI.expertWallet:SetPoint("BOTTOMRIGHT", toolbar, "TOPRIGHT", -40, 14)
+    -- The chips of the open group's pages, under the scan bar (UI.layoutMenu fills them).
+    local chips = CreateFrame("Frame", nil, f)
+    chips:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -2)
+    chips:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -2)
+    chips:SetHeight(layout.chips)
+    UI.chipBar = chips
     f:Hide()
     f:SetScript("OnShow", function()
         UI.theme.houseBrand()
@@ -1789,7 +1797,7 @@ function UI.create()
     -- Top bar: scan, sniper and bulk check buttons, status text.
     -- The concept's bar: the buttons 137, 102 and 91 wide, 12 apart, their tops 28 over the window.
     UI.scanButton = button(toolbar, "Full scan", 126, UI.scanClick)
-    UI.scanButton:SetPoint("LEFT", toolbar, "LEFT", layout.sidebar + layout.gap, 0)
+    UI.scanButton:SetPoint("LEFT", toolbar, "LEFT", 0, 0)
     UI.sniperButton = button(toolbar, "Sniper: ON", 92, function()
         F.Deals.setSniper(not F.db.settings.sniper)
         UI.refresh()
@@ -1872,8 +1880,8 @@ function UI.create()
     end)
     UI.progress = CreateFrame("StatusBar", nil, f)
     UI.progress:SetHeight(3)
-    UI.progress:SetPoint("BOTTOMLEFT", toolbar, "BOTTOMLEFT", 2, 0)
-    UI.progress:SetPoint("BOTTOMRIGHT", toolbar, "BOTTOMRIGHT", -2, 0)
+    UI.progress:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 4)
+    UI.progress:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 4)
     UI.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     UI.progress:SetStatusBarColor(0.322, 0.392, 1)
     if UI.theme then
@@ -1884,8 +1892,8 @@ function UI.create()
 
     -- Left: categories and the last scan in short.
     local left = inset(f, "auctionhouse-background-categories")
-    left:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -layout.gap)
-    left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT", 0, layout.gap)
+    left:SetPoint("TOPLEFT", f, "TOPLEFT", layout.inset, 0)
+    left:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", layout.inset, layout.bottom)
     left:SetWidth(layout.sidebar)
     local marble = rawget(left, "Bg")
     if type(marble) == "table" and marble.Hide then
@@ -1906,33 +1914,31 @@ function UI.create()
         UI.categories[i] = c
         c.subs = {}
         UI.menuKids = UI.menuKids or {}
-        if #group.pages > 1 and theme then
-            local chevron = c:CreateTexture(nil, "OVERLAY")
-            chevron:SetSize(12, 12)
-            chevron:SetPoint("RIGHT", c, "RIGHT", -8, 0)
-            theme.asset(chevron, "chevron-right")
-            local m = theme.rgb.muted
-            chevron:SetVertexColor(m[1], m[2], m[3])
-            c.codexChevron = chevron
-        end
         if #group.pages > 1 then
             for _, entry in ipairs(group.pages) do
-                local sub = category(left, entry[2], function()
+                local sub = category(chips, entry[2], function()
                     UI.show(entry[1])
                 end, true)
                 sub.id, sub.isSub = entry[1], true
                 if UI.NAV_ICONS[entry[1]] then
                     navIcon(sub, UI.NAV_ICONS[entry[1]])
                 end
+                if theme then
+                    theme.chip(sub)
+                end
                 sub:Hide()
                 c.subs[#c.subs + 1] = sub
                 -- A page with views of its own (entry.kids) opens them under its entry.
                 sub.kids = {}
                 for _, kid in ipairs(entry.kids or {}) do
-                    local k = category(left, kid[2], function()
+                    local k = category(chips, kid[2], function()
                         UI.show(kid[1])
                     end, true)
-                    styleTertiary(k)
+                    if theme then
+                        theme.chip(k)
+                    else
+                        styleTertiary(k)
+                    end
                     k.id = kid[1]
                     UI.menuKids[kid[1]] = k
                     k:Hide()
@@ -1984,8 +1990,8 @@ function UI.create()
 
     -- Right: one page per category.
     local right = inset(f, "auctionhouse-background-index")
-    right:SetPoint("TOPLEFT", left, "TOPRIGHT", layout.gap, 0)
-    right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, layout.gap)
+    right:SetPoint("TOPLEFT", chips, "BOTTOMLEFT", 0, -layout.gap)
+    right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -layout.inset, layout.bottom)
     UI.right = right
     UI.pages = {}
     for _, id in ipairs({
@@ -2177,22 +2183,12 @@ function UI.layoutMenu(group, id, keepOffset)
             row.selected:Hide()
         end
     end
+    -- The menu holds the groups; the open group's pages, and the views of the open page, are the
+    -- chips above the page (UI.layoutChips).
+    local chips = {}
     for _, c in ipairs(UI.categories) do
         add(c, 0, c.group == group)
         c.open = c.group == group
-        -- An open group with pages of its own is not filled itself: the pill marks the page in it.
-        if UI.theme and c.group == group and #c.subs > 0 then
-            c.selected:Hide()
-            local paint = rawget(c, "codexPaint")
-            if paint then
-                paint(true)
-            end
-        end
-        -- A group with pages of its own has an arrow at the right: down while it is open.
-        local chevron = rawget(c, "codexChevron")
-        if chevron then
-            UI.theme.asset(chevron, c.group == group and "chevron-down" or "chevron-right")
-        end
         for _, sub in ipairs(c.subs) do
             sub:Hide()
             for _, k in ipairs(sub.kids or {}) do
@@ -2200,15 +2196,17 @@ function UI.layoutMenu(group, id, keepOffset)
             end
             if c.group == group then
                 local open = sub.id == id or #sub.kids > 0 and id:sub(1, #sub.id + 1) == sub.id .. ":"
-                add(sub, 1, open)
+                chips[#chips + 1] = { row = sub, on = open }
                 if open then
                     for i, k in ipairs(sub.kids or {}) do
-                        add(k, 2, k.id == id or (i == 1 and id == sub.id))
+                        chips[#chips + 1] = { row = k, on = k.id == id or (i == 1 and id == sub.id), kid = true }
                     end
                 end
             end
         end
     end
+    UI.layoutChips(chips)
+    UI.menuBadges()
     local height = left:GetHeight()
     if not height or height <= 0 then
         height = 410
@@ -2235,6 +2233,7 @@ function UI.layoutMenu(group, id, keepOffset)
         row:SetWidth(NAV_WIDTH - indent - (maxOffset > 0 and 8 or 0))
         row:Show()
     end
+    UI.menuCount = count
     local function scroll(step)
         UI.menuOffset = math.max(0, math.min(UI.menuMaxOffset or 0, (UI.menuOffset or 0) + step))
         UI.layoutMenu(UI.menuGroup, UI.menuId, true)
@@ -2279,6 +2278,63 @@ function UI.layoutMenu(group, id, keepOffset)
     UI.menuArrows[2]:SetEnabled(offset < maxOffset)
     UI.summaryTop = -height + layout.summary + 30
     UI.fitSummary()
+end
+
+-- The chips of the open group, left to right on the bar under the scan bar: the group's pages,
+-- then a gap and the views of the open page. When they are wider than the bar all of them narrow
+-- alike and their labels are cut.
+function UI.layoutChips(chips)
+    local bar = UI.chipBar
+    if not bar then
+        return
+    end
+    local room = tonumber((bar:GetWidth())) or 0
+    if room <= 0 then
+        room = 600
+    end
+    local gap, split = 6, 14
+    local widths, total = {}, 0
+    for i, chip in ipairs(chips) do
+        local w = UI.theme and UI.theme.chipWidth(chip.row) or 90
+        widths[i] = w
+        total = total + w + (i > 1 and (chip.kid and not chips[i - 1].kid and split or gap) or 0)
+    end
+    local fit = total > room and room / total or 1
+    local x = 0
+    for i, chip in ipairs(chips) do
+        local row = chip.row
+        if i > 1 then
+            x = x + (chip.kid and not chips[i - 1].kid and split or gap) * fit
+        end
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", bar, "TOPLEFT", math.floor(x), 0)
+        row:SetSize(math.floor(widths[i] * fit), UI.theme and UI.theme.expert.chips or 24)
+        row.selected:SetShown(chip.on and true or false)
+        local paint = rawget(row, "codexPaint")
+        if paint then
+            paint(chip.on and true or false)
+        end
+        row:Show()
+        x = x + widths[i] * fit
+    end
+    bar:SetShown(#chips > 0)
+    UI.chips = chips
+end
+
+-- The counts at the right of the menu's groups, as on the site: the deals found, the undercut
+-- auctions in red (they ask to be reposted), the shopping list's items.
+function UI.menuBadges()
+    if not (UI.theme and UI.theme.badge) then
+        return
+    end
+    local counts = {
+        Deals = { #(F.Deals.list or {}) },
+        Selling = { F.Trade.undercutList and #F.Trade.undercutList() or 0, true },
+    }
+    for _, c in ipairs(UI.categories or {}) do
+        local n = counts[c.group.label] or {}
+        UI.theme.badge(c, n[1], n[2])
+    end
 end
 
 -- A long menu (Analytics with its views open) leaves less room: the summary keeps only the lines
@@ -2335,17 +2391,50 @@ function UI.paintSummary()
             fs:SetWordWrap(false)
             rows[n] = fs
         end
+        UI.summaryValues = UI.summaryValues or {}
+        local valueText = UI.summaryValues[n]
+        if not valueText then
+            valueText = text(UI.summaryParent, "GameFontHighlightSmall")
+            local face = UI.theme.summaryFont()
+            if face then
+                valueText:SetFontObject(face)
+            end
+            valueText:SetJustifyH("RIGHT")
+            valueText:SetWordWrap(false)
+            UI.summaryValues[n] = valueText
+        end
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -y)
         fs:SetPoint("RIGHT", UI.summary, "RIGHT", 0, 0)
-        -- The first line (how old the scan is) has the concept's green dot in front.
-        fs:SetText(n == 1 and line ~= "" and UI.theme.iconText("dot", 8, UI.theme.rgb.green) .. " " .. line or line)
-        fs:SetShown(shown and line ~= "" and (n <= limit or y + UI.SUMMARY_TEXT <= (UI.summaryRoom or 0)))
+        valueText:ClearAllPoints()
+        valueText:SetPoint("TOPRIGHT", UI.summary, "TOPRIGHT", 0, -y)
+        -- The scan card of the concept: a name at the left, its figure at the right; the first line
+        -- (how old the scan is) whole, with the green dot in front.
+        local label, value = line:match("^(.-):%s+(.+)$")
+        if n == 1 or not label then
+            label, value = line, nil
+        end
+        if value then
+            local m = UI.theme.rgb.muted
+            local function hex(v)
+                return math.floor(v * 255 + 0.5)
+            end
+            fs:SetText(string.format("|cff%02x%02x%02x%s|r", hex(m[1]), hex(m[2]), hex(m[3]), label))
+        else
+            fs:SetText(n == 1 and line ~= "" and UI.theme.iconText("dot", 8, UI.theme.rgb.green) .. " " .. line or line)
+        end
+        valueText:SetText(value or "")
+        local visible = shown and line ~= "" and (n <= limit or y + UI.SUMMARY_TEXT <= (UI.summaryRoom or 0))
+        fs:SetShown(visible)
+        valueText:SetShown(visible and value ~= nil)
         -- The blank line before the sniper's state is a short gap in the concept, not a whole line.
         y = y + (line == "" and UI.SUMMARY_GAP or UI.SUMMARY_STEP)
     end
     for i = n + 1, #rows do
         rows[i]:Hide()
+        if UI.summaryValues and UI.summaryValues[i] then
+            UI.summaryValues[i]:Hide()
+        end
     end
 end
 

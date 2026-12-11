@@ -367,7 +367,7 @@ class OtherTests(unittest.TestCase):
         assert(#UI.categories == 7, #UI.categories) -- Deals ... Analytics, Advisor, Settings
         UI.show('bids')
         local deals = UI.categories[1]
-        assert(deals.open and not deals.selected:IsShown(), 'bids belong to Deals; the pill marks the page, not the group')
+        assert(deals.open and deals.selected:IsShown(), 'bids belong to Deals: the menu marks the group, a chip the page')
         assert(#deals.subs == 6)
         local shown, current = 0, nil
         for _, b in ipairs(deals.subs) do

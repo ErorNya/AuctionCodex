@@ -285,26 +285,22 @@ function UI.houseName()
     return L(h[1]), h[2]
 end
 
--- The house name sits in the middle of Auction Codex's footer, the wallet at its left, and the
+-- The house name sits in the header row left of the gold, as the site's faction badge, and the
 -- status line runs along the toolbar from the bulk button to the right edge.
 function UI.placeHouse()
     local badge = UI.houseBadge
     if UI.housePlaced ~= "expert" then
         UI.housePlaced = "expert"
         badge:ClearAllPoints()
-        local layout = UI.theme and UI.theme.expert or { sidebar = 168, gap = 8 }
-        badge:SetPoint("CENTER", UI.expertFooter, "CENTER", (layout.sidebar + layout.gap) / 2, 0)
-        badge:SetJustifyH("CENTER")
-        -- The concept's glowing violet lines on both sides of the house name.
-        if UI.theme and UI.theme.glowLine and not UI.houseLines then
-            local footer = UI.expertFooter
-            local left = UI.theme.glowLine(footer, "ARTWORK", "LEFT")
-            left:SetPoint("RIGHT", badge, "LEFT", -12, 0)
-            left:SetWidth(150)
-            local right = UI.theme.glowLine(footer, "ARTWORK", "RIGHT")
-            right:SetPoint("LEFT", badge, "RIGHT", 12, 0)
-            right:SetWidth(150)
-            UI.houseLines = { left, right }
+        local money = type(AuctionHouseFrame) == "table" and rawget(AuctionHouseFrame, "codexMoney")
+        if type(money) == "table" and money.GetObjectType then
+            badge:SetPoint("RIGHT", money, "LEFT", -14, 0)
+        else
+            badge:SetPoint("BOTTOMRIGHT", UI.toolbar, "TOPRIGHT", -190, 14)
+        end
+        badge:SetJustifyH("RIGHT")
+        if UI.theme and UI.theme.box and not UI.houseBox then
+            UI.houseBox = UI.theme.box(UI.frame, "ARTWORK", 1, "chip", badge, 20, 9)
         end
         UI.status:ClearAllPoints()
         UI.status:SetPoint("LEFT", UI.bulkButton, "RIGHT", 12, 0)
@@ -327,6 +323,9 @@ function UI.refreshHouse()
         UI.placeHouse()
         local name, color = UI.houseName()
         UI.houseBadge:SetText("|cff" .. color .. name .. "|r")
+    end
+    if UI.menuBadges then
+        UI.menuBadges()
     end
 end
 

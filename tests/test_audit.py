@@ -643,8 +643,9 @@ class NativeMenuLayoutTests(unittest.TestCase):
         assert(nw == 136 and nh == 32, 'the art keeps its own size')
         local sub = deals.subs[1]
         assert(sub.normal:GetAtlas() == 'auctionhouse-nav-button-secondary', 'sub-entries have the secondary art')
-        local sw = sub:GetSize()
-        assert(sw == 140, 'sub-entries start 10 further right and end with the top ones')''')
+        local chip = false
+        for _, entry in ipairs(UI.chips or {}) do chip = chip or entry.row == sub end
+        assert(chip and sub:IsShown(), 'the pages of the open group are chips above the page')''')
 
 
 class SettingsMenuTests(unittest.TestCase):

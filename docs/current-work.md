@@ -40,7 +40,7 @@ Next phases, one commit each, every page built on `T.box` and the icon sheet onl
 Each phase replaces the page's layout code in `UI/`, keeps its behaviour tests and adds a render test
 of the page through `tools/render/render.py`.
 
-### Terminal retheme (12 December 2026, not committed, not checked in game)
+### Terminal retheme (12 December 2026; colours in 2d85a67, layout not committed, not checked in game)
 
 The maintainer asked for the addon to take the look of the web model,
 `studio/addon/sketches/auction_codex_web.html` (the site's Terminal look). Done in the theme layer:
@@ -57,9 +57,26 @@ The maintainer asked for the addon to take the look of the web model,
   window's top edge, the violet header run removed; the open menu entry is a violet wash with a
   3 px accent bar; column heads are muted mono on #1E1E1E.
 
-Left for later: column heads in capitals (tests find headers by their text), the primary buttons'
-gradient, KPI tiles, chip tabs and the sidebar scan card of the model. In game check: the frame's
-slicing at 20 px, the lit corners' placement, and that Cascadia Mono loads.
+The maintainer then saw that the layout was still the old one, and asked for all of the model's
+layout (not committed yet):
+
+- Top bar: a small brand at the left, the game's tabs flat in the header row
+  (`T.houseTabsUp`, `T.TABS_X`), the faction badge and the gold at the right; game pages drop 16 px
+  (`HOUSE_DROP`).
+- The side menu has only the groups, with count badges (`UI.menuBadges`: deals, undercut lots in
+  red); a group's pages and a page's views are chip tabs above the page (`UI.chipBar`,
+  `UI.layoutChips`, `T.chip`), so the menu no longer scrolls for Analytics' views.
+- Deals: four KPI tiles (`T.kpis`: deals, cost, profit, expected), a Sure bar in front of the
+  percentage (`UI.paintSureBar`), the detail panel with chart tabs History / Best buy / Best sell
+  (the parts of the day from `Market.timing`'s scans) and a stat card beside it (Est./day, Profit,
+  Sure, Best time to buy).
+- The sidebar summary is a two-column scan card (name left, figure right).
+- Footer: Ignore item left; Check price, Cancel, Buy right.
+
+Left for later: column heads in capitals, the primary buttons' gradient, a progress bar in the scan
+card. In game check: the game tabs in the header row (their own anchors are moved once), the gold
+beside the close button, chip widths, the KPI row at narrow widths, the frame's slicing at 20 px,
+and that Cascadia Mono loads.
 
 ## Current priorities
 

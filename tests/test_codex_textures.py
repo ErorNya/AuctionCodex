@@ -213,10 +213,10 @@ class CodexTextureTests(unittest.TestCase):
         house.AuctionsFrame = pinned("TOP", house, "TOP", 0, -42)
         theme.house()
         theme.house()
-        assert(select(5, house.SearchBar:GetPoint(1)) == -57, select(5, house.SearchBar:GetPoint(1)))
-        assert(select(5, house.ItemSellFrame:GetPoint(1)) == -97)
+        assert(select(5, house.SearchBar:GetPoint(1)) == -45, select(5, house.SearchBar:GetPoint(1)))
+        assert(select(5, house.ItemSellFrame:GetPoint(1)) == -85)
         assert(select(5, house.ItemSellFrame:GetPoint(2)) == 2, "an anchor to another frame moved")
-        assert(select(5, house.AuctionsFrame:GetPoint(1)) == -70)
+        assert(select(5, house.AuctionsFrame:GetPoint(1)) == -58)
         """)
 
     def test_a_house_tab_is_not_styled_as_a_button(self):

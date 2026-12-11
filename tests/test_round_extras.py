@@ -124,15 +124,14 @@ class NameFlickerTests(unittest.TestCase):
 
 
 class MenuSummaryTests(unittest.TestCase):
-    def test_a_long_menu_scrolls_and_leaves_the_summary_its_lines(self):
+    def test_open_views_leave_the_summary_its_lines(self):
         run(BASE + r'''UI.leftPanel.GetHeight = function() return 417 end
         UI.show('deals')
         local lines = UI.summaryLines
         assert(lines and lines >= 7 and UI.summary:IsShown(), tostring(lines))
         UI.show('journal:disenchant')
         assert(UI.summaryLines == lines and UI.summary:IsShown(), 'the summary keeps its lines')
-        assert(UI.menuMaxOffset > 0 and UI.menuArrows[1]:IsShown() and UI.menuArrows[2]:IsShown(),
-            'Analytics with its views open scrolls')
+        assert(UI.menuMaxOffset == 0, 'the views are chips above the page: the menu does not grow')
         local view
         for _, c in ipairs(UI.categories) do
             for _, sub in ipairs(c.subs) do
@@ -141,10 +140,7 @@ class MenuSummaryTests(unittest.TestCase):
                 end
             end
         end
-        assert(view and view:IsShown() and view.selected:IsShown(), 'the open view is in sight')
-        for _ = 1, 30 do UI.menuArrows[1]:Click() end
-        assert(UI.menuOffset == 0 and UI.categories[1]:IsShown(), 'scrolled back to the top')
-        assert(not view:IsShown(), 'the player scrolled: the menu does not jump back to the view')''')
+        assert(view and view:IsShown() and view.selected:IsShown(), 'the open view is in sight')''')
 
     def test_the_sniper_line_fits_above_the_simple_mode_button(self):
         # The panel as measured in the game (417 high): the six figures and the sniper's line
