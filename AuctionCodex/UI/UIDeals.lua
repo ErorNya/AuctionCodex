@@ -16,7 +16,7 @@ local dropSelection = S.dropSelection
 local footer = S.footer
 
 -- Deals page -------------------------------------------------------------------------------------
-local DEAL_ROWS = 13
+local DEAL_ROWS = 7
 -- The Buy button of the Deals page and of the simple window. Gear and items in one click; a
 -- commodity in two, as the game wants (the first asks the price, the second buys).
 function UI.buyDeal(key)
@@ -74,31 +74,31 @@ function UI.createDeals(p)
     UI.dealSort, UI.dealDescending = 5, true
     local list = CreateFrame("Frame", nil, p)
     list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 120)
+    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 97)
     -- The columns every deal shares. A vendor deal is sure money and is read on its own figures:
     -- Qty and Cost are the whole offer on the shelf (an offer too dear to buy is still shown), Buy
     -- at and Sells at are prices of one unit, and Profit is what the deal brings once it is sold.
     local DEAL_COLUMNS = {
         { "Name" },
-        { "Qty", 52 },
-        { "Buy at", 80 },
-        { "Sells at", 78 },
-        { "Profit", 78 },
+        { "Qty", 38 }, -- "К-ть" with the sort arrow
+        { "Buy at", 74 }, -- "Купівля за" with the sort arrow
+        { "Sells at", 70 },
+        { "Profit", 70 },
         -- Est./day is the longest name: at 62 the game's font cut it to "Est./d...".
-        { "Est./day", 70 },
-        { "Sure", 50 },
-        { "Status", 86, "LEFT" },
+        { "Est./day", 64 },
+        { "Sure", 42 },
+        { "Status", 84, "LEFT" }, -- the green dot and "from scan"
     }
     -- To vendor: the same figures without the resale ones (a vendor deal has no Est./day and no
     -- Sure, it is paid at once) and with Cost, the money the whole lot asks for.
     local VENDOR_COLUMNS = {
         { "Name" },
-        { "Qty", 50 },
-        { "Buy at", 80 },
-        { "Sells at", 80 },
-        { "Cost", 86 },
-        { "Profit", 86 },
-        { "Status", 92, "LEFT" },
+        { "Qty", 38 }, -- "К-ть" with the sort arrow
+        { "Buy at", 74 }, -- "Купівля за" with the sort arrow
+        { "Sells at", 70 },
+        { "Cost", 70 },
+        { "Profit", 70 },
+        { "Status", 84, "LEFT" }, -- the green dot and "from scan"
     }
     -- A column click sorts by that column, a second click on the same one reverses it. Names start A
     -- to Z; the figures that mean "the bigger the better" start with the largest (Profit, Est./day
@@ -221,7 +221,237 @@ function UI.createDeals(p)
         end
     end)
 
-    local bar = footer(p, 95, "GameFontHighlightSmall")
+    -- Violet Intelligence item insight: a compact, data-backed chart and the three decision metrics.
+    local insight = CreateFrame("Frame", nil, list)
+    insight:SetPoint("TOPLEFT", UI.dealTable.rows[DEAL_ROWS], "BOTTOMLEFT", 0, -6)
+    insight:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 4, 3)
+    insight:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -20, 3)
+    UI.theme.panel(insight, UI.theme.rgb.panel, UI.theme.rgb.hair)
+
+    local itemIcon = insight:CreateTexture(nil, "ARTWORK")
+    itemIcon:SetSize(30, 30)
+    itemIcon:SetPoint("TOPLEFT", insight, "TOPLEFT", 10, -12)
+    UI.theme.itemRim(insight, itemIcon)
+
+    local itemName = text(insight, "GameFontHighlight")
+    itemName:SetPoint("TOPLEFT", itemIcon, "TOPRIGHT", 8, -1)
+    itemName:SetPoint("RIGHT", insight, "LEFT", 180, 0)
+    itemName:SetWordWrap(false)
+    itemName:SetFontObject(UI.theme.face("CodexInsightTitle", 13, UI.theme.rgb.white))
+
+    local itemSource = text(insight, "GameFontHighlightSmall")
+    itemSource:SetPoint("TOPLEFT", itemName, "BOTTOMLEFT", 0, -3)
+    itemSource:SetPoint("RIGHT", itemName, "RIGHT", 0, 0)
+    itemSource:SetWordWrap(false)
+    itemSource:SetFontObject(UI.theme.face("CodexInsightSource", 10, UI.theme.rgb.muted))
+    itemSource:SetText(L("Market reference (14 days)"))
+
+    local itemPrice = text(insight, "GameFontHighlightLarge")
+    itemPrice:SetPoint("BOTTOMLEFT", insight, "BOTTOMLEFT", 10, 10)
+    itemPrice:SetFontObject(UI.theme.displayFont())
+
+    local itemChange = text(insight, "GameFontHighlightSmall")
+    itemChange:SetPoint("LEFT", itemPrice, "RIGHT", 8, 0)
+    itemChange:SetFontObject(UI.theme.face("CodexInsightChange", 10, UI.theme.rgb.muted))
+
+    local metrics = CreateFrame("Frame", nil, insight)
+    metrics:SetWidth(124)
+    metrics:SetPoint("TOPRIGHT", insight, "TOPRIGHT", -9, -7)
+    metrics:SetPoint("BOTTOMRIGHT", insight, "BOTTOMRIGHT", -9, 7)
+    local metricValues = {}
+    local metricLabels = { "Est./day", "Profit", "Sure" }
+    -- Each metric has the concept's line icon in front of its name.
+    local metricIcons = { "chart-no-axes-column-increasing", "coins", "target" }
+    for i, label in ipairs(metricLabels) do
+        local y = 8 + (i - 1) * 21
+        local icon = metrics:CreateTexture(nil, "ARTWORK")
+        UI.theme.asset(icon, "icon-" .. metricIcons[i])
+        icon:SetSize(12, 12)
+        icon:SetPoint("TOPLEFT", metrics, "TOPLEFT", 0, -y + 1)
+        local muted = UI.theme.rgb.muted
+        icon:SetVertexColor(muted[1], muted[2], muted[3])
+        local caption = text(metrics, "GameFontHighlightSmall")
+        caption:SetPoint("TOPLEFT", metrics, "TOPLEFT", 17, -y)
+        caption:SetText(L(label))
+        caption:SetFontObject(UI.theme.face("CodexInsightMetric" .. i, 10, UI.theme.rgb.muted))
+        local value = text(metrics, "GameFontHighlightSmall")
+        value:SetPoint("TOPRIGHT", metrics, "TOPRIGHT", 0, -y)
+        value:SetJustifyH("RIGHT")
+        value:SetFontObject(UI.theme.numericFont())
+        metricValues[i] = value
+    end
+
+    local metricRule = UI.theme.rect(insight, "BORDER", 0, UI.theme.rgb.line)
+    metricRule:SetWidth(1)
+    metricRule:SetPoint("TOPRIGHT", metrics, "TOPLEFT", -8, -3)
+    metricRule:SetPoint("BOTTOMRIGHT", metrics, "BOTTOMLEFT", -8, 3)
+
+    local chart = CreateFrame("Frame", nil, insight)
+    chart:SetPoint("TOPLEFT", insight, "TOPLEFT", 190, -9)
+    chart:SetPoint("BOTTOMRIGHT", metrics, "BOTTOMLEFT", -17, 8)
+    local chartTitle = text(chart, "GameFontHighlightSmall")
+    chartTitle:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, 0)
+    chartTitle:SetFontObject(UI.theme.face("CodexInsightChartTitle", 10, UI.theme.rgb.muted))
+    chartTitle:SetText(L("Trend (days with a price)"))
+
+    local spark = CreateFrame("Frame", nil, chart)
+    spark:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, -15)
+    spark:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 1)
+    local sparkGrid = {}
+    for _, fraction in ipairs({ 0.33, 0.66 }) do
+        local grid = UI.theme.rect(spark, "BACKGROUND", -1, UI.theme.rgb.line, 0.55)
+        grid:SetHeight(1)
+        sparkGrid[#sparkGrid + 1] = { texture = grid, fraction = fraction }
+    end
+    local function layoutSparkGrid()
+        local height = spark:GetHeight() or 0
+        for _, entry in ipairs(sparkGrid) do
+            entry.texture:ClearAllPoints()
+            entry.texture:SetPoint("LEFT", spark, "LEFT", 0, 0)
+            entry.texture:SetPoint("RIGHT", spark, "RIGHT", 0, 0)
+            entry.texture:SetPoint("BOTTOM", spark, "BOTTOM", 0, height * entry.fraction)
+        end
+    end
+
+    -- The concept's curve: a smooth violet line with a soft glow and the area under it filled, fading
+    -- to clear at the bottom. Pieces are made as the curve needs them and reused.
+    local sparkLines, sparkGlows, sparkFill = {}, {}, {}
+    local violet = UI.theme.rgb.word
+    local function piece(pool, i, layer, sub, alpha)
+        if not pool[i] then
+            pool[i] = UI.theme.rect(spark, layer, sub, violet, alpha)
+        end
+        return pool[i]
+    end
+    local sparkDot = UI.theme.rect(spark, "OVERLAY", 2, UI.theme.rgb.white)
+    sparkDot:SetSize(4, 4)
+    sparkDot:Hide()
+
+    local insightEmpty = text(chart, "GameFontHighlightSmall")
+    insightEmpty:SetPoint("TOPLEFT", spark, "TOPLEFT", 8, -2)
+    insightEmpty:SetPoint("BOTTOMRIGHT", spark, "BOTTOMRIGHT", -8, 2)
+    insightEmpty:SetFontObject(UI.theme.face("CodexInsightEmpty", 10, UI.theme.rgb.muted))
+    insightEmpty:SetJustifyH("CENTER")
+    insightEmpty:SetWordWrap(true)
+    insightEmpty:SetText(L("Select an item to see its price history."))
+
+    UI.dealInsight = {
+        frame = insight,
+        icon = itemIcon,
+        name = itemName,
+        source = itemSource,
+        price = itemPrice,
+        change = itemChange,
+        metrics = metricValues,
+        spark = spark,
+        lines = sparkLines,
+        glows = sparkGlows,
+        dot = sparkDot,
+        empty = insightEmpty,
+    }
+
+    local function drawSpark(points)
+        points = points or {}
+        for _, pool in ipairs({ sparkLines, sparkGlows, sparkFill }) do
+            for _, t in ipairs(pool) do
+                t:Hide()
+            end
+        end
+        sparkDot:Hide()
+        if #points < 2 then
+            insightEmpty:SetShown(true)
+            return
+        end
+        local width, height = spark:GetWidth(), spark:GetHeight()
+        if not width or not height or width < 4 or height < 4 then
+            return
+        end
+        local low, high = points[1].v, points[1].v
+        for _, point in ipairs(points) do
+            low, high = math.min(low, point.v), math.max(high, point.v)
+        end
+        local span = high - low
+        if span <= 0 then
+            span = math.max(1, high * 0.04)
+            low, high = low - span / 2, high + span / 2
+        end
+        local xy = {}
+        for i, point in ipairs(points) do
+            xy[i] = {
+                x = (i - 1) / (#points - 1) * (width - 4) + 2,
+                y = 3 + (point.v - low) / (high - low) * (height - 6),
+            }
+        end
+        -- Catmull-Rom through the days, eight steps between two days.
+        local curve = {}
+        for i = 1, #xy - 1 do
+            local p0, p1, p2, p3 = xy[math.max(i - 1, 1)], xy[i], xy[i + 1], xy[math.min(i + 2, #xy)]
+            for step = 0, 7 do
+                local t = step / 8
+                local t2, t3 = t * t, t * t * t
+                local function at(k)
+                    return 0.5
+                        * (
+                            2 * p1[k]
+                            + (p2[k] - p0[k]) * t
+                            + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                            + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3
+                        )
+                end
+                curve[#curve + 1] = { x = at("x"), y = math.max(2, math.min(height - 2, at("y"))) }
+            end
+        end
+        curve[#curve + 1] = xy[#xy]
+        for i = 1, #curve - 1 do
+            local a, b = curve[i], curve[i + 1]
+            local dx, dy = b.x - a.x, b.y - a.y
+            local length = math.sqrt(dx * dx + dy * dy) + 0.6
+            local angle = math.atan2 and math.atan2(dy, dx) or math.atan(dy / (dx == 0 and 0.0001 or dx))
+            for _, pair in ipairs({
+                { piece(sparkGlows, i, "ARTWORK", 0, 0.18), 5 },
+                { piece(sparkLines, i, "ARTWORK", 1, 0.95), 2 },
+            }) do
+                local line = pair[1]
+                line:ClearAllPoints()
+                line:SetSize(length, pair[2])
+                if line.SetRotation then
+                    line:SetRotation(angle)
+                end
+                line:SetPoint("CENTER", spark, "BOTTOMLEFT", (a.x + b.x) / 2, (a.y + b.y) / 2)
+                line:Show()
+            end
+            -- The fill under this piece: a column from the bottom up to the curve, violet at the top
+            -- and clear at the bottom.
+            local column = piece(sparkFill, i, "BACKGROUND", 0, 0.3)
+            local top = (a.y + b.y) / 2
+            column:ClearAllPoints()
+            column:SetSize(math.max(1, dx), math.max(1, top))
+            column:SetPoint("BOTTOMLEFT", spark, "BOTTOMLEFT", a.x, 0)
+            column:SetColorTexture(violet[1], violet[2], violet[3], 0.3)
+            if column.SetGradient and CreateColor then
+                pcall(
+                    column.SetGradient,
+                    column,
+                    "VERTICAL",
+                    CreateColor(violet[1], violet[2], violet[3], 0.02),
+                    CreateColor(violet[1], violet[2], violet[3], 0.34)
+                )
+            end
+            column:Show()
+        end
+        local last = xy[#xy]
+        sparkDot:ClearAllPoints()
+        sparkDot:SetPoint("CENTER", spark, "BOTTOMLEFT", last.x, last.y)
+        sparkDot:Show()
+        insightEmpty:Hide()
+    end
+    UI.dealInsight.draw = drawSpark
+    spark:SetScript("OnSizeChanged", function()
+        layoutSparkGrid()
+        drawSpark(UI.dealInsight.points)
+    end)
+
+    local bar = footer(p, 72, "GameFontHighlightSmall")
     -- Selected deal details can be longer than the footer. Use the shared scrolling
     -- text block so every line remains reachable.
     UI.dealBox = UI.scrollText(bar, 4, 3, 26)
@@ -317,6 +547,19 @@ function UI.createDeals(p)
     UI.dealCheckLabel:SetText(L("Sell at"))
     if UI.theme and UI.theme.labelFont() then
         UI.dealCheckLabel:SetFontObject(UI.theme.labelFont())
+    end
+    -- The concept marks the field in red, label and border: a price typed here overrides the deal's
+    -- own. The border turns violet while typing, as other fields do, and red again after.
+    local theme = UI.theme
+    local field = UI.dealCheckPrice
+    local back = theme and rawget(field, "codexBg")
+    if back and theme.edges then
+        local red = theme.rgb.red or { 0.9, 0.33, 0.29 }
+        UI.dealCheckLabel:SetTextColor(red[1], red[2], red[3])
+        theme.edges(field, back, red)
+        field:HookScript("OnEditFocusLost", function()
+            theme.edges(field, back, red)
+        end)
     end
 end
 
@@ -478,7 +721,11 @@ local function dealStatus(d)
     if d.weak then
         return UI.C.warn .. L("few sales data") .. "|r"
     end
-    return UI.C.soft .. L("from scan") .. "|r"
+    -- A green dot in front, as in the concept: the price is as fresh as the last scan.
+    return "|TInterface\\AddOns\\AuctionCodex\\Media\\Codex-icon-dot:10:10:0:0:32:32:0:32:0:32:79:203:126|t "
+        .. UI.C.soft
+        .. L("from scan")
+        .. "|r"
 end
 
 -- Return on the money and, for resale, how long the bought units take to sell at the estimate.
@@ -557,7 +804,7 @@ function UI.sureText(sure)
         return "-"
     end
     local pct = UI.pct(sure)
-    local color = sure >= 0.7 and UI.C.good or sure >= 0.4 and UI.C.gold or UI.C.bad
+    local color = sure >= 0.7 and UI.C.good or sure >= 0.4 and UI.C.warn or UI.C.bad
     return color .. pct .. "%|r"
 end
 
@@ -1058,6 +1305,77 @@ function UI.dealDetail(d, estimate, h, now)
     return lines
 end
 
+function UI.updateDealInsight(d, estimate, h, now, preview)
+    local view = UI.dealInsight
+    if not view then
+        return
+    end
+    if not d then
+        view.icon:SetTexture(nil)
+        view.icon:SetAlpha(0)
+        view.name:SetText("")
+        view.source:SetText(L("Market reference (14 days)"))
+        view.price:SetText("")
+        view.change:SetText("")
+        for _, value in ipairs(view.metrics) do
+            value:SetText("—")
+        end
+        view.points = {}
+        view.empty:SetText(L("Select an item to see its price history."))
+        view.draw({})
+        return
+    end
+
+    view.icon:SetTexture(icon(d.id))
+    view.icon:SetAlpha(1)
+    local rawName = nameOf(d.key, d.link)
+    view.name:SetText(U.linkName(rawName) or rawName or d.key)
+
+    local reference = F.Market.marketReference(h, now)
+    local current = reference.current and reference.current.price
+    local median = reference.combined and reference.combined.median
+    local marketPrice = U.finite(current) and current or U.finite(median) and median or nil
+    if marketPrice then
+        view.price:SetText(U.money(marketPrice))
+        view.source:SetText(L(preview and "Preview · 14-day market" or "Market reference (14 days)"))
+    else
+        view.price:SetText(U.money(unitExit(d)))
+        local source = d.mode == "vendor" and "Vendor price" or "Suggested sell price"
+        if preview then
+            source = d.mode == "vendor" and "Preview · vendor price" or "Preview · sell price"
+        end
+        view.source:SetText(L(source))
+    end
+
+    local change = reference.current and reference.current.vsMedian
+    if not U.finite(change) then
+        local trend = reference.trends and reference.trends[3]
+        change = trend and trend.change
+    end
+    if U.finite(change) and math.abs(change) >= 0.0005 then
+        local sign = change > 0 and "+" or change < 0 and "−" or ""
+        local color = change > 0 and UI.C.good or change < 0 and UI.C.bad or UI.C.dim
+        view.change:SetText(color .. sign .. string.format("%.1f%%", math.abs(change * 100)) .. "|r")
+    else
+        view.change:SetText("")
+    end
+
+    local points = F.Market.dayPrices(h and h.days, now, 14, "m")
+    view.points = points
+    if #points < 2 then
+        view.empty:SetText(L("No prices in the last 14 days."))
+    end
+    view.draw(points)
+
+    local perDay = d.mode == "vendor" and L("vendor")
+        or estimate and estimate.known and UI.perDayText(estimate.perDay)
+        or "—"
+    view.metrics[1]:SetText(perDay)
+    local profitColor = (d.profit or 0) >= 0 and UI.C.good or UI.C.bad
+    view.metrics[2]:SetText(profitColor .. U.money(d.profit or 0) .. "|r")
+    view.metrics[3]:SetText(UI.dealSureText(d, now) or "—")
+end
+
 function UI.refreshDeals()
     local list = F.Deals.visible(UI.filter)
     local now = F.Engine.clock()
@@ -1290,6 +1608,14 @@ function UI.refreshDeals()
     else
         UI.dealBox.set({ L("Select a deal. Its price is checked on the auction house before you can buy.") }, "")
     end
+    local insightDeal = d or shown[1]
+    UI.updateDealInsight(
+        insightDeal,
+        insightDeal and estimates[insightDeal.key],
+        insightDeal and history[insightDeal.key],
+        now,
+        d == nil and insightDeal ~= nil
+    )
     UI.checkButton:SetEnabled(d ~= nil and not F.Deals.pending(d.key) and not F.Trade.busy() and not F.Scan.blocking())
     UI.ignoreButton:SetEnabled(d ~= nil)
     -- The price box starts at the deal's own Sells at; Reset puts it back.

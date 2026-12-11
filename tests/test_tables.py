@@ -70,11 +70,13 @@ class TableTests(unittest.TestCase):
             D.list[#D.list+1]={key='c:'..id,id=id,kind='commodity',mode='vendor',qty=1,cost=id,profit=10,maxUnit=id,exit=id+10}
         end
         UI.refreshDeals();local seen={}
-        for page=1,3 do
+        local step=#UI.dealTable.rows
+        local pages=math.ceil(30/step)
+        for page=1,pages do
             for _,r in ipairs(UI.dealTable.rows) do
                 if r:IsShown() then seen[r.key]=true end -- the last screen may overlap the one before
             end
-            if page<3 then assert(UI.dealTable.bar.thumb:IsShown());UI.dealTable.offset=UI.dealTable.offset+13;UI.refresh() end
+            if page<pages then assert(UI.dealTable.bar.thumb:IsShown());UI.dealTable.offset=UI.dealTable.offset+step;UI.refresh() end
         end
         local count=0;for _ in pairs(seen) do count=count+1 end;assert(count==30)
         click('Buy at');assert(UI.dealTable.offset==0 and UI.dealTable.rows[1].key=='c:10','a new sort starts at the top')
@@ -179,5 +181,5 @@ class NativeScrollBarTests(unittest.TestCase):
         bar.forward:Click(); assert(UI.dealTable.offset == 1, 'the down arrow scrolls one row')
         bar.back:Click(); assert(UI.dealTable.offset == 0)
         for _ = 1, 40 do bar.forward:Click() end
-        assert(UI.dealTable.offset == 17 and not bar.forward:IsEnabled(), 'stops at the last row')
+        assert(UI.dealTable.offset == 30 - #UI.dealTable.rows and not bar.forward:IsEnabled(), 'stops at the last row')
         ''')

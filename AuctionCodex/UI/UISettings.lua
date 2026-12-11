@@ -24,7 +24,7 @@ local function heading(p, label, x, y, width)
     t:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
     t:SetText(L(label))
     local line = p:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 0.82, 0, 0.25)
+    line:SetColorTexture(UI.theme.rgb.blue[1], UI.theme.rgb.blue[2], UI.theme.rgb.blue[3], 0.25)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", p, "TOPLEFT", x, y - 16)
     if width then
@@ -927,8 +927,8 @@ function UI.createGeneralSettings(p)
             "Share of the money on hand this strategy may use, % (0 turns it off)",
         },
     }
-    local COL = { 12, 326 }
-    local WIDTH = 296
+    local COL = { 12, 312 }
+    local WIDTH = 284
     heading(p, "Minimum profit", COL[1], -6, WIDTH)
     heading(p, "Money and prices", COL[2], -6, WIDTH)
     UI.settingBoxes = {}
@@ -1002,7 +1002,7 @@ function UI.createGeneralSettings(p)
     bar:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
     bar:SetHeight(34)
     local line = bar:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 0.82, 0, 0.25)
+    line:SetColorTexture(UI.theme.rgb.blue[1], UI.theme.rgb.blue[2], UI.theme.rgb.blue[3], 0.25)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", bar, "TOPLEFT", 4, 0)
     line:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -4, 0)

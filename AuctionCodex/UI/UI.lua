@@ -34,18 +34,18 @@ F.UI = UI
 -- thin data, lost deposits; vendor and purple: the vendor and disenchant routes; info: a price or
 -- a check the player asked for; head: a section heading in a tooltip.
 UI.C = {
-    good = "|cff4ade80",
-    bad = "|cffff4938",
-    gold = "|cfff2c94c", -- titles and things in progress (the concept's gold)
-    dim = "|cff999994",
-    soft = "|cffb4b2aa",
-    warn = "|cffffa040",
-    vendor = "|cffffb84d",
-    purple = "|cffb070ff",
-    info = "|cff66ccff",
-    head = "|cff3f7ee6", -- section headings: the concept's blue
-    rule = "|cff7a6a30", -- the rules of a tooltip block
-    white = "|cffffffff",
+    good = "|cff4FCB7E",
+    bad = "|cffE5534B",
+    gold = "|cff9784FF",
+    dim = "|cffA9A9B5",
+    soft = "|cff858592",
+    warn = "|cffE8B64C",
+    vendor = "|cffE8B64C",
+    purple = "|cff9784FF",
+    info = "|cff9784FF",
+    head = "|cff7863ED",
+    rule = "|cff41414E",
+    white = "|cffECECF2",
 }
 function UI.paint(kind, text)
     return UI.C[kind] .. tostring(text) .. "|r"
@@ -194,9 +194,6 @@ local ROW = 20
 UI.LEFT_CELL_INSET = 10
 -- The height of a button, as in the concept.
 UI.BUTTON_HEIGHT = 22
--- The Buy tab's category list (AuctionHouseFrame.CategoriesList) is 168 wide: its art (138) and a
--- scroll bar beside it. Auction Codex's menu has no scroll bar, so the list ends with the art.
-local LEFT_WIDTH = 156
 
 local MESSAGES = {
     nothing_to_post = "Nothing bought for resale is waiting in the bags.",
@@ -480,14 +477,11 @@ end
 -- Entry of the left list, styled like the auction house category list.
 -- The side menu entries look like the auction house's own category buttons (the Buy tab's Weapons,
 -- Armor ...): the same art at the same size, 136 by 20.
--- The concept sets its first box 13 under the window's top and its boxes 21 apart, 20 high.
-local NAV_WIDTH, NAV_HEIGHT, NAV_STEP = 135, 20, 21
-local NAV_X, NAV_Y = 9, -13
--- As in the concept: a sub entry's box starts 9 further right (a third-level one 18) and ends with
--- the others, and an open group is set off from the next one by a gap.
-local NAV_INDENT, NAV_GAP = 9, 7
--- The concept's sub entries stand a pixel further apart than the top ones (22, not 21).
-local NAV_SUB_STEP = 22
+-- Compact rows keep the full category tree above the scan summary.
+local NAV_WIDTH, NAV_HEIGHT, NAV_STEP = 150, 18, 19
+local NAV_X, NAV_Y = 8, -12
+-- Indent secondary views without shrinking the clickable area too far.
+local NAV_INDENT = 10
 
 local function atlasExists(name)
     if C_Texture and C_Texture.GetAtlasInfo then
@@ -1612,6 +1606,9 @@ local function table_(parent, columns, rows, onClick, onSort)
             UI.theme.itemRim(r, r.icon)
         end
         r.name = text(r, "GameFontHighlight")
+        if UI.theme and UI.theme.tableFont then
+            r.name:SetFontObject(UI.theme.tableFont())
+        end
         local setName = r.name.SetText
         r.name.SetText = function(self, value)
             if type(value) == "string" then
@@ -1625,6 +1622,9 @@ local function table_(parent, columns, rows, onClick, onSort)
         r.cols = {}
         for n = 2, #columns do
             local c = text(r, "GameFontHighlight")
+            if UI.theme and UI.theme.numericFont then
+                c:SetFontObject(UI.theme.numericFont())
+            end
             c:SetPoint("RIGHT", r, "RIGHT", -cells[n].x - 6, 0)
             c:SetWidth(cells[n].width - (cells[n].align == "LEFT" and UI.LEFT_CELL_INSET + 6 or 10))
             c:SetJustifyH(cells[n].align or "RIGHT")
@@ -1733,20 +1733,41 @@ function UI.applyScale()
         f:SetScale(scale)
     end
     f:ClearAllPoints()
+    local layout = UI.theme.expert
     if AuctionHouseFrame then
-        f:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", 4 / scale, -92 / scale)
-        f:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -4 / scale, 27 / scale)
+        f:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", layout.inset / scale, -layout.top / scale)
+        f:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -layout.inset / scale, layout.bottom / scale)
     else
         f:SetSize(800, 500)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
     UI.shownScale = scale
+    if UI.menuGroup and UI.leftPanel and UI.layoutMenu then
+        UI.layoutMenu(UI.menuGroup, UI.menuId)
+    end
 end
 
 function UI.create()
     local f = CreateFrame("Frame", "AuctionCodexFrame", AuctionHouseFrame or UIParent)
     UI.frame = f
     UI.applyScale()
+    local layout, theme = UI.theme.expert, UI.theme
+    f.codexSkip = true
+    theme.surface(f, theme.rgb.ink, theme.rgb.hair)
+    local toolbar = CreateFrame("Frame", nil, f)
+    toolbar:SetPoint("TOPLEFT", f, "TOPLEFT", layout.inset, 0)
+    toolbar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -layout.inset, 0)
+    toolbar:SetHeight(layout.toolbar - layout.gap)
+    theme.surface(toolbar, theme.rgb.panel, theme.rgb.line)
+    UI.toolbar = toolbar
+    local bottom = CreateFrame("Frame", nil, f)
+    bottom:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", layout.inset, 0)
+    bottom:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -layout.inset, 0)
+    bottom:SetHeight(layout.footer)
+    theme.surface(bottom, theme.rgb.panel, theme.rgb.line)
+    UI.expertFooter = bottom
+    UI.expertWallet = text(bottom, "GameFontHighlightSmall")
+    UI.expertWallet:SetPoint("LEFT", bottom, "LEFT", 8, 0)
     f:Hide()
     f:SetScript("OnShow", function()
         UI.theme.houseBrand()
@@ -1761,20 +1782,20 @@ function UI.create()
 
     -- Top bar: scan, sniper and bulk check buttons, status text.
     -- The concept's bar: the buttons 137, 102 and 91 wide, 12 apart, their tops 28 over the window.
-    UI.scanButton = button(f, "Full scan", 137, UI.scanClick)
-    UI.scanButton:SetPoint("TOPLEFT", f, "TOPLEFT", 164, 30)
-    UI.sniperButton = button(f, "Sniper: ON", 102, function()
+    UI.scanButton = button(toolbar, "Full scan", 126, UI.scanClick)
+    UI.scanButton:SetPoint("LEFT", toolbar, "LEFT", layout.sidebar + layout.gap, 0)
+    UI.sniperButton = button(toolbar, "Sniper: ON", 92, function()
         F.Deals.setSniper(not F.db.settings.sniper)
         UI.refresh()
     end)
-    UI.sniperButton:SetPoint("LEFT", UI.scanButton, "RIGHT", 14, 0)
+    UI.sniperButton:SetPoint("LEFT", UI.scanButton, "RIGHT", 10, 0)
     -- Check all: every entry of the open page is searched on the auction house again (one search
     -- after another), and the page shows what was found.
     -- It reads Stop only while checks, a sale or a purchase run, which is what it ends. A full scan
     -- is not one of them: it runs on its own and the checks wait for it (Deals.startBatch holds
     -- them, Deals.startRequest lets none go meanwhile), so a button that read Stop during the six
     -- minutes of a scan only ended the scan the player was waiting for.
-    UI.bulkButton = button(f, "Check all", 91, function()
+    UI.bulkButton = button(toolbar, "Check all", 82, function()
         if F.Deals.stoppingWork() then
             F.Deals.stopAll()
             UI.refresh()
@@ -1782,20 +1803,25 @@ function UI.create()
             UI.checkStatuses()
         end
     end)
-    UI.bulkButton:SetPoint("LEFT", UI.sniperButton, "RIGHT", 14, 0)
+    UI.bulkButton:SetPoint("LEFT", UI.sniperButton, "RIGHT", 10, 0)
+    if theme and theme.buttonIcon then
+        theme.buttonIcon(UI.scanButton, "search")
+        theme.buttonIcon(UI.sniperButton, "crosshair", theme.rgb.muted)
+        theme.buttonIcon(UI.bulkButton, "check", theme.rgb.muted)
+    end
     -- Which auction house this is (its own prices; a neutral one takes 15%): in the middle of the
-    -- bar beside the money display (UI.placeHouse), else in the top right corner.
-    UI.houseBadge = text(f, "GameFontNormalLarge")
-    -- A size above the large font, in bold, as the concept names the house.
-    local badgeFont = UI.theme and UI.theme.face and UI.theme.face("CodexHouseBadge", 15, { 1, 1, 1 }, nil, true)
+    -- footer (UI.placeHouse).
+    UI.houseBadge = text(bottom, "GameFontNormalLarge")
+    -- A size above the large font, as the concept names the house.
+    local badgeFont = UI.theme and UI.theme.face and UI.theme.face("CodexHouseBadge", 15, { 1, 1, 1 })
     if badgeFont then
         UI.houseBadge:SetFontObject(badgeFont)
     end
     -- The top right corner the status line and the house badge end at (the Messages button was
     -- here; the messages are a chat tab now, Log.lua).
-    UI.corner = CreateFrame("Frame", nil, f)
+    UI.corner = CreateFrame("Frame", nil, toolbar)
     UI.corner:SetSize(1, 1)
-    UI.corner:SetPoint("RIGHT", f, "TOPRIGHT", -12, 21)
+    UI.corner:SetPoint("RIGHT", toolbar, "RIGHT", -9, 0)
     -- The concept's "minimize" beside the house's close button: our own button (the game's is only
     -- read for its place), which turns the window into the simple one.
     local houseClose = AuctionHouseFrame and rawget(AuctionHouseFrame, "CloseButton")
@@ -1810,14 +1836,14 @@ function UI.create()
         UI.tip(minimize, nil, "Simple mode", "ANCHOR_BOTTOM")
         UI.minimizeButton = minimize
     end
-    UI.status = text(f, "GameFontNormal")
+    UI.status = text(toolbar, "GameFontNormal")
     UI.placeHouse()
     UI.status:SetWordWrap(false)
     if UI.theme then
-        UI.theme.statusBox(UI.status, f)
+        UI.theme.statusBox(UI.status, toolbar)
     end
     -- The status line is cut to one line: hovering it shows all of it.
-    UI.statusHover = CreateFrame("Frame", nil, f)
+    UI.statusHover = CreateFrame("Frame", nil, toolbar)
     UI.statusHover:SetAllPoints(UI.status)
     if UI.statusHover.EnableMouse then
         UI.statusHover:EnableMouse(true)
@@ -1840,8 +1866,8 @@ function UI.create()
     end)
     UI.progress = CreateFrame("StatusBar", nil, f)
     UI.progress:SetHeight(3)
-    UI.progress:SetPoint("TOPLEFT", f, "TOPLEFT", 4, 4)
-    UI.progress:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, 4)
+    UI.progress:SetPoint("BOTTOMLEFT", toolbar, "BOTTOMLEFT", 2, 0)
+    UI.progress:SetPoint("BOTTOMRIGHT", toolbar, "BOTTOMRIGHT", -2, 0)
     UI.progress:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     UI.progress:SetStatusBarColor(0.322, 0.392, 1)
     if UI.theme then
@@ -1852,20 +1878,24 @@ function UI.create()
 
     -- Left: categories and the last scan in short.
     local left = inset(f, "auctionhouse-background-categories")
-    left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    left:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
-    left:SetWidth(LEFT_WIDTH)
+    left:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -layout.gap)
+    left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT", 0, layout.gap)
+    left:SetWidth(layout.sidebar)
     local marble = rawget(left, "Bg")
     if type(marble) == "table" and marble.Hide then
         marble:Hide()
     end
     UI.leftPanel = left
     UI.categories = {}
+    local navIcon = theme and theme.navIcon or function() end
     for i, group in ipairs(UI.GROUPS) do
         local c = category(left, group.label, function()
             UI.show(group.current or group.pages[1][1])
         end)
         c:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X, NAV_Y - (i - 1) * NAV_STEP)
+        if UI.NAV_ICONS[group.label] then
+            navIcon(c, UI.NAV_ICONS[group.label])
+        end
         c.group = group
         UI.categories[i] = c
         c.subs = {}
@@ -1876,6 +1906,9 @@ function UI.create()
                     UI.show(entry[1])
                 end, true)
                 sub.id, sub.isSub = entry[1], true
+                if UI.NAV_ICONS[entry[1]] then
+                    navIcon(sub, UI.NAV_ICONS[entry[1]])
+                end
                 sub:Hide()
                 c.subs[#c.subs + 1] = sub
                 -- A page with views of its own (entry.kids) opens them under its entry.
@@ -1898,7 +1931,15 @@ function UI.create()
         UI.setMode("simple")
     end)
     UI.modeButton:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X, 8)
+    local divider = theme.rect(left, "ARTWORK", 0, theme.rgb.hair)
+    divider:SetHeight(1)
+    divider:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 7, layout.summary + 29)
+    divider:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -7, layout.summary + 29)
     UI.summary = text(left, "GameFontHighlightSmall")
+    UI.summary:ClearAllPoints()
+    UI.summary:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X + 3, 30)
+    UI.summary:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -7, 30)
+    UI.summary:SetHeight(layout.summary)
     UI.summary:SetSpacing(1)
     if UI.summary.SetJustifyV then
         UI.summary:SetJustifyV("TOP")
@@ -1918,8 +1959,8 @@ function UI.create()
 
     -- Right: one page per category.
     local right = inset(f, "auctionhouse-background-index")
-    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
-    right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", layout.gap, 0)
+    right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, layout.gap)
     UI.right = right
     UI.pages = {}
     for _, id in ipairs({
@@ -2031,6 +2072,23 @@ UI.GROUPS = {
         },
     },
 }
+-- The line icon of each menu group and page, as the concept draws them (Media/Codex-icon-*.tga).
+UI.NAV_ICONS = {
+    Deals = "tag",
+    ["Shopping list"] = "shopping-cart",
+    Professions = "hammer",
+    Selling = "coins",
+    Analytics = "chart-no-axes-column-increasing",
+    Advisor = "lightbulb",
+    Settings = "settings",
+    ["deals:all"] = "layout-grid",
+    ["deals:flip"] = "refresh-cw",
+    ["deals:median"] = "layers",
+    bids = "gavel",
+    ["deals:vendor"] = "shopping-bag",
+    transfer = "house",
+}
+
 -- Deals and Journal list the strategies in the order of F.STRATEGIES: one table, so the two
 -- cannot drift apart.
 do
@@ -2072,70 +2130,115 @@ end
 -- 17 was the line of the game's old 13 px font: with the 10 px one the summary was cut to four
 -- lines and stood in the middle of its room.
 UI.SUMMARY_LINE, UI.SUMMARY_BOTTOM = 11, 31
--- The themed summary: one line every 11.75 (the concept's), each 12 high at the 10 px face, and a short
--- gap before the sniper's line.
-UI.SUMMARY_STEP, UI.SUMMARY_TEXT, UI.SUMMARY_GAP = 11.75, 12, 3
+-- The themed summary: 13.5 px between 12 px rows, with a short gap before the sniper line.
+UI.SUMMARY_STEP, UI.SUMMARY_TEXT, UI.SUMMARY_GAP = 13.5, 12, 3
 
-function UI.layoutMenu(group, id)
-    local left = UI.leftPanel
-    local y = NAV_Y
-    local indent = UI.theme and NAV_INDENT or 0
-    for _, c in ipairs(UI.categories) do
-        c:ClearAllPoints()
-        c:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X, y)
-        y = y - NAV_STEP
-        if c.group == group then
-            c.selected:Show()
-        else
-            c.selected:Hide()
+-- Scroll the active branch independently of the fixed scan summary. keepOffset: the player scrolled,
+-- so the rows stay where the wheel or the arrow put them instead of following the selected page.
+function UI.layoutMenu(group, id, keepOffset)
+    local left, layout = UI.leftPanel, UI.theme.expert
+    local changed = UI.menuGroup ~= group
+    UI.menuGroup, UI.menuId = group, id
+    local list, active = {}, 1
+    local function add(row, depth, isActive)
+        list[#list + 1] = { row = row, depth = depth }
+        if isActive then
+            active = #list
         end
+        row:Hide()
+        if isActive then
+            row.selected:Show()
+        else
+            row.selected:Hide()
+        end
+    end
+    for _, c in ipairs(UI.categories) do
+        add(c, 0, c.group == group)
         for _, sub in ipairs(c.subs) do
+            sub:Hide()
+            for _, k in ipairs(sub.kids or {}) do
+                k:Hide()
+            end
             if c.group == group then
-                sub:ClearAllPoints()
-                sub:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + indent, y)
-                sub:SetWidth(NAV_WIDTH - indent)
-                y = y - (indent > 0 and NAV_SUB_STEP or NAV_STEP)
-                -- A view ("journal:flip") opens its page's entry; a page id that only starts the same
-                -- way ("settings:keys" under "settings") is an entry of its own.
-                local open = sub.id == id or #(sub.kids or {}) > 0 and id:sub(1, #sub.id + 1) == sub.id .. ":"
+                local open = sub.id == id or #sub.kids > 0 and id:sub(1, #sub.id + 1) == sub.id .. ":"
+                add(sub, 1, open)
                 if open then
-                    sub.selected:Show()
-                else
-                    sub.selected:Hide()
-                end
-                sub:Show()
-                for i, k in ipairs(sub.kids or {}) do
-                    if open then
-                        k:ClearAllPoints()
-                        k:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + 2 * indent, y)
-                        k:SetWidth(NAV_WIDTH - 2 * indent)
-                        y = y - (indent > 0 and NAV_SUB_STEP or NAV_STEP)
-                        -- The page itself (no view chosen) is its first view.
-                        if k.id == id or (i == 1 and id == sub.id) then
-                            k.selected:Show()
-                        else
-                            k.selected:Hide()
-                        end
-                        k:Show()
-                    else
-                        k:Hide()
+                    for i, k in ipairs(sub.kids or {}) do
+                        add(k, 2, k.id == id or (i == 1 and id == sub.id))
                     end
-                end
-            else
-                sub:Hide()
-                for _, k in ipairs(sub.kids or {}) do
-                    k:Hide()
                 end
             end
         end
-        if c.group == group and #c.subs > 0 and indent > 0 then
-            y = y - NAV_GAP
+    end
+    local height = left:GetHeight()
+    if not height or height <= 0 then
+        height = 410
+    end
+    local room = height - layout.summary - 26 - layout.menuTop
+    local count = math.max(1, math.floor(room / layout.menuStep))
+    local maxOffset = math.max(0, #list - count)
+    local offset = changed and 0 or (UI.menuOffset or 0)
+    if not keepOffset then
+        if active <= offset then
+            offset = active - 1
+        end
+        if active > offset + count then
+            offset = active - count
         end
     end
-    UI.summary:ClearAllPoints()
-    UI.summary:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + 9, y - 2)
-    UI.summary:SetPoint("TOPRIGHT", left, "TOPRIGHT", -4, y - 2)
-    UI.summaryTop = y - 2
+    offset = math.max(0, math.min(maxOffset, offset))
+    UI.menuOffset, UI.menuMaxOffset = offset, maxOffset
+    for i = offset + 1, math.min(#list, offset + count) do
+        local entry = list[i]
+        local row, indent = entry.row, entry.depth * NAV_INDENT
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + indent, -layout.menuTop - (i - offset - 1) * layout.menuStep)
+        row:SetWidth(NAV_WIDTH - indent - (maxOffset > 0 and 8 or 0))
+        row:Show()
+    end
+    local function scroll(step)
+        UI.menuOffset = math.max(0, math.min(UI.menuMaxOffset or 0, (UI.menuOffset or 0) + step))
+        UI.layoutMenu(UI.menuGroup, UI.menuId, true)
+    end
+    if not UI.menuArrows then
+        local function arrow(top)
+            local b = CreateFrame("Button", nil, left)
+            b:SetSize(12, 14)
+            if top then
+                b:SetPoint("TOPRIGHT", left, "TOPRIGHT", -1, -layout.menuTop)
+            else
+                b:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -1, layout.summary + 26)
+            end
+            UI.theme.glyph(b, top and "scroll-up" or "scroll-down", 10)
+            b:SetScript("OnClick", function()
+                scroll(top and -1 or 1)
+            end)
+            return b
+        end
+        UI.menuArrows = { arrow(true), arrow(false) }
+        local function wheel(_, delta)
+            scroll(-delta * 2)
+        end
+        left:EnableMouseWheel(true)
+        left:SetScript("OnMouseWheel", wheel)
+        for _, c in ipairs(UI.categories) do
+            c:EnableMouseWheel(true)
+            c:SetScript("OnMouseWheel", wheel)
+            for _, sub in ipairs(c.subs) do
+                sub:EnableMouseWheel(true)
+                sub:SetScript("OnMouseWheel", wheel)
+                for _, k in ipairs(sub.kids or {}) do
+                    k:EnableMouseWheel(true)
+                    k:SetScript("OnMouseWheel", wheel)
+                end
+            end
+        end
+    end
+    UI.menuArrows[1]:SetShown(maxOffset > 0)
+    UI.menuArrows[2]:SetShown(maxOffset > 0)
+    UI.menuArrows[1]:SetEnabled(offset > 0)
+    UI.menuArrows[2]:SetEnabled(offset < maxOffset)
+    UI.summaryTop = -height + layout.summary + 30
     UI.fitSummary()
 end
 

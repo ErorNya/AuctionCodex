@@ -14,12 +14,19 @@ local journal = analytics.subs[3]
 
 class JournalNavigationTests(unittest.TestCase):
     def test_journal_opens_eight_children_and_selects_all_by_default(self):
+        # The menu shows as many rows as fit above the summary; the rest are a scroll away.
         run(NAV + '''UI.show('journal')
         assert(#journal.kids == 8 and journal.selected:IsShown())
-        for i, kid in ipairs(journal.kids) do
-            assert(kid:IsShown())
-            assert(kid.selected:IsShown() == (i == 1))
+        assert(journal.kids[1]:IsShown(), 'the selected view is in sight')
+        local seen = {}
+        for _ = 1, 30 do
+            for i, kid in ipairs(journal.kids) do
+                if kid:IsShown() then seen[i] = true end
+                assert(kid.selected:IsShown() == (i == 1))
+            end
+            UI.menuArrows[2]:Click()
         end
+        for i = 1, 8 do assert(seen[i], 'view ' .. i .. ' can be scrolled to') end
         assert(UI.pages.journal:IsShown() and UI.journalFilter == 'all')''')
 
     def test_each_child_click_selects_it_and_saves_the_view(self):
@@ -28,8 +35,9 @@ class JournalNavigationTests(unittest.TestCase):
             kid:Click()
             assert(F.db.ui.section == kid.id and UI.groupOf(kid.id) == analytics.group)
             assert(journal.selected:IsShown() and analytics.selected:IsShown())
+            assert(kid:IsShown(), 'the menu scrolls to the clicked view')
             for j, other in ipairs(journal.kids) do
-                assert(other:IsShown() and other.selected:IsShown() == (i == j))
+                assert(other.selected:IsShown() == (i == j))
             end
         end''')
 

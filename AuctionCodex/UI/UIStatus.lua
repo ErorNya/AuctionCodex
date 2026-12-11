@@ -275,73 +275,45 @@ end
 -- The open auction house in short, and its colour: Alliance blue, Horde red, neutral gold, the
 -- server's house of both factions (Retail) white.
 local HOUSES = {
-    Neutral = { "Neutral AH, 15% cut", "ffd100" },
-    Server = { "Server AH", "ffffff" },
-    Horde = { "Horde AH", "ff5050" },
-    Alliance = { "Alliance AH", "5674e0" }, -- the concept's deeper blue
+    Neutral = { "Neutral AH, 15% cut", "E8B64C" },
+    Server = { "Server AH", "ECECF2" },
+    Horde = { "Horde AH", "E5534B" },
+    Alliance = { "Alliance AH", "9784FF" },
 }
 function UI.houseName()
     local h = HOUSES[F.Engine.side()] or HOUSES.Alliance
     return L(h[1]), h[2]
 end
 
--- The house name sits in the middle of the auction house's bottom bar, right of the money display.
--- The money display is looked up among the auction frame's fields (its name differs between client
--- versions); without it the name goes to the bar's usual place: the bar is the 26 points under
--- Auction Codex's frame, and the money display takes about its first 165 points.
-local function moneyDisplay(ah)
-    if type(ah) ~= "table" then
-        return nil
-    end
-    for _, name in ipairs({ "MoneyFrameBorder", "MoneyFrameInset", "MoneyFrame" }) do
-        local f = ah[name]
-        if type(f) == "table" and type(f.GetRight) == "function" then
-            return f
-        end
-    end
-    for name, f in pairs(ah) do
-        if type(name) == "string" and name:find("Money") and type(f) == "table" and type(f.GetRight) == "function" then
-            return f
-        end
-    end
-end
-
+-- The house name sits in the middle of Auction Codex's footer, the wallet at its left, and the
+-- status line runs along the toolbar from the bulk button to the right edge.
 function UI.placeHouse()
-    local badge, f = UI.houseBadge, UI.frame
-    local ah = AuctionHouseFrame
-    local money = moneyDisplay(ah)
-    local moneyRight = money and tonumber(money:GetRight())
-    local ahRight = money and type(ah.GetRight) == "function" and tonumber(ah:GetRight())
-    local place = (moneyRight and ahRight and ahRight > moneyRight + 100) and "money" or (ah and "bar" or "corner")
-    if UI.housePlaced == place then
-        return
-    end
-    UI.housePlaced = place
-    badge:ClearAllPoints()
-    UI.status:ClearAllPoints()
-    UI.status:SetPoint("LEFT", UI.bulkButton, "RIGHT", 16, 0)
-    -- As in the concept: the name starts just right of the window's middle.
-    local ahLeft = place == "money" and type(ah.GetLeft) == "function" and tonumber(ah:GetLeft())
-    if place == "money" and ahLeft then
-        badge:SetPoint("LEFT", money, "RIGHT", (ahLeft + ahRight) / 2 + 8 - moneyRight, 2)
-        badge:SetJustifyH("LEFT")
-    elseif place == "money" then
-        badge:SetPoint("CENTER", money, "RIGHT", (ahRight - moneyRight) / 2, 0)
-    elseif place == "bar" then
-        badge:SetPoint("LEFT", f, "BOTTOM", 8, -13)
-        badge:SetJustifyH("LEFT")
-    else
-        badge:SetPoint("RIGHT", UI.corner, "LEFT", 0, 0)
-        badge:SetJustifyH("RIGHT")
-        UI.status:SetPoint("RIGHT", badge, "LEFT", -12, 0)
-        UI.status:SetWordWrap(false)
-        return
-    end
-    if not ahLeft and place == "money" then
+    local badge = UI.houseBadge
+    if UI.housePlaced ~= "expert" then
+        UI.housePlaced = "expert"
+        badge:ClearAllPoints()
+        local layout = UI.theme and UI.theme.expert or { sidebar = 168, gap = 8 }
+        badge:SetPoint("CENTER", UI.expertFooter, "CENTER", (layout.sidebar + layout.gap) / 2, 0)
         badge:SetJustifyH("CENTER")
+        -- The concept's glowing violet lines on both sides of the house name.
+        if UI.theme and UI.theme.glowLine and not UI.houseLines then
+            local footer = UI.expertFooter
+            local left = UI.theme.glowLine(footer, "ARTWORK", "LEFT")
+            left:SetPoint("RIGHT", badge, "LEFT", -12, 0)
+            left:SetWidth(150)
+            local right = UI.theme.glowLine(footer, "ARTWORK", "RIGHT")
+            right:SetPoint("LEFT", badge, "RIGHT", 12, 0)
+            right:SetWidth(150)
+            UI.houseLines = { left, right }
+        end
+        UI.status:ClearAllPoints()
+        UI.status:SetPoint("LEFT", UI.bulkButton, "RIGHT", 12, 0)
+        UI.status:SetPoint("RIGHT", UI.corner, "LEFT", 0, 0)
+        UI.status:SetWordWrap(false)
     end
-    UI.status:SetPoint("RIGHT", UI.corner, "LEFT", 0, 0)
-    UI.status:SetWordWrap(false)
+    if UI.expertWallet then
+        UI.expertWallet:SetText(U.wallet(GetMoney and GetMoney() or 0))
+    end
 end
 
 function UI.refreshHouse()

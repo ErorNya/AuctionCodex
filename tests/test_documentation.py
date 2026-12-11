@@ -36,7 +36,7 @@ class DocumentationTests(unittest.TestCase):
 
     def test_repository_markdown_links_point_to_existing_paths(self):
         for doc in sorted(ROOT.rglob("*.md")):
-            if any(part in (".git", "dist", "research", ".venv") for part in doc.parts):
+            if any(part in (".git", "dist", "research", ".venv", "node_modules") for part in doc.parts):
                 continue
             source = doc.read_text(encoding="utf-8")
             for raw in LINK.findall(source):

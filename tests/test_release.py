@@ -252,7 +252,7 @@ class PackageTests(unittest.TestCase):
         logo = ROOT / (path + '.tga')
         self.assertTrue(logo.is_file(), logo)
         header = logo.read_bytes()[:18]
-        self.assertEqual((header[2], header[12], header[14], header[16]), (2, 64, 64, 32), 'a 64x64 32-bit TGA')
+        self.assertEqual((header[2], header[12], header[14], header[16]), (2, 128, 128, 32), 'a 128x128 32-bit TGA')
 
 
 if __name__ == '__main__':

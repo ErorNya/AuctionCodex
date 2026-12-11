@@ -124,20 +124,27 @@ class NameFlickerTests(unittest.TestCase):
 
 
 class MenuSummaryTests(unittest.TestCase):
-    def test_a_long_menu_leaves_the_summary_only_the_lines_that_fit(self):
-        run(BASE + r'''UI.leftPanel.GetHeight = function() return 480 end
+    def test_a_long_menu_scrolls_and_leaves_the_summary_its_lines(self):
+        run(BASE + r'''UI.leftPanel.GetHeight = function() return 417 end
         UI.show('deals')
-        local short = UI.summaryLines
-        assert(short and short >= 8 and UI.summary:IsShown(), tostring(short))
+        local lines = UI.summaryLines
+        assert(lines and lines >= 7 and UI.summary:IsShown(), tostring(lines))
         UI.show('journal:disenchant')
-        assert(UI.summaryLines < short, 'Analytics with its views open leaves fewer lines')
-        assert(UI.summary:IsShown() == (UI.summaryLines > 0))
-        UI.leftPanel.GetHeight = function() return 200 end
-        UI.show('journal')
-        assert(UI.summaryLines == 0 and not UI.summary:IsShown(), 'no room: no summary')
-        UI.leftPanel.GetHeight = function() return 480 end
-        UI.show('deals')
-        assert(UI.summary:IsShown(), 'it comes back with the room')''')
+        assert(UI.summaryLines == lines and UI.summary:IsShown(), 'the summary keeps its lines')
+        assert(UI.menuMaxOffset > 0 and UI.menuArrows[1]:IsShown() and UI.menuArrows[2]:IsShown(),
+            'Analytics with its views open scrolls')
+        local view
+        for _, c in ipairs(UI.categories) do
+            for _, sub in ipairs(c.subs) do
+                for _, k in ipairs(sub.kids or {}) do
+                    if k.id == 'journal:disenchant' then view = k end
+                end
+            end
+        end
+        assert(view and view:IsShown() and view.selected:IsShown(), 'the open view is in sight')
+        for _ = 1, 30 do UI.menuArrows[1]:Click() end
+        assert(UI.menuOffset == 0 and UI.categories[1]:IsShown(), 'scrolled back to the top')
+        assert(not view:IsShown(), 'the player scrolled: the menu does not jump back to the view')''')
 
     def test_the_sniper_line_fits_above_the_simple_mode_button(self):
         # The panel as measured in the game (417 high): the six figures and the sniper's line

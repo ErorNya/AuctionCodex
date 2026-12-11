@@ -93,6 +93,12 @@ class Layout:
         return (file or "Fonts\\FRIZQT__.TTF", size or 12, flags or "", c)
 
     def pil_font(self, file, size):
+        if "INTER-" in str(file).upper():
+            k = (str(file), size)
+            if k not in self.fonts:
+                path = ADDON / "Media" / str(file).replace("/", "\\").split("\\")[-1]
+                self.fonts[k] = ImageFont.truetype(str(path), max(int(round(size)), 6))
+            return self.fonts[k]
         own = "CARLITO" in str(file).upper()
         narrow = "ARIALN" in str(file).upper()
         weight = "Bold" if "BOLD" in str(file).upper() else "Regular"

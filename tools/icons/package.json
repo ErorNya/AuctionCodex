@@ -1,0 +1,12 @@
+{
+  "name": "auctioncodex-icons",
+  "private": true,
+  "description": "Draws the Auction Codex line icons from the Lucide SVGs in svg/",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

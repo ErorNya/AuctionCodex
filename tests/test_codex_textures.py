@@ -36,7 +36,7 @@ class CodexTextureTests(unittest.TestCase):
                 self.assertGreater(size, 0, name)
                 self.assertEqual(size & (size - 1), 0, name)
 
-    def test_own_font_is_kept_although_set_font_returns_nothing(self):
+    def test_the_copy_of_the_game_font_is_kept_although_set_font_returns_nothing(self):
         # The client's SetFont has no result; a check of it once made every text Arial Narrow.
         run("""
         local fonts = {}
@@ -44,21 +44,35 @@ class CodexTextureTests(unittest.TestCase):
             local f = { name = name }
             function f:SetFont(file, size, flags) self.file, self.size = file, size end
             function f:GetFont() return self.file, self.size, "" end
-            function f:SetTextColor() end
-            function f:CopyFontObject() end
+            function f:SetTextColor(r, g, b) self.color = { r, g, b } end
+            function f:CopyFontObject(base) self.file, self.size = base:GetFont() end
             _G[name] = f
             fonts[name] = f
             return f
         end
-        GetLocale = function() return "enUS" end
+        local function gameFont(size)
+            return { GetFont = function() return "Fonts\\\\FRIZQT__.TTF", size, "" end }
+        end
+        GameFontDisableLarge, GameFontHighlight, GameFontNormalSmall = gameFont(16), gameFont(12), gameFont(10)
+        CodexOffLarge, CodexTestFace, CodexGoldSmall = nil, nil, nil
         local theme = AuctionCodex.UI.theme
         local name = theme.fontName("GameFontDisableLarge")
         assert(name == "CodexOffLarge", tostring(name))
         local f = fonts[name]
-        assert(f.file:find("Carlito%-Regular%.ttf$"), tostring(f.file))
-        assert(f.size == 15, tostring(f.size))
-        local gold = fonts[theme.fontName("GameFontNormal")]
-        assert(gold.file:find("Carlito%-Bold%.ttf$"), "gold labels take the heavier face: " .. tostring(gold.file))
+        -- An English client gets the addon's Inter in the game font's size.
+        assert(f.file == theme.INTER and f.size == 16, "Inter in the game's size: " .. tostring(f.file))
+        assert(f.color, "in the theme's colour")
+        local sized = theme.face("CodexTestFace", 13, { 1, 1, 1 })
+        assert(sized == fonts.CodexTestFace and sized.size == 13 and sized.file == theme.INTER)
+        -- A client whose letters Inter lacks keeps the game's face.
+        local locale = GetLocale
+        GetLocale = function() return "zhCN" end
+        CodexTestFace = nil
+        local native = theme.face("CodexTestFace", 13, { 1, 1, 1 })
+        GetLocale = locale
+        assert(native.file == "Fonts\\\\FRIZQT__.TTF", tostring(native.file))
+        CreateFont = function() error("no fonts in this client") end
+        assert(theme.fontName("GameFontNormalSmall") == "GameFontNormalSmall", "without a copy the game's font")
         """)
 
     def test_shared_tooltip_and_popup_restore_the_game_art_after_use(self):

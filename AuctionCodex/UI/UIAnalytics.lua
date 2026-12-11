@@ -135,7 +135,7 @@ function UI.layoutViewButtons()
     end
     local total = tonumber(row.GetWidth and row:GetWidth() or 0) or 0
     local n = #MARKET_VIEWS
-    local width = 96
+    local width = 71
     if total > 0 then
         width = math.floor((total - 12 - UI.VIEW_GAP * (n - 1)) / n)
     end
@@ -171,18 +171,20 @@ function UI.createAnalytics(p)
     -- Left: the headline (did I earn?), the plain-word lines, a rule, then the items that earned
     -- and lost most and what to do, each label with its text indented beside it. Right: the
     -- chart's title with the period buttons, the chart under them. A rule above the tabs.
-    local LEFT_W, LABEL_W = 400, 96
+    local LEFT_W, LABEL_W = 340, 84
     UI.resultsHead = text(top, "GameFontNormal")
     UI.resultsHead:SetPoint("TOPLEFT", top, "TOPLEFT", 10, -8)
     UI.resultsHead:SetWidth(LEFT_W)
+    UI.resultsHead:SetHeight(20)
     UI.resultsHead:SetJustifyH("LEFT")
     UI.resultsText = text(top, "GameFontHighlightSmall")
     UI.resultsText:SetPoint("TOPLEFT", UI.resultsHead, "BOTTOMLEFT", 0, -6)
     UI.resultsText:SetWidth(LEFT_W)
+    UI.resultsText:SetHeight(36)
     UI.resultsText:SetJustifyH("LEFT")
     UI.resultsText:SetSpacing(3)
     local rule = top:CreateTexture(nil, "ARTWORK")
-    rule:SetColorTexture(0.23, 0.23, 0.23, 1)
+    rule:SetColorTexture(UI.theme.rgb.line[1], UI.theme.rgb.line[2], UI.theme.rgb.line[3], 1)
     rule:SetHeight(1)
     rule:SetPoint("TOPLEFT", UI.resultsText, "BOTTOMLEFT", 0, -5)
     rule:SetWidth(LEFT_W)
@@ -195,11 +197,14 @@ function UI.createAnalytics(p)
         -- Under the rule, then under the text above (which starts LABEL_W + 4 further right).
         label:SetPoint("TOPLEFT", above, "BOTTOMLEFT", id == "best" and 0 or -(LABEL_W + 4), id == "best" and -5 or -3)
         label:SetWidth(LABEL_W)
+        label:SetHeight(26)
         label:SetJustifyH("LEFT")
         local value = text(top, "GameFontHighlightSmall")
         value:SetPoint("TOPLEFT", label, "TOPRIGHT", 4, 0)
         value:SetPoint("RIGHT", top, "LEFT", 10 + LEFT_W, 0)
         value:SetJustifyH("LEFT")
+        value:SetWordWrap(true)
+        value:SetHeight(26)
         value:SetSpacing(2)
         if value.SetMaxLines then
             value:SetMaxLines(2)
@@ -209,6 +214,7 @@ function UI.createAnalytics(p)
     end
     -- KPI lines are fitted to LEFT_W (UI.fitText); the hidden probe measures them.
     UI.kpiWidth = LEFT_W
+    UI.kpiLabelWidth = LABEL_W
     UI.kpiProbe = top:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     UI.kpiProbe:Hide()
     UI.periodButtons = {}
@@ -247,7 +253,7 @@ function UI.createAnalytics(p)
     UI.chartTitle:SetJustifyH("LEFT")
     UI.chartTitle:SetWordWrap(false)
     local tabsRule = top:CreateTexture(nil, "ARTWORK")
-    tabsRule:SetColorTexture(0.23, 0.23, 0.23, 1)
+    tabsRule:SetColorTexture(UI.theme.rgb.line[1], UI.theme.rgb.line[2], UI.theme.rgb.line[3], 1)
     tabsRule:SetHeight(1)
     tabsRule:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 6, 0)
     tabsRule:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -6, 0)
@@ -500,12 +506,13 @@ function UI.refreshAnalytics()
     -- What to do now: the one thing that matters most.
     local function tip(level)
         if r.stale > 0 then
-            return string.format(
-                L("%s of stock unsold for 3+ days: repost it (Selling, Undercuts) or sell to a merchant."),
-                UI.compactMoney(r.stale, level)
-            )
+            -- The narrow column takes the long hint only while the sum is short.
+            local hint = level < 3
+                    and L("%s of stock unsold for 3+ days: repost it (Selling, Undercuts) or sell to a merchant.")
+                or L("%s of stock unsold for 3+ days: repost it or sell to a merchant.")
+            return string.format(hint, UI.compactMoney(r.stale, level))
         elseif r.sales == 0 and r.buys == 0 then
-            return L("Nothing bought yet: open Deals, pick a deal with a green Sure, Check price, then Buy.")
+            return L("Open Deals → green Sure → Check price → Buy.")
         elseif r.profit < 0 then
             return L("You are losing money: buy only deals with a green Sure, and skip the red ones.")
         end
@@ -536,7 +543,7 @@ function UI.refreshAnalytics()
     -- read smaller than the rest).
     for id, pair in pairs(UI.resultsPairs) do
         pair.label:SetText(pairsText[id][1])
-        UI.fitText(pair.value, pairsText[id][2], W - 100, 2, nil, true)
+        UI.fitText(pair.value, pairsText[id][2], W - (UI.kpiLabelWidth or 84) - 4, 2, nil, true)
     end
     -- Chart.
     UI.chartTitle:SetText(
@@ -572,11 +579,11 @@ function UI.refreshAnalytics()
         bar:SetWidth(math.max(2, width - 2))
         bar:SetHeight(h)
         if d.profit >= 0 then
-            bar:SetVertexColor(0.25, 0.85, 0.35, 0.9)
+            bar:SetVertexColor(UI.theme.rgb.green[1], UI.theme.rgb.green[2], UI.theme.rgb.green[3], 0.9)
             bar:SetTexCoord(0, 1, 0, 1)
             bar:SetPoint("BOTTOMLEFT", UI.chart, "BOTTOMLEFT", (i - 1) * width, zeroY)
         else
-            bar:SetVertexColor(0.9, 0.3, 0.3, 0.9)
+            bar:SetVertexColor(UI.theme.rgb.red[1], UI.theme.rgb.red[2], UI.theme.rgb.red[3], 0.9)
             bar:SetTexCoord(0, 1, 1, 0)
             bar:SetPoint("TOPLEFT", UI.chart, "BOTTOMLEFT", (i - 1) * width, zeroY)
         end

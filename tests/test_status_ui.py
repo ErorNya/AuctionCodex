@@ -149,7 +149,7 @@ class SaleabilityTableTests(unittest.TestCase):
         assert(plain('c:20')=='~0','observed zero is known')
         assert(cell('c:30')=='-','unknown is not zero')
         assert(cell('c:40')=='vendor','vendor sale does not need AH demand')
-        assert(cell('c:50'):find('|cff999994') and cell('c:50'):find('2.0',1,true))
+        assert(cell('c:50'):find(UI.C.dim,1,true) and cell('c:50'):find('2.0',1,true),'old data in the muted colour: '..cell('c:50'))
         ''')
 
     def test_the_detail_shows_the_columns_est_per_day_even_on_thin_data(self):

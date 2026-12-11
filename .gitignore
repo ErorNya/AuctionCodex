@@ -27,3 +27,6 @@ Thumbs.db
 .vscode/
 CLAUDE.md
 .luarc.json
+
+# Node packages of tools/icons
+node_modules/

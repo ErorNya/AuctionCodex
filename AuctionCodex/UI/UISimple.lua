@@ -16,7 +16,8 @@ local inset = S.inset
 local text = S.text
 
 -- As tall as the auction house (800 x 538), so the two stand as one pair of windows.
-local WIDTH, HEIGHT, ROWS, ROW = 400, 538, 9, 36
+-- Reserve a dedicated status line below the scrollable list.
+local WIDTH, HEIGHT, ROWS, ROW = 400, 538, 8, 36
 -- The theme's face for one of the game's fonts, so no text in this window keeps the game's own.
 local function face(name)
     return UI.theme and UI.theme.fontName(name) or name
