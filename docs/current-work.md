@@ -78,6 +78,26 @@ card. In game check: the game tabs in the header row (their own anchors are move
 beside the close button, chip widths, the KPI row at narrow widths, the frame's slicing at 20 px,
 and that Cascadia Mono loads.
 
+### Own window and the CSS layers (12 December 2026; not committed, not checked in game)
+
+The maintainer asked for a window of its own, as TSM has, with the game's Buy, Sell and Auctions tabs
+kept in the top bar, and for the model's CSS split into layers and drawn as pictures.
+
+- Window: the game's `AuctionHouseFrame` cannot be hidden (its OnHide closes the auction house), so
+  in expert mode it is sized and placed as our window (`UI.placeWindow` in `UITab.lua`,
+  1180 × 740, never bigger than the screen) on a movable anchor, `AuctionCodexHome`; dragging the
+  header moves it and the spot is kept in `settings.windowPos`. A post-hook on
+  `UpdateUIPanelPositions` and the frame's OnShow put it back after the game's panel manager.
+  Simple mode gives the frame its own 800 × 538 and place back. Widget API only.
+- Layers (`tools/make_kit.py`): `Codex-window-light` (the two violet glows, the lit top edge, the
+  inner top highlight and inner shade, cut to the window), `Codex-hatch` (the 135° hatch, tiled at
+  1.3%), `Codex-shadow` (0 20px 60px at 45%), `Codex-btn` and `Codex-btn-primary` (the buttons'
+  gradients, untinted, `T.FILL`), `Codex-orb` (a KPI tile's corner glow). `T.box` stacks a window
+  as shadow, fill, hatch, light, header sheen, outline, lit corners.
+
+In game check: that dragging works and the spot survives a reload, the game tabs and gold at the new
+width, the hatch tiling (`SetHorizTile`), the shadow not covering other windows, the buttons' fills.
+
 ## Current priorities
 
 - Check the Auction Codex look in game (it was only run against the simulated client): every window

@@ -316,7 +316,9 @@ class Painter:
             for y in range(h):
                 t = y / max(h - 1, 1)
                 col = tuple(int(round(255 * (hi[k] + (lo[k] - hi[k]) * t))) for k in ("r", "g", "b"))
-                d.line([(0, y), (w, y)], fill=col + (255,))
+                # the colours' own alpha, as the game blends them (a wash fading out)
+                ha, la = (hi["a"] if hi["a"] is not None else 1), (lo["a"] if lo["a"] is not None else 1)
+                d.line([(0, y), (w, y)], fill=col + (int(round(255 * (ha + (la - ha) * t))),))
         elif colour:
             piece = Image.new("RGBA", (w, h), tuple(int(round(colour[i] * 255)) for i in (1, 2, 3)) + (255,))
             a *= colour[4]

@@ -370,6 +370,14 @@ local STYLE = {
 }
 T.STYLE = STYLE
 
+-- Blocks whose fill is a picture in its own colours, a CSS gradient drawn by tools/make_kit.py, not
+-- the white shape tinted: the buttons' top-to-bottom gradients.
+local FILL = {
+    ["btn-gray"] = "btn",
+    ["btn-blue"] = "btn-primary",
+}
+T.FILL = FILL
+
 -- Old picture names of the controls and steps, and the icon that now draws each.
 local ICON_ALIAS = {
     ["control-close"] = "x",
@@ -423,12 +431,14 @@ function T.iconText(name, size, color)
     )
 end
 
+-- Slice margins of the pictures: the windows' cut is 18 px of a 64 px picture, the cards' 7 px of 32;
+-- the window's light keeps its cut corners and the shadow its soft edge.
+local MARGIN = { ["window-light"] = 20, shadow = 48 }
 local function sliced(texture, file)
     texture:SetTexture(PATH .. file)
     texture:SetTexCoord(0, 1, 0, 1)
     if texture.SetTextureSliceMargins then
-        -- The windows' cut is 18 px of a 64 px picture; the cards' 7 px of 32.
-        local m = file:find("^frame") and 20 or 8
+        local m = MARGIN[file] or (file:find("^frame") and 20 or 8)
         try(texture.SetTextureSliceMargins, texture, m, m, m, m)
     end
     if texture.SetTextureSliceMode then
@@ -454,6 +464,11 @@ function T.asset(texture, name)
         return
     end
     local s = STYLE[name]
+    if FILL[name] then
+        sliced(texture, FILL[name])
+        texture:SetVertexColor(1, 1, 1, s and s[2] or 1)
+        return
+    end
     if s and s[1] == nil then
         sliced(texture, "ring")
         texture:SetVertexColor(s[3][1], s[3][2], s[3][3], s[4] or 1)
@@ -496,11 +511,53 @@ function T.box(owner, layer, sub, name, target, h, outset)
         return t
     end
     local shape = (STYLE[name] or {})[5] == "frame" and "frame" or nil
-    s.m = piece(shape or "round", sub)
-    s.ring = piece(shape and "frame-ring" or "ring", math.min(7, sub + 1))
     if shape then
+        -- The window is the web model's stack of layers, bottom to top: the drop shadow outside it,
+        -- the fill, the fine hatch, the light (glows, lit top edge, inner shade), the header's
+        -- sheen, the outline and the two lit corners.
+        local shadow = owner:CreateTexture(nil, layer, nil, sub)
+        shadow.codex = true
+        sliced(shadow, "shadow")
+        -- 0 20px 60px rgba(0,0,0,.45): the picture's solid middle starts 48 px in, so it is the
+        -- window's size 20 px lower.
+        shadow:SetVertexColor(1, 1, 1, 0.45)
+        shadow:SetPoint("TOPLEFT", target, "TOPLEFT", -48, 28)
+        shadow:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 48, -68)
+        s.shadow = shadow
+        sub = sub + 1
+    end
+    s.m = piece(shape or "round", sub)
+    s.ring = piece(shape and "frame-ring" or "ring", math.min(7, sub + (shape and 4 or 1)))
+    if shape then
+        local hatch = owner:CreateTexture(nil, layer, nil, sub + 1)
+        hatch.codex = true
+        hatch:SetTexture(PATH .. "hatch", "REPEAT", "REPEAT")
+        if hatch.SetHorizTile then
+            hatch:SetHorizTile(true)
+            hatch:SetVertTile(true)
+        end
+        hatch:SetVertexColor(1, 1, 1, 0.013)
+        hatch:SetPoint("TOPLEFT", target, "TOPLEFT", 2, -2)
+        hatch:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", -2, 2)
+        s.hatch = hatch
+        s.light = piece("window-light", sub + 2)
+        s.light:SetVertexColor(1, 1, 1, 1)
+        local sheen = owner:CreateTexture(nil, layer, nil, sub + 3)
+        sheen.codex = true
+        -- linear-gradient(180deg, rgba(255,255,255,.025), transparent) over the header.
+        sheen:SetHeight(T.expert.top)
+        sheen:SetPoint("TOPLEFT", target, "TOPLEFT", 1, -1)
+        sheen:SetPoint("TOPRIGHT", target, "TOPRIGHT", -1, -1)
+        sheen:SetColorTexture(1, 1, 1, 1)
+        local ok = sheen.SetGradient
+            and CreateColor
+            and pcall(sheen.SetGradient, sheen, "VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.025))
+        if not ok then
+            sheen:SetColorTexture(1, 1, 1, 0.012)
+        end
+        s.sheen = sheen
         -- The window's two cut corners lit in the accent, as on the site.
-        s.lit = piece("frame-lit", math.min(7, sub + 2))
+        s.lit = piece("frame-lit", math.min(7, sub + 5))
         s.lit:SetVertexColor(C.blue[1], C.blue[2], C.blue[3], 0.7)
     end
     s.mid, s.l, s.r = s.m, s.m, s.m
@@ -511,7 +568,14 @@ function T.box(owner, layer, sub, name, target, h, outset)
         end
         self.name = style
         local st = STYLE[style] or STYLE.panel
-        if st[1] then
+        local file = FILL[style] or (shape and "frame" or "round")
+        if self.file ~= file then
+            self.file = file
+            sliced(self.m, file)
+        end
+        if FILL[style] then
+            self.m:SetVertexColor(1, 1, 1, st[2])
+        elseif st[1] then
             self.m:SetVertexColor(st[1][1], st[1][2], st[1][3], st[2])
         end
         self.hasFill = st[1] ~= nil
@@ -533,8 +597,10 @@ function T.box(owner, layer, sub, name, target, h, outset)
         self.on = on
         self.m:SetShown(on and self.hasFill ~= false)
         self.ring:SetShown(on and self.hasRing)
-        if self.lit then
-            self.lit:SetShown(on)
+        for _, key in ipairs({ "lit", "shadow", "hatch", "light", "sheen" }) do
+            if self[key] then
+                self[key]:SetShown(on)
+            end
         end
     end
     s:set(name)
@@ -1202,6 +1268,16 @@ function T.kpis(parent, specs, h)
     for i, spec in ipairs(specs) do
         local tile = CreateFrame("Frame", nil, row)
         T.box(tile, "BACKGROUND", 0, "tile")
+        -- .tile::after: a 90 px disc of the accent at 12%, its centre 15 px out of the top right
+        -- corner, cut by the tile; the part inside is the disc's lower left 60 x 60.
+        local orb = tile:CreateTexture(nil, "BACKGROUND", nil, 2)
+        orb.codex = true
+        orb:SetTexture(PATH .. "orb")
+        orb:SetTexCoord(0, 60 / 90, 30 / 90, 1)
+        orb:SetSize(math.min(60, h - 2), math.min(60, h - 2))
+        orb:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -1, -1)
+        orb:SetVertexColor(C.blue[1], C.blue[2], C.blue[3], 0.12)
+        tile.orb = orb
         local square = CreateFrame("Frame", nil, tile)
         square:SetSize(h - 16, h - 16)
         square:SetPoint("LEFT", tile, "LEFT", 8, 0)

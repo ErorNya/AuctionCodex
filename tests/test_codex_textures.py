@@ -16,20 +16,27 @@ class CodexTextureTests(unittest.TestCase):
         bs = chr(92) * 2
         self.assertIn(f'local PATH = "Interface{bs}AddOns{bs}AuctionCodex{bs}Media{bs}Codex-"', THEME)
 
-    def test_the_kit_is_seven_pictures_and_the_logo(self):
+    def test_the_kit_is_its_pictures_and_the_logo(self):
         # The whole look is drawn from these: a cut-corner fill and its outline for cards, the same for
-        # windows with the lit corners, a glow line and the icon sheet.
+        # windows with the lit corners, a glow line, the icon sheet, and the web model's CSS layers
+        # (the window's light, hatch and shadow, the buttons' gradients, a tile's glow).
         pictures = sorted(p.name for p in (ADDON / "Media").glob("*.tga"))
         self.assertEqual(
             pictures,
             [
+                "Codex-btn-primary.tga",
+                "Codex-btn.tga",
                 "Codex-frame-lit.tga",
                 "Codex-frame-ring.tga",
                 "Codex-frame.tga",
                 "Codex-glow.tga",
+                "Codex-hatch.tga",
                 "Codex-icons.tga",
+                "Codex-orb.tga",
                 "Codex-ring.tga",
                 "Codex-round.tga",
+                "Codex-shadow.tga",
+                "Codex-window-light.tga",
                 "Logo.tga",
             ],
         )
@@ -240,6 +247,35 @@ class CodexTextureTests(unittest.TestCase):
         tab:SetDisabledFontObject(GameFontHighlightSmall)
         assert(disabledFont == _G.CodexTabOpen, "the game's font for the open tab stayed")
         """)
+
+
+    def test_the_window_is_the_css_layers_in_order(self):
+        # Shadow under the fill, then the hatch, the light, the header's sheen, the outline, the lit
+        # corners; the buttons' fills are their gradient pictures, untinted.
+        out = run("""
+            local T = AuctionCodex.UI.theme
+            local f = CreateFrame("Frame")
+            local create = f.CreateTexture
+            f.CreateTexture = function(self, name, layer, inherits, sub)
+                local t = create(self)
+                t.sub = sub
+                t.SetTexture = function(tex, file) tex.file = file end
+                return t
+            end
+            local w = T.box(f, "BACKGROUND", -8, "window")
+            local b = T.box(f, "BACKGROUND", 0, "btn-gray")
+            local order = {}
+            for _, k in ipairs({ "shadow", "m", "hatch", "light", "sheen", "ring", "lit" }) do
+                order[#order + 1] = tostring(w[k].sub)
+            end
+            return table.concat(order, " ") .. "|" .. tostring(w.light.file) .. "|" .. tostring(b.m.file)
+        """)
+        subs, light, button = out.split("|")
+        numbers = [int(n) for n in subs.split()]
+        self.assertEqual(numbers, sorted(numbers), subs)
+        self.assertEqual(len(set(numbers)), len(numbers), subs)
+        self.assertTrue(light.endswith("Codex-window-light"), light)
+        self.assertTrue(button.endswith("Codex-btn"), button)
 
 
 if __name__ == "__main__":

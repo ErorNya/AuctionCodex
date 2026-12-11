@@ -126,6 +126,9 @@ end
 -- "simple" opens the small window beside the game's Buy tab; "expert" the Auction Codex tab.
 function UI.setMode(mode)
     F.db.settings.mode = mode == "expert" and "expert" or "simple"
+    if UI.placeWindow and F.AH.isOpen() then
+        UI.placeWindow()
+    end
     if UI.simpleMode() then
         showBuyTab()
         -- Away from the auction house the choice is only kept: the window comes with the house.
