@@ -53,6 +53,7 @@ Core\Raw.lua
 Core\Report.lua
 Core\Core.lua
 UI\UI.lua
+UI\UIIcons.lua
 UI\UITheme.lua
 UI\UISkin.lua
 UI\UIGamepad.lua

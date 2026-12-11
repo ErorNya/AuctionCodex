@@ -59,6 +59,9 @@ end
 function rec.SetTexCoord(self, l, r, t, b)
     self.coord = { l, r, t, b }
 end
+function rec.SetTextureSliceMargins(self, l, t, r, b)
+    self.slice = { l, t, r, b }
+end
 function rec.SetVertexColor(self, r, g, b, a)
     self.vertex = { r, g, b, a or 1 }
 end

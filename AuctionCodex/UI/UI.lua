@@ -1573,7 +1573,12 @@ local function table_(parent, columns, rows, onClick, onSort)
             else
                 h.Arrow:Hide()
             end
-            h.Arrow:SetTexCoord(0, 1, descending and 0 or 1, descending and 1 or 0)
+            if UI.theme then
+                -- A cell of the icon sheet cannot be flipped by its corners: each way has its icon.
+                UI.theme.asset(h.Arrow, descending and "chevron-down" or "chevron-up")
+            else
+                h.Arrow:SetTexCoord(0, 1, descending and 0 or 1, descending and 1 or 0)
+            end
         end
     end
     for i = 1, rows do
@@ -1900,6 +1905,15 @@ function UI.create()
         UI.categories[i] = c
         c.subs = {}
         UI.menuKids = UI.menuKids or {}
+        if #group.pages > 1 and theme then
+            local chevron = c:CreateTexture(nil, "OVERLAY")
+            chevron:SetSize(12, 12)
+            chevron:SetPoint("RIGHT", c, "RIGHT", -8, 0)
+            theme.asset(chevron, "chevron-right")
+            local m = theme.rgb.muted
+            chevron:SetVertexColor(m[1], m[2], m[3])
+            c.codexChevron = chevron
+        end
         if #group.pages > 1 then
             for _, entry in ipairs(group.pages) do
                 local sub = category(left, entry[2], function()
@@ -1931,10 +1945,20 @@ function UI.create()
         UI.setMode("simple")
     end)
     UI.modeButton:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X, 8)
-    local divider = theme.rect(left, "ARTWORK", 0, theme.rgb.hair)
-    divider:SetHeight(1)
-    divider:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 7, layout.summary + 29)
-    divider:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -7, layout.summary + 29)
+    -- The concept's chevron at the right of the button: it leads to the other window.
+    local modeArrow = UI.modeButton:CreateTexture(nil, "OVERLAY")
+    modeArrow:SetSize(12, 12)
+    modeArrow:SetPoint("RIGHT", UI.modeButton, "RIGHT", -10, 0)
+    theme.asset(modeArrow, "chevron-right")
+    modeArrow:SetVertexColor(theme.rgb.muted[1], theme.rgb.muted[2], theme.rgb.muted[3])
+    -- The scan figures sit in a box of their own, as in the concept.
+    local summaryBox = theme.box(left, "BACKGROUND", 2, "status")
+    summaryBox.m:ClearAllPoints()
+    summaryBox.ring:ClearAllPoints()
+    summaryBox.m:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 6, 36)
+    summaryBox.m:SetPoint("TOPRIGHT", left, "BOTTOMRIGHT", -6, layout.summary + 33)
+    summaryBox.ring:SetAllPoints(summaryBox.m)
+    UI.summaryBox = summaryBox
     UI.summary = text(left, "GameFontHighlightSmall")
     UI.summary:ClearAllPoints()
     UI.summary:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X + 3, 30)
@@ -2154,6 +2178,20 @@ function UI.layoutMenu(group, id, keepOffset)
     end
     for _, c in ipairs(UI.categories) do
         add(c, 0, c.group == group)
+        c.open = c.group == group
+        -- An open group with pages of its own is not filled itself: the pill marks the page in it.
+        if UI.theme and c.group == group and #c.subs > 0 then
+            c.selected:Hide()
+            local paint = rawget(c, "codexPaint")
+            if paint then
+                paint(true)
+            end
+        end
+        -- A group with pages of its own has an arrow at the right: down while it is open.
+        local chevron = rawget(c, "codexChevron")
+        if chevron then
+            UI.theme.asset(chevron, c.group == group and "chevron-down" or "chevron-right")
+        end
         for _, sub in ipairs(c.subs) do
             sub:Hide()
             for _, k in ipairs(sub.kids or {}) do
@@ -2299,7 +2337,8 @@ function UI.paintSummary()
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -y)
         fs:SetPoint("RIGHT", UI.summary, "RIGHT", 0, 0)
-        fs:SetText(line)
+        -- The first line (how old the scan is) has the concept's green dot in front.
+        fs:SetText(n == 1 and line ~= "" and UI.theme.iconText("dot", 8, UI.theme.rgb.green) .. " " .. line or line)
         fs:SetShown(shown and line ~= "" and (n <= limit or y + UI.SUMMARY_TEXT <= (UI.summaryRoom or 0)))
         -- The blank line before the sniper's state is a short gap in the concept, not a whole line.
         y = y + (line == "" and UI.SUMMARY_GAP or UI.SUMMARY_STEP)

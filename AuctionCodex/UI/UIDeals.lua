@@ -552,14 +552,10 @@ function UI.createDeals(p)
     -- own. The border turns violet while typing, as other fields do, and red again after.
     local theme = UI.theme
     local field = UI.dealCheckPrice
-    local back = theme and rawget(field, "codexBg")
-    if back and theme.edges then
-        local red = theme.rgb.red or { 0.9, 0.33, 0.29 }
+    if theme and theme.fieldOutline then
+        local red = theme.rgb.red
         UI.dealCheckLabel:SetTextColor(red[1], red[2], red[3])
-        theme.edges(field, back, red)
-        field:HookScript("OnEditFocusLost", function()
-            theme.edges(field, back, red)
-        end)
+        theme.fieldOutline(field, red)
     end
 end
 
@@ -682,7 +678,7 @@ function UI.exitWhy(d, h)
     return UI.priceWhy(d.exit, how, d.exitNext, h)
 end
 
-local function dealStatus(d)
+local function statusText(d)
     local now = F.Engine.clock()
     F.Deals.fitWallet(d)
     -- A vendor deal is listed as the whole offer even when no part of it fits the purse: the status
@@ -721,11 +717,22 @@ local function dealStatus(d)
     if d.weak then
         return UI.C.warn .. L("few sales data") .. "|r"
     end
-    -- A green dot in front, as in the concept: the price is as fresh as the last scan.
-    return "|TInterface\\AddOns\\AuctionCodex\\Media\\Codex-icon-dot:10:10:0:0:32:32:0:32:0:32:79:203:126|t "
-        .. UI.C.soft
-        .. L("from scan")
-        .. "|r"
+    return UI.C.soft .. L("from scan") .. "|r", "green"
+end
+
+-- Every status has a dot in front, as in the concept, in the colour of its text; a price as fresh
+-- as the last scan has a green one.
+local function dealStatus(d)
+    local text, dot = statusText(d)
+    local rgb = UI.theme.rgb
+    if not dot then
+        for code, name in pairs({ bad = "red", gold = "word", good = "green", warn = "amber" }) do
+            if text:sub(1, #UI.C[code]) == UI.C[code] then
+                dot = name
+            end
+        end
+    end
+    return UI.theme.iconText("dot", 10, rgb[dot or "off"]) .. " " .. text
 end
 
 -- Return on the money and, for resale, how long the bought units take to sell at the estimate.

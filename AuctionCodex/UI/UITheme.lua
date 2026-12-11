@@ -27,6 +27,7 @@ local C = {
     white = hex("#ECECF2"),
     bone = hex("#ECECF2"),
     muted = hex("#A9A9B5"),
+    soft = hex("#CDCDD6"),
     off = hex("#6E6E7C"),
     dim = hex("#A9A9B5"),
     gold = hex("#9784FF"),
@@ -289,12 +290,137 @@ function T.surface(frame, color, edge)
     return bg
 end
 
--- Rounded blocks are pictures (tools/make_textures.py): a block in three pieces (the ends keep their
--- shape, the middle stretches) or in nine. `target` is what it is laid around (the frame itself by
--- default); the art is `h` pixels high and is centred on the target.
+-- The whole look is cut from four files (tools/make_kit.py, tools/icons/render.mjs): Codex-round (a
+-- white rounded square), Codex-ring (its 1 px outline), Codex-glow (a soft line) and Codex-icons (every
+-- line icon in one sheet). The client slices the rounded ones (SetTextureSliceMargins), so a rounded
+-- block of any size is one texture, and SetVertexColor gives it its colour. The emblem is Media/Logo.
 local PATH = "Interface\\AddOns\\AuctionCodex\\Media\\Codex-"
+T.PATH = PATH
+local ICONS = UI.ICONS or {}
+local ICON_GRID, ICON_CELL = 8, 1 / 8
+
+-- What each block of the look is: its fill, and the colour of its outline (none when absent).
+local STYLE = {
+    window = { C.ink, 1, C.hair, 0.9 },
+    modal = { C.ink, 1, C.hair, 0.9 },
+    panel = { C.plate, 1, C.line, 1 },
+    editor = { C.ink, 1, C.line, 1 },
+    tooltip = { C.ink, 0.97, C.hair, 1 },
+    tile = { C.panel, 1, C.line, 1 },
+    status = { C.ink, 1, C.line, 1 },
+    field = { C.ink, 1, C.hair, 1 },
+    ["field-focus"] = { C.ink, 1, C.blueA, 1 },
+    money = { C.ink, 1, C.line, 1 },
+    ["btn-gray"] = { C.panel, 1, C.hair, 1 },
+    ["btn-off"] = { C.plate, 1, C.line, 1 },
+    ["btn-blue"] = { C.blue, 1, C.blueA, 1 },
+    ["btn-blue-off"] = { C.blueB, 0.35, nil },
+    ["btn-red"] = { { 0.36, 0.13, 0.13 }, 1, C.red, 1 },
+    ["btn-light"] = { C.white, 0.07, nil },
+    ["btn-pressed"] = { { 0, 0, 0 }, 0.3, nil },
+    ["tab-idle"] = { C.plate, 1, C.line, 1 },
+    ["tab-active"] = { C.goldFill, 1, C.blueA, 1 },
+    ["nav-select"] = { C.blue, 1, C.blueA, 1 },
+    ["merchant-slot"] = { C.plate, 1, nil },
+    ["merchant-item"] = { C.panel, 1, nil },
+    ["item-rim"] = { nil, 0, C.hair, 1 },
+    ["scroll-track"] = { C.white, 0.05, nil },
+    ["scroll-thumb"] = { C.white, 0.28, nil },
+    ["chart-bar"] = { C.white, 1, nil },
+}
+T.STYLE = STYLE
+
+-- Old picture names of the controls and steps, and the icon that now draws each.
+local ICON_ALIAS = {
+    ["control-close"] = "x",
+    ["control-favorite"] = "star",
+    ["control-left"] = "chevron-left",
+    ["control-right"] = "chevron-right",
+    ["control-min"] = "minus",
+    ["control-refresh"] = "refresh-cw",
+    ["scroll-up"] = "chevron-up",
+    ["scroll-down"] = "chevron-down",
+    ["guide-scan"] = "scan-search",
+    ["guide-coins"] = "coins",
+    ["guide-bag"] = "shopping-bag",
+    ["guide-post"] = "upload",
+    ["guide-clock"] = "clock",
+    ["guide-craft"] = "hammer",
+    ["guide-target"] = "target",
+    ["guide-calendar"] = "calendar-days",
+    ["chart-dot"] = "dot",
+}
+
+-- The texture coordinates of an icon's cell in Codex-icons, or nil for a name the sheet has not.
+function T.iconCoord(name)
+    name = ICON_ALIAS[name] or (type(name) == "string" and name:gsub("^icon%-", "")) or name
+    local n = ICONS[name]
+    if not n then
+        return nil
+    end
+    local col, row = n % ICON_GRID, math.floor(n / ICON_GRID)
+    return col * ICON_CELL, (col + 1) * ICON_CELL, row * ICON_CELL, (row + 1) * ICON_CELL
+end
+
+-- An icon inline in a text, as the game's |T escape: `size` pixels, tinted `color` (0-1 each).
+function T.iconText(name, size, color)
+    local l, r, t, b = T.iconCoord(name)
+    if not l then
+        return ""
+    end
+    local c = color or C.white
+    return ("|T%sicons:%d:%d:0:0:256:256:%d:%d:%d:%d:%d:%d:%d|t"):format(
+        PATH,
+        size,
+        size,
+        l * 256,
+        r * 256,
+        t * 256,
+        b * 256,
+        math.floor(c[1] * 255 + 0.5),
+        math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5)
+    )
+end
+
+local function sliced(texture, file)
+    texture:SetTexture(PATH .. file)
+    texture:SetTexCoord(0, 1, 0, 1)
+    if texture.SetTextureSliceMargins then
+        try(texture.SetTextureSliceMargins, texture, 8, 8, 8, 8)
+    end
+    if texture.SetTextureSliceMode then
+        try(texture.SetTextureSliceMode, texture, 0)
+    end
+end
+
+-- Paints one texture as a named piece of the look: an icon, a rounded fill, a glow, a bar.
 function T.asset(texture, name)
-    texture:SetTexture(PATH .. name)
+    local l, r, t, b = T.iconCoord(name)
+    if l then
+        texture:SetTexture(PATH .. "icons")
+        texture:SetTexCoord(l, r, t, b)
+        return
+    end
+    if name == "chart-bar" or name == "progress" then
+        texture:SetColorTexture(1, 1, 1, 1)
+        return
+    end
+    if type(name) == "string" and name:find("^fracture") then
+        texture:SetTexture(PATH .. "glow")
+        texture:SetTexCoord(0, 1, 0, 1)
+        return
+    end
+    local s = STYLE[name]
+    if s and s[1] == nil then
+        sliced(texture, "ring")
+        texture:SetVertexColor(s[3][1], s[3][2], s[3][3], s[4] or 1)
+        return
+    end
+    sliced(texture, "round")
+    if s then
+        texture:SetVertexColor(s[1][1], s[1][2], s[1][3], s[2])
+    end
 end
 
 local function picture(owner, layer, sub, name)
@@ -304,83 +430,72 @@ local function picture(owner, layer, sub, name)
     return t
 end
 
-function T.slice3(owner, layer, sub, h, file, target, outset)
+-- A rounded block: one sliced fill and one sliced outline over `target` (the owner by default),
+-- `outset` pixels out at the sides. With `h` it is that tall and centred on the target; without, it
+-- covers the target. `.m` (also `.mid`) is the fill; :set(name) gives it another STYLE.
+function T.box(owner, layer, sub, name, target, h, outset)
     target = target or owner
     outset = outset or 0
     local s = {}
-    local v = h / 32
-    local function piece(a, b)
-        local t = owner:CreateTexture(nil, layer, nil, sub)
+    local function piece(file, level)
+        local t = owner:CreateTexture(nil, layer, nil, level)
         t.codex = true
-        t:SetHeight(h)
-        t:SetTexCoord(a, b, 0, v)
+        sliced(t, file)
+        if h then
+            t:SetHeight(h)
+            t:SetPoint("LEFT", target, "LEFT", -outset, 0)
+            t:SetPoint("RIGHT", target, "RIGHT", outset, 0)
+        elseif outset ~= 0 then
+            t:SetPoint("TOPLEFT", target, "TOPLEFT", -outset, outset)
+            t:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", outset, -outset)
+        else
+            t:SetAllPoints(target)
+        end
         return t
     end
-    s.l, s.r, s.m = piece(0, 0.125), piece(0.875, 1), piece(0.125, 0.875)
-    s.l:SetWidth(8)
-    s.r:SetWidth(8)
-    s.l:SetPoint("LEFT", target, "LEFT", -outset, 0)
-    s.r:SetPoint("RIGHT", target, "RIGHT", outset, 0)
-    s.m:SetPoint("LEFT", s.l, "RIGHT", 0, 0)
-    s.m:SetPoint("RIGHT", s.r, "LEFT", 0, 0)
-    function s:set(name)
-        if self.name ~= name then
-            self.name = name
-            for _, t in ipairs({ self.l, self.m, self.r }) do
-                t:SetTexture(PATH .. name)
-            end
+    s.m = piece("round", sub)
+    s.ring = piece("ring", math.min(7, sub + 1))
+    s.mid, s.l, s.r = s.m, s.m, s.m
+    s.on = true
+    function s:set(style)
+        if self.name == style then
+            return
         end
+        self.name = style
+        local st = STYLE[style] or STYLE.panel
+        if st[1] then
+            self.m:SetVertexColor(st[1][1], st[1][2], st[1][3], st[2])
+        end
+        self.hasFill = st[1] ~= nil
+        self.hasRing = st[3] ~= nil
+        if st[3] then
+            self.ring:SetVertexColor(st[3][1], st[3][2], st[3][3], st[4] or 1)
+        end
+        self:show(self.on)
+    end
+    -- The outline in another colour (a field that marks a typed price red), until the next :set.
+    function s:outline(color, alpha)
+        self.hasRing = color ~= nil
+        if color then
+            self.ring:SetVertexColor(color[1], color[2], color[3], alpha or 1)
+        end
+        self:show(self.on)
     end
     function s:show(on)
-        self.l:SetShown(on)
-        self.m:SetShown(on)
-        self.r:SetShown(on)
+        self.on = on
+        self.m:SetShown(on and self.hasFill ~= false)
+        self.ring:SetShown(on and self.hasRing)
     end
-    s:set(file)
+    s:set(name)
     return s
 end
 
--- Nine pieces over a frame: `size` is the picture's side, `c` the corner's.
-function T.slice9(owner, layer, sub, file, size, c)
-    local f = c / size
-    local s = {}
-    local function piece(l, r, t, b)
-        local x = owner:CreateTexture(nil, layer, nil, sub)
-        x.codex = true
-        x:SetTexture(PATH .. file)
-        x:SetTexCoord(l, r, t, b)
-        return x
-    end
-    local tl, tr = piece(0, f, 0, f), piece(1 - f, 1, 0, f)
-    local bl, br = piece(0, f, 1 - f, 1), piece(1 - f, 1, 1 - f, 1)
-    for _, x in ipairs({ tl, tr, bl, br }) do
-        x:SetSize(c, c)
-    end
-    tl:SetPoint("TOPLEFT", owner, "TOPLEFT", 0, 0)
-    tr:SetPoint("TOPRIGHT", owner, "TOPRIGHT", 0, 0)
-    bl:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", 0, 0)
-    br:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", 0, 0)
-    local top, bottom = piece(f, 1 - f, 0, f), piece(f, 1 - f, 1 - f, 1)
-    local left, right = piece(0, f, f, 1 - f), piece(1 - f, 1, f, 1 - f)
-    local mid = piece(f, 1 - f, f, 1 - f)
-    top:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0)
-    top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT", 0, 0)
-    bottom:SetPoint("TOPLEFT", bl, "TOPRIGHT", 0, 0)
-    bottom:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
-    left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0)
-    left:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT", 0, 0)
-    right:SetPoint("TOPLEFT", tr, "BOTTOMLEFT", 0, 0)
-    right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
-    mid:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT", 0, 0)
-    mid:SetPoint("BOTTOMRIGHT", br, "TOPLEFT", 0, 0)
-    s.mid = mid
-    local pieces = { tl, tr, bl, br, top, bottom, left, right, mid }
-    function s:show(on)
-        for _, piece in ipairs(pieces) do
-            piece:SetShown(on)
-        end
-    end
-    return s
+-- The old shapes, on the box: three pieces of `h` pixels and a nine-piece surface were pictures.
+function T.slice3(owner, layer, sub, h, file, target, outset)
+    return T.box(owner, layer, sub, file, target, h, outset)
+end
+function T.slice9(owner, layer, sub, file)
+    return T.box(owner, layer, sub, file)
 end
 
 -- Ours or already hidden textures are left; every other texture region of a frame is made clear.
@@ -503,13 +618,6 @@ local function look(b)
         name = "btn-red"
     end
     slice:set(name)
-    local violet = rawget(b, "codexVioletTint")
-    if violet then
-        -- Hidden, not only clear: in the game the tint's alpha did not stay at 0 and every plain
-        -- button turned violet.
-        violet:SetAlpha(variant == "primary" and (enabled and 0.92 or 0.34) or 0)
-        violet:SetShown(variant == "primary")
-    end
     if not enabled then
         b.codexPressed:show(false)
     end
@@ -548,11 +656,6 @@ function T.button(b, label)
     end
     b.codexSlice = T.slice3(b, "BACKGROUND", -6, 22, "btn-gray")
     b.codexFill = b.codexSlice.m
-    local violet = T.rect(b, "BACKGROUND", -5, C.blueA, 0.68)
-    violet:SetAllPoints(b)
-    gradient(violet, C.blueA, C.blueB)
-    violet:SetAlpha(0)
-    b.codexVioletTint = violet
     T.slice3(b, "HIGHLIGHT", 0, 22, "btn-light")
     local pressed = T.slice3(b, "BACKGROUND", -4, 22, "btn-pressed")
     b.codexPressed = pressed
@@ -597,21 +700,32 @@ function T.editbox(e)
     if rawget(e, "codexBg") then
         return e
     end
-    -- A dark, restrained backing makes the input legible even without its template art.
-    local bg = T.rect(e, "BACKGROUND", -7, C.ink)
-    bg:SetPoint("TOPLEFT", e, "TOPLEFT", 0, -2)
-    bg:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 0, 2)
-    e.codexBg = bg
-    T.edges(e, bg, C.hair)
+    -- A rounded dark field; the outline turns violet while typing and back to its rest colour after.
+    local box = T.box(e, "BACKGROUND", -7, "field", e, nil, 0)
+    box.m:ClearAllPoints()
+    box.m:SetPoint("TOPLEFT", e, "TOPLEFT", -6, -1)
+    box.m:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 2, 1)
+    box.ring:ClearAllPoints()
+    box.ring:SetAllPoints(box.m)
+    e.codexBg, e.codexField = box.m, box
     if e.HookScript then
         try(e.HookScript, e, "OnEditFocusGained", function()
-            T.edges(e, bg, C.goldLine)
+            box:outline(C.blueA)
         end)
         try(e.HookScript, e, "OnEditFocusLost", function()
-            T.edges(e, bg, C.hair)
+            box:outline(rawget(e, "codexRest") or C.hair)
         end)
     end
     return e
+end
+
+-- The outline a field keeps while it is not being typed in (Sell at marks its field red).
+function T.fieldOutline(e, color)
+    local box = rawget(e, "codexField")
+    if box then
+        e.codexRest = color
+        box:outline(color or C.hair)
+    end
 end
 
 -- Check boxes keep the game's own art: the theme has no box of its own for them.
@@ -696,35 +810,38 @@ end
 -- (about 28% across the expert window), a long brightening run, a blue stretch, a red step up, and a
 -- fading run to the right edge. `row` is the top of the step pictures.
 local function headerLine(w, y, offset)
-    local low = T.rect(w, "ARTWORK", 0, C.hair)
+    -- A hairline across the window under the header, and from `x` to the right edge a violet line
+    -- with a soft glow under it that fades out to the right, as in the concept.
+    local low = T.rect(w, "ARTWORK", 0, C.line)
     low:SetHeight(1)
-    local lowEdge = T.rect(w, "ARTWORK", 0, { 0, 0, 0 }, 0.65)
-    lowEdge:SetHeight(1)
-    local step = picture(w, "ARTWORK", 1, "fracture-step")
-    step:SetSize(16, 16)
-    local run = picture(w, "ARTWORK", 1, "fracture-run")
-    run:SetHeight(4)
-    local accent = T.rect(w, "ARTWORK", 1, C.goldLine)
-    accent:SetSize(64, 2)
-    local tail = picture(w, "ARTWORK", 1, "fracture-run")
-    tail:SetHeight(4)
-    tail:SetTexCoord(1, 0, 0, 1)
-    for _, piece in ipairs({ step, run, tail }) do
-        if piece.SetVertexColor then
-            piece:SetVertexColor(C.goldLine[1], C.goldLine[2], C.goldLine[3])
+    local glow = picture(w, "ARTWORK", 1, "fracture-run")
+    glow:SetHeight(12)
+    local line = T.rect(w, "ARTWORK", 2, C.goldLine)
+    line:SetHeight(1)
+    for _, piece in ipairs({ glow, line }) do
+        if piece.SetGradient and CreateColor then
+            local c = C.goldLine
+            try(
+                piece.SetGradient,
+                piece,
+                "HORIZONTAL",
+                CreateColor(c[1], c[2], c[3], 0.9),
+                CreateColor(c[1], c[2], c[3], 0)
+            )
+        else
+            piece:SetVertexColor(C.goldLine[1], C.goldLine[2], C.goldLine[3], 0.6)
         end
     end
     local function place(row, x, from)
+        low:ClearAllPoints()
         low:SetPoint("TOPLEFT", w, "TOPLEFT", from or 6, row - 11)
-        low:SetPoint("TOPRIGHT", step, "TOPLEFT", 0, -11)
-        lowEdge:SetPoint("TOPLEFT", low, "BOTTOMLEFT", 0, 0)
-        lowEdge:SetPoint("TOPRIGHT", low, "BOTTOMRIGHT", 0, 0)
-        step:SetPoint("TOPLEFT", w, "TOPLEFT", x, row)
-        accent:SetPoint("TOPLEFT", w, "TOPLEFT", x + 127, row + 6)
-        run:SetPoint("TOPLEFT", step, "TOPRIGHT", 0, -4)
-        run:SetPoint("TOPRIGHT", accent, "TOPLEFT", 0, -10)
-        tail:SetPoint("TOPLEFT", accent, "TOPRIGHT", 0, -4)
-        tail:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, row + 2)
+        low:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, row - 11)
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", w, "TOPLEFT", x, row - 11)
+        line:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, row - 11)
+        glow:ClearAllPoints()
+        glow:SetPoint("LEFT", line, "LEFT", 0, 0)
+        glow:SetPoint("RIGHT", line, "RIGHT", 0, 0)
     end
     place(y, offset)
     return place
@@ -841,56 +958,46 @@ end
 
 -- The side menu: boxes, as in the concept. A top entry has gold text, a sub entry white; the page that
 -- is open has a gold border and an olive fill.
-function T.nav(row, sub)
-    -- Flat native navigation: graphite selection with a thin violet rail and quiet hover.
+function T.nav(row)
+    -- The open page sits in a violet rounded pill with a white label and icon; others are muted
+    -- text on the panel, with a faint pill on hover.
     clear(row.normal)
     local selected, highlight = row.selected, row.highlight
-    local function labelColor(color)
+    local function paint(on)
+        local c = on and C.white or C.muted
         if row.label then
-            row.label:SetTextColor(color[1], color[2], color[3])
+            local t = on and C.white or C.soft
+            row.label:SetTextColor(t[1], t[2], t[3])
+        end
+        local icon = rawget(row, "codexNavIcon")
+        if icon then
+            icon:SetVertexColor(c[1], c[2], c[3])
         end
     end
     if not rawget(row, "codexBox") then
         selected:ClearAllPoints()
-        selected:SetAllPoints(row)
-        selected:SetColorTexture(C.goldFill[1], C.goldFill[2], C.goldFill[3], 1)
+        selected:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        selected:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+        T.asset(selected, "nav-select")
         highlight:ClearAllPoints()
         highlight:SetAllPoints(row)
-        highlight:SetColorTexture(C.goldLine[1], C.goldLine[2], C.goldLine[3], 0.10)
-        local accent = T.rect(row, "ARTWORK", 1, C.goldLine)
-        accent:SetWidth(2)
-        accent:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -4)
-        accent:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 4)
-        accent:Hide()
-        row.codexNavAccent = accent
+        T.asset(highlight, "btn-light")
         local show, hide = selected.Show, selected.Hide
         selected.Show = function(self, ...)
-            accent:Show()
-            labelColor(C.white)
-            local icon = rawget(row, "codexNavIcon")
-            if icon then
-                icon:SetVertexColor(C.word[1], C.word[2], C.word[3])
-            end
+            paint(true)
             return show(self, ...)
         end
         selected.Hide = function(self, ...)
-            accent:Hide()
-            labelColor(C.white)
-            local icon = rawget(row, "codexNavIcon")
-            if icon then
-                icon:SetVertexColor(C.muted[1], C.muted[2], C.muted[3])
-            end
+            paint(false)
             return hide(self, ...)
         end
-        if selected.IsShown and selected:IsShown() then
-            accent:Show()
-        end
+        row.codexPaint = paint
         row.codexBox = true
     end
     if row.label then
         row.label:SetFontObject(T.fontObject("GameFontHighlightSmall"))
-        labelColor(C.white)
     end
+    paint(selected.IsShown and selected:IsShown() and true or false)
 end
 
 -- The line icon in front of a menu entry (Media/Codex-icon-*.tga, drawn by tools/icons from Lucide):
@@ -904,7 +1011,7 @@ function T.navIcon(row, name)
     icon:SetPoint("LEFT", row, "LEFT", 9, 0)
     local selected = row.selected
     local on = selected and selected.IsShown and selected:IsShown()
-    local c = on and C.word or C.muted
+    local c = on and C.white or C.muted
     icon:SetVertexColor(c[1], c[2], c[3])
     row.codexNavIcon = icon
     if row.label then
@@ -968,12 +1075,15 @@ function T.progress(bar)
     bar:SetStatusBarColor(C.word[1], C.word[2], C.word[3])
 end
 
-function T.scrollPart(texture, name, part)
-    T.asset(texture, name)
-    if part then
-        local edges = { 0, 0.25, 0.75, 1 }
-        texture:SetTexCoord(0, 1, edges[part], edges[part + 1])
+-- The track and thumb of our scroll bars are flat strips (the three parts the game's art has join
+-- into one); the arrows are chevrons from the icon sheet.
+function T.scrollPart(texture, name)
+    local s = STYLE[name]
+    if s and not T.iconCoord(name) then
+        texture:SetColorTexture(s[1][1], s[1][2], s[1][3], s[2])
+        return
     end
+    T.asset(texture, name)
 end
 
 local BUTTON_TEXTURES = { "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }
@@ -990,7 +1100,6 @@ function T.glyph(button, name, size)
     glyph:SetPoint("CENTER", button, "CENTER", 0, 0)
     local hover = picture(button, "HIGHLIGHT", 0, "btn-light")
     hover:SetAllPoints()
-    hover:SetTexCoord(0.125, 0.875, 0, 0.75)
     if hooksecurefunc then
         local function tint(b)
             local shade = (not b.IsEnabled or b:IsEnabled()) and 1 or 0.4
@@ -1124,19 +1233,13 @@ function T.merchantFrame(frame)
     end
 end
 
+-- The scroll track and thumb are too thin for a rounded corner: a flat strip, 4 px wide.
 local function verticalSlice(bar, name)
-    local top = picture(bar, "BACKGROUND", -5, name)
-    local bottom = picture(bar, "BACKGROUND", -5, name)
-    local middle = picture(bar, "BACKGROUND", -5, name)
-    top:SetSize(8, 8)
-    top:SetPoint("TOP", bar, "TOP", 0, 0)
-    top:SetTexCoord(0, 1, 0, 0.25)
-    bottom:SetSize(8, 8)
-    bottom:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
-    bottom:SetTexCoord(0, 1, 0.75, 1)
-    middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
-    middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, 0)
-    middle:SetTexCoord(0, 1, 0.25, 0.75)
+    local s = STYLE[name]
+    local strip = T.rect(bar, "BACKGROUND", -5, s[1], s[2])
+    strip:SetWidth(4)
+    strip:SetPoint("TOP", bar, "TOP", 0, 0)
+    strip:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
 end
 
 local sliders = setmetatable({}, { __mode = "k" })
@@ -1148,8 +1251,9 @@ function T.scrollbar(bar)
     if thumb then
         sliders[bar] = true
         thumb:SetTexCoord(0, 1, 0, 1)
-        T.asset(thumb, "scroll-thumb")
-        thumb:SetSize(8, 24)
+        local s = STYLE["scroll-thumb"]
+        thumb:SetColorTexture(s[1][1], s[1][2], s[1][3], s[2])
+        thumb:SetSize(4, 24)
         verticalSlice(bar, "scroll-track")
         for _, direction in ipairs({ "Up", "Down" }) do
             local arrow = rawget(bar, "Scroll" .. direction .. "Button")
@@ -1340,7 +1444,15 @@ function UI.popup(which, danger)
 end
 
 function T.tipRule(width)
-    return ("|T%s:2:%d|t"):format(PATH .. "tooltip-rule.tga", math.max(1, math.floor(width + 0.5)))
+    -- The middle of Codex-round is solid white: a 2 px strip of it, tinted the hairline colour.
+    local c = C.hair
+    return ("|T%sround:2:%d:0:0:32:32:12:20:12:20:%d:%d:%d|t"):format(
+        PATH,
+        math.max(1, math.floor(width + 0.5)),
+        math.floor(c[1] * 255 + 0.5),
+        math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5)
+    )
 end
 
 -- The status line: gold text in a box of its own with a dark border.

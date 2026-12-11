@@ -34,7 +34,7 @@ class JournalNavigationTests(unittest.TestCase):
         for i, kid in ipairs(journal.kids) do
             kid:Click()
             assert(F.db.ui.section == kid.id and UI.groupOf(kid.id) == analytics.group)
-            assert(journal.selected:IsShown() and analytics.selected:IsShown())
+            assert(journal.selected:IsShown() and analytics.open)
             assert(kid:IsShown(), 'the menu scrolls to the clicked view')
             for j, other in ipairs(journal.kids) do
                 assert(other.selected:IsShown() == (i == j))

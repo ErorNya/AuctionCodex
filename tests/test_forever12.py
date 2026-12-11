@@ -367,7 +367,7 @@ class OtherTests(unittest.TestCase):
         assert(#UI.categories == 7, #UI.categories) -- Deals ... Analytics, Advisor, Settings
         UI.show('bids')
         local deals = UI.categories[1]
-        assert(deals.selected:IsShown(), 'bids belong to Deals')
+        assert(deals.open and not deals.selected:IsShown(), 'bids belong to Deals; the pill marks the page, not the group')
         assert(#deals.subs == 6)
         local shown, current = 0, nil
         for _, b in ipairs(deals.subs) do
@@ -376,7 +376,7 @@ class OtherTests(unittest.TestCase):
         end
         assert(shown == 6 and current.selected:IsShown(), 'the pages open under Deals, the open one marked')
         UI.show('deals:shop')
-        assert(UI.categories[2].group.label == 'Shopping list' and UI.categories[2].selected:IsShown(), 'list deals sit with the list')
+        assert(UI.categories[2].group.label == 'Shopping list' and UI.categories[2].open, 'list deals sit with the list')
         assert(UI.section == 'shop' and #UI.categories[2].subs == 2, 'shopping list and live deals share one panel')
         UI.show('stats'); deals.scripts.OnClick(deals)
         assert(UI.section == 'bids', 'a group opens the page it showed last')

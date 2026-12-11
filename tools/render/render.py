@@ -207,6 +207,29 @@ def texture_file(path):
     return None
 
 
+def nine(src, margins, w, h, z):
+    """A texture the client slices (SetTextureSliceMargins): the corners keep their size, the edges
+    and the middle stretch."""
+    sw, sh = src.size
+    l, t, r, b = (int(margins[i]) for i in (1, 2, 3, 4))
+    dl, dt, dr, db = (max(1, int(round(v * z))) for v in (l, t, r, b))
+    if dl + dr > w:
+        dl = dr = w // 2
+    if dt + db > h:
+        dt = db = h // 2
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    xs, dxs = [0, l, sw - r, sw], [0, dl, w - dr, w]
+    ys, dys = [0, t, sh - b, sh], [0, dt, h - db, h]
+    for i in range(3):
+        for j in range(3):
+            dw, dh = dxs[i + 1] - dxs[i], dys[j + 1] - dys[j]
+            if dw <= 0 or dh <= 0:
+                continue
+            part = src.crop((xs[i], ys[j], xs[i + 1], ys[j + 1])).resize((dw, dh), Image.LANCZOS)
+            out.paste(part, (dxs[i], dys[j]))
+    return out
+
+
 class Painter:
     def __init__(self, lua, size, zoom=1.0):
         self.lay = Layout(lua)
@@ -277,7 +300,8 @@ class Painter:
                     src = src.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                 if top > bottom:
                     src = src.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-            piece = src.resize((w, h), Image.LANCZOS)
+            slice_ = get(r, "slice")
+            piece = nine(src, slice_, w, h, self.z) if slice_ else src.resize((w, h), Image.LANCZOS)
             v = get(r, "vertex")
             if v:
                 piece = Image.merge(
@@ -333,9 +357,12 @@ class Painter:
             elif p == "|r":
                 cur = colour
             elif p.startswith("|T"):
-                rule = re.search(r"Codex-tooltip-rule\.tga:2:(\d+)\|t$", p)
+                rule = re.search(r"Codex-round:2:(\d+):", p)
+                icon = re.search(r"Codex-icons:(\d+):\d+:0:0:256:256:(\d+):(\d+):(\d+):(\d+):(\d+):(\d+):(\d+)\|t$", p)
                 if rule:
                     runs.append(("rule", int(rule[1])))
+                elif icon:
+                    runs.append(("icon", tuple(int(v) for v in icon.groups())))
                 else:
                     kind = "gold" if "Gold" in p else "silver" if "Silver" in p else "copper" if "Copper" in p else None
                     dims = re.search(r"\.?:(\d+):(\d+)", p)
@@ -348,6 +375,8 @@ class Painter:
         def length(run):
             if run[0] == "rule":
                 return run[1] * self.z
+            if run[0] == "icon":
+                return run[1][0] * self.z
             if run[0] == "coin":
                 return (run[1][1] + 2 * self.z) if run[1][1] else size * 0.9
             return font.getlength(run[0])
@@ -356,7 +385,7 @@ class Painter:
             # cut the text to the room, as the game does (the last letters become "...")
             out, used = [], 0
             for t, c in runs:
-                if t in {"coin", "rule"}:
+                if t in {"coin", "rule", "icon"}:
                     used += length((t, c))
                     out.append((t, c))
                     continue
@@ -375,9 +404,17 @@ class Painter:
         d = ImageDraw.Draw(self.img)
         for t, c in runs:
             if t == "rule":
-                image = texture_file("AuctionCodex/Media/Codex-tooltip-rule.tga").resize((round(c * self.z), 2), Image.LANCZOS)
+                image = Image.new("RGBA", (max(1, round(c * self.z)), 2), (65, 65, 78, 255))
                 self.img.alpha_composite(image, (round(x), round(y + size * 0.62)))
                 x += c * self.z
+                continue
+            if t == "icon":
+                side, l, r, top, b, cr, cg, cb = c
+                px = max(1, round(side * self.z))
+                image = texture_file("AuctionCodex/Media/Codex-icons.tga").crop((l, top, r, b)).resize((px, px), Image.LANCZOS)
+                image = Image.merge("RGBA", [image.getchannel(i).point(lambda v, f=f: v * f // 255) for i, f in enumerate((cr, cg, cb))] + [image.getchannel(3)])
+                self.img.alpha_composite(image, (max(0, round(x)), max(0, round(y + size * 0.55 - px / 2))))
+                x += px
                 continue
             if t == "coin":
                 col = COINS.get(c[0], (200, 200, 200))

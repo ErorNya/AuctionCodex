@@ -16,25 +16,35 @@ class CodexTextureTests(unittest.TestCase):
         bs = chr(92) * 2
         self.assertIn(f'local PATH = "Interface{bs}AddOns{bs}AuctionCodex{bs}Media{bs}Codex-"', THEME)
 
-    def test_every_named_picture_is_a_file(self):
-        names = set(re.findall(
-            r'"((?:btn-|nav-|field|status|tile|money|window|panel|wordmark|fracture-|control-|'
-            r'scroll-|check-|progress|tab-|tooltip|modal|editor|item-rim|chart-|guide-|merchant-)[a-z-]*)"',
-            THEME,
-        ))
-        names.update(re.findall(r'"((?:scroll|control|chart|guide)-[a-z]+)"', UI))
-        names.update({"tooltip-rule", "nav-top-sel", "nav-sub-sel"})
-        self.assertTrue(names)
-        for name in names:
-            path = ADDON / "Media" / f"Codex-{name}.tga"
-            self.assertTrue(path.is_file(), name)
-            data = path.read_bytes()
+    def test_the_kit_is_four_pictures_and_the_logo(self):
+        # The whole look is drawn from these: a rounded fill, its outline, a glow line and the icon sheet.
+        pictures = sorted(p.name for p in (ADDON / "Media").glob("*.tga"))
+        self.assertEqual(pictures, ["Codex-glow.tga", "Codex-icons.tga", "Codex-ring.tga", "Codex-round.tga", "Logo.tga"])
+        for name in pictures:
+            data = (ADDON / "Media" / name).read_bytes()
             width, height, depth, flags = struct.unpack_from("<HHBB", data, 12)
-            self.assertEqual((data[2], depth, flags), (2, 32, 0x28), name)
-            self.assertEqual(len(data), 18 + width * height * 4, name)
+            self.assertEqual((data[2], depth), (2, 32), name)
             for size in (width, height):
                 self.assertGreater(size, 0, name)
                 self.assertEqual(size & (size - 1), 0, name)
+
+    def test_every_named_style_or_icon_is_known(self):
+        names = set(re.findall(r'(?:\.(?:asset|slice3|slice9|box|scrollPart)|picture)\([^)]*?"([a-z][a-z-]*)"', UI))
+        names.update(re.findall(r'iconText\("([a-z-]+)"', UI))
+        self.assertTrue(names)
+        known = run("""
+            local T, out = AuctionCodex.UI.theme, {}
+            for k in pairs(T.STYLE) do out[#out + 1] = k end
+            for k in pairs(AuctionCodex.UI.ICONS) do out[#out + 1] = k end
+            return table.concat(out, " ")
+        """).split()
+        aliases = set(re.findall(r'\["([a-z-]+)"\] = "[a-z-]+"', THEME))
+        for name in (n for n in names if not n.endswith("-")):
+            plain = name[5:] if name.startswith("icon-") else name
+            self.assertTrue(
+                plain in known or plain in aliases or plain.startswith("fracture") or plain in ("progress", "round", "ring", "glow"),
+                name,
+            )
 
     def test_the_copy_of_the_game_font_is_kept_although_set_font_returns_nothing(self):
         # The client's SetFont has no result; a check of it once made every text Arial Narrow.

@@ -12,6 +12,34 @@ on `main` after it is under Unreleased there.
 The next release will be **0x36b** (3.6.0-beta.1) with Sync **0xADb**. Not released yet: wait for
 the maintainer to say so. It ships the rename to Auction Codex and the `AuctionCodexSync.exe` helper.
 
+## UI rewrite on one texture kit
+
+The maintainer asked for the whole UI to be rewritten from zero to the concept, with as few
+pictures as possible. The look now comes from four files in `Media/`: `Codex-round.tga` (a rounded
+fill, sliced by the client with `SetTextureSliceMargins`), `Codex-ring.tga` (its outline),
+`Codex-glow.tga` (a soft line) and `Codex-icons.tga` (an 8×8 sheet of 32 px Lucide icons, made by
+`tools/icons/render.mjs`, cells listed in `UI/UIIcons.lua`), plus `Logo.tga`. Every surface is a
+style in `UITheme.lua`'s `STYLE` table (fill colour, alpha, outline). `tools/make_kit.py` draws the
+first three; the 60 old pictures and `tools/make_textures.py` are gone.
+
+Phase 1, done (not yet checked in game): the kit, the theme on it, and the expert window's shell to
+the concept: the open group's arrow and the unfilled group row, the summary box with its green dot,
+the Simple mode chevron, a coloured dot before every deal status, sort chevrons, the red Sell at
+outline. To check in game first: that `SetTextureSliceMargins` keeps the corners round at every
+size (a box drawn square means the client ignores it; then the corners need their own pieces).
+
+Next phases, one commit each, every page built on `T.box` and the icon sheet only:
+
+1. The expert window's remaining pieces: the toolbar status box, the insight chart's filled area,
+   the metrics card and the header's glow line, measured against the concept in game.
+2. Deals pages (Resale, Market reset, Bids, To vendor, Between houses) and the Shopping list.
+3. Selling, My auctions, Undercuts and Professions.
+4. Analytics (Overview, Journal and its eight views) and the Advisor.
+5. Settings, the welcome page, simple mode, the Sync window, tooltips and dialogs.
+
+Each phase replaces the page's layout code in `UI/`, keeps its behaviour tests and adds a render test
+of the page through `tools/render/render.py`.
+
 ## Current priorities
 
 - Check the Auction Codex look in game (it was only run against the simulated client): every window

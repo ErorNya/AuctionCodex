@@ -25,7 +25,7 @@ def tip(code):
     return clean(run(SETUP + code + TIP))
 
 
-RULE_TEXTURE = re.compile(r'\|TInterface\\AddOns\\AuctionCodex\\Media\\Codex-tooltip-rule\.tga:2:(\d+)\|t')
+RULE_TEXTURE = re.compile(r'\|TInterface\\AddOns\\AuctionCodex\\Media\\Codex-round:2:(\d+):0:0:32:32:12:20:12:20:\d+:\d+:\d+\|t')
 
 
 def rule_width(line, text_width):
