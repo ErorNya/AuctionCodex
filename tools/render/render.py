@@ -65,6 +65,13 @@ class Layout:
         self.lua = lua
         self.cache = {}
         self.fonts = {}
+        # lupa hands out a new Python object for every read of the same Lua table, and those objects compare
+        # by identity, so the cache needs the table's own number: without it every anchor was worked out again
+        # from the root, a quarter of a million times for one picture of the addon.
+        self.ident = lua.eval(
+            "(function() local ids, n = setmetatable({}, {__mode = 'k'}), 0 "
+            "return function(t) local i = ids[t] if not i then n = n + 1 i = n ids[t] = i end return i end end)()"
+        )
 
     def font_of(self, w):
         """(file, size, flags, colour) of a font string or a button's text."""
@@ -104,11 +111,12 @@ class Layout:
         return self.pil_font(file, size).getlength(txt) if txt else 0
 
     def rect(self, w, stack=()):
-        if w in self.cache:
-            return self.cache[w]
-        if w in stack:
+        k = self.ident(w)
+        if k in self.cache:
+            return self.cache[k]
+        if k in stack:
             return (0, 0, 0, 0)
-        stack = stack + (w,)
+        stack = stack + (k,)
         parent = get(w, "parent")
         # An addon may keep its own `points` field on a frame (Cell does); only anchors SetPoint made count.
         pts = get(w, "points")
@@ -123,14 +131,14 @@ class Layout:
         if not points:
             pr = self.rect(parent, stack) if parent is not None else (0, 0, 0, 0)
             r = (pr[0], pr[1], pr[0] + (width or 0), pr[1] + (height or 0))
-            self.cache[w] = r
+            self.cache[k] = r
             return r
         xs, ys = {}, {}
         for p in points:
             rel = p["rel"] or parent
             rr = self.rect(rel, stack) if rel is not None else (0, 0, 1024, 768)
             if p["point"] == "ALL":
-                self.cache[w] = rr
+                self.cache[k] = rr
                 return rr
             hx = {"LEFT": rr[0], "RIGHT": rr[2], "CENTER": (rr[0] + rr[2]) / 2}
             vy = {"TOP": rr[1], "BOTTOM": rr[3], "CENTER": (rr[1] + rr[3]) / 2}
@@ -161,7 +169,7 @@ class Layout:
             c = ys["CENTER"]
             y0, y1 = c - (height or 0) / 2, c + (height or 0) / 2
         r = (x0, y0, x1, y1)
-        self.cache[w] = r
+        self.cache[k] = r
         return r
 
 
