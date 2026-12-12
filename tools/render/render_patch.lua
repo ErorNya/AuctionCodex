@@ -16,7 +16,7 @@ local function list(self, key)
 end
 
 function rec.SetPoint(self, point, rel, relPoint, x, y)
-    if type(rel) == "number" or rel == nil then
+    if type(rel) == "number" or rel == nil and type(relPoint) ~= "string" then
         x, y, rel, relPoint = rel, relPoint, nil, point
     end
     if type(rel) == "string" then
@@ -122,6 +122,19 @@ local function region(kind)
         return r
     end
 end
+-- The real width of a text, from tools/render/render.py (the mock's own guess is off by default).
+local function measured(self)
+    local parent = rawget(self, "parent")
+    if RENDER_MEASURE and parent and rawget(parent, "fontString") == self and not rawget(self, "text") then
+        return RENDER_MEASURE(self)
+    end
+    if RENDER_MEASURE and rawget(self, "text") then
+        return RENDER_MEASURE(self)
+    end
+    return 0
+end
+rec.GetStringWidth = measured
+rec.GetUnboundedStringWidth = measured
 rec.CreateTexture = region("Texture")
 rec.CreateFontString = region("FontString")
 

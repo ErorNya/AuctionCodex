@@ -15,70 +15,95 @@ local hint = S.hint
 -- Seven pages, opened from the menu (UI.GROUPS): General (the numbers, with Limits and the Market
 -- reset), Automation (what runs by itself, and the notices), Display, Key bindings, Sharing,
 -- Messages and Data (what was learned, and the two resets).
--- Settings pages share one look: a gold heading with a thin line under it per section, white
--- labels, fields and buttons aligned on the right edge, and the full explanation in tooltips.
-
--- A section heading at (x, y); `width` nil spans to the right edge of the page.
-local function heading(p, label, x, y, width)
-    local t = text(p, "GameFontNormal")
-    t:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
-    t:SetText(L(label))
-    local line = p:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(UI.theme.rgb.blue[1], UI.theme.rgb.blue[2], UI.theme.rgb.blue[3], 0.25)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", p, "TOPLEFT", x, y - 16)
-    if width then
-        line:SetWidth(width)
+-- The model's settings cards: a panel with its title in small capitals on a header band, and rows
+-- of a label with its explanation in grey under it, the control at the row's right end, a hairline
+-- between rows. `side` 1 is the left half of the page, 2 the right; `y` the card's top.
+UI.SET_HEAD, UI.SET_ROW = 30, 38
+local function card(p, title, side, y, rows)
+    local c = CreateFrame("Frame", nil, p)
+    local half = UI.PAGE_GAP / 2
+    if side == 1 then
+        c:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
+        c:SetPoint("RIGHT", p, "CENTER", -half, 0)
     else
-        line:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, y - 16)
+        c:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, y)
+        c:SetPoint("LEFT", p, "CENTER", half, 0)
     end
-    return t
+    c:SetHeight(UI.SET_HEAD + rows * UI.SET_ROW)
+    UI.theme.panel(c, UI.theme.rgb.panel, UI.theme.rgb.hair)
+    local band = c:CreateTexture(nil, "BORDER")
+    local hd = UI.theme.rgb.head
+    band:SetColorTexture(hd[1], hd[2], hd[3], 1)
+    band:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+    band:SetPoint("TOPRIGHT", c, "TOPRIGHT", -1, -1)
+    band:SetHeight(UI.SET_HEAD - 1)
+    local t = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    if UI.theme.mono then
+        t:SetFontObject(UI.theme.mono("CodexCardHead", 10, UI.theme.rgb.blue) or "GameFontNormalSmall")
+    end
+    t:SetPoint("LEFT", c, "TOPLEFT", 14, -UI.SET_HEAD / 2)
+    t:SetText(string.upper(L(title)))
+    c.title = t
+    c.count = 0
+    -- The next row: its label and grey line, a hairline above it; returns the row's vertical
+    -- middle (from the card's top) for the control.
+    function c.row(label, about)
+        local top = -(UI.SET_HEAD + c.count * UI.SET_ROW)
+        local line = c:CreateTexture(nil, "ARTWORK")
+        local h = c.count == 0 and UI.theme.rgb.hair or UI.theme.rgb.line
+        line:SetColorTexture(h[1], h[2], h[3], 1)
+        line:SetHeight(1)
+        line:SetPoint("TOPLEFT", c, "TOPLEFT", 1, top)
+        line:SetPoint("TOPRIGHT", c, "TOPRIGHT", -1, top)
+        local name = text(c, "GameFontHighlight")
+        name:SetPoint("TOPLEFT", c, "TOPLEFT", 14, top - (about and 5 or 12))
+        name:SetPoint("RIGHT", c, "RIGHT", -110, 0)
+        name:SetJustifyH("LEFT")
+        name:SetWordWrap(false)
+        name:SetText(L(label))
+        local a
+        if about then
+            a = text(c, "GameFontHighlightSmall")
+            a:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
+            a:SetPoint("RIGHT", c, "RIGHT", -110, 0)
+            a:SetJustifyH("LEFT")
+            a:SetWordWrap(false)
+            a:SetText(UI.C.dim .. L(about) .. "|r")
+        end
+        c.count = c.count + 1
+        return top - UI.SET_ROW / 2, name, a
+    end
+    return c
+end
+UI.settingsCard = card
+
+-- A setting's box at the right end of a card row.
+local function cardBox(c, f)
+    local mid = c.row(f[2], f[5])
+    local e = editbox(c, 86)
+    e:SetPoint("RIGHT", c, "TOPRIGHT", -12, mid)
+    e:SetJustifyH("RIGHT")
+    e.field = f
+    hint(e, f[2], f[5])
+    e:SetScript("OnTextChanged", UI.updateSave)
+    return e
 end
 
--- A row's faint stripe, as the auction house's lists have.
-local function stripe(p, y, height)
-    local t = p:CreateTexture(nil, "BACKGROUND")
-    UI.atlasTexture(t, "auctionhouse-rowstripe-1")
-    t:SetPoint("TOPLEFT", p, "TOPLEFT", 6, y)
-    t:SetPoint("TOPRIGHT", p, "TOPRIGHT", -6, y)
-    t:SetHeight(height)
-    return t
-end
-
--- A check box with a one-line label; the setting's long text is its tooltip.
-local function checkRow(p, x, y, label, body, checked, onClick)
-    local box = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
+-- A switch at the right end of a card row; `body` is its tooltip, `about` the grey line.
+local function cardCheck(c, label, body, checked, onClick, about)
+    local mid, name = c.row(label, about)
+    local box = CreateFrame("CheckButton", nil, c, "UICheckButtonTemplate")
     UI.skin("check", box)
-    box:SetSize(26, 26)
-    box:SetPoint("TOPLEFT", p, "TOPLEFT", x - 4, y)
+    box:SetSize(40, 20)
+    box:SetPoint("RIGHT", c, "TOPRIGHT", -12, mid)
     box:SetChecked(checked)
     box:SetScript("OnClick", function(self, ...)
         return F.Log.action("check " .. tostring(label) .. " " .. tostring(self:GetChecked()), onClick, self, ...)
     end)
-    local t = text(p, "GameFontHighlight")
-    t:SetPoint("LEFT", box, "RIGHT", 2, 1)
-    t:SetWordWrap(false)
-    t:SetText(L(label))
-    box.label = t
+    box.label = name
     if body then
         hint(box, label, body)
     end
-    return box
-end
-
--- An option of the Automation and Display pages: a check box, its name, and what it does in grey
--- under it, so the page explains itself without a hover. 40 px high.
-local OPTION_STEP = 40
-local function optionRow(p, y, label, body, checked, onClick)
-    local box = checkRow(p, 14, y, label, nil, checked, onClick)
-    box.label:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-    local about = text(p, "GameFontHighlightSmall")
-    about:SetPoint("TOPLEFT", box.label, "BOTTOMLEFT", 0, -3)
-    about:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-    about:SetJustifyH("LEFT")
-    about:SetWordWrap(false)
-    about:SetText(UI.C.soft .. L(body) .. "|r")
-    box.about = about
     return box
 end
 
@@ -95,13 +120,109 @@ end
 -- The pages in menu order (UI.GROUPS has the same ids as settings:<id>).
 UI.SETTING_PAGES = { "general", "auto", "display", "keys", "share", "messages", "data" }
 
+-- The model's three tabs, each its pages' sections one under another in a scrolling frame, with
+-- the height each section needs (nil: the page's whole height, for a section whose buttons sit at
+-- its foot).
+UI.SETTING_TABS = {
+    { id = "settings:display", pages = { "display", "messages", "share", "keys" } },
+    { id = "settings", pages = { "general", "auto" } },
+    { id = "settings:data", pages = { "data" } },
+}
+UI.SETTING_HEIGHT = { general = nil, auto = 540, display = 350, messages = 290, share = 330, keys = 320, data = 300 }
+UI.SETTING_GAP = 12
+
+-- The tab (its menu id) that holds a settings page id ("settings:keys" -> "settings:display").
+function UI.settingTabOf(id)
+    if type(id) ~= "string" or id:sub(1, 8) ~= "settings" then
+        return nil
+    end
+    local page = id:match("^settings:(%a+)$") or "general"
+    for _, tab in ipairs(UI.SETTING_TABS) do
+        for _, name in ipairs(tab.pages) do
+            if name == page then
+                return tab.id
+            end
+        end
+    end
+end
+
 function UI.createSettings(p)
     UI.settingFrames = {}
-    for _, id in ipairs(UI.SETTING_PAGES) do
-        local frame = CreateFrame("Frame", nil, p)
-        frame:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        frame:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-        UI.settingFrames[id] = frame
+    UI.settingScrolls = {}
+    UI.settingSection = {}
+    for _, tab in ipairs(UI.SETTING_TABS) do
+        local scroll = CreateFrame("ScrollFrame", nil, p)
+        scroll:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+        scroll:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(600, 600)
+        if scroll.SetScrollChild then
+            scroll:SetScrollChild(child)
+        end
+        scroll.child, scroll.tab = child, tab
+        -- The model's thin scroll bar at the right edge, shown when the sections are taller.
+        local thumb = UI.theme and UI.theme.rect(scroll, "OVERLAY", 0, UI.theme.rgb.hair)
+        if thumb then
+            thumb:SetWidth(3)
+            thumb:Hide()
+        end
+        scroll.thumb = thumb
+        local function layout()
+            -- Before the window has its size (or where the client cannot tell) the page's usual size.
+            local w = tonumber((scroll:GetWidth())) or 0
+            local h = tonumber((scroll:GetHeight())) or 0
+            if w <= 0 then
+                w = 906
+            end
+            if h <= 0 then
+                h = 560
+            end
+            local y = 0
+            for _, name in ipairs(tab.pages) do
+                local frame = UI.settingFrames[name]
+                local fh = UI.SETTING_HEIGHT[name] or h
+                frame:ClearAllPoints()
+                frame:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+                frame:SetSize(w - 8, fh)
+                UI.settingSection[name] = y
+                y = y + fh + UI.SETTING_GAP
+            end
+            y = y - UI.SETTING_GAP
+            child:SetSize(w, math.max(h, y))
+            scroll.codexRange = math.max(0, y - h)
+            if thumb then
+                thumb:SetShown(scroll.codexRange > 0)
+                if scroll.codexRange > 0 then
+                    local size = math.max(24, h * h / y)
+                    local at = (rawget(scroll, "codexOffset") or 0) / scroll.codexRange * (h - size)
+                    thumb:ClearAllPoints()
+                    thumb:SetHeight(size)
+                    thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, -at)
+                end
+            end
+        end
+        function scroll.to(offset)
+            scroll.codexOffset = math.max(0, math.min(rawget(scroll, "codexRange") or 0, offset or 0))
+            if scroll.SetVerticalScroll then
+                scroll:SetVerticalScroll(scroll.codexOffset)
+            end
+            layout()
+        end
+        scroll.layout = layout
+        if scroll.EnableMouseWheel then
+            scroll:EnableMouseWheel(true)
+        end
+        scroll:SetScript("OnMouseWheel", function(_, delta)
+            scroll.to((rawget(scroll, "codexOffset") or 0) - delta * 60)
+        end)
+        scroll:SetScript("OnSizeChanged", layout)
+        UI.settingScrolls[tab.id] = scroll
+        for _, name in ipairs(tab.pages) do
+            local frame = CreateFrame("Frame", nil, child)
+            frame:SetPoint("TOPLEFT", child, "TOPLEFT", 0, 0)
+            frame:SetSize(600, UI.SETTING_HEIGHT[name] or 600)
+            UI.settingFrames[name] = frame
+        end
     end
     UI.createGeneralSettings(UI.settingFrames.general)
     UI.createAutoSettings(UI.settingFrames.auto)
@@ -110,37 +231,37 @@ function UI.createSettings(p)
     UI.createShareSettings(UI.settingFrames.share)
     UI.createMessageSettings(UI.settingFrames.messages)
     UI.createDataSettings(UI.settingFrames.data)
+    for _, scroll in pairs(UI.settingScrolls) do
+        scroll.layout()
+    end
     UI.setSettingsFrame("general")
 end
 
 -- Messages: Auction Codex's chat tab (Log.lua), which categories also go to the general chat, and
 -- the error sound.
 function UI.createMessageSettings(p)
-    heading(p, "Chat tab", 12, -4)
-    local about = text(p, "GameFontHighlight")
-    about:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -28)
-    about:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -28)
-    about:SetJustifyH("LEFT")
-    about:SetText(
-        L(
-            "Errors, deals, sales and scan notes go to the Auction Codex tab of your chat. It is made once; if you close it, make it again here or with /ff log."
-        )
-    )
-    UI.logTabButton = button(p, "Show the Auction Codex tab", 190, function()
+    -- Left: the chat tab and what also goes to the general chat; right: the sound and the trace.
+    local tab = card(p, "Chat tab", 1, 0, 1)
+    local mid, _, state = tab.row("Auction Codex tab", "")
+    UI.logTabButton = button(tab, "Show the Auction Codex tab", 190, function()
         F.Log.show()
         UI.refreshMessages()
     end)
-    UI.logTabButton:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -66)
-    UI.logTabState = text(p, "GameFontHighlightSmall")
-    UI.logTabState:SetPoint("LEFT", UI.logTabButton, "RIGHT", 10, 0)
+    UI.logTabButton:SetPoint("RIGHT", tab, "TOPRIGHT", -12, mid)
+    hint(
+        UI.logTabButton,
+        "Chat tab",
+        "Errors, deals, sales and scan notes go to the Auction Codex tab of your chat. It is made once; if you close it, make it again here or with /ff log."
+    )
+    UI.logTabState = state
+    state:SetPoint("RIGHT", UI.logTabButton, "LEFT", -8, 0)
 
-    heading(p, "Also in the general chat", 12, -108)
+    local y = -(UI.SET_HEAD + UI.SET_ROW) - UI.PAGE_GAP
+    local echo = card(p, "Also in the general chat", 1, y, #F.Log.ECHOED)
     UI.logEchoBoxes = {}
-    for i, category in ipairs(F.Log.ECHOED) do
-        local box = checkRow(
-            p,
-            14,
-            -130 - (i - 1) * 26,
+    for _, category in ipairs(F.Log.ECHOED) do
+        UI.logEchoBoxes[category] = cardCheck(
+            echo,
             "|cff" .. F.Log.COLORS[category] .. L(F.Log.LABELS[category]) .. "|r",
             nil,
             F.Log.echoes(category),
@@ -148,27 +269,15 @@ function UI.createMessageSettings(p)
                 F.Log.setEcho(category, self:GetChecked())
             end
         )
-        UI.logEchoBoxes[category] = box
     end
-    heading(p, "Sound", 12, -130 - #F.Log.ECHOED * 26 - 8)
-    UI.logSoundBox = checkRow(
-        p,
-        14,
-        -130 - #F.Log.ECHOED * 26 - 30,
-        "Sound for errors",
-        nil,
-        F.Log.soundOn(),
-        function(self)
-            F.db.settings.logSound = self:GetChecked() and true or false
-        end
-    )
+    local sound = card(p, "Sound", 2, 0, 1)
+    UI.logSoundBox = cardCheck(sound, "Sound for errors", nil, F.Log.soundOn(), function(self)
+        F.db.settings.logSound = self:GetChecked() and true or false
+    end)
     -- Developer: the saved trace (Log.trace, /ff trace) and DEV mode, which adds every action.
-    local devY = -130 - #F.Log.ECHOED * 26 - 66
-    heading(p, "Developer", 12, devY)
-    UI.traceBox = checkRow(
-        p,
-        14,
-        devY - 22,
+    local dev = card(p, "Developer", 2, -(UI.SET_HEAD + UI.SET_ROW) - UI.PAGE_GAP, 3)
+    UI.traceBox = cardCheck(
+        dev,
         "Trace searches, checks and slow moments",
         "Saves what each search and Check all waited for and every moment the game waited for Auction Codex. /ff trace shows it; the whole trace is in the saved file.",
         F.Log.tracing(),
@@ -181,10 +290,8 @@ function UI.createMessageSettings(p)
             UI.refreshMessages()
         end
     )
-    UI.devBox = checkRow(
-        p,
-        14,
-        devY - 48,
+    UI.devBox = cardCheck(
+        dev,
         "DEV: trace every action",
         "Also saves every game event, click, opened page and the time of each part of a frame. For finding a freeze; the trace keeps the last 2000 lines.",
         F.Log.dev(),
@@ -196,17 +303,18 @@ function UI.createMessageSettings(p)
             UI.refreshMessages()
         end
     )
-    UI.traceShowButton = button(p, "Show trace", 110, function()
+    local traceMid = dev.row("Trace")
+    UI.traceShowButton = button(dev, "Show trace", 110, function()
         for _, line in ipairs(F.Log.traceCommand("")) do
             F.Log.add("info", line, { chat = true, raw = true })
         end
     end)
-    UI.traceShowButton:SetPoint("TOPLEFT", p, "TOPLEFT", 12, devY - 80)
-    UI.traceClearButton = button(p, "Clear trace", 110, function()
+    UI.traceClearButton = button(dev, "Clear trace", 110, function()
         F.Log.clearTrace()
         UI.refreshMessages()
     end)
-    UI.traceClearButton:SetPoint("LEFT", UI.traceShowButton, "RIGHT", 6, 0)
+    UI.traceClearButton:SetPoint("RIGHT", dev, "TOPRIGHT", -12, traceMid)
+    UI.traceShowButton:SetPoint("RIGHT", UI.traceClearButton, "LEFT", -4, 0)
     p:SetScript("OnShow", UI.refreshMessages)
 end
 
@@ -267,23 +375,10 @@ local LIMIT_FIELDS = {
     { "leaveLots", "Units left for others", 1, 1, "Cheap units of a vendor deal left for other buyers" },
 }
 
-function UI.createSafetySettings(p, top, COL, WIDTH)
-    heading(p, "Limits", COL[1], top, COL[2] + WIDTH - COL[1])
+function UI.createSafetySettings(c)
     UI.safetyBoxes = {}
     for i, f in ipairs(LIMIT_FIELDS) do
-        local x, y = COL[f[3]], top - 22 - f[4] * 26
-        local label = text(p, "GameFontHighlight")
-        label:SetPoint("TOPLEFT", p, "TOPLEFT", x, y - 4)
-        label:SetWidth(WIDTH - 100)
-        label:SetWordWrap(false)
-        label:SetText(L(f[2]))
-        local e = editbox(p, 86)
-        e:SetPoint("TOPRIGHT", p, "TOPLEFT", x + WIDTH, y)
-        e:SetJustifyH("RIGHT")
-        e.field = f
-        hint(e, f[2], f[5])
-        e:SetScript("OnTextChanged", UI.updateSave)
-        UI.safetyBoxes[i] = e
+        UI.safetyBoxes[i] = cardBox(c, f)
     end
     UI.loadSafety()
 end
@@ -468,12 +563,30 @@ function UI.setSettingsFrame(id)
         id = "general"
     end
     UI.settingsTab = id
-    for key, frame in pairs(UI.settingFrames or {}) do
-        if key == id then
-            frame:Show()
-        else
-            frame:Hide()
+    -- The tab holding the page shows, scrolled to its section; the other tabs hide.
+    local tabId = UI.settingTabOf(id == "general" and "settings" or "settings:" .. id)
+    for key, scroll in pairs(UI.settingScrolls or {}) do
+        scroll:SetShown(key == tabId)
+    end
+    local shown = {}
+    for _, tab in ipairs(UI.SETTING_TABS) do
+        for _, name in ipairs(tab.pages) do
+            shown[name] = tab.id == tabId
         end
+    end
+    -- Hidden first, so each section of the tab is shown anew and fills its boxes (their OnShow).
+    for _, frame in pairs(UI.settingFrames or {}) do
+        frame:Hide()
+    end
+    for key, frame in pairs(UI.settingFrames or {}) do
+        if shown[key] then
+            frame:Show()
+        end
+    end
+    local scroll = UI.settingScrolls and UI.settingScrolls[tabId]
+    if scroll then
+        scroll.layout()
+        scroll.to(UI.settingSection[id] or 0)
     end
 end
 
@@ -591,21 +704,15 @@ function UI.onCapturedKey(key)
 end
 
 function UI.createKeySettings(p)
-    heading(p, "Key bindings", 12, -6)
+    local keys = card(p, "Key bindings", 1, 0, #UI.BINDINGS)
+    keys:SetPoint("RIGHT", p, "RIGHT", 0, 0)
     UI.keyButtons = {}
     for i, b in ipairs(UI.BINDINGS) do
-        local y = -28 - (i - 1) * 30
-        if i % 2 == 1 then
-            stripe(p, y + 2, 30)
-        end
-        local label = text(p, "GameFontHighlight")
-        label:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 7)
-        label:SetWordWrap(false)
-        label:SetText(L(b[2]))
-        local key = button(p, "", 170, function()
+        local mid = keys.row(b[2])
+        local key = button(keys, "", 170, function()
             UI.captureKey(b[1])
         end)
-        key:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, y - 2)
+        key:SetPoint("RIGHT", keys, "TOPRIGHT", -12, mid)
         if key.RegisterForClicks then
             key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         end
@@ -619,11 +726,13 @@ function UI.createKeySettings(p)
         key.command = b[1]
         UI.keyButtons[i] = key
     end
-    local below = -28 - #UI.BINDINGS * 30
-    heading(p, "How to set a key", 12, below - 14)
-    UI.keyText = text(p, "GameFontHighlight")
-    UI.keyText:SetPoint("TOPLEFT", p, "TOPLEFT", 14, below - 38)
-    UI.keyText:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, below - 38)
+    local how = card(p, "How to set a key", 1, -(UI.SET_HEAD + #UI.BINDINGS * UI.SET_ROW) - UI.PAGE_GAP, 0)
+    how:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    how:SetHeight(UI.SET_HEAD + 52)
+    UI.keyText = text(how, "GameFontHighlightSmall")
+    UI.keyText:SetPoint("TOPLEFT", how, "TOPLEFT", 14, -UI.SET_HEAD - 10)
+    UI.keyText:SetPoint("TOPRIGHT", how, "TOPRIGHT", -14, -UI.SET_HEAD - 10)
+    UI.keyText:SetJustifyH("LEFT")
     UI.keyText:SetSpacing(4)
     UI.keyText:SetText(
         L(
@@ -644,12 +753,12 @@ end
 
 -- Sharing full scans with other players.
 function UI.createShareSettings(p)
-    heading(p, "Automatic", 12, -6)
-    -- Short labels; the whole sentence is the tooltip.
-    local function toggle(row, setting, label, body)
-        return checkRow(p, 14, -26 - row * 26, label, body, F.db.settings[setting], function(self)
+    local auto = card(p, "Automatic", 1, 0, 4)
+    -- Short labels; the whole sentence is the grey line and the tooltip.
+    local function toggle(_, setting, label, body)
+        return cardCheck(auto, label, body, F.db.settings[setting], function(self)
             F.db.settings[setting] = self:GetChecked() and true or false
-        end)
+        end, body)
     end
     toggle(
         0,
@@ -678,39 +787,38 @@ function UI.createShareSettings(p)
         end
     end)
 
-    local send = heading(p, "Send my price history", 12, -140)
+    local sendCard = card(p, "Send my price history", 2, 0, 4)
+    local send = sendCard.title
     -- What is sent, in the heading's tooltip instead of a paragraph on the page.
-    local about = CreateFrame("Frame", nil, p)
+    local about = CreateFrame("Frame", nil, sendCard)
     about:SetAllPoints(send)
     hint(
         about,
         "Send my price history",
         "What is shared is your price history of the last 7 days (every full scan of those days, by day: cheapest and usual price, units listed and seen sold) and the prices of your last scan. Received history fills the other player's days and sales data and gives a fresh usual price when theirs is older. It never creates deals by itself, and the other player needs Auction Codex too."
     )
-    local to = text(p, "GameFontHighlight")
-    to:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -168)
-    to:SetText(L("Send to:"))
-    UI.shareGuild = button(p, "Guild", 90, function()
-        local _, why = F.Share.send("GUILD")
-        F.Engine.notify(why)
-    end)
-    UI.shareGuild:SetPoint("LEFT", to, "RIGHT", 10, 0)
-    UI.shareGroup = button(p, "Group", 90, function()
+    local toMid = sendCard.row("Send to:")
+    UI.shareGroup = button(sendCard, "Group", 90, function()
         local _, why = F.Share.send((IsInRaid and IsInRaid()) and "RAID" or "PARTY")
         F.Engine.notify(why)
     end)
-    UI.shareGroup:SetPoint("LEFT", UI.shareGuild, "RIGHT", 4, 0)
-    UI.shareWhisper = button(p, "Send", 80, function()
+    UI.shareGroup:SetPoint("RIGHT", sendCard, "TOPRIGHT", -12, toMid)
+    UI.shareGuild = button(sendCard, "Guild", 90, function()
+        local _, why = F.Share.send("GUILD")
+        F.Engine.notify(why)
+    end)
+    UI.shareGuild:SetPoint("RIGHT", UI.shareGroup, "LEFT", -4, 0)
+    local whisperMid = sendCard.row("Player:")
+    UI.shareWhisper = button(sendCard, "Send", 80, function()
         local _, why = F.Share.send("WHISPER", UI.shareName:GetText())
         F.Engine.notify(why)
     end)
-    UI.shareWhisper:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -163)
-    UI.shareName = editbox(p, 120)
+    UI.shareWhisper:SetPoint("RIGHT", sendCard, "TOPRIGHT", -12, whisperMid)
+    UI.shareName = editbox(sendCard, 120)
     UI.shareName:SetPoint("RIGHT", UI.shareWhisper, "LEFT", -8, 0)
-    local whisper = text(p, "GameFontHighlight")
-    whisper:SetPoint("RIGHT", UI.shareName, "LEFT", -10, 0)
-    whisper:SetText(L("Player:"))
-    UI.shareExport = button(p, "Export as text", 140, function()
+    local exportMid = sendCard.row("Export as text")
+    local importMid = sendCard.row("Import text")
+    UI.shareExport = button(sendCard, "Export as text", 140, function()
         local snap = F.Share.snapshot()
         if not snap then
             F.Engine.notify("no_scan")
@@ -721,25 +829,28 @@ function UI.createShareSettings(p)
             F.Share.encode(snap)
         )
     end)
-    UI.shareExport:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -194)
-    UI.shareImport = button(p, "Import text", 140, function()
+    UI.shareExport:SetPoint("RIGHT", sendCard, "TOPRIGHT", -12, exportMid)
+    UI.shareImport = button(sendCard, "Import text", 140, function()
         UI.showText(L("Paste a shared scan (Ctrl+V), then press Import."), "", function(textValue)
             local merged, why = F.Share.import(textValue)
             F.Engine.notify(merged and "share_received" or why)
             return merged ~= nil
         end)
     end)
-    UI.shareImport:SetPoint("LEFT", UI.shareExport, "RIGHT", 4, 0)
+    UI.shareImport:SetPoint("RIGHT", sendCard, "TOPRIGHT", -12, importMid)
 
-    heading(p, "Status", 12, -232)
-    UI.shareStatusPage = p
+    local statusTop = -(UI.SET_HEAD + 4 * UI.SET_ROW) - UI.PAGE_GAP
+    local status = card(p, "Status", 1, statusTop, 0)
+    status:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    status:SetPoint("BOTTOM", p, "BOTTOM", 0, 0)
+    UI.shareStatusPage = status
     UI.shareLines = {}
 end
 
 -- The status as a table of two columns: gold labels in one column, the facts beside them, one fact
 -- a line, so no line runs over into the next (one string with the label in front wrapped
 -- "Full scans waiting for the helper" under the label). A faint band marks every second group.
-local SHARE_TOP, SHARE_LINE, SHARE_LABEL = -256, 20, 116
+local SHARE_TOP, SHARE_LINE, SHARE_LABEL = -40, 20, 150
 local function shareLine(n)
     local row = UI.shareLines[n]
     if row then
@@ -748,10 +859,10 @@ local function shareLine(n)
     local p = UI.shareStatusPage
     local y = SHARE_TOP - (n - 1) * SHARE_LINE
     row = {}
-    row.band = p:CreateTexture(nil, "BACKGROUND")
+    row.band = p:CreateTexture(nil, "BORDER")
     row.band:SetColorTexture(1, 1, 1, 0.04)
-    row.band:SetPoint("TOPLEFT", p, "TOPLEFT", 8, y + 3)
-    row.band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, y + 3)
+    row.band:SetPoint("TOPLEFT", p, "TOPLEFT", 1, y + 3)
+    row.band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -1, y + 3)
     row.band:SetHeight(SHARE_LINE)
     row.label = text(p, "GameFontNormal")
     row.label:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y)
@@ -927,55 +1038,38 @@ function UI.createGeneralSettings(p)
             "Share of the money on hand this strategy may use, % (0 turns it off)",
         },
     }
-    local COL = { 12, 312 }
-    local WIDTH = 284
-    heading(p, "Minimum profit", COL[1], -6, WIDTH)
-    heading(p, "Money and prices", COL[2], -6, WIDTH)
+    -- Left: Minimum profit, Limits, Market reset; right: Money and prices, Posting.
+    local count = { 0, 0, 0, 0 }
+    for _, f in ipairs(fields) do
+        count[f[4]] = count[f[4]] + 1
+    end
+    local function below(c)
+        return c.y - (UI.SET_HEAD + c.rows * UI.SET_ROW) - UI.PAGE_GAP
+    end
+    local function make(title, side, y, rows)
+        local c = card(p, title, side, y, rows)
+        c.y, c.rows = y, rows
+        return c
+    end
+    local profit = make("Minimum profit", 1, 0, count[1])
+    local money = make("Money and prices", 2, 0, count[2])
+    local limits = make("Limits", 1, below(profit), #LIMIT_FIELDS)
+    local reset = make("Market reset", 1, below(limits), count[3] + count[4])
+    local posting = make("Posting", 2, below(money), 1)
+    local into = { profit, money, reset, reset }
     UI.settingBoxes = {}
-    local function box(i, f, x, y)
-        local label = text(p, "GameFontHighlight")
-        label:SetPoint("TOPLEFT", p, "TOPLEFT", x, y - 4)
-        label:SetWidth(WIDTH - 100)
-        label:SetWordWrap(false)
-        label:SetText(L(f[2]))
-        local e = editbox(p, 86)
-        e:SetPoint("TOPRIGHT", p, "TOPLEFT", x + WIDTH, y)
-        e:SetJustifyH("RIGHT")
-        e.field = f
-        hint(e, f[2], f[5])
-        e:SetScript("OnTextChanged", UI.updateSave)
-        UI.settingBoxes[i] = e
-    end
-    local rows = { 0, 0 }
     for i, f in ipairs(fields) do
-        if f[4] <= 2 then
-            box(i, f, COL[f[4]], -30 - rows[f[4]] * 26)
-            rows[f[4]] = rows[f[4]] + 1
-        end
+        UI.settingBoxes[i] = cardBox(into[f[4]], f)
     end
-
-    -- Limits under the profit and money boxes, then the Market reset and the posting duration.
-    local top = -30 - math.max(rows[1], rows[2]) * 26 - 8
-    UI.createSafetySettings(p, top, COL, WIDTH)
-    top = top - 22 - 2 * 26 - 8
-    heading(p, "Market reset", COL[1], top, WIDTH)
-    heading(p, "Posting", COL[2], top, WIDTH)
-    rows = { 0, 0 }
-    for i, f in ipairs(fields) do
-        if f[4] > 2 then
-            local col = f[4] - 2
-            box(i, f, COL[col], top - 22 - rows[col] * 26)
-            rows[col] = rows[col] + 1
-        end
-    end
+    UI.createSafetySettings(limits)
     -- The duration of new posts, the same setting as the Duration buttons of the Selling page.
-    local y = top - 22 - rows[2] * 26
-    local durationLabel = text(p, "GameFontHighlight")
-    durationLabel:SetPoint("TOPLEFT", p, "TOPLEFT", COL[2], y - 4)
-    durationLabel:SetText(L("Auction duration, h"))
+    local mid = posting.row(
+        "Auction duration, h",
+        "How long new posts stay up. Auto picks it from the item's sales. The Selling page has the same buttons."
+    )
     UI.settingDurations = {}
     for i, d in ipairs({ { 1, 1 }, { 2, 2 }, { 3, 3 }, { 0, 0 } }) do
-        local b = button(p, UI.durationLabel(d[1]), i == 4 and 50 or 34, function()
+        local b = button(posting, UI.durationLabel(d[1]), i == 4 and 50 or 34, function()
             F.db.settings.duration = d[2]
             F.Engine.changed()
             UI.refreshGeneralSettings()
@@ -989,10 +1083,10 @@ function UI.createGeneralSettings(p)
         )
         UI.settingDurations[i] = b
     end
-    -- Laid out from the right edge of the column, like the boxes.
-    UI.settingDurations[4]:SetPoint("TOPRIGHT", p, "TOPLEFT", COL[2] + WIDTH, y)
+    -- Laid out from the right edge of the card, like the boxes.
+    UI.settingDurations[4]:SetPoint("RIGHT", posting, "TOPRIGHT", -12, mid)
     for i = 3, 1, -1 do
-        UI.settingDurations[i]:SetPoint("RIGHT", UI.settingDurations[i + 1], "LEFT", -2, 0)
+        UI.settingDurations[i]:SetPoint("RIGHT", UI.settingDurations[i + 1], "LEFT", -4, 0)
     end
     p:SetScript("OnShow", UI.refreshGeneralSettings)
 
@@ -1210,23 +1304,42 @@ end
 
 -- Builds a page of options from the top; returns the y under the last row.
 local function optionPage(p, list)
-    local y = -6
+    local y, c = 0, nil
     p.optionBoxes = {}
-    for _, o in ipairs(list) do
+    for n, o in ipairs(list) do
         if not o[2] then
-            heading(p, o[1], 12, y)
-            y = y - 22
+            local rows = 0
+            for k = n + 1, #list do
+                if not list[k][2] then
+                    break
+                end
+                rows = rows + 1
+            end
+            if c then
+                y = y - UI.PAGE_GAP
+            end
+            c = card(p, o[1], 1, y, rows)
+            c:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+            y = y - (UI.SET_HEAD + rows * UI.SET_ROW)
         else
-            local box = optionRow(p, y, o[2], o[3], UI.optionChecked(o[1]), function(self)
-                UI.optionSet(o[1], self:GetChecked() and true or false)
-                UI.refresh()
+            local mid, name = c.row(o[2], o[3])
+            local box = CreateFrame("CheckButton", nil, c, "UICheckButtonTemplate")
+            UI.skin("check", box)
+            box:SetSize(40, 20)
+            box:SetPoint("RIGHT", c, "TOPRIGHT", -12, mid)
+            box:SetChecked(UI.optionChecked(o[1]))
+            box:SetScript("OnClick", function(self, ...)
+                return F.Log.action("check " .. tostring(o[2]) .. " " .. tostring(self:GetChecked()), function(b)
+                    UI.optionSet(o[1], b:GetChecked() and true or false)
+                    UI.refresh()
+                end, self, ...)
             end)
+            box.label = name
             box.setting = o[1]
             p.optionBoxes[#p.optionBoxes + 1] = box
             if o[1] == "sniper" then
                 UI.sniperBox = box
             end
-            y = y - OPTION_STEP
         end
     end
     p:SetScript("OnShow", function(self)
@@ -1234,7 +1347,7 @@ local function optionPage(p, list)
             b:SetChecked(UI.optionChecked(b.setting))
         end
     end)
-    return y - 8
+    return y - UI.PAGE_GAP
 end
 
 function UI.createAutoSettings(p)
@@ -1251,15 +1364,16 @@ end
 
 function UI.createDisplaySettings(p)
     local y = optionPage(p, DISPLAY_OPTIONS)
-    heading(p, "Window size", 12, y)
-    local sizeAbout = text(p, "GameFontHighlightSmall")
-    sizeAbout:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 22)
-    sizeAbout:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-    sizeAbout:SetJustifyH("LEFT")
-    sizeAbout:SetText(
-        UI.C.soft
-            .. L("How large Auction Codex draws its window inside the auction house; smaller fits more in the lists.")
-            .. "|r"
+    -- Window size and language: one card, the buttons at the right end of each row.
+    local look = card(p, "Window and language", 1, y, 2)
+    look:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    local sizeMid = look.row(
+        "Window size",
+        "How large Auction Codex draws its window inside the auction house; smaller fits more in the lists."
+    )
+    local langMid = look.row(
+        "Language",
+        "Auction Codex's own language. The interface reloads to apply it; the game's language does not change."
     )
     UI.scaleButtons = {}
     local function syncScale()
@@ -1269,14 +1383,14 @@ function UI.createDisplaySettings(p)
         end
     end
     for i, scale in ipairs(UI.SCALES) do
-        local b = button(p, string.format("%d%%", math.floor(scale * 100 + 0.5)), 60, function(self)
+        local b = button(look, string.format("%d%%", math.floor(scale * 100 + 0.5)), 60, function(self)
             F.db.settings.windowScale = self.scale
             UI.applyScale()
             syncScale()
             UI.refresh()
         end)
         b.scale = scale
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 64, y - 44)
+        b:SetPoint("RIGHT", look, "TOPRIGHT", -12 - (#UI.SCALES - i) * 64, sizeMid)
         UI.scaleButtons[i] = b
     end
     syncScale()
@@ -1287,52 +1401,43 @@ function UI.createDisplaySettings(p)
         end
         syncScale()
     end)
-    y = y - 80
-    heading(p, "Language", 12, y)
-    local about = text(p, "GameFontHighlightSmall")
-    about:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 22)
-    about:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-    about:SetJustifyH("LEFT")
-    about:SetText(
-        UI.C.soft
-            .. L(
-                "Auction Codex's own language. The interface reloads to apply it; the game's language does not change."
-            )
-            .. "|r"
-    )
-    local en = button(p, "English", 90, function()
+    local en = button(look, "English", 90, function()
         F.db.settings.language = "en"
         F.Engine.notify("reload")
     end)
-    en:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 44)
-    local uk = button(p, "Українська", 90, function()
+    local uk = button(look, "Українська", 90, function()
         F.db.settings.language = "uk"
         F.Engine.notify("reload")
     end)
-    uk:SetPoint("LEFT", en, "RIGHT", 4, 0)
+    uk:SetPoint("RIGHT", look, "TOPRIGHT", -12, langMid)
+    en:SetPoint("RIGHT", uk, "LEFT", -4, 0)
     hint(en, "Language (applies after /reload)", "Language (applies after /reload)")
     hint(uk, "Language (applies after /reload)", "Language (applies after /reload)")
 end
 
 -- Data: what Auction Codex learned, and the two clean starts (the settings, or everything else).
 function UI.createDataSettings(p)
-    heading(p, "What Auction Codex learned", 12, -6)
-    UI.safetyText = text(p, "GameFontHighlightSmall")
-    UI.safetyText:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -30)
-    UI.safetyText:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-    UI.safetyText:SetHeight(130)
+    local learned = card(p, "What Auction Codex learned", 1, 0, 0)
+    learned:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    learned:SetHeight(UI.SET_HEAD + 120)
+    UI.safetyText = text(learned, "GameFontHighlightSmall")
+    UI.safetyText:SetPoint("TOPLEFT", learned, "TOPLEFT", 14, -UI.SET_HEAD - 10)
+    UI.safetyText:SetPoint("RIGHT", learned, "RIGHT", -14, 0)
+    UI.safetyText:SetHeight(104)
     UI.safetyText:SetJustifyH("LEFT")
     UI.safetyText:SetJustifyV("TOP")
+    UI.safetyText:SetSpacing(3)
 
-    local function section(y, title, about, label, onClick)
-        heading(p, title, 12, y)
-        local t = text(p, "GameFontHighlightSmall")
-        t:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 22)
-        t:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, y - 22)
-        t:SetJustifyH("LEFT")
-        t:SetText(L(about))
-        local b = button(p, label, 190, onClick)
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 52)
+    -- The two clean starts: one card, a row each, the button at the row's right end.
+    local resets = card(p, "Clean start", 1, -(UI.SET_HEAD + 120) - UI.PAGE_GAP, 2)
+    resets:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    local function section(_, title, about, label, onClick)
+        local mid, name, line = resets.row(title, about)
+        name:SetPoint("RIGHT", resets, "RIGHT", -184, 0)
+        line:SetPoint("RIGHT", resets, "RIGHT", -184, 0)
+        local b = button(resets, label, 160, onClick)
+        b:SetPoint("RIGHT", resets, "TOPRIGHT", -12, mid)
+        hint(b, title, about)
         return b
     end
     UI.resetSettingsButton = section(

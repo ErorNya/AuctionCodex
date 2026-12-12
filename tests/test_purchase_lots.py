@@ -55,8 +55,8 @@ class PurchaseLotTests(unittest.TestCase):
         run(LOTS + '''F.Data.addPosition(c, 'i:30', 'Linen Bag', 1, 20000, 'flip', 29900, now)
         UI.show('journal'); UI.refresh()
         local r = UI.lotTable.rows[1]
-        assert(r:IsShown() and r.cols[1]:GetText() == '0/1', r.cols[1]:GetText())
-        assert(r.cols[6]:GetText():find('1 in stock'), r.cols[6]:GetText())''')
+        assert(r:IsShown() and r.cols[2]:GetText() == '0/1', r.cols[2]:GetText())
+        assert(r.cols[7]:GetText():find('1 in stock'), r.cols[7]:GetText())''')
 
 
     def test_purchases_close_together_are_one_lot(self):
@@ -222,7 +222,7 @@ class PurchaseLotTests(unittest.TestCase):
     def test_absent_vendor_stock_has_unknown_outcome(self):
         run(LOTS + '''F.Data.addPosition(c,'i:30','Linen Bag',1,100,'vendor',nil,now)
         UI.show('journal:vendor');UI.refreshJournal()
-        assert(UI.lotTable.rows[1].cols[6]:GetText():find('Unconfirmed'), 'absence is not proof of a sale')''')
+        assert(UI.lotTable.rows[1].cols[7]:GetText():find('Unconfirmed'), 'absence is not proof of a sale')''')
 
     def test_estimated_losses_mark_the_profit_as_estimated(self):
         run(LOTS + '''F.Data.addPosition(c,'i:30','Linen Bag',1,100,'flip',nil,now)
@@ -231,7 +231,7 @@ class PurchaseLotTests(unittest.TestCase):
         F.Data.sale(c,'i:30','Linen Bag',1,500,now)
         UI.show('journal');UI.refreshJournal()
         local r=UI.lotTable.rows[1]
-        assert(r.cols[4]:GetText():find('~') and r.cols[6]:GetText():find('~'))''')
+        assert(r.cols[5]:GetText():find('~') and r.cols[7]:GetText():find('~'))''')
 
     def test_ambiguous_old_bid_matches_stay_unclassified(self):
         run(LOTS + '''c.lotsJoined=1

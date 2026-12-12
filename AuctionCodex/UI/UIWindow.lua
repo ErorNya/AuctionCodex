@@ -18,8 +18,11 @@ local L = S.L
 local W = {}
 UI.win = W
 
-W.HEAD = 56 -- the header row's height
-local TAB_PAD = 22
+W.HEAD = 54 -- the header row's height (the model's 66 at 0.82, the scale of the whole window)
+local TAB_PAD = 18 -- the model's 20 at 0.903
+-- The line icon before each header tab's name (the model's 14 px svg, 7 before the caption); the
+-- addon's own tab has the emblem.
+local TAB_ICON = { buy = "shopping-cart", sell = "tag", mine = "gavel", more = "chevron-down" }
 local DEFAULT_SPOT = { "TOPLEFT", "TOPLEFT", 40, -90 }
 
 local function T()
@@ -109,7 +112,7 @@ function W.placeHouse()
     end
     W.placing = true
     local ok, err = pcall(function()
-        if UI.simpleMode() or not win:IsShown() then
+        if not win:IsShown() then
             if rawget(house, "codexHidden") then
                 house.codexHidden = nil
                 house:SetAlpha(1)
@@ -161,9 +164,25 @@ local function headerTab(parent, key, label, onClick)
     local fs = b:CreateFontString(nil, "OVERLAY")
     fs:SetFontObject(th.mono("CodexHeadTab", 12, C.muted) or GameFontHighlight)
     fs:SetText(string.upper(L(label)))
-    fs:SetPoint("CENTER", b, "CENTER", 0, 0)
-    b.label = fs
-    b:SetWidth(math.ceil(tonumber((fs:GetStringWidth())) or 60) + TAB_PAD * 2)
+    local icon = b:CreateTexture(nil, "OVERLAY")
+    icon.codex = true
+    -- Only the auction house's tabs and ours have an icon (the merchant's own tabs have none).
+    local iw = 0
+    if key == "codex" then
+        icon:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Logo")
+        icon:SetSize(18, 18)
+        iw = 18 + 7
+    elseif TAB_ICON[key] then
+        th.asset(icon, "icon-" .. TAB_ICON[key])
+        icon:SetSize(13, 13)
+        iw = 13 + 7
+    else
+        icon:Hide()
+    end
+    fs:SetPoint("LEFT", b, "LEFT", TAB_PAD + iw, 0)
+    icon:SetPoint("RIGHT", fs, "LEFT", -7, 0)
+    b.label, b.icon = fs, icon
+    b:SetWidth(math.ceil(tonumber((fs:GetStringWidth())) or 60) + TAB_PAD * 2 + iw)
     -- The open tab: white text, an accent line along its foot and a faint light over it.
     local glow = th.rect(b, "BACKGROUND", 0, C.white, 0.04)
     glow:SetAllPoints()
@@ -178,6 +197,9 @@ local function headerTab(parent, key, label, onClick)
         line:SetShown(on)
         local c = on and C.white or C.muted
         fs:SetTextColor(c[1], c[2], c[3])
+        if key ~= "codex" and TAB_ICON[key] then
+            icon:SetVertexColor(c[1], c[2], c[3])
+        end
     end
     b:select(false)
     b:SetScript("OnClick", onClick)
@@ -205,27 +227,56 @@ local function squareButton(parent, glyph, tip, onClick)
     return b
 end
 
--- Other addons' tabs on the game's frame, behind More.
+-- The merchant window (UIMerchant) has the same header pieces.
+W.headerTab, W.squareButton = headerTab, squareButton
+
+-- Other addons' tabs on the game's frame, behind More: the tabs of LibAHTab (Auctionator, TSM and
+-- the like use it) but ours, and a tab another addon put in the frame's own list. The game's own
+-- tabs (named AuctionHouseFrame...) never are: More shows only when such an addon is running.
 local function otherTabs()
     local house, list = AuctionHouseFrame, {}
     if type(house) ~= "table" then
         return list
     end
+    local lib = UI.tabLib
+    local ours = type(lib) == "table"
+        and type(lib.GetButton) == "function"
+        and select(2, pcall(lib.GetButton, lib, "AuctionCodex"))
+    local seen = {}
+    local function add(tab)
+        if type(tab) ~= "table" or seen[tab] or tab == ours or tab == UI.tabButton or not tab.Click then
+            return
+        end
+        seen[tab] = true
+        local own = tab.GetName and tab:GetName()
+        if type(own) == "string" and own:find("^AuctionHouseFrame") then
+            return
+        end
+        local fs = tab.GetFontString and tab:GetFontString()
+        local name = fs and fs:GetText()
+        if type(name) ~= "string" or name == "" then
+            name = tab.GetText and tab:GetText()
+        end
+        if type(name) == "string" and name ~= "" and name ~= "Auction Codex" then
+            list[#list + 1] = { name = name, tab = tab }
+        end
+    end
+    local state = type(lib) == "table" and lib.internalState
+    for _, tab in ipairs(type(state) == "table" and type(state.Tabs) == "table" and state.Tabs or {}) do
+        add(tab)
+    end
     local mine = {}
     for _, key in pairs(HOUSE_TAB) do
         mine[houseTab(house, key) or false] = true
     end
-    for _, tab in ipairs(houseTabs(house)) do
-        if not mine[tab] and tab ~= UI.tab and tab ~= UI.tabButton then
-            local fs = tab.GetFontString and tab:GetFontString()
-            local name = fs and fs:GetText() or (tab.GetText and tab:GetText())
-            if type(name) == "string" and name ~= "" and name ~= "Auction Codex" and tab.Click then
-                list[#list + 1] = { name = name, tab = tab }
-            end
+    for _, tab in ipairs(type(house.Tabs) == "table" and house.Tabs or {}) do
+        if not mine[tab] then
+            add(tab)
         end
     end
     return list
 end
+W.otherTabs = otherTabs
 
 local function moreMenu(anchor)
     local menu = W.menu
@@ -303,7 +354,7 @@ local function buildHeader(win)
     emblem:SetSize(34, 34)
     emblem:SetPoint("LEFT", head, "LEFT", 18, 0)
     local mark = head:CreateFontString(nil, "OVERLAY")
-    mark:SetFont(th.INTER_BOLD, 17, "")
+    mark:SetFont(th.INTER_BOLD, 19, "")
     if not (mark.GetFont and mark:GetFont()) then
         mark:SetFontObject(GameFontHighlightLarge)
     end
@@ -317,7 +368,7 @@ local function buildHeader(win)
 
     -- The house's tabs and ours.
     W.tabs = {}
-    local x = 238
+    local x = 246 -- the model's tabs from 272 at 0.903, 4 apart
     for _, t in ipairs({
         { "buy", "Buy" },
         { "sell", "Sell" },
@@ -329,7 +380,7 @@ local function buildHeader(win)
             W.show(key)
         end)
         b:SetPoint("TOPLEFT", head, "TOPLEFT", x, 0)
-        x = x + (tonumber((b:GetWidth())) or 80) + 2
+        x = x + (tonumber((b:GetWidth())) or 80) + 4
         W.tabs[key] = b
     end
     local more = headerTab(head, "more", "More", function(self)
@@ -343,10 +394,30 @@ local function buildHeader(win)
         F.AH.close()
     end)
     close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
-    local mode = squareButton(head, "control-min", "Simple mode", function()
-        UI.setMode("simple")
-    end)
+    -- The model's mode button: a window with a pane at its right (the small window beside ours),
+    -- drawn with lines, as the atlas has no such icon.
+    local mode = squareButton(
+        head,
+        "control-min",
+        "Simple mode: the small window with the three everyday jobs, beside the auction house",
+        function()
+            UI.setMode("simple")
+        end
+    )
     mode:SetPoint("RIGHT", close, "LEFT", -8, 0)
+    mode.icon:Hide()
+    local function line(w, h, x, y)
+        local t = th.rect(mode, "ARTWORK", 0, C.muted)
+        t.codex = true
+        t:SetSize(w, h)
+        t:SetPoint("TOPLEFT", mode, "CENTER", x, y)
+        return t
+    end
+    line(14, 2, -7, 6)
+    line(14, 2, -7, -5)
+    line(2, 13, -7, 6)
+    line(2, 13, 5, 6)
+    line(2, 13, 1, 6)
     W.close, W.mode = close, mode
 
     local purse = CreateFrame("Frame", nil, head)

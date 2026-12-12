@@ -405,6 +405,110 @@ function C.holidays(days)
 end
 
 -- Merchants ---------------------------------------------------------------------------------------
+-- Auction Codex's own merchant window reads the merchant through these. The goods and buyback
+-- calls have no C_ form on this client (C_MerchantFrame has only item info, junk and buyback ids),
+-- so the plain functions are used.
+
+-- One of the merchant's goods for our window: name, icon, price and stack, or nil.
+function C.merchantGoods(i)
+    local info
+    if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+        info = C_MerchantFrame.GetItemInfo(i)
+    end
+    if type(info) ~= "table" then
+        local name, price, stack, available, purchasable, extended = C.merchantItem(i)
+        if not name then
+            return nil
+        end
+        info = {
+            name = name,
+            price = price,
+            stackCount = stack,
+            numAvailable = available,
+            isPurchasable = purchasable,
+            hasExtendedCost = extended,
+        }
+    end
+    return {
+        name = info.name,
+        texture = info.texture,
+        price = info.price or 0,
+        stack = info.stackCount or 1,
+        available = info.numAvailable or -1,
+        purchasable = info.isPurchasable ~= false,
+        usable = info.isUsable ~= false,
+        extended = info.hasExtendedCost and true or false,
+        link = GetMerchantItemLink and GetMerchantItemLink(i) or nil,
+    }
+end
+
+function C.merchantCount()
+    return GetMerchantNumItems and GetMerchantNumItems() or 0
+end
+
+-- Buys `qty` of the merchant's item `i`: a direct click of the player's only.
+function C.merchantBuy(i, qty)
+    if BuyMerchantItem then
+        BuyMerchantItem(i, qty)
+        return true
+    end
+    return false
+end
+
+function C.buybackCount()
+    return GetNumBuybackItems and GetNumBuybackItems() or 0
+end
+
+-- One item the player sold here and can buy back: name, icon, price, count and link.
+function C.buybackGoods(i)
+    if not GetBuybackItemInfo then
+        return nil
+    end
+    local name, texture, price, quantity = GetBuybackItemInfo(i)
+    if not name then
+        return nil
+    end
+    return {
+        name = name,
+        texture = texture,
+        price = price or 0,
+        stack = quantity or 1,
+        link = GetBuybackItemLink and GetBuybackItemLink(i) or nil,
+    }
+end
+
+function C.buyback(i)
+    if BuybackItem then
+        BuybackItem(i)
+        return true
+    end
+    return false
+end
+
+-- The cost to repair all gear here, or nil where this merchant does not repair.
+function C.repairCost()
+    if not (CanMerchantRepair and CanMerchantRepair()) or not GetRepairAllCost then
+        return nil
+    end
+    local cost, needed = GetRepairAllCost()
+    return needed and cost or 0
+end
+
+function C.repairAll()
+    if RepairAllItems then
+        RepairAllItems(false)
+        return true
+    end
+    return false
+end
+
+-- Ends the talk with the merchant, as its own window's close button does.
+function C.closeMerchant()
+    if CloseMerchant then
+        CloseMerchant()
+    end
+end
+
 -- Merchant item info: C_MerchantFrame on modern clients (the global may be missing, as GetItemInfo
 -- is on WoW Forever), the old global otherwise.
 function C.merchantItem(i)

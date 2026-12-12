@@ -53,21 +53,22 @@ local C = {
     redEdge = hex("#FF5A4F"),
     red = hex("#FF5A4F"),
     green = hex("#85CA70"),
+    info = hex("#8CACE0"),
 }
 T.rgb = C
 -- The expert window's layout, on an 8 px rhythm.
 T.expert = {
     top = 44,
     pad = 12, -- from the window's header to the pages
-    bottom = 8,
-    inset = 8,
-    toolbar = 34,
-    chips = 26,
-    sidebar = 160,
-    gap = 8,
-    summary = 150,
-    menuStep = 24,
-    menuTop = 6,
+    bottom = 7,
+    inset = 9,
+    toolbar = 46,
+    chips = 28,
+    sidebar = 215,
+    gap = 10,
+    summary = 160,
+    menuStep = 34,
+    menuTop = 0,
 }
 
 local function code(c)
@@ -198,7 +199,7 @@ function T.numericFont()
     return nativeFont("CodexNumeric", GameFontHighlight, C.white, 12, "", "Fonts\\ARIALN.TTF")
 end
 function T.displayFont()
-    return nativeFont("CodexDisplay", GameFontHighlightLarge, C.white, 20, "", "Fonts\\ARIALN.TTF")
+    return nativeFont("CodexDisplay", GameFontHighlightLarge, C.white, 21, "", "Fonts\\ARIALN.TTF")
 end
 function T.bodyFont()
     return face("CodexBody", 12, C.white)
@@ -305,6 +306,16 @@ function T.edges(owner, target, color, alpha, pad)
         t:SetColorTexture(color[1], color[2], color[3], alpha or 1)
     end
 end
+-- A panel with no fill and no outline: the model's page and side list sit on the window itself.
+function T.bare(frame)
+    local bg = rawget(frame, "codexBg")
+    if bg and bg.SetAlpha then
+        bg:SetAlpha(0)
+    end
+    for _, t in ipairs(rawget(frame, "codexEdge") or {}) do
+        t:SetAlpha(0)
+    end
+end
 function T.border(frame, color, alpha)
     T.edges(frame, frame, color, alpha, 0)
 end
@@ -349,7 +360,16 @@ local STYLE = {
     ["btn-blue"] = { C.blueA, 1, C.blueA, 1 },
     ["btn-blue-off"] = { C.blueB, 0.42, nil },
     ["btn-red"] = { C.redB, 1, C.red, 1 },
+    -- .btn.on (the sniper running): the plain fill in a green edge; .btn.warnb (Stop): an amber one.
+    ["btn-on"] = { C.grayA, 1, C.green, 1 },
+    ["btn-warn"] = { C.grayA, 1, C.amber, 1 },
     ["btn-light"] = { C.white, 0.04, nil },
+    -- .btn:hover: the edge turns the accent.
+    ["btn-hover"] = { nil, 0, C.blue, 1 },
+    -- The post bar's cells (.cell): the field's black in a grey edge; the chosen one (.cell.on) the
+    -- accent's soft fill in its edge.
+    ["cell"] = { C.ink, 1, C.hair, 1 },
+    ["cell-on"] = { C.accentSoft, 1, C.blue, 1 },
     ["btn-pressed"] = { { 0, 0, 0 }, 0.3, nil },
     ["tab-idle"] = { C.panel, 1, C.line, 1 },
     ["tab-active"] = { C.panel, 1, C.blue, 1 },
@@ -375,6 +395,8 @@ T.STYLE = STYLE
 -- the white shape tinted: the buttons' top-to-bottom gradients.
 local FILL = {
     ["btn-gray"] = "btn",
+    ["btn-on"] = "btn",
+    ["btn-warn"] = "btn",
     ["btn-blue"] = "btn-primary",
 }
 T.FILL = FILL
@@ -451,7 +473,9 @@ end
 function T.asset(texture, name)
     local l, r, t, b = T.iconCoord(name)
     if l then
-        texture:SetTexture(PATH .. "icons")
+        -- Trilinear: the client samples the sheet's smaller copies, so a 32 px icon drawn at 13-19 px
+        -- keeps whole, smooth strokes instead of the broken, jagged ones plain filtering leaves.
+        texture:SetTexture(PATH .. "icons", nil, nil, "TRILINEAR")
         texture:SetTexCoord(l, r, t, b)
         return
     end
@@ -700,8 +724,12 @@ local function buttonFont(kind)
 end
 
 -- The captions that carry a colour: the scan buttons are red, the one action a page is about blue.
-local DANGER = { "Stop", "Reset all", "Delete", "Cancel auction" }
-local PRIMARY = { "Full scan", "Quick scan", "Buy", "Post all", "Post AH-worthy", "Sniper: ON", "Continue", "Sync now" }
+local DANGER = { "Reset all", "Delete", "Cancel auction" }
+-- The model's Stop (Check all while checks run) is the plain button in an amber edge (.warnb), and
+-- Sniper: ON the plain one in a green edge (.on), not a coloured fill.
+local WARN = { "Stop" }
+local ON = { "Sniper: ON" }
+local PRIMARY = { "Full scan", "Quick scan", "Buy", "Post all", "Post AH-worthy", "Continue", "Sync now" }
 local function variantFor(text)
     text = tostring(text or "")
     local function matches(key)
@@ -711,6 +739,16 @@ local function variantFor(text)
     for _, k in ipairs(PRIMARY) do
         if matches(k) then
             return "primary"
+        end
+    end
+    for _, k in ipairs(ON) do
+        if matches(k) then
+            return "on"
+        end
+    end
+    for _, k in ipairs(WARN) do
+        if matches(k) then
+            return "warn"
         end
     end
     for _, k in ipairs(DANGER) do
@@ -734,8 +772,31 @@ local function look(b)
         name = "btn-blue"
     elseif variant == "danger" then
         name = "btn-red"
+    elseif variant == "on" then
+        name = "btn-on"
+    elseif variant == "warn" then
+        name = "btn-warn"
+    elseif variant == "cell" then
+        name = "cell"
+    elseif variant == "cell-on" then
+        name = "cell-on"
     end
     slice:set(name)
+    -- The icon in front of the caption: green while the sniper runs (.btn.on svg), dimmed with the
+    -- rest of a disabled button (.btn:disabled at 42%).
+    local glyph = rawget(b, "codexIcon")
+    if glyph then
+        local c = variant == "on" and enabled and C.green or C.white
+        glyph:SetVertexColor(c[1], c[2], c[3], enabled and 1 or 0.42)
+        local spin = rawget(glyph, "codexSpin")
+        if spin then
+            if variant == "on" and enabled then
+                spin:Play()
+            else
+                spin:Stop()
+            end
+        end
+    end
     if not enabled then
         b.codexPressed:show(false)
     end
@@ -745,6 +806,12 @@ local function look(b)
     local off = small and face("CodexBtnSmallOff", 10, C.dim) or buttonFont("off")
     local font = small and (enabled and face("CodexBtnSmall", 10, C.white) or off)
         or buttonFont(enabled and (variant == "primary" and "primary" or "normal") or "off")
+    -- A caption size of the button's own (the simple window's big button), kept through its states.
+    local size = rawget(b, "codexSize")
+    if size then
+        font = face("CodexBtn" .. size .. (enabled and "" or "Off"), size, enabled and C.white or C.dim)
+        off = face("CodexBtn" .. size .. "Off", size, C.dim)
+    end
     if font and b.SetNormalFontObject then
         b:SetNormalFontObject(font)
         b:SetHighlightFontObject(font)
@@ -752,7 +819,7 @@ local function look(b)
     end
     local fs = b.GetFontString and b:GetFontString()
     if fs and fs.SetTextColor then
-        local c = enabled and C.white or C.dim
+        local c = enabled and (variant == "cell" and C.muted or C.white) or C.dim
         fs:SetTextColor(c[1], c[2], c[3])
     end
 end
@@ -772,10 +839,11 @@ function T.button(b, label)
             end
         end
     end
-    b.codexSlice = T.slice3(b, "BACKGROUND", -6, 22, "btn-gray")
+    b.codexSlice = T.slice3(b, "BACKGROUND", -6, nil, "btn-gray")
     b.codexFill = b.codexSlice.m
-    T.slice3(b, "HIGHLIGHT", 0, 22, "btn-light")
-    local pressed = T.slice3(b, "BACKGROUND", -4, 22, "btn-pressed")
+    T.slice3(b, "HIGHLIGHT", 0, nil, "btn-light")
+    T.slice3(b, "HIGHLIGHT", 1, nil, "btn-hover")
+    local pressed = T.slice3(b, "BACKGROUND", -4, nil, "btn-pressed")
     b.codexPressed = pressed
     pressed:show(false)
     if b.HookScript then
@@ -796,7 +864,7 @@ function T.button(b, label)
         end
         -- A caption that changes (Sniper: OFF / ON, Full scan / Stop) changes the colour with it.
         try(hooksecurefunc, b, "SetText", function(self, text)
-            local v = variantFor(text)
+            local v = rawget(self, "codexFixed") or variantFor(text)
             if v ~= rawget(self, "codexVariant") then
                 self.codexVariant = v
                 look(self)
@@ -806,9 +874,13 @@ function T.button(b, label)
     return b
 end
 
--- A button given its variant afterwards ("primary", "danger", nil for the plain one).
-function T.variant(b, variant)
+-- A button given its variant afterwards ("primary", "danger", nil for the plain one); `fixed` keeps
+-- it whatever the caption becomes (a page's last button is its primary one, whatever it reads).
+function T.variant(b, variant, fixed)
     b.codexVariant = variant
+    if fixed then
+        b.codexFixed = variant
+    end
     look(b)
 end
 
@@ -847,7 +919,38 @@ function T.fieldOutline(e, color)
 end
 
 -- Check boxes keep the game's own art: the theme has no box of its own for them.
+-- The model's switch: a track 38x18 with a square knob, the accent with the knob at the right when
+-- on, grey with it at the left when off. The template's own textures are emptied (this is our own
+-- frame); the look follows SetChecked and clicks.
 function T.check(box)
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetCheckedTexture" }) do
+        local t = box[get] and box[get](box)
+        if t then
+            t:SetAlpha(0)
+        end
+    end
+    local rgb = T.rgb
+    local track = box:CreateTexture(nil, "BORDER")
+    track:SetSize(38, 18)
+    track:SetPoint("CENTER", box, "CENTER", 0, 0)
+    local knob = box:CreateTexture(nil, "ARTWORK")
+    knob:SetSize(14, 14)
+    local function show()
+        local on = box:GetChecked() and true or false
+        local c = on and rgb.blue or rgb.panel2
+        track:SetColorTexture(c[1], c[2], c[3], 1)
+        local k = on and rgb.white or rgb.muted
+        knob:SetColorTexture(k[1], k[2], k[3], 1)
+        knob:ClearAllPoints()
+        knob:SetPoint(on and "RIGHT" or "LEFT", track, on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+    end
+    local set = box.SetChecked
+    box.SetChecked = function(self, on)
+        set(self, on)
+        show()
+    end
+    box:SetScript("PostClick", show)
+    show()
     return box
 end
 
@@ -946,6 +1049,7 @@ local function headerLine(w, y, offset)
     -- with a soft glow under it that fades out to the right, as in the concept.
     local low = T.rect(w, "ARTWORK", 0, C.line)
     low:SetHeight(1)
+    w.codexHeaderLow = low
     local glow = picture(w, "ARTWORK", 1, "fracture-run")
     glow:SetHeight(12)
     glow:SetAlpha(0)
@@ -1215,13 +1319,39 @@ function T.chip(row)
     return row
 end
 
+-- The model's count in a chip (.chip .b): a small dim figure after the label, violet on the open
+-- chip, no box. Nil or zero hides it.
+function T.chipCount(row, value)
+    local b = rawget(row, "codexBadge")
+    if not b then
+        local fs = row:CreateFontString(nil, "OVERLAY")
+        fs:SetFontObject(T.mono("CodexChipCount", 9, C.dim) or T.fontObject("GameFontHighlightSmall"))
+        fs:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        b = { text = fs, box = { set = function() end } }
+        row.codexBadge = b
+    end
+    local n = tonumber(value)
+    local shown = n ~= nil and n > 0
+    b.text:SetText(shown and tostring(n) or "")
+    b.text:SetShown(shown)
+    local on = row.selected and row.selected.IsShown and row.selected:IsShown()
+    local c = on and C.word or C.dim
+    b.text:SetTextColor(c[1], c[2], c[3])
+end
+
 -- The width a chip needs for its label (and icon).
 function T.chipWidth(row)
     local w = tonumber((row.label:GetStringWidth())) or 0
     if w <= 0 then
         w = #(row.label:GetText() or "") * 6
     end
-    return math.ceil(w) + (rawget(row, "codexNavIcon") and 44 or 28)
+    -- A count (the model's .b, as on Journal's strategy chips) takes its width and a gap more.
+    local badge = rawget(row, "codexBadge")
+    local count = badge and badge.text:IsShown() and (tonumber((badge.text:GetStringWidth())) or 0) or 0
+    if badge and badge.text:IsShown() and count <= 0 then
+        count = #(badge.text:GetText() or "") * 6
+    end
+    return math.ceil(w) + (rawget(row, "codexNavIcon") and 44 or 28) + (count > 0 and math.ceil(count) + 10 or 0)
 end
 
 -- The count at the right of a menu entry (the site's .b): grey, violet on the open entry, red when
@@ -1269,6 +1399,8 @@ function T.kpis(parent, specs, h)
     for i, spec in ipairs(specs) do
         local tile = CreateFrame("Frame", nil, row)
         T.box(tile, "BACKGROUND", 0, "tile")
+        -- The model's tile colour (--tc): the icon, its square at 16% and the corner glow at 12%.
+        local tc = C[spec[3] or "blue"] or C.blue
         -- .tile::after: a 90 px disc of the accent at 12%, its centre 15 px out of the top right
         -- corner, cut by the tile; the part inside is the disc's lower left 60 x 60.
         local orb = tile:CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -1277,35 +1409,49 @@ function T.kpis(parent, specs, h)
         orb:SetTexCoord(0, 60 / 90, 30 / 90, 1)
         orb:SetSize(math.min(60, h - 2), math.min(60, h - 2))
         orb:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -1, -1)
-        orb:SetVertexColor(C.blue[1], C.blue[2], C.blue[3], 0.12)
+        orb:SetVertexColor(tc[1], tc[2], tc[3], 0.12)
         tile.orb = orb
+        -- .ti: 36 px at 0.82, in the middle of the tile's height.
         local square = CreateFrame("Frame", nil, tile)
-        square:SetSize(h - 16, h - 16)
-        square:SetPoint("LEFT", tile, "LEFT", 8, 0)
-        T.box(square, "BACKGROUND", 1, "tile-icon")
+        -- At 0.903: the icon square 30 px, 14 in; the caption 10 from the top, the figure 20, the
+        -- line under it 41, all 9 right of the square (the model's .tile, .ti, .lbl, .v, .sub).
+        square:SetSize(30, 30)
+        square:SetPoint("LEFT", tile, "LEFT", 14, 0)
+        local fill = square:CreateTexture(nil, "BACKGROUND", nil, 1)
+        fill:SetAllPoints(square)
+        fill:SetColorTexture(tc[1], tc[2], tc[3], 0.16)
         local icon = square:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(14, 14)
+        icon:SetSize(17, 17)
         icon:SetPoint("CENTER", square, "CENTER", 0, 0)
         T.asset(icon, "icon-" .. spec[1])
-        icon:SetVertexColor(C.word[1], C.word[2], C.word[3])
+        icon:SetVertexColor(tc[1], tc[2], tc[3])
+        -- .lbl: the caption in capitals, spaced, dim.
         local label = tile:CreateFontString(nil, "OVERLAY")
         label:SetFontObject(T.mono("CodexKpiLabel", 10, C.dim) or T.fontObject("GameFontHighlightSmall"))
-        label:SetPoint("TOPLEFT", square, "TOPRIGHT", 9, 1)
+        label:SetPoint("TOPLEFT", tile, "TOPLEFT", 53, -10)
         label:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
         label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
-        label:SetText(spec[2])
+        label:SetText(tostring(spec[2] or ""):upper())
         local value = tile:CreateFontString(nil, "OVERLAY")
-        value:SetFontObject(face("CodexKpiValue", 14, C.white) or T.fontObject("GameFontHighlight"))
-        value:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
+        value:SetFontObject(face("CodexKpiValue", 18, C.white) or T.fontObject("GameFontHighlight"))
+        value:SetPoint("TOPLEFT", tile, "TOPLEFT", 53, -20)
         value:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
         value:SetJustifyH("LEFT")
         value:SetWordWrap(false)
-        tile.label, tile.value = label, value
-        function tile:set(text, color)
+        -- .sub: one dim line under the figure.
+        local sub = tile:CreateFontString(nil, "OVERLAY")
+        sub:SetFontObject(face("CodexKpiSub", 11, C.dim) or T.fontObject("GameFontHighlightSmall"))
+        sub:SetPoint("TOPLEFT", tile, "TOPLEFT", 53, -41)
+        sub:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
+        sub:SetJustifyH("LEFT")
+        sub:SetWordWrap(false)
+        tile.label, tile.value, tile.sub = label, value, sub
+        function tile:set(text, color, note)
             local c = color or C.white
             self.value:SetText(text or "")
             self.value:SetTextColor(c[1], c[2], c[3])
+            self.sub:SetText(note or "")
         end
         tile:set("-")
         tiles[i] = tile
@@ -1323,24 +1469,80 @@ function T.buttonIcon(button, name, color)
     if rawget(button, "codexIcon") then
         return button.codexIcon
     end
+    -- .btn svg: 20 px, 10 px before the caption, the two centred together (at 0.82: 16 and 8).
     local icon = picture(button, "OVERLAY", 2, "icon-" .. name)
-    icon:SetSize(13, 13)
+    icon:SetSize(16, 16)
     local c = color or C.white
     icon:SetVertexColor(c[1], c[2], c[3])
     local fs = button.GetFontString and button:GetFontString()
     if fs then
         fs:ClearAllPoints()
-        fs:SetPoint("CENTER", button, "CENTER", 8, 0)
-        icon:SetPoint("RIGHT", fs, "LEFT", -5, 0)
+        fs:SetPoint("CENTER", button, "CENTER", 12, 0)
+        icon:SetPoint("RIGHT", fs, "LEFT", -8, 0)
     else
         icon:SetPoint("LEFT", button, "LEFT", 9, 0)
     end
+    -- .btn.on svg turns once every 3 s while the sniper runs.
+    if icon.CreateAnimationGroup then
+        local ok, group = pcall(icon.CreateAnimationGroup, icon)
+        if ok and group and group.CreateAnimation then
+            local turn = group:CreateAnimation("Rotation")
+            if turn and turn.SetDegrees then
+                turn:SetDegrees(-360)
+                turn:SetDuration(3)
+                group:SetLooping("REPEAT")
+                icon.codexSpin = group
+            end
+        end
+    end
     button.codexIcon = icon
+    look(button)
     return icon
+end
+
+-- A text in capitals, its colour and texture escapes left as they are (the model's labels are
+-- text-transform: uppercase). string.upper leaves letters outside ASCII alone.
+function T.caps(text)
+    if type(text) ~= "string" then
+        return text
+    end
+    local keep = {}
+    local function hold(x)
+        keep[#keep + 1] = x
+        return "" .. #keep .. ""
+    end
+    text = text:gsub("|T.-|t", hold):gsub("|c%x%x%x%x%x%x%x%x", hold):gsub("|r", hold)
+    text = text:upper()
+    return (text:gsub("(%d+)", function(i)
+        return keep[tonumber(i)]
+    end))
 end
 
 -- A column header of a results table: monospaced muted text on the head grey, as on the site.
 function T.header(h)
+    -- The model's headers are in capitals (thead th: uppercase).
+    if not rawget(h, "codexCaps") and h.SetText then
+        h.codexCaps = true
+        -- GetText still answers the header's own words (the sort and the tests find columns by them).
+        local setText, getText = h.SetText, h.GetText
+        h.SetText = function(self, value)
+            self.codexWords = value
+            return setText(self, T.caps(value))
+        end
+        if getText then
+            h.GetText = function(self)
+                local words = rawget(self, "codexWords")
+                if words ~= nil then
+                    return words
+                end
+                return getText(self)
+            end
+        end
+        local shown = getText and getText(h)
+        if shown then
+            h:SetText(shown)
+        end
+    end
     for _, key in ipairs({ "Left", "Middle", "Right" }) do
         clear(rawget(h, key))
     end
@@ -1464,85 +1666,6 @@ function T.tab(tab, selected, flat)
     end
     plate:set(selected and "tab-active" or "tab-idle")
     return plate
-end
-
-local function merchantSlot(prefix)
-    local row = _G[prefix]
-    if not row then
-        return
-    end
-    local slot = rawget(row, "SlotTexture") or _G[prefix .. "SlotTexture"]
-    local label = rawget(row, "NameFrame") or _G[prefix .. "NameFrame"]
-    if slot then
-        T.asset(slot, "merchant-slot")
-    end
-    if label then
-        T.asset(label, "merchant-item")
-    end
-end
-
-function T.merchantTabs(open)
-    local selected = rawget(MerchantFrame, "selectedTab") or 1
-    for i = 1, 2 do
-        local tab = _G["MerchantFrameTab" .. i]
-        if tab then
-            T.tab(tab, not open and selected == i)
-        end
-    end
-    if UI.merchantTab then
-        T.tab(UI.merchantTab, open)
-    end
-end
-
-function T.merchantFrame(frame)
-    if rawget(frame, "codexBg") then
-        return
-    end
-    for _, key in ipairs({ "NineSlice", "Bg", "Inset", "Border", "TopTileStreaks" }) do
-        clear(rawget(frame, key))
-    end
-    for _, key in ipairs({
-        "BuybackBG",
-        "MerchantFrameBottomLeftBorder",
-        "MerchantFrameBottomRightBorder",
-        "MerchantMoneyInset",
-        "MerchantMoneyBg",
-        "MerchantExtraCurrencyInset",
-        "MerchantExtraCurrencyBg",
-    }) do
-        clear(_G[key])
-    end
-    frame.codexBg = T.slice9(frame, "BACKGROUND", -8, "window", 64, 16).mid
-    headerLine(frame, -36, 166)
-    footerAccent(frame)
-    local close = rawget(frame, "CloseButton")
-    if close then
-        T.closeButton(close)
-    end
-    for i = 1, 12 do
-        merchantSlot("MerchantItem" .. i)
-    end
-    merchantSlot("MerchantBuyBackItem")
-    local controls = {
-        MerchantPrevPageButton = "control-left",
-        MerchantNextPageButton = "control-right",
-        MerchantSellAllJunkButton = "guide-bag",
-        MerchantRepairAllButton = "guide-craft",
-        MerchantRepairItemButton = "guide-craft",
-        MerchantGuildBankRepairButton = "guide-craft",
-    }
-    for global, art in pairs(controls) do
-        local button = _G[global]
-        if button then
-            hideRegions(button)
-            T.slice3(button, "BACKGROUND", -6, 24, "btn-gray")
-            T.glyph(button, art, 18)
-        end
-    end
-    local money = _G.MerchantMoneyBg or _G.MerchantMoneyFrame
-    if money then
-        T.slice3(frame, "BACKGROUND", -4, 22, "money", money)
-    end
 end
 
 -- The scroll track and thumb are too thin for a rounded corner: a flat strip, 4 px wide.
@@ -1756,15 +1879,8 @@ function UI.popup(which, danger)
 end
 
 function T.tipRule(width)
-    -- The middle of Codex-round is solid white: a 2 px strip of it, tinted the hairline colour.
-    local c = C.hair
-    return ("|T%sround:2:%d:0:0:32:32:12:20:12:20:%d:%d:%d|t"):format(
-        PATH,
-        math.max(1, math.floor(width + 0.5)),
-        math.floor(c[1] * 255 + 0.5),
-        math.floor(c[2] * 255 + 0.5),
-        math.floor(c[3] * 255 + 0.5)
-    )
+    -- A thin pale-gold line that fades out at both ends, the rule of the 10 December build.
+    return ("|T%stooltip-rule:2:%d|t"):format(PATH, math.max(1, math.floor(width + 0.5)))
 end
 
 -- The status line: gold text in a box of its own with a dark border.
@@ -1772,11 +1888,14 @@ function T.statusBox(label, parent)
     if type(label) ~= "table" or rawget(label, "codexBox") then
         return
     end
-    label.codexBox = T.slice3(parent, "BACKGROUND", -6, 31, "status", label, 8).m
-    -- The concept sets the status in the regular weight and a paler gold.
-    local font = face("CodexStatus", 12, C.gold)
+    -- The model's .statusline: plain text at the right of the toolbar, no box, in the soft grey.
+    label.codexBox = true
+    local font = face("CodexStatus", 13, C.soft)
     if font and label.SetFontObject then
         label:SetFontObject(font)
+    end
+    if label.SetJustifyH then
+        label:SetJustifyH("RIGHT")
     end
 end
 

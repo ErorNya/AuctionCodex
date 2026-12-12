@@ -130,11 +130,23 @@ function A.results(days, now)
         end
     end
     local byItem = {}
+    -- Units sold on the auction house per hour of the local day (0-23), for the chart of when
+    -- things sell.
+    r.saleHours = {}
+    for hour = 0, 23 do
+        r.saleHours[hour] = 0
+    end
     for _, e in ipairs(c.journal) do
         local index = dayIndex(e)
         local d = index and r.days[index]
         if d then
             local sale = e.kind == "sell" or e.kind == "vendor"
+            if e.kind == "sell" and e.at and date then
+                local hour = tonumber(date("%H", e.at))
+                if hour and r.saleHours[hour] then
+                    r.saleHours[hour] = r.saleHours[hour] + (e.qty or 1)
+                end
+            end
             local profit = sale and (e.profit or 0) or nil
             if LOSS[e.kind] and e.key and U.finite(e.profit) then
                 -- A deposit or fee lost while none of the item was held left its profit at once

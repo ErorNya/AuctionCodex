@@ -209,7 +209,7 @@ class ScrollTextTests(unittest.TestCase):
         local lines = {}
         for i = 1, 12 do lines[i] = 'line ' .. i end
         UI.fightBox.set(lines)
-        assert(UI.fightText:GetText():find('line 7') and not UI.fightText:GetText():find('line 8'), 'seven shown')
+        assert(UI.fightText:GetText():find('line 9') and not UI.fightText:GetText():find('line 10'), 'nine shown')
         UI.fightBox.bar.forward:Click()
         local shown = UI.fightText:GetText()
         assert(shown:find('line 8') and shown:sub(1, 6) == 'line 2', shown)

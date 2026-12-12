@@ -613,7 +613,7 @@ class NativeLookTests(unittest.TestCase):
         local c = UI.categories[1]
         assert(c.normal:GetAtlas() == 'native-button' and c.highlight:GetAtlas() == 'native-highlight')
         local w, h = c:GetSize()
-        assert(w == 150 and h == 18, 'the size of the menu entries (150 by 18), kept')
+        assert(w == 215 and h == 32, 'the size of the menu entries (215 by 32), kept')
         assert(UI.leftPanel.art:GetAtlas() == 'native-background' and UI.right.art:GetAtlas() == 'native-results')''')
 
 
@@ -637,7 +637,7 @@ class NativeMenuLayoutTests(unittest.TestCase):
         run(BASE + '''UI.show('bids')
         local deals = UI.categories[1]
         local w, h = deals:GetSize()
-        assert(w == 150 and h == 18, 'top entries 150 by 18')
+        assert(w == 215 and h == 32, 'top entries 215 by 32')
         assert(deals.normal:GetAtlas() == 'auctionhouse-nav-button')
         local nw, nh = deals.normal:GetSize()
         assert(nw == 136 and nh == 32, 'the art keeps its own size')
@@ -652,12 +652,14 @@ class SettingsMenuTests(unittest.TestCase):
     def test_settings_pages_open_from_the_menu(self):
         run(BASE + '''UI.show('settings:keys')
         local settings = UI.categories[#UI.categories]
-        assert(settings.group.label == 'Settings' and #settings.subs == 7, 'seven pages under Settings')
+        -- The model's three tabs: Interface, Deals and scanning, Tooltip and data.
+        assert(settings.group.label == 'Settings' and #settings.subs == 3, 'three tabs under Settings')
         assert(UI.settingFrames.keys:IsShown() and not UI.settingFrames.general:IsShown(), 'key bindings shown')
         UI.show('settings')
-        assert(UI.settingFrames.general:IsShown() and UI.settingsTab == 'general', 'general is the first page')
-        settings.subs[5]:Click()
-        assert(UI.section == 'settings' and UI.settingFrames.share:IsShown(), 'its menu entry opens the page')''')
+        assert(UI.settingFrames.general:IsShown() and UI.settingsTab == 'general', 'general opens its tab')
+        assert(UI.settingFrames.auto:IsShown() and not UI.settingFrames.keys:IsShown(), 'with Automation under it')
+        settings.subs[3]:Click()
+        assert(UI.section == 'settings' and UI.settingFrames.data:IsShown(), 'its menu entry opens the tab')''')
 
 
 class MerchantRefreshTests(unittest.TestCase):

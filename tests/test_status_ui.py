@@ -157,7 +157,7 @@ class SaleabilityTableTests(unittest.TestCase):
         # reliable data": one question, two answers. Now the same number, marked "~", and why.
         runtime().execute(SALEABILITY + '''
         UI.selected='c:10';UI.refreshDeals()
-        local detail=UI.dealText:GetText():gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')
+        local detail=table.concat(UI.dealBox.lines,' '):gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')
         assert(detail:find('Demand ~8.0 a day',1,true),detail)
         assert(detail:find('No reliable data',1,true),detail)
         ''')
@@ -184,12 +184,12 @@ class SaleabilityTableTests(unittest.TestCase):
     def test_selected_detail_explains_estimation_limits_and_old_data_age(self):
         runtime().execute(SALEABILITY + '''
         UI.selected='c:50';UI.refreshDeals()
-        local detail=UI.dealText:GetText()
+        local detail=table.concat(UI.dealBox.lines,' ')
         -- T32: c:50 knows only lots that disappeared: no number, the reason instead.
         assert(detail:find('No reliable data',1,true) and detail:find('only lots that disappeared',1,true),detail)
         assert(detail:find('data 4.0 h old',1,true) and detail:find('old data'),detail)
         assert(not detail:find('999'),'cached deal rate must not claim current sales')
-        UI.selected='c:30';UI.refreshDeals();assert(UI.dealText:GetText():find('unavailable'))
+        UI.selected='c:30';UI.refreshDeals();assert(table.concat(UI.dealBox.lines,' '):find('unavailable'))
         ''')
 
     def test_estimate_header_explains_disappeared_listings_and_unknown_values(self):

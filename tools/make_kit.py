@@ -20,6 +20,7 @@ CSS layer of studio/addon/sketches/auction_codex_web.html drawn as the browser d
     Codex-btn.tga           a button's fill, #222 to #1c1c1c top to bottom, 7 px cut (sliced 8 px)
     Codex-btn-primary.tga   the primary button's fill, #5d55d6 to #5149c8
     Codex-orb.tga           a tile's corner glow, a white disc fading out at 70%
+    Codex-tooltip-rule.tga  the item tooltip's rules: a thin pale-gold line fading out at both ends
 
     python tools/make_kit.py      writes them to AuctionCodex/Media (32-bit TGA, alpha, origin top left)
 
@@ -179,6 +180,17 @@ def orb():
     return white(radial((64, 64), 32, 32, 32, 32, 1.0))
 
 
+def tooltip_rule():
+    # The tooltip's rule of the 10 December build: a 1 px pale-gold line on a 64x2 strip, fading in
+    # over the first and last eighth, at 65% (Codex-tooltip-rule.tga).
+    img = Image.new("RGBA", (64, 2), (0, 0, 0, 0))
+    for x in range(64):
+        edge = min(x, 63 - x)
+        a = 0 if edge == 0 else round(165 * min(1.0, edge / 8) ** 0.6)
+        img.putpixel((x, 0), (217, 201, 145, a))
+    return img
+
+
 def main():
     tga(white(shape(SIDE, CUT)), MEDIA / "Codex-round.tga")
     tga(white(shape(SIDE, CUT, width=1)), MEDIA / "Codex-ring.tga")
@@ -192,6 +204,7 @@ def main():
     tga(fill("#222222", "#1c1c1c"), MEDIA / "Codex-btn.tga")
     tga(fill("#5d55d6", "#5149c8"), MEDIA / "Codex-btn-primary.tga")
     tga(orb(), MEDIA / "Codex-orb.tga")
+    tga(tooltip_rule(), MEDIA / "Codex-tooltip-rule.tga")
     print("wrote the kit and the window layers to", MEDIA)
 
 

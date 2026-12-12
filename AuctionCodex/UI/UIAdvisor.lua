@@ -10,7 +10,7 @@ local L = S.L
 local button = S.button
 local icon = S.icon
 local table_ = S.table_
-local footer = S.footer
+local text = S.text
 local nameOf = S.nameOf
 
 UI.advisorView = "plan"
@@ -193,6 +193,7 @@ end
 
 -- Fills the rows of a table from `list` with `fill(row, entry)`; the rest are hidden.
 local function fillRows(t, list, fill)
+    t.count = #list
     for i, r in ipairs(t.rows) do
         local e = list[i]
         if e then
@@ -209,13 +210,15 @@ local function fillRows(t, list, fill)
     end
 end
 
+-- As the model's Advisor pages: the view's table in its card, the view's advice in a card under it,
+-- and the button row (Reset figures and the view's own buttons) at the bottom.
+UI.ADVISOR_NOTE = 60
 function UI.createAdvisor(p)
-    local list = CreateFrame("Frame", nil, p)
-    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 108)
+    local list = UI.pageList(p, 0, false, UI.PAGE_ROW + UI.PAGE_GAP + UI.ADVISOR_NOTE)
+    UI.advisorPage = p
     UI.advisorTables = {}
     for name, columns in pairs(VIEWS) do
-        local t = table_(list, columns, 15, function(row)
+        local t = table_(list, columns, 13, function(row)
             if row.action and GOTO[row.action] then
                 UI.show(GOTO[row.action])
             elseif row.action == "sniper" then
@@ -233,7 +236,7 @@ function UI.createAdvisor(p)
                 UI.revealDeal = key -- the list scrolls to it
                 UI.selectDeal(key) -- as a click on its row: selected and checked
             end
-        end)
+        end, nil, UI.PAGE_SIZE)
         t.show(false)
         UI.advisorTables[name] = t
     end
@@ -291,24 +294,30 @@ function UI.createAdvisor(p)
         UI.tipShow(GameTooltip)
         return true
     end
-    local bar = footer(p, 104)
-    UI.advisorText = bar.text
-    UI.advisorText:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -8, 30)
+    local bar = CreateFrame("Frame", nil, p)
+    bar:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
+    bar:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
+    bar:SetHeight(UI.ADVISOR_NOTE)
+    UI.theme.panel(bar, UI.theme.rgb.panel, UI.theme.rgb.hair)
+    UI.advisorText = text(bar, "GameFontHighlightSmall")
+    UI.advisorText:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -8)
+    UI.advisorText:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -12, 6)
+    UI.advisorText:SetJustifyH("LEFT")
     UI.advisorText:SetJustifyV("TOP")
+    UI.advisorText:SetSpacing(3)
     UI.advisorButtons = {}
     local function add(id, label, width, onClick)
-        local b = button(bar, label, width, onClick)
+        local b = button(p, label, width, onClick)
         b:Hide()
         UI.advisorButtons[id] = b
         return b
     end
     -- Plan
     -- At the right end of the button row.
-    UI.advisorReset = button(bar, "Reset figures", 100, function()
+    UI.advisorReset = button(p, "Reset figures", 100, function()
         F.Advisor.resetSniper()
         UI.refresh()
     end)
-    UI.advisorReset:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
     UI.tip(
         UI.advisorReset,
         nil,
@@ -355,23 +364,22 @@ function UI.createAdvisor(p)
     end)
 end
 
--- Places the buttons of the view shown, left to right along the footer's bottom.
+-- Places the buttons of the view shown on the page's button row: Reset figures first (where the
+-- view has it, as in the model), then the view's own, left to right.
 local function showButtons(ids)
     for _, b in pairs(UI.advisorButtons) do
         b:Hide()
     end
-    local prev
+    local row = {}
+    if UI.advisorReset:IsShown() then
+        row[1] = UI.advisorReset
+    end
     for _, id in ipairs(ids) do
         local b = UI.advisorButtons[id]
-        b:ClearAllPoints()
-        if prev then
-            b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-        else
-            b:SetPoint("BOTTOMLEFT", UI.advisorText:GetParent(), "BOTTOMLEFT", 6, 4)
-        end
         b:Show()
-        prev = b
+        row[#row + 1] = b
     end
+    UI.buttonRow(UI.advisorPage, row)
 end
 
 local refresh = {}
@@ -382,6 +390,8 @@ function refresh.plan(t)
     for _, a in ipairs(A.shownPlan()) do
         rows[#rows + 1] = a
     end
+    -- The Plan chip counts its actions alone, not the best buys and plans under them.
+    UI.advisorPlanCount = #rows
     local basket = A.basket()
     if basket.deals[1] then
         rows[#rows + 1] = { id = "header" }
@@ -515,9 +525,9 @@ function refresh.plan(t)
         ids[#ids + 1] = "shopQueue"
         ids[#ids + 1] = "clearQueue"
     end
-    showButtons(ids)
     -- A hardcore realm with a craft queue fills the row.
     UI.advisorReset:SetShown(not (A.hardcore() and queue[1]))
+    showButtons(ids)
     return share
 end
 
@@ -784,6 +794,21 @@ function UI.refreshAdvisor()
         return
     end
     refresh[name](t)
+    -- The model's chip counts: how many rows each view had when it was last open (the Plan: its
+    -- actions).
+    UI.advisorCounts = UI.advisorCounts or {}
+    UI.advisorCounts[view] = view == "plan" and UI.advisorPlanCount or t.count
+    if UI.theme and UI.theme.chipCount then
+        for v, n in pairs(UI.advisorCounts) do
+            local row = UI.menuKids and UI.menuKids["advisor:" .. v]
+            if row then
+                UI.theme.chipCount(row, n)
+            end
+        end
+        if UI.chips and UI.layoutChips then
+            UI.layoutChips(UI.chips)
+        end
+    end
     if view == "stock" then
         UI.advisorText:SetText(
             UI.C.soft

@@ -18,7 +18,7 @@ end
 class MergedSettingsTests(unittest.TestCase):
     def test_seven_pages_and_the_old_safety_page_opens_general(self):
         run(BASE + r'''local settings = UI.categories[#UI.categories]
-        assert(#settings.subs == 7, 'General, Automation, Display, Key bindings, Sharing, Messages, Data')
+        assert(#settings.subs == 3, 'Interface, Deals and scanning, Tooltip and data')
         for i, id in ipairs(UI.SETTING_PAGES) do
             assert(UI.settingFrames[id], id)
             UI.show(i == 1 and 'settings' or 'settings:' .. id)
@@ -68,9 +68,10 @@ class MergedSettingsTests(unittest.TestCase):
         run(BASE + r'''local p = CreateFrame('Frame', nil, UI.frame)
         local ys, labels = {}, {}
         local function track(w)
-            rawset(w, 'SetPoint', function(_, point, rel, _, _, y)
-                if rel == p and (point == 'TOPLEFT' or point == 'TOPRIGHT') then ys[#ys + 1] = y end
+            rawset(w, 'SetPoint', function(self, point, rel, _, _, y)
+                if rel == p and (point == 'TOPLEFT' or point == 'TOPRIGHT') then ys[#ys + 1] = { self, y } end
             end)
+            rawset(w, 'SetHeight', function(self, h) rawset(self, 'height', h) end)
             rawset(w, 'SetText', function(self, v) rawset(self, 'text', v); labels[v] = self end)
             return w
         end
@@ -80,10 +81,11 @@ class MergedSettingsTests(unittest.TestCase):
         rawset(p, 'CreateTexture', function(self) return track(create('Texture', nil, self)) end)
         UI.createGeneralSettings(p)
         CreateFrame = create
+        -- Each card ends its height below its top; the bottom bar is the last 34 px of the page,
+        -- 583 px high in the AH window.
         local lowest = 0
-        for _, y in ipairs(ys) do lowest = math.min(lowest, y) end
-        -- A row is at most 26 px high; the bottom bar is the last 34 px of the 432 px page.
-        assert(lowest - 26 >= -(432 - 34), 'lowest row at ' .. lowest)
+        for _, a in ipairs(ys) do lowest = math.min(lowest, a[2] - (rawget(a[1], 'height') or 0)) end
+        assert(lowest >= -(583 - 34), 'lowest card ends at ' .. lowest)
         assert(#UI.safetyBoxes == 3 and #UI.settingDurations == 4, 'Limits, Market reset and Posting on the page')''')
 
     def test_what_was_learned_is_on_the_data_page(self):

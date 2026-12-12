@@ -2522,6 +2522,23 @@ end
 
 T.readPrices = readAhead
 
+-- The model's patient sale: the price sales of the item usually reach, its 14-day median
+-- (Market.marketReference), at least a copper over the quick price. Nil without a median.
+function T.patientPrice(key, quick)
+    local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    local ref = M.marketReference(type(h) == "table" and h or nil, clock())
+    local median = ref and ref.combined and ref.combined.median
+    if not U.finite(median) or median <= 0 then
+        return nil
+    end
+    return math.floor(math.max(median, (quick or 0) + 1) + 0.5)
+end
+
+-- Quick or Patient, as the post bar's Sale switch is set.
+function T.patientMode()
+    return F.db.settings.saleMode == "patient"
+end
+
 -- The price a click of Post next or Post all posts the item at now, and why; nil when a click would
 -- not post it (no fresh price, a guess, or held below its floor). The one figure shown beside those
 -- buttons must be this one.
@@ -2537,6 +2554,10 @@ function T.clickPrice(item)
     local price, floor, _, why = T.suggest(item)
     if T.GUESSES[why] then
         return nil, why -- a guess needs the player's own look on the Sell page
+    end
+    -- Patient (the Sale switch): the click posts at the price sales usually reach.
+    if price and T.patientMode() then
+        price = T.patientPrice(item.key, price) or price
     end
     if price and floor and price < floor then
         if F.db.settings.belowMin == "hold" then

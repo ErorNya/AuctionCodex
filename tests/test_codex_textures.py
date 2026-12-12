@@ -36,6 +36,7 @@ class CodexTextureTests(unittest.TestCase):
                 "Codex-ring.tga",
                 "Codex-round.tga",
                 "Codex-shadow.tga",
+                "Codex-tooltip-rule.tga",
                 "Codex-window-light.tga",
                 "Logo.tga",
             ],

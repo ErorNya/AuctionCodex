@@ -2547,6 +2547,92 @@ M.REF_CURRENT_AGE = 2 * 3600 -- an own scan older than this says nothing of the 
 M.TREND_SPANS = { 3, 7, 14 }
 M.TREND_MIN_DAYS = 3
 
+-- A short price history kept as one string, so the saved data stays small: "S:v1,v2,...", where S
+-- is the number of the last slot (an hour or a day since 1970) and the values run up to it, one per
+-- slot, an empty one where no scan read the item. Scan keeps 24 hours (h.hr) and 31 days (h.mo).
+M.HOURS_KEPT, M.MONTH_KEPT = 24, 31
+
+local function ringRead(text)
+    local last, body = tostring(text or ""):match("^(%d+):(.*)$")
+    last = tonumber(last)
+    local values = {}
+    if not last then
+        return nil, values
+    end
+    local i = 0
+    for piece in (body .. ","):gmatch("([^,]*),") do
+        i = i + 1
+        values[i] = tonumber(piece)
+    end
+    return last, values, i
+end
+
+-- The string with `value` set for `slot` (later slots than the last shift the older ones out).
+function M.ringPut(text, slot, value, size)
+    if not (U.finite(slot) and U.finite(value) and value > 0) then
+        return text
+    end
+    slot, value = math.floor(slot), math.floor(value + 0.5)
+    local last, values, n = ringRead(text)
+    local byslot = {}
+    if last then
+        for i = 1, n do
+            byslot[last - n + i] = values[i]
+        end
+    end
+    byslot[slot] = value
+    local top = math.max(last or slot, slot)
+    local parts = {}
+    for s = top - size + 1, top do
+        parts[#parts + 1] = byslot[s] and tostring(byslot[s]) or ""
+    end
+    return top .. ":" .. table.concat(parts, ",")
+end
+
+-- The ring's prices in the `size` slots up to `now` (a slot number), oldest first: { { d = slot, v } }.
+function M.ringPoints(text, now, size)
+    local last, values, n = ringRead(text)
+    local out = {}
+    if not last then
+        return out
+    end
+    for i = 1, n do
+        local s, v = last - n + i, values[i]
+        if v and v > 0 and s <= now and s > now - size then
+            out[#out + 1] = { d = s, v = v }
+        end
+    end
+    return out
+end
+
+-- The chart's points of an item for one range: "hours" (the last 24 hours, one point an hour),
+-- "week" or "month" (the last 7 or 31 days, one a day; the days' own records fill the days the
+-- month string has not seen yet). Oldest first: { { d, v } }; `unit` 3600 or 86400.
+function M.rangePrices(h, now, range)
+    if type(h) ~= "table" then
+        return {}, 86400
+    end
+    if range == "hours" then
+        return M.ringPoints(h.hr, math.floor(now / 3600), M.HOURS_KEPT), 3600
+    end
+    local span = range == "month" and M.MONTH_KEPT or 7
+    local byday = {}
+    for _, p in ipairs(M.dayPrices(h.days, now, span, "m")) do
+        byday[p.d] = p.v
+    end
+    for _, p in ipairs(M.ringPoints(h.mo, math.floor(now / 86400), span)) do
+        byday[p.d] = byday[p.d] or p.v
+    end
+    local out = {}
+    for d, v in pairs(byday) do
+        out[#out + 1] = { d = d, v = v }
+    end
+    table.sort(out, function(a, b)
+        return a.d < b.d
+    end)
+    return out, 86400
+end
+
 -- The day records' `field` prices of the last `span` days before `now` (today included), oldest
 -- first: { { d, v }, ... }.
 function M.dayPrices(days, now, span, field)

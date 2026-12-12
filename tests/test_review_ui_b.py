@@ -118,30 +118,31 @@ class SettingsSaveTests(unittest.TestCase):
 
 
 class MerchantPageTests(unittest.TestCase):
-    def test_closing_the_merchant_on_the_auction_codex_tab_gives_the_next_one_its_items(self):
-        run(BASE + r'''MERCHANT_ITEMS_PER_PAGE = 10
-        for i = 1, 10 do CreateFrame('Frame', 'MerchantItem' .. i, MerchantFrame) end
-        -- The game's update shows the buttons inside MerchantItem1..10, never those frames.
-        local updates = 0
-        function MerchantFrame_Update() updates = updates + 1 end
-        local function shown()
-            local n = 0
-            for i = 1, 10 do if _G['MerchantItem' .. i]:IsShown() then n = n + 1 end end
-            return n
-        end
+    def test_the_merchant_opens_our_window_and_the_game_window_is_a_choice(self):
+        run(BASE + r'''local alpha, scale, closed = 1, 1, 0
+        function MerchantFrame:SetAlpha(a) alpha = a end
+        function MerchantFrame:SetScale(s) scale = s end
+        function MerchantFrame:GetScale() return scale end
+        function CloseMerchant() closed = closed + 1 end
+        addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        local MW = UI.merchantWin
+        assert(MW.frame:IsShown() and MW.view == 'goods', 'every visit opens on our window')
+        assert(alpha == 0 and scale < 0.01, 'the game frame is out of sight, still shown')
+        assert(MW.goods[1]:IsShown(), 'the goods are listed in our window')
         UI.merchantTab:Click()
-        assert(shown() == 0 and UI.merchantView:IsShown(), 'the view covers the item pages')
-        updates = 0
+        assert(UI.merchantView:IsShown() and not MW.pages.goods:IsShown())
+        MW.game:Click()
+        assert(not MW.frame:IsShown() and alpha == 1 and scale == 1 and MW.back:IsShown() and closed == 0,
+            'the game window back, and the way to ours beside it')
+        MW.back:Click()
+        assert(MW.frame:IsShown() and alpha == 0 and not MW.back:IsShown())
         fire('MERCHANT_CLOSED'); MerchantFrame:Hide()
-        assert(shown() == 10, 'the item frames are back for the next merchant: ' .. shown())
-        assert(updates == 0, 'nothing of the closing merchant is redrawn')
-        UI.merchantTab:Click(); fire('MERCHANT_SHOW')
-        _G.MerchantRepairAllButton = CreateFrame('Frame', 'MerchantRepairAllButton', MerchantFrame)
-        UI.merchantSelect(true); assert(not MerchantRepairAllButton:IsShown(), 'the pages are hidden under the view')
-        UI.merchantSelect(false)
-        assert(shown() == 10 and not MerchantRepairAllButton:IsShown() and updates == 0,
-            'Auction Codex shows the item frames and leaves the rest and the update to the game')''')
+        assert(not MW.frame:IsShown() and alpha == 1 and scale == 1 and closed == 0)
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        assert(MW.frame:IsShown() and MW.view == 'goods')
+        MW.close:Click()
+        assert(closed == 1, 'closing our window ends the talk with the merchant')''')
 
 
 class RefreshTests(unittest.TestCase):

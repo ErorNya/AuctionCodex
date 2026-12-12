@@ -845,6 +845,10 @@ local function finish(j, done)
                     table.remove(h.days, 1)
                 end
             end
+            -- The chart's 24 hours and 31 days, one price each (Market.ringPut).
+            local price = value or low
+            h.hr = M.ringPut(h.hr, math.floor(now / 3600), price, M.HOURS_KEPT)
+            h.mo = M.ringPut(h.mo, day, price, M.MONTH_KEPT)
         end
         g.market = value
         g.buckets = nil

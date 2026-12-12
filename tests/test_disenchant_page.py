@@ -19,10 +19,10 @@ class MenuTests(unittest.TestCase):
     def test_crafting_has_the_crafting_and_disenchant_pages(self):
         run(SETUP + '''local UI=AuctionCodex.UI
         local g=UI.groupOf('deals:disenchant')
-        assert(g.label=='Professions' and g.pages[1][1]=='crafting' and g.pages[2][1]=='levelling')
-        assert(g.pages[3][1]=='deals:disenchant')
-        assert(UI.groupOf('crafting')==g)
-        for _,e in ipairs(UI.groupOf('deals:all').pages) do assert(e[1]~='deals:disenchant') end
+        local n=#g.pages
+        assert(g.label=='Deals' and g.pages[n-2][1]=='deals:disenchant', 'as the model: a tab of Deals')
+        assert(g.pages[n-1][1]=='crafting' and g.pages[n][1]=='levelling')
+        assert(UI.groupOf('crafting')==g and UI.groupOf('levelling')==g)
         UI.show('deals:disenchant')
         assert(UI.section=='deals' and UI.filter=='disenchant' and g.current=='deals:disenchant')''')
 

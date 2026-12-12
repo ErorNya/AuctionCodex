@@ -364,17 +364,17 @@ class OtherTests(unittest.TestCase):
 
     def test_seven_menu_entries_and_the_open_groups_pages_under_it(self):
         run(SETUP + '''local UI = AuctionCodex.UI
-        assert(#UI.categories == 7, #UI.categories) -- Deals ... Analytics, Advisor, Settings
+        assert(#UI.categories == 6, #UI.categories) -- the model's six: Deals ... Advisor, Analytics, Settings
         UI.show('bids')
         local deals = UI.categories[1]
         assert(deals.open and deals.selected:IsShown(), 'bids belong to Deals: the menu marks the group, a chip the page')
-        assert(#deals.subs == 6)
+        assert(#deals.subs == 9, #deals.subs)
         local shown, current = 0, nil
         for _, b in ipairs(deals.subs) do
             if b:IsShown() then shown = shown + 1 end
             if b.id == 'bids' then current = b end
         end
-        assert(shown == 6 and current.selected:IsShown(), 'the pages open under Deals, the open one marked')
+        assert(shown == 9 and current.selected:IsShown(), 'the pages open under Deals, the open one marked')
         UI.show('deals:shop')
         assert(UI.categories[2].group.label == 'Shopping list' and UI.categories[2].open, 'list deals sit with the list')
         assert(UI.section == 'shop' and #UI.categories[2].subs == 2, 'shopping list and live deals share one panel')

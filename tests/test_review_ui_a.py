@@ -150,11 +150,11 @@ class TableTests(unittest.TestCase):
         assert(#T.fightPlans() == 13)
         UI.show('undercuts')
         local t = UI.undercutTable
-        assert(t.headers[1]:GetText():find('(1-10 / 13)', 1, true), t.headers[1]:GetText())
+        assert(t.headers[1]:GetText():find('(1-7 / 13)', 1, true), t.headers[1]:GetText())
         local seen = {}
         for _, r in ipairs(shownRows(t)) do seen[r.plan.auction.auctionID] = true end
-        for _ = 1, 3 do t.wheel(nil, -1) end
-        assert(t.offset == 3, t.offset)
+        for _ = 1, 6 do t.wheel(nil, -1) end
+        assert(t.offset == 6, t.offset)
         for _, r in ipairs(shownRows(t)) do seen[r.plan.auction.auctionID] = true end
         for n = 1, 13 do assert(seen[100 + n], 'plan ' .. n .. ' reachable') end
         t.offset = 0; t.headers[1]:Click(); t.headers[1]:Click() -- Name, Z..A
@@ -274,7 +274,7 @@ class MenuAndStatusTests(unittest.TestCase):
             end
             return table.concat(out, ',')
         end
-        UI.show('settings:keys'); assert(lit() == 'settings:keys', lit())
+        UI.show('settings:keys'); assert(lit() == 'settings:display', 'its tab: ' .. lit())
         UI.show('journal:flip'); assert(lit() == 'journal', 'a view opens its page: ' .. lit())''')
 
     def test_the_run_checking_reason_is_shown_as_text(self):

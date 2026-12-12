@@ -16,7 +16,9 @@ local dropSelection = S.dropSelection
 local footer = S.footer
 
 -- Deals page -------------------------------------------------------------------------------------
-local DEAL_ROWS = 7
+local DEAL_ROWS = 9
+-- The model's table: rows 43 and the header 38 high, at the window's 0.82.
+local DEAL_SIZE = { row = 35, head = 31 }
 -- The Buy button of the Deals page and of the simple window. Gear and items in one click; a
 -- commodity in two, as the game wants (the first asks the price, the second buys).
 function UI.buyDeal(key)
@@ -69,9 +71,12 @@ function UI.buyState(d)
     return caption, ready and true or false
 end
 
-UI.KPI_HEIGHT = 40
-UI.STAT_CARD = 168
-UI.SURE_BAR = 22
+UI.KPI_HEIGHT = 64
+UI.STAT_CARD = 270
+UI.SURE_BAR = 31
+-- The model's foot of the page, at 0.82: the hint line (18 + 12 + 13 apart), the detail 137
+-- and the action bar 58 high, 11 apart.
+UI.DEAL_HINT, UI.DEAL_DETAIL, UI.DEAL_ACTIONS = 22, 112, 48
 
 -- The bar in front of a row's Sure: as long as the chance, green, amber or red as its figure.
 function UI.paintSureBar(r, sure)
@@ -89,290 +94,211 @@ function UI.paintSureBar(r, sure)
         bar.fill:SetWidth(math.max(1, math.floor(UI.SURE_BAR * math.min(1, sure) + 0.5)))
     end
 end
-function UI.createDeals(p)
-    UI.filter, UI.dealPage = "all", 1
-    UI.dealSort, UI.dealDescending = 5, true
-    -- The page's figures in four tiles over the table, as on the site (refreshDeals fills them).
-    local top = 0
-    if UI.theme and UI.theme.kpis then
-        UI.kpis = UI.theme.kpis(p, {
-            { "tag", L("Deals") },
-            { "coins", L("Cost") },
-            { "trending-up", L("Profit") },
-            { "target", L("Expected") },
-        }, UI.KPI_HEIGHT)
-        UI.kpis:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -2)
-        UI.kpis:SetPoint("TOPRIGHT", p, "TOPRIGHT", -4, -2)
-        top = UI.KPI_HEIGHT + 8
-    end
-    local list = CreateFrame("Frame", nil, p)
-    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
-    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 97)
-    -- The columns every deal shares. A vendor deal is sure money and is read on its own figures:
-    -- Qty and Cost are the whole offer on the shelf (an offer too dear to buy is still shown), Buy
-    -- at and Sells at are prices of one unit, and Profit is what the deal brings once it is sold.
-    local DEAL_COLUMNS = {
-        { "Name" },
-        { "Qty", 38 }, -- "К-ть" with the sort arrow
-        { "Buy at", 74 }, -- "Купівля за" with the sort arrow
-        { "Sells at", 70 },
-        { "Profit", 70 },
-        -- Est./day is the longest name: at 62 the game's font cut it to "Est./d...".
-        { "Est./day", 64 },
-        { "Sure", 68 }, -- the site's small bar, then the figure
-        { "Status", 84, "LEFT" }, -- the green dot and "from scan"
-    }
-    -- To vendor: the same figures without the resale ones (a vendor deal has no Est./day and no
-    -- Sure, it is paid at once) and with Cost, the money the whole lot asks for.
-    local VENDOR_COLUMNS = {
-        { "Name" },
-        { "Qty", 38 }, -- "К-ть" with the sort arrow
-        { "Buy at", 74 }, -- "Купівля за" with the sort arrow
-        { "Sells at", 70 },
-        { "Cost", 70 },
-        { "Profit", 70 },
-        { "Status", 84, "LEFT" }, -- the green dot and "from scan"
-    }
-    -- A column click sorts by that column, a second click on the same one reverses it. Names start A
-    -- to Z; the figures that mean "the bigger the better" start with the largest (Profit, Est./day
-    -- and Sure on the general page; Cost and Profit on the vendor page). Status starts with the
-    -- actionable deals (its own order, see sortValue). The two layouts number their columns
-    -- differently (the vendor page has Cost where the other has Est./day and Sure), so the filter is
-    -- remembered with the index.
-    local BIG_FIRST = { all = { 5, 6, 7 }, vendor = { 5, 6 } }
-    local function onSort(index)
-        if UI.dealSort == index and UI.dealSortView == UI.filter then
-            UI.dealDescending = not UI.dealDescending
-        else
-            UI.dealSort, UI.dealSortView = index, UI.filter
-            UI.dealDescending = false
-            for _, column in ipairs(BIG_FIRST[UI.filter] or BIG_FIRST.all) do
-                if index == column then
-                    UI.dealDescending = true
-                end
-            end
-        end
-        UI.dealPage = 1
-        UI.refresh()
-    end
-    UI.dealTables = {}
-    UI.dealTable = table_(list, DEAL_COLUMNS, DEAL_ROWS, function(row)
-        UI.selectDeal(row.key)
-    end, onSort)
-    UI.dealTables.all = UI.dealTable
-    -- Sure as on the site: a short bar filled in the figure's colour, in front of the figure.
-    if UI.theme then
-        for _, r in ipairs(UI.dealTable.rows) do
-            local track = UI.theme.rect(r, "ARTWORK", 0, UI.theme.rgb.line)
-            track:SetSize(UI.SURE_BAR, 4)
-            track:SetPoint("LEFT", r.cols[6], "LEFT", 2, 0)
-            local fill = UI.theme.rect(r, "ARTWORK", 1, UI.theme.rgb.green)
-            fill:SetHeight(4)
-            fill:SetPoint("LEFT", track, "LEFT", 0, 0)
-            r.sureBar = { track = track, fill = fill }
-        end
-    end
-    UI.vendorTable = table_(list, VENDOR_COLUMNS, DEAL_ROWS, function(row)
-        UI.selectDeal(row.key)
-    end, onSort)
-    UI.dealTables.vendor = UI.vendorTable
-    -- Which table is on screen for the chosen filter.
-    function UI.dealView()
-        return UI.filter == "vendor" and UI.vendorTable or UI.dealTable
-    end
-    -- Moving between the tables: the one in view shows, the other hides.
-    function UI.showDealTable()
-        for _, t in pairs(UI.dealTables) do
-            t.show(t == UI.dealView())
-        end
-    end
-    UI.showDealTable()
-    -- Header tooltips: what Sells at and Est./day are made of. `values` (optional) gives the numbers
-    -- of a body written as a format, read when the tooltip opens (the cut depends on the house).
-    local function headerTip(header, title, body, values)
-        header:SetScript("OnEnter", function(self)
-            if GameTooltip then
-                local shown = values and string.format(L(body), values()) or L(body)
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(L(title) .. "\n\n" .. shown, 1, 1, 1, 1, true)
-                UI.tipShow(GameTooltip)
-            end
-        end)
-        header:SetScript("OnLeave", function()
-            if GameTooltip then
-                GameTooltip:Hide()
-            end
-        end)
-    end
-    headerTip(
-        UI.dealTable.headers[4],
-        "Sells at",
-        "The price to sell one unit at: list it at this price on the auction house (a vendor deal: what a merchant pays for one). For a resale it is just below the next other seller, at most the usual price and at most what a quarter of the sales seen reached; only as many units as sell in a day at that price are bought. Profit counts the %d%% cut and the deposits. * means no sales were seen yet: the price is only the asking price (vendor deal: the price less the safety margin).",
-        function()
-            return UI.pct(F.Market.CUT)
-        end
-    )
-    headerTip(
-        UI.dealTable.headers[3],
-        "Buy at",
-        "The price of one unit: what the deal pays on average for each (several lots may have different prices). Qty times this is the whole cost."
-    )
-    headerTip(
-        UI.dealTable.headers[5],
-        "Profit",
-        "What the deal earns once every unit sells at its Sells at price, after the cut and the deposits. Sorting by it puts the largest profit first; to weigh it by the chance of a sale, sort by Sure. The line under the table adds the expected sum."
-    )
-    headerTip(
-        UI.dealTable.headers[6],
-        "Est./day",
-        "Units bought per day at 85% of the Sells at price or more, not a sale probability. Counted from lots seen bought between full scans: a lot that got smaller is a sure sale; a lot that vanished whole counts only when the next scan shows its seller did not post the item again. Expired/cancelled lots, reposts at any price, your own purchases and one-off sweeps (above three times the usual scan pair) are left out.\n\nTwo usable full scans are required. Zero means none was bought; '-' means unknown. Orange: only whole lots were seen, no lot bought in part. Vendor deals need no auction-house resale.\n\nGrey estimates use data older than 3 hours. Checking a current price does not refresh sale history. Short observations are smoothed: one unit bought in 15 minutes counts as about 5-6 a day, not 96."
-    )
-    headerTip(
-        UI.dealTable.headers[7],
-        "Sure",
-        "How sure the deal is to pay back at its Sells at price: the chance that real buyers take a lot listed at that price within 2 days. It depends on the price alone, not on how many you buy or hold.\n\nFrom the sales seen at 95% of the price or more. Few sales give a low number even when they came fast (four sales in one hour are no promise). A whole lot that vanished counts half (often another reseller, not a buyer); shelves cleared in one go, a rival who undercuts often, stock of the item that did not sell and old sales data lower it.\n\nGreen 70% and more, yellow 40%, red below. Vendor deals: 100% (a merchant pays at once)."
-    )
-    -- The vendor page has its own headers (Cost in place of Est./day and Sure).
-    headerTip(
-        UI.vendorTable.headers[5],
-        "Cost",
-        "The money the whole offer asks for: Qty times Buy at, every lot on the shelf below the vendor price added up. A vendor deal is sure money, so an offer is listed even when the purse cannot pay for all of it; the Status column says so, and Buy then takes the part the money covers."
-    )
-    headerTip(
-        UI.vendorTable.headers[6],
-        "Profit",
-        "What one unit brings once a merchant has bought it: Sells at less Buy at. No auction house cut and no deposit are counted (a merchant pays at once). The line under the table adds up the whole offers."
-    )
-    -- The deals scroll like every table (the scrollbar on the right); the line below counts them.
-    UI.pageText = text(p, "GameFontHighlightSmall")
-    UI.pageText:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 8, -17)
-    if UI.pageText.SetWordWrap then
-        UI.pageText:SetWordWrap(false)
-    end
-    -- Over the line, for the whole of it on hover once UI.fitPageText has cut it.
-    UI.pageHover = CreateFrame("Frame", nil, p)
-    UI.pageHover:SetAllPoints(UI.pageText)
-    UI.pageHover:EnableMouse(true)
-    UI.pageHover:SetScript("OnEnter", function(self)
-        if GameTooltip and UI.pageCut then
-            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-            GameTooltip:SetText(UI.pageCut, 1, 1, 1, 1, true)
-            UI.tipShow(GameTooltip)
-        end
-    end)
-    UI.pageHover:SetScript("OnLeave", function()
-        if GameTooltip then
-            GameTooltip:Hide()
-        end
-    end)
-
+UI.insights = {}
+-- The model's detail under a table (insight()): the chart card with the item, its price and the
+-- chart tabs, and the stat card of four facts beside it, `bottom` above the foot of the page `p`.
+function UI.buildInsight(p, bottom)
     -- Violet Intelligence item insight: a compact, data-backed chart and the three decision metrics.
-    local insight = CreateFrame("Frame", nil, list)
-    insight:SetPoint("TOPLEFT", UI.dealTable.rows[DEAL_ROWS], "BOTTOMLEFT", 0, -6)
-    insight:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 4, 3)
-    insight:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -20 - UI.STAT_CARD - 8, 3)
+    -- The model's detail: the chart card, then the stat card 330 wide, 12 apart, over the action bar.
+    local view = {}
+    local insight = CreateFrame("Frame", nil, p)
+    insight:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, bottom)
+    insight:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -UI.STAT_CARD - 10, bottom)
+    insight:SetHeight(UI.DEAL_DETAIL)
     UI.theme.panel(insight, UI.theme.rgb.panel, UI.theme.rgb.hair)
 
     local itemIcon = insight:CreateTexture(nil, "ARTWORK")
-    itemIcon:SetSize(30, 30)
-    itemIcon:SetPoint("TOPLEFT", insight, "TOPLEFT", 10, -12)
+    itemIcon:SetSize(34, 34)
+    itemIcon:SetPoint("TOPLEFT", insight, "TOPLEFT", 16, -20)
     UI.theme.itemRim(insight, itemIcon)
 
     local itemName = text(insight, "GameFontHighlight")
-    itemName:SetPoint("TOPLEFT", itemIcon, "TOPRIGHT", 8, -1)
-    itemName:SetPoint("RIGHT", insight, "LEFT", 180, 0)
+    itemName:SetPoint("TOPLEFT", itemIcon, "TOPRIGHT", 10, -1)
+    itemName:SetPoint("RIGHT", insight, "LEFT", 196, 0)
     itemName:SetWordWrap(false)
-    itemName:SetFontObject(UI.theme.face("CodexInsightTitle", 13, UI.theme.rgb.white))
+    itemName:SetFontObject(UI.theme.face("CodexInsightTitle", 15, UI.theme.rgb.white))
 
     local itemSource = text(insight, "GameFontHighlightSmall")
     itemSource:SetPoint("TOPLEFT", itemName, "BOTTOMLEFT", 0, -3)
     itemSource:SetPoint("RIGHT", itemName, "RIGHT", 0, 0)
     itemSource:SetWordWrap(false)
-    itemSource:SetFontObject(UI.theme.face("CodexInsightSource", 10, UI.theme.rgb.muted))
+    itemSource:SetFontObject(UI.theme.face("CodexInsightSource", 11, UI.theme.rgb.muted))
     itemSource:SetText(L("Market reference (14 days)"))
 
     local itemPrice = text(insight, "GameFontHighlightLarge")
-    itemPrice:SetPoint("BOTTOMLEFT", insight, "BOTTOMLEFT", 10, 10)
+    itemPrice:SetPoint("BOTTOMLEFT", insight, "BOTTOMLEFT", 16, 18)
     itemPrice:SetFontObject(UI.theme.displayFont())
 
     local itemChange = text(insight, "GameFontHighlightSmall")
     itemChange:SetPoint("LEFT", itemPrice, "RIGHT", 8, 0)
-    itemChange:SetFontObject(UI.theme.face("CodexInsightChange", 10, UI.theme.rgb.muted))
+    itemChange:SetFontObject(UI.theme.face("CodexInsightChange", 12, UI.theme.rgb.muted))
+    -- The model's .chg: the change in a pill of its own colour at 14%.
+    local changePill = UI.theme.rect(insight, "ARTWORK", 0, UI.theme.rgb.green, 0.14)
+    changePill:SetPoint("TOPLEFT", itemChange, "TOPLEFT", -6, 2)
+    changePill:SetPoint("BOTTOMRIGHT", itemChange, "BOTTOMRIGHT", 6, -2)
+    changePill:Hide()
+    view.changePill = changePill
 
     -- The stat card beside the chart: the deal's figures and the best time to buy, each a line icon,
     -- a grey name and the figure at the right.
     local card = CreateFrame("Frame", nil, insight)
     card:SetWidth(UI.STAT_CARD)
-    card:SetPoint("TOPLEFT", insight, "TOPRIGHT", 8, 0)
-    card:SetPoint("BOTTOMLEFT", insight, "BOTTOMRIGHT", 8, 0)
+    card:SetPoint("TOPLEFT", insight, "TOPRIGHT", 10, 0)
+    card:SetPoint("BOTTOMLEFT", insight, "BOTTOMRIGHT", 10, 0)
     UI.theme.panel(card, UI.theme.rgb.panel, UI.theme.rgb.hair)
     local metrics = CreateFrame("Frame", nil, card)
-    metrics:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -3)
-    metrics:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -10, 3)
-    local metricValues = {}
-    local metricLabels = { "Est./day", "Profit", "Sure", "Best time" }
+    metrics:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -6)
+    metrics:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 6)
+    local metricValues, metricCaptions, metricGlyphs = {}, {}, {}
+    local METRIC_VIEWS = { "buy", "sell", nil, "history" }
+    local metricLabels = { "Best time to buy", "Best time to sell", "Sells in", "Price swing" }
     -- Each metric has the concept's line icon in front of its name.
-    local metricIcons = { "chart-no-axes-column-increasing", "coins", "target", "clock" }
+    local metricIcons = { "arrow-down", "arrow-up", "clock", "trending-up" }
     for i, label in ipairs(metricLabels) do
-        local y = 7 + (i - 1) * 18
+        -- The model's rows: 30 apart at 14.5 px, their rules between (at 0.82: 24 and 12).
+        local y = 6 + (i - 1) * 24
         local icon = metrics:CreateTexture(nil, "ARTWORK")
         UI.theme.asset(icon, "icon-" .. metricIcons[i])
-        icon:SetSize(12, 12)
+        icon:SetSize(13, 13)
         icon:SetPoint("TOPLEFT", metrics, "TOPLEFT", 0, -y + 1)
         local muted = UI.theme.rgb.muted
         icon:SetVertexColor(muted[1], muted[2], muted[3])
         local caption = text(metrics, "GameFontHighlightSmall")
-        caption:SetPoint("TOPLEFT", metrics, "TOPLEFT", 17, -y)
+        caption:SetPoint("TOPLEFT", metrics, "TOPLEFT", 21, -y)
         caption:SetText(L(label))
-        caption:SetFontObject(UI.theme.face("CodexInsightMetric" .. i, 10, UI.theme.rgb.muted))
+        caption:SetFontObject(UI.theme.face("CodexInsightMetric" .. i, 12, UI.theme.rgb.muted))
+        if i > 1 then
+            local rule = UI.theme.rect(metrics, "ARTWORK", 0, UI.theme.rgb.line)
+            rule:SetHeight(1)
+            rule:SetPoint("TOPLEFT", metrics, "TOPLEFT", 0, -y + 6)
+            rule:SetPoint("TOPRIGHT", metrics, "TOPRIGHT", 0, -y + 6)
+        end
         local value = text(metrics, "GameFontHighlightSmall")
         value:SetPoint("TOPRIGHT", metrics, "TOPRIGHT", 0, -y)
         value:SetJustifyH("RIGHT")
         value:SetFontObject(UI.theme.numericFont())
         metricValues[i] = value
+        metricCaptions[i] = caption
+        metricGlyphs[i] = icon
+        -- The model's facts open their view of the chart on a click (.stat[data-cv]).
+        local cv = METRIC_VIEWS[i]
+        if cv then
+            local hit = CreateFrame("Button", nil, metrics)
+            hit:SetPoint("TOPLEFT", metrics, "TOPLEFT", -4, -y + 5)
+            hit:SetPoint("TOPRIGHT", metrics, "TOPRIGHT", 4, -y + 5)
+            hit:SetHeight(23)
+            local glow = UI.theme.rect(hit, "HIGHLIGHT", 0, UI.theme.rgb.white, 0.04)
+            glow:SetAllPoints(hit)
+            hit:SetScript("OnClick", function()
+                UI.dealChartView = cv
+                for _, other in ipairs(UI.insights) do
+                    other.paintView()
+                end
+            end)
+        end
     end
 
     local chart = CreateFrame("Frame", nil, insight)
-    chart:SetPoint("TOPLEFT", insight, "TOPLEFT", 190, -7)
-    chart:SetPoint("BOTTOMRIGHT", insight, "BOTTOMRIGHT", -10, 8)
+    chart:SetPoint("TOPLEFT", insight, "TOPLEFT", 196, -12)
+    chart:SetPoint("BOTTOMRIGHT", insight, "BOTTOMRIGHT", -12, 10)
     -- The site's chart tabs: the price of the last days, or the parts of the day the item was
     -- cheapest (to buy) and dearest (to sell) in, from the scans at different times (Market.timing).
-    local CHART_VIEWS = { { "history", "History" }, { "buy", "Best buy" }, { "sell", "Best sell" } }
+    local CHART_VIEWS =
+        { { "history", "Price history" }, { "buy", "Best time to buy" }, { "sell", "Best time to sell" } }
     UI.dealChartView = UI.dealChartView or "history"
     local chartTabs = {}
+    -- The model's .cv: a caption in capitals; the open one violet in a box of the accent (its edge
+    -- at 40%, its fill at 12%).
+    local function pill(b)
+        local blue = UI.theme.rgb.blue
+        b.fill = UI.theme.rect(b, "BACKGROUND", 0, blue, 0.12)
+        b.fill:SetAllPoints(b)
+        b.edges = {}
+        for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do
+            local e = UI.theme.rect(b, "BORDER", 0, blue, 0.4)
+            e:SetHeight(1)
+            e:SetPoint(side[1], b, side[1], 0, 0)
+            e:SetPoint(side[2], b, side[2], 0, 0)
+            b.edges[#b.edges + 1] = e
+        end
+        for _, side in ipairs({ { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+            local e = UI.theme.rect(b, "BORDER", 0, blue, 0.4)
+            e:SetWidth(1)
+            e:SetPoint(side[1], b, side[1], 0, 0)
+            e:SetPoint(side[2], b, side[2], 0, 0)
+            b.edges[#b.edges + 1] = e
+        end
+        b.line = {
+            SetShown = function(_, on)
+                b.fill:SetShown(on)
+                for _, e in ipairs(b.edges) do
+                    e:SetShown(on)
+                end
+            end,
+        }
+    end
     local tabFont = UI.theme.mono("CodexChartTab", 10, UI.theme.rgb.muted)
     for i, v in ipairs(CHART_VIEWS) do
         local b = CreateFrame("Button", nil, chart)
-        b:SetHeight(14)
+        b:SetHeight(17)
         local fs = b:CreateFontString(nil, "OVERLAY")
         fs:SetFontObject(tabFont or "GameFontHighlightSmall")
-        fs:SetPoint("LEFT", b, "LEFT", 0, 0)
-        fs:SetText(L(v[2]))
+        fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+        fs:SetText(UI.theme.caps(L(v[2])))
         b.label = fs
         local w = tonumber((fs:GetStringWidth())) or 0
-        b:SetWidth(math.max(30, math.ceil(w > 0 and w or #L(v[2]) * 6)))
-        local line = UI.theme.rect(b, "ARTWORK", 0, UI.theme.rgb.blue)
-        line:SetHeight(1)
-        line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, -2)
-        line:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, -2)
-        b.line = line
+        b:SetWidth(math.max(30, math.ceil(w > 0 and w or #L(v[2]) * 6)) + 12)
+        pill(b)
         if i == 1 then
-            b:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, 0)
+            b:SetPoint("TOPLEFT", chart, "TOPLEFT", -6, 2)
         else
-            b:SetPoint("LEFT", chartTabs[i - 1], "RIGHT", 12, 0)
+            b:SetPoint("LEFT", chartTabs[i - 1], "RIGHT", 3, 0)
         end
         b.view = v[1]
         b:SetScript("OnClick", function()
             UI.dealChartView = v[1]
-            if UI.dealInsight and UI.dealInsight.paintView then
-                UI.dealInsight.paintView()
+            for _, other in ipairs(UI.insights) do
+                other.paintView()
             end
         end)
         chartTabs[i] = b
     end
 
+    -- The history's range, at the right over the chart: the last 24 hours (a point an hour), 7 or
+    -- 31 days (a point a day).
+    local RANGES = { { "hours", "24 h" }, { "week", "7 d" }, { "month", "31 d" } }
+    UI.dealChartRange = UI.dealChartRange or "week"
+    local rangeTabs = {}
+    for i = #RANGES, 1, -1 do
+        local v = RANGES[i]
+        local b = CreateFrame("Button", nil, chart)
+        b:SetHeight(17)
+        local fs = b:CreateFontString(nil, "OVERLAY")
+        fs:SetFontObject(tabFont or "GameFontHighlightSmall")
+        fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+        fs:SetText(UI.theme.caps(L(v[2])))
+        b.label = fs
+        local w = tonumber((fs:GetStringWidth())) or 0
+        b:SetWidth(math.max(20, math.ceil(w > 0 and w or #L(v[2]) * 6)) + 12)
+        pill(b)
+        local right = rangeTabs[#rangeTabs]
+        if right then
+            b:SetPoint("RIGHT", right, "LEFT", -3, 0)
+        else
+            b:SetPoint("TOPRIGHT", chart, "TOPRIGHT", 0, 2)
+        end
+        b.range = v[1]
+        b:SetScript("OnClick", function()
+            UI.dealChartRange = v[1]
+            for _, other in ipairs(UI.insights) do
+                other.paintView()
+            end
+        end)
+        rangeTabs[#rangeTabs + 1] = b
+    end
+
     local spark = CreateFrame("Frame", nil, chart)
-    spark:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, -15)
+    spark:SetPoint("TOPLEFT", chart, "TOPLEFT", 0, -20)
     spark:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", 0, 1)
     local sparkGrid = {}
     for _, fraction in ipairs({ 0.33, 0.66 }) do
@@ -426,7 +352,7 @@ function UI.createDeals(p)
     end
     local function drawParts(h, sell)
         local t = h and h.t
-        local ready = F.Market.timing(h, UI.dealInsight.now).ready
+        local ready = F.Market.timing(h, view.now).ready
         local width, height = spark:GetWidth() or 0, spark:GetHeight() or 0
         local low, high, best
         if ready and type(t) == "table" and type(t.p) == "table" then
@@ -467,7 +393,7 @@ function UI.createDeals(p)
         insightEmpty:SetShown(best == nil)
     end
 
-    UI.dealInsight = {
+    for k, v in pairs({
         frame = insight,
         icon = itemIcon,
         name = itemName,
@@ -480,7 +406,10 @@ function UI.createDeals(p)
         glows = sparkGlows,
         dot = sparkDot,
         empty = insightEmpty,
-    }
+        captions = metricCaptions,
+    }) do
+        view[k] = v
+    end
 
     local function drawSpark(points)
         points = points or {}
@@ -490,6 +419,7 @@ function UI.createDeals(p)
             end
         end
         sparkDot:Hide()
+        view.xy, view.drawn = nil, points
         if #points < 2 then
             insightEmpty:SetShown(true)
             return
@@ -571,23 +501,112 @@ function UI.createDeals(p)
             end
             column:Show()
         end
+        view.xy = xy
         local last = xy[#xy]
         sparkDot:ClearAllPoints()
         sparkDot:SetPoint("CENTER", spark, "BOTTOMLEFT", last.x, last.y)
         sparkDot:Show()
         insightEmpty:Hide()
     end
-    UI.dealInsight.draw = drawSpark
-    UI.dealInsight.tabs = chartTabs
+    view.draw = drawSpark
+    view.tabs = chartTabs
+
+    -- The chart answers the mouse as the model's does: a line at the nearest point and, over it, when
+    -- that was and what the item cost then.
+    local hoverLine = UI.theme.rect(spark, "OVERLAY", 1, UI.theme.rgb.muted, 0.5)
+    hoverLine:SetWidth(1)
+    hoverLine:Hide()
+    local tip = CreateFrame("Frame", nil, chart)
+    tip:SetFrameLevel((chart:GetFrameLevel() or 1) + 5)
+    tip:SetHeight(18)
+    UI.theme.panel(tip, UI.theme.rgb.panel2, UI.theme.rgb.hair)
+    local tipText = text(tip, "GameFontHighlightSmall")
+    tipText:SetFontObject(UI.theme.numericFont())
+    tipText:ClearAllPoints()
+    tipText:SetPoint("CENTER", tip, "CENTER", 0, 0)
+    tip:Hide()
+    local function when(slot)
+        local unit = view.unit or 86400
+        local ago = math.floor((view.now or 0) / unit) - slot
+        if unit == 3600 then
+            return ago <= 0 and L("now") or string.format(L("%d h ago"), ago)
+        end
+        return ago <= 0 and L("today") or ago == 1 and L("1 day ago") or string.format(L("%d days ago"), ago)
+    end
+    local function hover()
+        local xy, points = view.xy, view.drawn
+        if not xy or not points or #xy < 2 or not GetCursorPosition then
+            hoverLine:Hide()
+            tip:Hide()
+            return
+        end
+        local scale = spark:GetEffectiveScale() or 1
+        local cx = GetCursorPosition() / scale - (spark:GetLeft() or 0)
+        local best, gap = 1, math.huge
+        for i, p in ipairs(xy) do
+            local d = math.abs(p.x - cx)
+            if d < gap then
+                best, gap = i, d
+            end
+        end
+        local p = xy[best]
+        hoverLine:ClearAllPoints()
+        hoverLine:SetPoint("TOP", spark, "TOPLEFT", p.x, 0)
+        hoverLine:SetPoint("BOTTOM", spark, "BOTTOMLEFT", p.x, 0)
+        hoverLine:Show()
+        tipText:SetText(when(points[best].d) .. " · " .. U.money(points[best].v))
+        local w = (tonumber((tipText:GetStringWidth())) or 80) + 18
+        tip:SetWidth(w)
+        local width = spark:GetWidth() or w
+        local x = math.max(0, math.min(width - w, p.x - w / 2))
+        tip:ClearAllPoints()
+        tip:SetPoint("BOTTOMLEFT", spark, "TOPLEFT", x, -16)
+        tip:Show()
+    end
+    if spark.EnableMouse then
+        spark:EnableMouse(true)
+    end
+    spark:SetScript("OnEnter", function(self)
+        self:SetScript("OnUpdate", hover)
+        hover()
+    end)
+    spark:SetScript("OnLeave", function(self)
+        self:SetScript("OnUpdate", nil)
+        hoverLine:Hide()
+        tip:Hide()
+    end)
+    -- The history of the chosen range (Market.rangePrices); the 14 days of the facts stay as they are.
+    function view.rangePoints()
+        if not view.h then
+            view.unit = 86400
+            return view.points or {}
+        end
+        local points, unit = F.Market.rangePrices(view.h, view.now or 0, UI.dealChartRange)
+        view.unit = unit
+        return points
+    end
     -- Shows the chart of the open tab: the curve of the days, or the bars of the parts of the day.
-    function UI.dealInsight.paintView()
-        local view = UI.dealInsight
+    function view.paintView()
         local mode = UI.dealChartView or "history"
+        -- The fact of the open view in violet, as the model's .stat.on.
+        for i, caption in ipairs(metricCaptions) do
+            local on = METRIC_VIEWS[i] == mode
+            local c = on and UI.theme.rgb.word or UI.theme.rgb.muted
+            caption:SetTextColor(c[1], c[2], c[3])
+            metricGlyphs[i]:SetVertexColor(c[1], c[2], c[3])
+        end
         for _, b in ipairs(chartTabs) do
             local on = b.view == mode
-            local c = on and UI.theme.rgb.word or UI.theme.rgb.muted
+            local c = on and UI.theme.rgb.word or UI.theme.rgb.dim
             b.label:SetTextColor(c[1], c[2], c[3])
             b.line:SetShown(on)
+        end
+        for _, b in ipairs(rangeTabs) do
+            local on = b.range == UI.dealChartRange
+            local c = on and UI.theme.rgb.word or UI.theme.rgb.dim
+            b.label:SetTextColor(c[1], c[2], c[3])
+            b.line:SetShown(on)
+            b:SetShown(mode == "history")
         end
         if mode == "history" then
             for _, part in ipairs(partBars) do
@@ -595,9 +614,14 @@ function UI.createDeals(p)
                 part.label:Hide()
                 part.value:Hide()
             end
-            drawSpark(view.points)
-            if #(view.points or {}) < 2 then
-                view.empty:SetText(view.emptyText or L("Select an item to see its price history."))
+            local points = view.rangePoints()
+            drawSpark(points)
+            if #points < 2 then
+                view.empty:SetText(
+                    view.emptyText
+                        or view.h and L("No prices in this range yet.")
+                        or L("Select an item to see its price history.")
+                )
             end
         else
             drawSpark({})
@@ -610,13 +634,222 @@ function UI.createDeals(p)
     end
     spark:SetScript("OnSizeChanged", function()
         layoutSparkGrid()
-        drawSpark(UI.dealInsight.points)
+        if (UI.dealChartView or "history") == "history" then
+            drawSpark(view.rangePoints())
+        end
     end)
 
-    local bar = footer(p, 72, "GameFontHighlightSmall")
-    -- Selected deal details can be longer than the footer. Use the shared scrolling
-    -- text block so every line remains reachable.
-    UI.dealBox = UI.scrollText(bar, 4, 3, 26)
+    UI.insights[#UI.insights + 1] = view
+    return view
+end
+
+function UI.createDeals(p)
+    UI.filter, UI.dealPage = "all", 1
+    UI.dealSort, UI.dealDescending = 5, true
+    -- The page's figures in four tiles over the table, as on the site (refreshDeals fills them).
+    local top = 0
+    if UI.theme and UI.theme.kpis then
+        UI.kpis = UI.theme.kpis(p, {
+            { "tag", L("Deals"), "blue" },
+            { "coins", L("All: cost"), "info" },
+            { "trending-up", L("Profit"), "green" },
+            { "target", L("Expected"), "amber" },
+        }, UI.KPI_HEIGHT)
+        UI.kpis:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+        UI.kpis:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+        top = UI.KPI_HEIGHT + 10
+    end
+    local list = CreateFrame("Frame", nil, p)
+    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
+    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, UI.DEAL_ACTIONS + 9 + UI.DEAL_DETAIL + 4 + UI.DEAL_HINT + 4)
+    -- The columns every deal shares. A vendor deal is sure money and is read on its own figures:
+    -- Qty and Cost are the whole offer on the shelf (an offer too dear to buy is still shown), Buy
+    -- at and Sells at are prices of one unit, and Profit is what the deal brings once it is sold.
+    local DEAL_COLUMNS = {
+        { "Name" },
+        -- The model's widths (78, 112, 124, 124, 124, 126, 184) at the window's 0.82.
+        -- The model's columns at 0.903: 70, 101, 112, 112, 112, 114 and 167 px.
+        { "Qty", 63 }, -- "К-ть" with the sort arrow
+        { "Buy at", 91 }, -- "Купівля за" with the sort arrow
+        { "Sells at", 101 },
+        { "Profit", 101 },
+        { "Est./day", 101 },
+        { "Sure", 103 }, -- the figure, then the site's small bar
+        { "Status", 151, "LEFT" }, -- the green dot and "from scan"
+    }
+    -- To vendor: the same figures without the resale ones (a vendor deal has no Est./day and no
+    -- Sure, it is paid at once) and with Cost, the money the whole lot asks for.
+    local VENDOR_COLUMNS = {
+        { "Name" },
+        { "Qty", 60 }, -- "К-ть" with the sort arrow
+        { "Buy at", 90 }, -- "Купівля за" with the sort arrow
+        { "Sells at", 98 },
+        { "Cost", 98 },
+        { "Profit", 98 },
+        { "Status", 140, "LEFT" }, -- the green dot and "from scan"
+    }
+    -- A column click sorts by that column, a second click on the same one reverses it. Names start A
+    -- to Z; the figures that mean "the bigger the better" start with the largest (Profit, Est./day
+    -- and Sure on the general page; Cost and Profit on the vendor page). Status starts with the
+    -- actionable deals (its own order, see sortValue). The two layouts number their columns
+    -- differently (the vendor page has Cost where the other has Est./day and Sure), so the filter is
+    -- remembered with the index.
+    local BIG_FIRST = { all = { 5, 6, 7 }, vendor = { 5, 6 } }
+    local function onSort(index)
+        if UI.dealSort == index and UI.dealSortView == UI.filter then
+            UI.dealDescending = not UI.dealDescending
+        else
+            UI.dealSort, UI.dealSortView = index, UI.filter
+            UI.dealDescending = false
+            for _, column in ipairs(BIG_FIRST[UI.filter] or BIG_FIRST.all) do
+                if index == column then
+                    UI.dealDescending = true
+                end
+            end
+        end
+        UI.dealPage = 1
+        UI.refresh()
+    end
+    UI.dealTables = {}
+    UI.dealTable = table_(list, DEAL_COLUMNS, DEAL_ROWS, function(row)
+        UI.selectDeal(row.key)
+    end, onSort, DEAL_SIZE)
+    UI.dealTables.all = UI.dealTable
+    -- Sure as on the site (.sure): the figure, then 7 px on a short bar filled in its colour, at the
+    -- cell's right edge.
+    if UI.theme then
+        for _, r in ipairs(UI.dealTable.rows) do
+            local col = r.cols[6]
+            local right = rawget(col, "codexRight")
+            local track = UI.theme.rect(r, "ARTWORK", 0, UI.theme.rgb.line)
+            track:SetSize(UI.SURE_BAR, 4)
+            if right then
+                track:SetPoint("RIGHT", r, "RIGHT", right, 0)
+                col:ClearAllPoints()
+                col:SetPoint("RIGHT", r, "RIGHT", right - UI.SURE_BAR - 7, 0)
+                col:SetWidth(math.max(20, (rawget(col, "codexWidth") or 60) - UI.SURE_BAR - 7))
+            else
+                track:SetPoint("LEFT", col, "LEFT", 2, 0)
+            end
+            local fill = UI.theme.rect(r, "ARTWORK", 1, UI.theme.rgb.green)
+            fill:SetHeight(4)
+            fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+            r.sureBar = { track = track, fill = fill }
+        end
+    end
+    UI.vendorTable = table_(list, VENDOR_COLUMNS, DEAL_ROWS, function(row)
+        UI.selectDeal(row.key)
+    end, onSort, DEAL_SIZE)
+    UI.dealTables.vendor = UI.vendorTable
+    -- Which table is on screen for the chosen filter.
+    function UI.dealView()
+        return UI.filter == "vendor" and UI.vendorTable or UI.dealTable
+    end
+    -- Moving between the tables: the one in view shows, the other hides.
+    function UI.showDealTable()
+        for _, t in pairs(UI.dealTables) do
+            t.show(t == UI.dealView())
+        end
+    end
+    UI.showDealTable()
+    -- Header tooltips: what Sells at and Est./day are made of. `values` (optional) gives the numbers
+    -- of a body written as a format, read when the tooltip opens (the cut depends on the house).
+    local function headerTip(header, title, body, values)
+        header:SetScript("OnEnter", function(self)
+            if GameTooltip then
+                local shown = values and string.format(L(body), values()) or L(body)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(L(title) .. "\n\n" .. shown, 1, 1, 1, 1, true)
+                UI.tipShow(GameTooltip)
+            end
+        end)
+        header:SetScript("OnLeave", function()
+            if GameTooltip then
+                GameTooltip:Hide()
+            end
+        end)
+    end
+    headerTip(
+        UI.dealTable.headers[4],
+        "Sells at",
+        "The price to sell one unit at: list it at this price on the auction house (a vendor deal: what a merchant pays for one). For a resale it is just below the next other seller, at most the usual price and at most what a quarter of the sales seen reached; only as many units as sell in a day at that price are bought. Profit counts the %d%% cut and the deposits. * means no sales were seen yet: the price is only the asking price (vendor deal: the price less the safety margin).",
+        function()
+            return UI.pct(F.Market.CUT)
+        end
+    )
+    headerTip(
+        UI.dealTable.headers[3],
+        "Buy at",
+        "The price of one unit: what the deal pays on average for each (several lots may have different prices). Qty times this is the whole cost."
+    )
+    headerTip(
+        UI.dealTable.headers[5],
+        "Profit",
+        "What the deal earns once every unit sells at its Sells at price, after the cut and the deposits. Sorting by it puts the largest profit first; to weigh it by the chance of a sale, sort by Sure. The line under the table adds the expected sum."
+    )
+    headerTip(
+        UI.dealTable.headers[6],
+        "Est./day",
+        "Units bought per day at 85% of the Sells at price or more, not a sale probability. Counted from lots seen bought between full scans: a lot that got smaller is a sure sale; a lot that vanished whole counts only when the next scan shows its seller did not post the item again. Expired/cancelled lots, reposts at any price, your own purchases and one-off sweeps (above three times the usual scan pair) are left out.\n\nTwo usable full scans are required. Zero means none was bought; '-' means unknown. Orange: only whole lots were seen, no lot bought in part. Vendor deals need no auction-house resale.\n\nGrey estimates use data older than 3 hours. Checking a current price does not refresh sale history. Short observations are smoothed: one unit bought in 15 minutes counts as about 5-6 a day, not 96."
+    )
+    headerTip(
+        UI.dealTable.headers[7],
+        "Sure",
+        "How sure the deal is to pay back at its Sells at price: the chance that real buyers take a lot listed at that price within 2 days. It depends on the price alone, not on how many you buy or hold.\n\nFrom the sales seen at 95% of the price or more. Few sales give a low number even when they came fast (four sales in one hour are no promise). A whole lot that vanished counts half (often another reseller, not a buyer); shelves cleared in one go, a rival who undercuts often, stock of the item that did not sell and old sales data lower it.\n\nGreen 70% and more, yellow 40%, red below. Vendor deals: 100% (a merchant pays at once)."
+    )
+    -- The vendor page has its own headers (Cost in place of Est./day and Sure).
+    headerTip(
+        UI.vendorTable.headers[5],
+        "Cost",
+        "The money the whole offer asks for: Qty times Buy at, every lot on the shelf below the vendor price added up. A vendor deal is sure money, so an offer is listed even when the purse cannot pay for all of it; the Status column says so, and Buy then takes the part the money covers."
+    )
+    headerTip(
+        UI.vendorTable.headers[6],
+        "Profit",
+        "What one unit brings once a merchant has bought it: Sells at less Buy at. No auction house cut and no deposit are counted (a merchant pays at once). The line under the table adds up the whole offers."
+    )
+    -- The deals scroll like every table (the scrollbar on the right); the line below counts them.
+    UI.pageText = text(p, "GameFontHighlightSmall")
+    UI.pageText:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", -8, -8)
+    UI.pageText:SetJustifyH("RIGHT")
+    if UI.pageText.SetWordWrap then
+        UI.pageText:SetWordWrap(false)
+    end
+    -- Over the line, for the whole of it on hover once UI.fitPageText has cut it.
+    UI.pageHover = CreateFrame("Frame", nil, p)
+    UI.pageHover:SetAllPoints(UI.pageText)
+    UI.pageHover:EnableMouse(true)
+    UI.pageHover:SetScript("OnEnter", function(self)
+        if GameTooltip and UI.pageCut then
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetText(UI.pageCut, 1, 1, 1, 1, true)
+            UI.tipShow(GameTooltip)
+        end
+    end)
+    UI.pageHover:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+
+    UI.dealInsight = UI.buildInsight(p, UI.DEAL_ACTIONS + 9)
+
+    local bar = footer(p, UI.DEAL_ACTIONS - 1, "GameFontHighlightSmall")
+    -- The model's .actionbar: a card of its own (8 px in, at 0.903: 7) instead of a rule.
+    if UI.theme then
+        for _, rule in ipairs(bar.rules or {}) do
+            rule:Hide()
+        end
+        UI.theme.panel(bar, UI.theme.rgb.panel, UI.theme.rgb.line)
+    end
+    -- The hint line between the table and the detail, as in the model ("Select a deal..."); a
+    -- selected deal's details scroll in it, so every line remains reachable.
+    local hint = CreateFrame("Frame", nil, p)
+    hint:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -4)
+    hint:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -4)
+    hint:SetHeight(UI.DEAL_HINT)
+    UI.dealHint = hint
+    UI.dealBox = UI.scrollText(hint, 1, 4, 0)
     UI.dealText = UI.dealBox.text
     -- The concept's footer: Ignore item at the left; Check price, Cancel and Buy at the right, as wide
     -- as one another, Buy set off from its neighbours. Buy grows only while its caption is longer (the
@@ -650,8 +883,15 @@ function UI.createDeals(p)
     end
     UI.buyButton:SetScript("OnLeave", leaveBuy)
     UI.buyButton:SetScript("OnHide", leaveBuy)
-    UI.buyButton:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -7, 10)
-    UI.cancelButton:SetPoint("RIGHT", UI.buyButton, "LEFT", -12, 0)
+    -- At 0.903 the model's buttons: 33 high; Ignore item and Check price 88 wide, Cancel 62, Buy 155;
+    -- 9 apart, and a hairline (.vsep) between Cancel and Buy.
+    UI.buyButton:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -7, 7)
+    UI.cancelButton:SetPoint("RIGHT", UI.buyButton, "LEFT", -17, 0)
+    if UI.theme then
+        local vsep = UI.theme.rect(bar, "ARTWORK", 0, UI.theme.rgb.line)
+        vsep:SetSize(1, 25)
+        vsep:SetPoint("RIGHT", UI.buyButton, "LEFT", -8, 0)
+    end
     UI.checkButton = button(bar, "Check price", 112, function()
         if UI.selected then
             F.Engine.message = nil -- the status shows this check, not an older message
@@ -660,7 +900,7 @@ function UI.createDeals(p)
             UI.refresh()
         end
     end)
-    UI.checkButton:SetPoint("RIGHT", UI.cancelButton, "LEFT", -12, 0)
+    UI.checkButton:SetPoint("RIGHT", UI.cancelButton, "LEFT", -9, 0)
     UI.ignoreButton = button(bar, "Ignore item", 107, function()
         local d = UI.selected and F.Deals.get(UI.selected)
         if d then
@@ -669,7 +909,14 @@ function UI.createDeals(p)
             UI.refresh()
         end
     end)
-    UI.ignoreButton:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 16, 10)
+    UI.ignoreButton:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 7, 7)
+    for _, b in ipairs({ UI.ignoreButton, UI.checkButton, UI.cancelButton, UI.buyButton }) do
+        b:SetHeight(33)
+    end
+    UI.ignoreButton:SetWidth(88)
+    UI.checkButton:SetWidth(88)
+    UI.cancelButton:SetWidth(62)
+    UI.buyButton:SetWidth(155)
     -- To vendor: every deal bought click after click (F.Trade.runClick). Each click buys one lot
     -- (a commodity: one click asks the price, the next confirms); the next is checked meanwhile.
     UI.runButton = button(bar, "Buy first", 170, function()
@@ -718,6 +965,9 @@ function UI.createDeals(p)
         local red = theme.rgb.red
         UI.dealCheckLabel:SetTextColor(red[1], red[2], red[3])
         theme.fieldOutline(field, red)
+    end
+    for _, w in ipairs({ UI.dealCheckLabel, UI.dealCheckPrice, UI.dealCheckButton, UI.dealCheckReset }) do
+        w:Hide()
     end
 end
 
@@ -895,6 +1145,10 @@ local function dealStatus(d)
         end
     end
     return UI.theme.iconText("dot", 10, rgb[dot or "off"]) .. " " .. text
+end
+-- A deal's state in words alone (the simple window's rows have no dot).
+function UI.dealStateText(d)
+    return (statusText(d))
 end
 
 -- Return on the money and, for resale, how long the bought units take to sell at the estimate.
@@ -1474,18 +1728,59 @@ function UI.dealDetail(d, estimate, h, now)
     return lines
 end
 
-function UI.updateDealInsight(d, estimate, h, now, preview)
-    local view = UI.dealInsight
+-- The stat card's four facts, as the model's facts(): the part of the week an item is cheapest in
+-- (to buy) and dearest in (to sell), how long `qty` of it takes to sell at `perDay`, and how far
+-- its price swung around its median in the 14 days of `points`.
+function UI.insightFacts(view, h, now, qty, perDay, vendor, points)
+    local m = view.metrics
+    local timing = h and F.Market.timing(h, now)
+    local function gap(f)
+        local v = (f or 1) - 1
+        return UI.C.dim .. " " .. (v < 0 and "−" or "+") .. string.format("%.1f%%", math.abs(v * 100)) .. "|r"
+    end
+    if timing and timing.ready and UI.slotName then
+        m[1]:SetText(UI.slotName(timing.low) .. gap(timing.low.f))
+        m[2]:SetText(UI.slotName(timing.high) .. gap(timing.high.f))
+    else
+        m[1]:SetText("—")
+        m[2]:SetText("—")
+    end
+    if vendor then
+        m[3]:SetText(L("at once") .. UI.C.dim .. " " .. L("merchant") .. "|r")
+    elseif U.finite(perDay) and perDay > 0 then
+        local days = (qty or 1) / perDay
+        local shown = days < 1 / 24 and "<1 h"
+            or days < 1 and string.format("~%d h", math.floor(days * 24 + 0.5))
+            or string.format("~%.1f d", days)
+        m[3]:SetText(shown)
+    else
+        m[3]:SetText("—")
+    end
+    local stats = F.Market.priceStats(points)
+    if (stats.n or 0) >= 2 and (stats.median or 0) > 0 then
+        local swing = (stats.high - stats.low) / 2 / stats.median
+        m[4]:SetText(string.format("±%d%%", math.floor(swing * 100 + 0.5)) .. UI.C.dim .. " " .. L("14 days") .. "|r")
+    else
+        m[4]:SetText("—")
+    end
+end
+
+-- Fills `view` (UI.buildInsight) for an item: `o` has key, link, id, source (the line under the
+-- name), price (the figure when no market price is known), qty, perDay and vendor.
+function UI.fillInsight(view, o, h, now)
     if not view then
         return
     end
-    if not d then
+    if not o then
         view.icon:SetTexture(nil)
         view.icon:SetAlpha(0)
         view.name:SetText("")
         view.source:SetText(L("Market reference (14 days)"))
         view.price:SetText("")
         view.change:SetText("")
+        if view.changePill then
+            view.changePill:Hide()
+        end
         for _, value in ipairs(view.metrics) do
             value:SetText("—")
         end
@@ -1495,62 +1790,113 @@ function UI.updateDealInsight(d, estimate, h, now, preview)
         view.paintView()
         return
     end
-
-    view.icon:SetTexture(icon(d.id))
+    local item = U.parseKey(o.key)
+    view.icon:SetTexture(icon(o.id or item and item.id))
     view.icon:SetAlpha(1)
-    local rawName = nameOf(d.key, d.link)
-    view.name:SetText(U.linkName(rawName) or rawName or d.key)
-
+    local rawName = o.name or nameOf(o.key, o.link)
+    view.name:SetText(U.linkName(rawName) or rawName or o.key)
+    view.source:SetText(o.source or L("Market reference (14 days)"))
     local reference = F.Market.marketReference(h, now)
     local current = reference.current and reference.current.price
     local median = reference.combined and reference.combined.median
-    local marketPrice = U.finite(current) and current or U.finite(median) and median or nil
-    if marketPrice then
-        view.price:SetText(U.money(marketPrice))
-        view.source:SetText(L(preview and "Preview · 14-day market" or "Market reference (14 days)"))
-    else
-        view.price:SetText(U.money(unitExit(d)))
-        local source = d.mode == "vendor" and "Vendor price" or "Suggested sell price"
-        if preview then
-            source = d.mode == "vendor" and "Preview · vendor price" or "Preview · sell price"
-        end
-        view.source:SetText(L(source))
-    end
-
+    local marketPrice = U.finite(current) and current or U.finite(median) and median or o.price
+    view.price:SetText(U.finite(marketPrice) and U.money(marketPrice) or "")
     local change = reference.current and reference.current.vsMedian
     if not U.finite(change) then
         local trend = reference.trends and reference.trends[3]
         change = trend and trend.change
     end
     if U.finite(change) and math.abs(change) >= 0.0005 then
-        local sign = change > 0 and "+" or change < 0 and "−" or ""
-        local color = change > 0 and UI.C.good or change < 0 and UI.C.bad or UI.C.dim
+        local sign = change > 0 and "+" or "−"
+        local color = change > 0 and UI.C.good or UI.C.bad
         view.change:SetText(color .. sign .. string.format("%.1f%%", math.abs(change * 100)) .. "|r")
+        if view.changePill then
+            local c = change > 0 and UI.theme.rgb.green or UI.theme.rgb.red
+            view.changePill:SetColorTexture(c[1], c[2], c[3], 0.14)
+            view.changePill:Show()
+        end
     else
         view.change:SetText("")
+        if view.changePill then
+            view.changePill:Hide()
+        end
     end
-
     local points = F.Market.dayPrices(h and h.days, now, 14, "m")
     view.points, view.h, view.now = points, h, now
     view.emptyText = nil
-    if #points < 2 then
-        view.emptyText = L("No prices in the last 14 days.")
-        view.empty:SetText(view.emptyText)
-    end
     view.paintView()
+    UI.insightFacts(view, h, now, o.qty, o.perDay, o.vendor, points)
+end
 
-    local perDay = d.mode == "vendor" and L("vendor")
-        or estimate and estimate.known and UI.perDayText(estimate.perDay)
-        or "—"
-    view.metrics[1]:SetText(perDay)
-    local profitColor = (d.profit or 0) >= 0 and UI.C.good or UI.C.bad
-    view.metrics[2]:SetText(profitColor .. U.money(d.profit or 0) .. "|r")
-    view.metrics[3]:SetText(UI.dealSureText(d, now) or "—")
-    local timing = h and F.Market.timing(h, now)
-    view.metrics[4]:SetText(timing and timing.ready and UI.slotName and UI.slotName(timing.low) or "—")
+function UI.updateDealInsight(d, estimate, h, now, preview)
+    local view = UI.dealInsight
+    if not view then
+        return
+    end
+    if not d then
+        UI.fillInsight(view, nil, nil, now)
+        return
+    end
+    local reference = F.Market.marketReference(h, now)
+    local known = reference.current and U.finite(reference.current.price)
+        or reference.combined and U.finite(reference.combined.median)
+    local source = preview and "Preview · 14-day market" or "Market reference (14 days)"
+    if not known then
+        source = d.mode == "vendor" and (preview and "Preview · vendor price" or "Vendor price")
+            or (preview and "Preview · sell price" or "Suggested sell price")
+    end
+    UI.fillInsight(view, {
+        key = d.key,
+        link = d.link,
+        id = d.id,
+        source = L(source),
+        price = unitExit(d),
+        qty = d.qty,
+        perDay = estimate and estimate.known and estimate.perDay or nil,
+        vendor = d.mode == "vendor",
+    }, h, now)
+end
+
+-- The counts in the Deals chips, as the model's "Resale 4".
+function UI.dealChipCounts(relayout)
+    if not (UI.theme and UI.theme.chipCount) then
+        return
+    end
+    -- The other groups' chips that have a list of their own to count.
+    local others = {
+        shop = function()
+            return #F.Shopping.keys()
+        end,
+        mybids = function()
+            return #F.Bids.mine()
+        end,
+        auctions = function()
+            local n = 0
+            for _, a in ipairs(F.Trade.owned or {}) do
+                n = n + (a.sold and 0 or 1)
+            end
+            return n
+        end,
+        undercuts = function()
+            return F.Trade.undercutList and #F.Trade.undercutList() or 0
+        end,
+    }
+    for id, row in pairs(UI.menuKids or {}) do
+        local filter = type(id) == "string" and id:match("^deals:(.+)$")
+        if filter and filter ~= "shop" then
+            UI.theme.chipCount(row, #F.Deals.visible(filter))
+        elseif others[id] then
+            local ok, n = pcall(others[id])
+            UI.theme.chipCount(row, ok and n or nil)
+        end
+    end
+    if relayout and UI.chips and UI.layoutChips then
+        UI.layoutChips(UI.chips)
+    end
 end
 
 function UI.refreshDeals()
+    UI.dealChipCounts(true)
     local list = F.Deals.visible(UI.filter)
     local now = F.Engine.clock()
     local history = F.Data.market(F.db, F.Engine.scope()).history
@@ -1734,11 +2080,36 @@ function UI.refreshDeals()
         UI.kpis.place()
         local rgb, tiles = UI.theme.rgb, UI.kpis.tiles
         local none = #list == 0
-        tiles[1]:set(tostring(#list))
-        tiles[2]:set(none and "-" or U.money(cost))
-        tiles[3]:set(none and "-" or U.money(profit), not none and rgb.green or nil)
+        -- The model's lines under the figures: how many were checked and still hold, the share of the
+        -- money on hand, the return, and what Expected means.
+        local checked, ready = 0, 0
+        for _, d in ipairs(list) do
+            if d.verified then
+                checked = checked + 1
+                if F.Engine.clock() - d.verified <= (F.Deals.FRESH or 300) then
+                    ready = ready + 1
+                end
+            end
+        end
+        local purse = GetMoney and GetMoney() or 0
+        tiles[1]:set(tostring(#list), nil, string.format(L("%d checked • %d ready"), checked, ready))
+        tiles[2]:set(
+            none and "-" or U.money(cost),
+            nil,
+            (cost > 0 and purse > 0) and string.format(L("%d%% of your gold"), math.floor(cost / purse * 100 + 0.5))
+                or "—"
+        )
+        tiles[3]:set(
+            none and "-" or U.money(profit),
+            not none and (profit < 0 and rgb.red or rgb.green) or nil,
+            cost > 0 and string.format(L("return %d%%"), math.floor(profit / cost * 100 + 0.5)) or "—"
+        )
         local ev = math.floor(expected + 0.5)
-        tiles[4]:set(none and "-" or (ev < 0 and "-" or "") .. U.money(math.abs(ev)), ev < 0 and rgb.red or nil)
+        tiles[4]:set(
+            none and "-" or (ev < 0 and "-" or "") .. U.money(math.abs(ev)),
+            ev < 0 and rgb.red or nil,
+            L(vendor and "no risk: a merchant pays" or "profit weighed by Sure")
+        )
     end
     local empty = view.empty
     if #list == 0 then
@@ -1808,9 +2179,11 @@ function UI.refreshDeals()
     local canCheck = not vendor and d ~= nil and d.mode == "flip"
     local disenchant = UI.filter == "disenchant"
     -- Market reset checks Sure as Resale does; its money limits are on Settings -> General.
+    -- The model has no Sell at / Check Sure / Reset bar: it is never shown (the maintainer dropped it).
     for _, w in ipairs({ UI.dealCheckLabel, UI.dealCheckPrice, UI.dealCheckButton, UI.dealCheckReset }) do
-        w:SetShown(not vendor and not disenchant)
+        w:Hide()
     end
+    local _ = disenchant
     local typing = UI.dealCheckPrice.HasFocus and UI.dealCheckPrice:HasFocus()
     if not canCheck then
         if not typing then
@@ -1832,51 +2205,70 @@ function UI.refreshDeals()
     UI.buyButton:SetEnabled(ready)
     local fs = UI.buyButton.GetFontString and UI.buyButton:GetFontString()
     local shown = fs and fs.GetStringWidth and fs:GetStringWidth() or 0
-    UI.buyButton:SetWidth(math.max(112, math.ceil(shown) + 24))
+    UI.buyButton:SetWidth(math.max(155, math.ceil(shown) + 24))
 end
 
 -- Shopping list page -------------------------------------------------------------------------------
-local SHOP_ROWS = 15 -- 24 + 15 x 20 = 324 of the 332 px above the 100 px footer area (page 432)
+local SHOP_ROWS = 10 -- the model: 31 + 10 x 35 under the item field, over the chart and the buttons
 function UI.createShop(p)
-    local list = CreateFrame("Frame", nil, p)
-    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 100)
+    -- The model's page: the item field on top (with the price and quantity it is bought at), the
+    -- list, the chart of the selected item, and Export, Import ... Ignore item, Remove, Add.
+    UI.shopItem = UI.inputRow(p, "Item name, e.g. Silk Cloth")
+    UI.shopQty = editbox(p, 70)
+    UI.shopQty:ClearAllPoints()
+    UI.shopQty:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+    UI.shopQty:SetHeight(UI.PAGE_ROW)
+    UI.shopMax = editbox(p, 110)
+    UI.shopMax:ClearAllPoints()
+    UI.shopMax:SetPoint("RIGHT", UI.shopQty, "LEFT", -14, 0)
+    UI.shopMax:SetHeight(UI.PAGE_ROW)
+    UI.shopItem:SetPoint("TOPRIGHT", UI.shopMax, "TOPLEFT", -14, 0)
+    for _, pair in ipairs({ { UI.shopMax, "Up to: 80%" }, { UI.shopQty, "Qty: any" } }) do
+        local e = pair[1]
+        local ghost = e:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+        ghost:SetPoint("LEFT", e, "LEFT", 6, 0)
+        ghost:SetText(L(pair[2]))
+        if UI.theme and UI.theme.face then
+            ghost:SetFontObject(UI.theme.face("CodexFieldHint", 12, UI.theme.rgb.dim))
+        end
+        local function paint()
+            ghost:SetShown((e:GetText() or "") == "" and not (e.HasFocus and e:HasFocus()))
+        end
+        e:HookScript("OnTextChanged", paint)
+        e:HookScript("OnEditFocusGained", paint)
+        e:HookScript("OnEditFocusLost", paint)
+        paint()
+    end
+    UI.tip(
+        UI.shopMax,
+        "Up to",
+        "The most you pay for one: a price (12g 50s) or a share of the usual price (80%). Empty: 80%."
+    )
+    local list = UI.pageList(p, UI.PAGE_ROW + UI.PAGE_GAP, true, UI.PAGE_FOOT)
     UI.shopTable = table_(
         list,
         {
             { "Name" },
-            { "Up to", 90 },
-            { "Qty", 50 },
-            { "Cheapest", 100, nil, "The cheapest lot seen today; - when the item was not scanned today." },
-            { "Status", 120, "LEFT" },
+            -- The model's columns at 0.903: 166, 101, 173 and 270 px, the status at the right.
+            { "Up to", 150 },
+            { "Qty", 91 },
+            { "Cheapest", 156, nil, "The cheapest lot seen today; - when the item was not scanned today." },
+            { "Status", 244 },
         },
         SHOP_ROWS,
         function(row)
-            UI.shopSelected = row.key
+            UI.shopSelected = UI.shopSelected ~= row.key and row.key or nil
             UI.refresh()
-        end
+        end,
+        nil,
+        UI.PAGE_SIZE
     )
-    -- T26: compact. The two-line note on top, the item row right under it, and the price, quantity,
-    -- Add and Remove on one row (Remove had a row of its own, with an empty band above the inputs).
-    local bar = footer(p, 96)
-    UI.shopText = bar.text
-    local itemLabel = text(bar, "GameFontNormal")
-    itemLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 38)
-    itemLabel:SetText(L("Item (Shift-click a link or type a name)"))
-    UI.shopItem = editbox(bar, 220)
-    UI.shopItem:SetPoint("LEFT", itemLabel, "RIGHT", 8, 0)
-    local maxLabel = text(bar, "GameFontNormal")
-    maxLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 10)
-    maxLabel:SetText(L("Up to, each (or 80%)"))
-    UI.shopMax = editbox(bar, 90)
-    UI.shopMax:SetPoint("LEFT", maxLabel, "RIGHT", 8, 0)
-    local qtyLabel = text(bar, "GameFontNormal")
-    qtyLabel:SetPoint("LEFT", UI.shopMax, "RIGHT", 12, 0)
-    qtyLabel:SetText(L("Quantity (empty: any)"))
-    UI.shopQty = editbox(bar, 50)
-    UI.shopQty:SetPoint("LEFT", qtyLabel, "RIGHT", 8, 0)
-    UI.shopAdd = button(bar, "Add", 90, function()
-        local max, percent = F.Shopping.parseMax(UI.shopMax:GetText())
+    UI.shopInsight = UI.buildInsight(p, UI.PAGE_FOOT + UI.PAGE_GAP)
+    -- What the page is for, on hover of its buttons (the model has no line of text for it).
+    UI.shopText = text(p, "GameFontHighlightSmall")
+    UI.shopText:Hide()
+    UI.shopAdd = button(p, "Add", 90, function()
+        local max, percent = F.Shopping.parseMax(UI.shopMax:GetText() ~= "" and UI.shopMax:GetText() or "80%")
         if not max and not percent then
             F.Engine.notify("values")
             return
@@ -1893,22 +2285,29 @@ function UI.createShop(p)
             F.Engine.notify("saved")
         end)
     end)
-    UI.shopAdd:SetPoint("LEFT", UI.shopQty, "RIGHT", 10, 0)
-    -- The item of the box on the ignore list, without waiting for a deal of it (no price needed).
-    UI.shopIgnore = button(bar, "Ignore item", 100, function()
+    -- The selected entry (or the item in the field) on the ignore list: it never becomes a deal.
+    UI.shopIgnore = button(p, "Ignore item", 100, function()
+        local key = UI.shopSelected
+        if key and F.Shopping.saved(key) then
+            local e = F.Shopping.saved(key)
+            F.Shopping.remove(key)
+            F.Shopping.block(key, e.name or nameOf(key))
+            UI.shopSelected = nil
+            F.Engine.notify("saved")
+            return
+        end
         F.Engine.notify("looking")
-        F.Shopping.find(UI.shopItem:GetText(), function(key, name, message)
-            if not key then
+        F.Shopping.find(UI.shopItem:GetText(), function(found, name, message)
+            if not found then
                 F.Engine.notify(message)
                 return
             end
-            F.Shopping.block(key, name)
+            F.Shopping.block(found, name)
             UI.shopItem:SetText("")
             F.Engine.notify("saved")
         end)
     end)
-    UI.shopIgnore:SetPoint("LEFT", UI.shopItem, "RIGHT", 10, 0)
-    UI.shopRemove = button(bar, "Remove", 100, function()
+    UI.shopRemove = button(p, "Remove", 100, function()
         if UI.shopSelected then
             if F.Shopping.saved(UI.shopSelected) then
                 F.Shopping.remove(UI.shopSelected)
@@ -1918,19 +2317,17 @@ function UI.createShop(p)
             UI.shopSelected = nil
         end
     end)
-    UI.shopRemove:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
-    UI.shopExport = button(bar, "Export", 80, function()
+    UI.shopExport = button(p, "Export", 90, function()
         UI.showText(L("Shopping list as text: press Ctrl+C to copy."), F.Shopping.export())
     end)
-    UI.shopExport:SetPoint("BOTTOMRIGHT", UI.shopRemove, "TOPRIGHT", 0, 4)
-    UI.shopImport = button(bar, "Import", 80, function()
+    UI.shopImport = button(p, "Import", 90, function()
         UI.showText(L("Paste a shopping list (Ctrl+V), then press Import."), "", function(value)
             local taken, skipped = F.Shopping.import(value)
             F.Engine.notify(string.format(L("%d items added, %d left out (no item ID or price)."), taken, skipped))
             return taken > 0
         end)
     end)
-    UI.shopImport:SetPoint("RIGHT", UI.shopExport, "LEFT", -6, 0)
+    UI.buttonRow(p, { UI.shopExport, UI.shopImport }, { UI.shopIgnore, UI.shopRemove, UI.shopAdd })
     F.Compat.onInsertLink(function(link)
         if UI.shopItem and UI.shopItem.HasFocus and UI.shopItem:HasFocus() then
             UI.shopItem:SetText(link)
@@ -2006,6 +2403,26 @@ function UI.refreshShop()
         )
     )
     UI.shopRemove:SetEnabled(UI.shopSelected ~= nil)
+    -- The chart: the selected entry, else the first on the list.
+    local shown = UI.shopSelected and F.Shopping.saved(UI.shopSelected) and UI.shopSelected
+        or rows[1] and not rows[1].blocked and rows[1].key
+    local e = shown and F.Shopping.saved(shown)
+    if e then
+        local max = F.Shopping.maxOf(e, shown)
+        local source = string.format(
+            L(UI.shopSelected and "On your list · %s up to %s" or "First on the list · %s up to %s"),
+            e.qty and tostring(e.qty) or L("any"),
+            max and max > 0 and U.money(max) or "-"
+        )
+        UI.fillInsight(
+            UI.shopInsight,
+            { key = shown, name = e.name, source = source, qty = e.qty, price = max },
+            history[shown],
+            F.Engine.clock()
+        )
+    else
+        UI.fillInsight(UI.shopInsight, nil, nil, F.Engine.clock())
+    end
 end
 
 -- Bids page ----------------------------------------------------------------------------------------
@@ -2076,6 +2493,10 @@ function UI.createBids(p)
         UI.refresh()
     end)
     UI.bidCheckReset:SetPoint("LEFT", UI.bidCheckButton, "RIGHT", 4, 0)
+    -- Not in the model: the Sell at / Check Sure / Reset bar stays hidden.
+    for _, w in ipairs({ UI.bidCheckLabel, UI.bidCheckPrice, UI.bidCheckButton, UI.bidCheckReset }) do
+        w:Hide()
+    end
 end
 
 local function bidOf(key)
@@ -2248,30 +2669,32 @@ local MY_BID_ADVICE = {
     let_go = { UI.C.dim, "let it go" },
     no_money = { UI.C.warn, "not enough money" },
 }
-local MY_BID_ROWS = 15 -- as the Bids page: 324 of 336 px
+local MY_BID_ROWS = 11 -- the model: 31 + 11 x 35 over the chart and the buttons
 function UI.createMyBids(p)
-    local list = CreateFrame("Frame", nil, p)
-    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 96)
+    local list = UI.pageList(p, 0, true, UI.PAGE_FOOT)
     UI.myBidTable = table_(
         list,
         {
             { "Name" },
-            { "Qty", 50 },
-            { "My bid", 80 },
-            { "Next bid", 80 },
-            { "Worth", 80 },
-            { "Status", 70, "LEFT" },
-            { "Advice", 110, "LEFT" },
+            { "Qty", 60 },
+            { "My bid", 100 },
+            { "Next bid", 100 },
+            { "Worth", 100 },
+            { "Status", 90, "LEFT" },
+            { "Advice", 120, "LEFT" },
         },
         MY_BID_ROWS,
         function(row)
             UI.myBidSelected = row.auctionID
             UI.refresh()
-        end
+        end,
+        nil,
+        UI.PAGE_SIZE
     )
-    local bar = footer(p, 92, "GameFontHighlightSmall")
-    UI.myBidText = bar.text
+    UI.myBidInsight = UI.buildInsight(p, UI.PAGE_FOOT + UI.PAGE_GAP)
+    -- The advice on the selected bid, in its buttons' tooltips (the model shows none on the page).
+    UI.myBidText = text(p, "GameFontHighlightSmall")
+    UI.myBidText:Hide()
     local function answer(how)
         if UI.myBidSelected then
             local ok, why = F.Bids.answer(UI.myBidSelected, how)
@@ -2280,18 +2703,32 @@ function UI.createMyBids(p)
             end
         end
     end
-    UI.myBidBuyout = button(bar, "Buy out", 110, function()
+    UI.myBidBuyout = button(p, "Buy out", 100, function()
         answer("buyout")
     end)
-    UI.myBidBuyout:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
-    UI.myBidAgain = button(bar, "Bid again", 120, function()
+    UI.myBidAgain = button(p, "Bid again", 110, function()
         answer("rebid")
     end)
-    UI.myBidAgain:SetPoint("RIGHT", UI.myBidBuyout, "LEFT", -4, 0)
-    UI.myBidRefresh = button(bar, "Refresh", 100, function()
+    UI.myBidRefresh = button(p, "Refresh", 90, function()
         F.Bids.liveDue = 0
     end)
-    UI.myBidRefresh:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 4)
+    for _, b in ipairs({ UI.myBidBuyout, UI.myBidAgain }) do
+        b:SetMotionScriptsWhileDisabled(true)
+        b:HookScript("OnEnter", function(self)
+            local said = UI.myBidText:GetText()
+            if said and said ~= "" and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(said, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        b:HookScript("OnLeave", function()
+            if GameTooltip then
+                GameTooltip:Hide()
+            end
+        end)
+    end
+    UI.buttonRow(p, { UI.myBidRefresh }, { UI.myBidBuyout, UI.myBidAgain })
 end
 
 function UI.refreshMyBids()
@@ -2386,6 +2823,24 @@ function UI.refreshMyBids()
     UI.myBidAgain:SetEnabled(open and selected.status == "outbid" and selected.next ~= nil and F.AH.isOpen())
     UI.myBidBuyout:SetEnabled(open and selected.buyout ~= nil and F.AH.isOpen())
     UI.myBidRefresh:SetEnabled(F.AH.isOpen())
+    -- The chart: the selected bid, else the first.
+    local b = selected or list[1]
+    if b and b.key then
+        local source = string.format(
+            L(selected and "Your bid · %s at %s" or "First bid · %s at %s"),
+            tostring(b.qty or 1),
+            b.mine and U.money(b.mine) or "-"
+        )
+        local history = F.Data.market(F.db, F.Engine.scope()).history
+        UI.fillInsight(
+            UI.myBidInsight,
+            { key = b.key, id = b.id, name = b.name, source = source, qty = b.qty, price = b.value },
+            history[b.key],
+            F.Engine.clock()
+        )
+    else
+        UI.fillInsight(UI.myBidInsight, nil, nil, F.Engine.clock())
+    end
 end
 
 -- Locals later UI files share.

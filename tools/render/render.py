@@ -37,6 +37,10 @@ def load():
     RAW = None
     lua.execute((TESTS / "mock.lua").read_text(encoding="utf-8"))
     lua.execute((HERE / "render_patch.lua").read_text(encoding="utf-8"))
+    # Text is measured with the real font, as the game does: the tabs, buttons and chips the addon sizes
+    # to their words come out as wide as in the game.
+    measure = Layout(lua)
+    lua.globals().RENDER_MEASURE = lambda w: measure.text_width(w)
     lua.execute("enableHooks()")
     toc = (ADDON / "AuctionCodex.toc").read_text(encoding="utf-8")
     for line in toc.splitlines():
@@ -112,7 +116,14 @@ class Layout:
         return self.fonts[k]
 
     def text_width(self, w):
-        txt = strip_codes(str(get(w, "text", "")))
+        txt = strip_codes(str(get(w, "text", "") or ""))
+        parent = get(w, "parent")
+        if not txt and parent is not None and get(parent, "fontString") is not None and self.ident(get(parent, "fontString")) == self.ident(w):
+            # In the game a button's caption is its font string's text; the mock keeps it on the
+            # button, so the font string (and what is anchored to it) takes the button's caption.
+            txt = strip_codes(str(get(parent, "text", "") or ""))
+            file, size, _, _ = self.font_of(parent)
+            return self.pil_font(file, size).getlength(txt) if txt else 0
         file, size, _, _ = self.font_of(w)
         return self.pil_font(file, size).getlength(txt) if txt else 0
 
@@ -359,7 +370,7 @@ class Painter:
             elif p == "|r":
                 cur = colour
             elif p.startswith("|T"):
-                rule = re.search(r"Codex-round:2:(\d+):", p)
+                rule = re.search(r"Codex-tooltip-rule:2:(\d+)\|t", p)
                 icon = re.search(r"Codex-icons:(\d+):\d+:0:0:256:256:(\d+):(\d+):(\d+):(\d+):(\d+):(\d+):(\d+)\|t$", p)
                 if rule:
                     runs.append(("rule", int(rule[1])))
@@ -406,7 +417,7 @@ class Painter:
         d = ImageDraw.Draw(self.img)
         for t, c in runs:
             if t == "rule":
-                image = Image.new("RGBA", (max(1, round(c * self.z)), 2), (65, 65, 78, 255))
+                image = texture_file("AuctionCodex/Media/Codex-tooltip-rule.tga").resize((max(1, round(c * self.z)), 2), Image.LANCZOS)
                 self.img.alpha_composite(image, (round(x), round(y + size * 0.62)))
                 x += c * self.z
                 continue
@@ -533,6 +544,8 @@ ui.merchantSelect(true)
 
 
 def build(lua, what):
+    # "expert:<page id>" opens that page of the window, as a click on its menu entry or chip does.
+    what, _, page = what.partition(":")
     lua.execute(DATA)
     if what in {"details", "merchant"}:
         lua.execute(DETAILS if what == "details" else MERCHANT)
@@ -543,6 +556,9 @@ def build(lua, what):
     if what == "simple":
         lua.execute("AuctionCodex.db.settings.mode='simple'")
     lua.execute("fire('AUCTION_HOUSE_SHOW')")
+    if what == "simple":
+        # The auction house opens on the big window; the header's mode button switches to the small one.
+        lua.execute("AuctionCodex.UI.setMode('simple')")
     if what != "simple":
         lua.execute("AuctionCodex.UI.frame:Show()")
     lua.execute("AuctionCodex.UI.refresh()")
@@ -553,14 +569,55 @@ def build(lua, what):
         x0, y0, x1, y1 = Layout(lua).rect(left)
         lua.execute("local h = ...; AuctionCodex.UI.leftPanel.GetHeight = function() return h end", abs(y1 - y0))
         lua.execute("AuctionCodex.UI.refresh()")
+    # The mock knows no sizes that come from anchors alone: every frame laid out by its two sides is
+    # given the size the layout works out, and what measures its parent (the figure tiles, the chips)
+    # is laid out again with it, as the game does on OnSizeChanged.
+    if what != "simple":
+        if page:
+            lua.execute("AuctionCodex.UI.show(...)", page)
+        settle(lua)
+
+
+def settle(lua):
+    lay = Layout(lua)
+    seen = set()
+    sized = lua.eval(
+        "function(w, x, y) rawset(w, 'GetWidth', function() return x end) "
+        "rawset(w, 'GetHeight', function() return y end) "
+        "rawset(w, 'GetSize', function() return x, y end) end"
+    )
+
+    def walk(w):
+        k = lay.ident(w)
+        if k in seen:
+            return
+        seen.add(k)
+        if get(w, "kind") != "FontString" and lupa.lua_type(get(w, "points")) == "table":
+            x0, y0, x1, y1 = lay.rect(w)
+            if x1 > x0 and y1 > y0:
+                sized(w, x1 - x0, y1 - y0)
+        kids = get(w, "children")
+        if lupa.lua_type(kids) == "table":
+            for c in kids.values():
+                walk(c)
+
+    for c in (get(lua.globals().UIParent, "children") or {}).values():
+        walk(c)
+    lua.execute(
+        "local UI = AuctionCodex.UI "
+        "if UI.kpis and UI.kpis.place then UI.kpis.place() end "
+        "if UI.menuGroup then UI.layoutMenu(UI.menuGroup, UI.menuId) end "
+        "UI.refresh()"
+    )
 
 def main(out, what="expert"):
     lua = load()
     build(lua, what)
+    what = what.partition(":")[0] if what.startswith("expert") else what
     g = lua.globals()
     # Expert mode is Auction Codex's own window (1180 x 740 where the player left it); the game's frame
     # is out of sight under it, so it is not drawn.
-    sizes = {"merchant": (436, 590), "details": (1460, 830), "expert": (1260, 870)}
+    sizes = {"merchant": (900, 900), "details": (1460, 830), "expert": (1260, 900), "simple": (1640, 900)}
     # The simple window is drawn at the UI scale of a 1080p screen (1.2), as it looks in the game.
     zoom = 1.0 if what in sizes else 1.2
     p = Painter(lua, sizes.get(what, (1040, 600)), zoom)

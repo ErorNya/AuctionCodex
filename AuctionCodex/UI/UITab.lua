@@ -204,7 +204,7 @@ end
 -- In expert mode the auction house is Auction Codex's own window (UIWindow.lua). The game's frame
 -- keeps a tab of ours, Auction Codex, for simple mode: it opens our window. Its page is an empty
 -- frame of ours, never the window's pages.
-UI.WINDOW_W, UI.WINDOW_H = 1180, 740
+UI.WINDOW_W, UI.WINDOW_H = 1180, 787
 UI.HOUSE_W, UI.HOUSE_H = 800, 538
 
 function UI.placeWindow()
@@ -705,7 +705,7 @@ end
 
 function UI.refreshPostNext()
     local n = #F.Trade.toPost()
-    UI.postNext:SetText(L("Post next bought") .. " (" .. n .. ")")
+    UI.postNext:SetText(L("Post next"))
     UI.postNext:SetEnabled(n > 0 and not F.Trade.posting and F.Trade.wayReady())
 end
 

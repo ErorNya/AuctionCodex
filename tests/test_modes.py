@@ -18,9 +18,13 @@ class ModeTests(unittest.TestCase):
         UI.auctionHouseShown()
         assert(not UI.welcomeFrame:IsShown() and not (UI.simple and UI.simple:IsShown()))""")
 
-    def test_the_simple_window_opens_with_the_house_and_closes_with_it(self):
+    def test_the_house_opens_on_our_window_and_simple_mode_is_a_choice(self):
         run(SIMPLE + """UI.auctionHouseShown()
-        assert(UI.simple:IsShown())
+        assert(UI.win.frame:IsShown() and UI.frame:IsShown(), 'our window, not the game frame')
+        assert(not (UI.simple and UI.simple:IsShown()) and F.db.settings.mode == 'expert')
+        UI.setMode('simple')
+        assert(UI.simple:IsShown() and UI.win.frame:IsShown() and UI.win.view == 'buy',
+            'simple mode: our Buy tab and the small window beside it')
         UI.frame:Hide()
         local screen = F.Engine.screen()
         assert(screen.simple and screen.shown and not screen.covers and screen.section == 'deals')
@@ -29,7 +33,7 @@ class ModeTests(unittest.TestCase):
             assert(UI.simpleState.tab == tab)
         end
         UI.simple.expert:Click()
-        assert(not UI.simple:IsShown() and F.db.settings.mode == 'expert')
+        assert(not UI.simple:IsShown() and F.db.settings.mode == 'expert' and UI.win.view == 'codex')
         UI.modeButton:Click()
         assert(UI.simple:IsShown())
         fire('AUCTION_HOUSE_CLOSED')
@@ -40,7 +44,7 @@ class ModeTests(unittest.TestCase):
         AuctionHouseFrame.BuyTab = CreateFrame('Button')
         AuctionHouseFrame.BuyTab:SetScript('OnClick', function() clicks = clicks + 1 end)
         UI.setMode('simple')
-        assert(clicks == 1 and UI.simple:IsShown())
+        assert(UI.simple:IsShown() and UI.win.view == 'buy')
         UI.frame:GetScript('OnShow')(UI.frame)
         assert(not UI.simple:IsShown(), 'the tab closes the small window')""")
 
@@ -162,6 +166,15 @@ class ModeTests(unittest.TestCase):
         assert(T.clickPrice({ key = 'c:10', kind = 'commodity' }) == 957)
         F.db.settings.belowMin = 'hold'
         assert(T.clickPrice({ key = 'c:10', kind = 'commodity' }) == nil)""")
+
+    def test_patient_posts_at_the_median_and_quick_at_the_undercut(self):
+        run(SIMPLE + """local T = F.Trade
+        T.scanPrice = function() return nil end
+        T.suggest = function() return 900, 500, 901, 'undercut' end
+        T.patientPrice = function(key, quick) return math.max(1200, quick + 1) end
+        assert(T.clickPrice({ key = 'c:10', kind = 'commodity' }) == 900)
+        F.db.settings.saleMode = 'patient'
+        assert(T.clickPrice({ key = 'c:10', kind = 'commodity' }) == 1200)""")
 
     def test_the_lowest_price_is_yours_only_when_your_lot_is_that_cheap(self):
         run(SIMPLE + """local id = 10

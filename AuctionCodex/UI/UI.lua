@@ -478,8 +478,8 @@ end
 -- The side menu entries look like the auction house's own category buttons (the Buy tab's Weapons,
 -- Armor ...): the same art at the same size, 136 by 20.
 -- Compact rows keep the full category tree above the scan summary.
-local NAV_WIDTH, NAV_HEIGHT, NAV_STEP = 150, 18, 19
-local NAV_X, NAV_Y = 8, -12
+local NAV_WIDTH, NAV_HEIGHT, NAV_STEP = 215, 32, 34
+local NAV_X, NAV_Y = 0, 0
 -- Indent secondary views without shrinking the clickable area too far.
 local NAV_INDENT = 10
 
@@ -1398,8 +1398,12 @@ end
 -- A results table: header buttons and rows. `columns` = { {label, width, align}, ... }; the first
 -- column is the item (icon and name) and takes the remaining width.
 UI.tables = {}
-local function table_(parent, columns, rows, onClick, onSort)
-    local t = { rows = {}, headers = {} }
+-- `size` (optional): { row = the row's height, head = the header's } where a page follows the model's
+-- larger table (Deals: 35 and 31, the model's 43 and 38 at 0.82).
+local function table_(parent, columns, rows, onClick, onSort, size)
+    local ROW = size and size.row or ROW
+    local HEAD = size and size.head or 20
+    local t = { rows = {}, headers = {}, rowHeight = ROW }
     UI.tables[#UI.tables + 1] = t
     if not onSort then
         -- Built-in sorting: a header click sorts by that column, a second click reverses it. Names
@@ -1417,14 +1421,14 @@ local function table_(parent, columns, rows, onClick, onSort)
     header:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -4)
     -- Room on the right for the scrollbar.
     header:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4 - SCROLL_WIDTH, -4)
-    header:SetHeight(20)
+    header:SetHeight(HEAD)
     -- A column's fourth field (optional) explains it in a tooltip over its header.
     local function headerCell(label, width, align, index, tip)
         local h = CreateFrame("Button", nil, header, "AuctionHouseTableHeaderStringTemplate")
         if tip then
             UI.tip(h, label, tip, "ANCHOR_TOP")
         end
-        h:SetHeight(20)
+        h:SetHeight(HEAD)
         if width then
             h:SetWidth(width)
         end
@@ -1605,8 +1609,9 @@ local function table_(parent, columns, rows, onClick, onSort)
         r.selected:SetBlendMode("ADD")
         r.selected:Hide()
         r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(ROW - 2, ROW - 2)
-        r.icon:SetPoint("LEFT", r, "LEFT", 7, 0)
+        local iconSize = size and math.floor(ROW * 0.75) or ROW - 2
+        r.icon:SetSize(iconSize, iconSize)
+        r.icon:SetPoint("LEFT", r, "LEFT", size and 11 or 7, 0)
         if UI.theme then
             UI.theme.itemRim(r, r.icon)
         end
@@ -1634,6 +1639,8 @@ local function table_(parent, columns, rows, onClick, onSort)
             c:SetWidth(cells[n].width - (cells[n].align == "LEFT" and UI.LEFT_CELL_INSET + 6 or 10))
             c:SetJustifyH(cells[n].align or "RIGHT")
             c:SetWordWrap(false)
+            c.codexRight = -cells[n].x - 6
+            c.codexWidth = cells[n].width - (cells[n].align == "LEFT" and UI.LEFT_CELL_INSET + 6 or 10)
             r.cols[n - 1] = c
         end
         if r.RegisterForClicks then
@@ -1778,8 +1785,8 @@ function UI.create()
     UI.expertWallet:SetPoint("BOTTOMRIGHT", toolbar, "TOPRIGHT", -40, 14)
     -- The chips of the open group's pages, under the scan bar (UI.layoutMenu fills them).
     local chips = CreateFrame("Frame", nil, f)
-    chips:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -2)
-    chips:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -2)
+    chips:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -layout.gap)
+    chips:SetPoint("TOPRIGHT", toolbar, "BOTTOMRIGHT", 0, -layout.gap)
     chips:SetHeight(layout.chips)
     UI.chipBar = chips
     f:Hide()
@@ -1796,9 +1803,9 @@ function UI.create()
 
     -- Top bar: scan, sniper and bulk check buttons, status text.
     -- The concept's bar: the buttons 137, 102 and 91 wide, 12 apart, their tops 28 over the window.
-    UI.scanButton = button(toolbar, "Full scan", 126, UI.scanClick)
+    UI.scanButton = button(toolbar, "Full scan", 194, UI.scanClick)
     UI.scanButton:SetPoint("LEFT", toolbar, "LEFT", 0, 0)
-    UI.sniperButton = button(toolbar, "Sniper: ON", 92, function()
+    UI.sniperButton = button(toolbar, "Sniper: ON", 131, function()
         F.Deals.setSniper(not F.db.settings.sniper)
         UI.refresh()
     end)
@@ -1809,7 +1816,7 @@ function UI.create()
     -- is not one of them: it runs on its own and the checks wait for it (Deals.startBatch holds
     -- them, Deals.startRequest lets none go meanwhile), so a button that read Stop during the six
     -- minutes of a scan only ended the scan the player was waiting for.
-    UI.bulkButton = button(toolbar, "Check all", 82, function()
+    UI.bulkButton = button(toolbar, "Check all", 131, function()
         if F.Deals.stoppingWork() then
             F.Deals.stopAll()
             UI.refresh()
@@ -1818,10 +1825,26 @@ function UI.create()
         end
     end)
     UI.bulkButton:SetPoint("LEFT", UI.sniperButton, "RIGHT", 10, 0)
+    -- The model's toolbar buttons: 44 high, 236 and 160 wide, 12 apart (at 0.82).
+    for _, b in ipairs({ UI.scanButton, UI.sniperButton, UI.bulkButton }) do
+        b.labelHeight = layout.toolbar - layout.gap
+        b:SetHeight(b.labelHeight)
+    end
+    if theme then
+        -- The model keeps the scan button violet while it runs (Stop scan) and fills it from the left
+        -- with a light layer as far as the scan has come (UI.paintScan).
+        theme.variant(UI.scanButton, "primary", true)
+        UI.scanFill = UI.scanButton:CreateTexture(nil, "ARTWORK")
+        UI.scanFill:SetColorTexture(1, 1, 1, 0.18)
+        UI.scanFill:SetPoint("TOPLEFT", UI.scanButton, "TOPLEFT", 1, -1)
+        UI.scanFill:SetPoint("BOTTOMLEFT", UI.scanButton, "BOTTOMLEFT", 1, 1)
+        UI.scanFill:SetWidth(1)
+        UI.scanFill:Hide()
+    end
     if theme and theme.buttonIcon then
         theme.buttonIcon(UI.scanButton, "search")
-        theme.buttonIcon(UI.sniperButton, "crosshair", theme.rgb.muted)
-        theme.buttonIcon(UI.bulkButton, "check", theme.rgb.muted)
+        theme.buttonIcon(UI.sniperButton, "crosshair")
+        theme.buttonIcon(UI.bulkButton, "check")
     end
     -- Which auction house this is (its own prices; a neutral one takes 15%): in the middle of the
     -- footer (UI.placeHouse).
@@ -1872,6 +1895,8 @@ function UI.create()
     UI.progress:SetStatusBarColor(0.322, 0.392, 1)
     if UI.theme then
         UI.theme.progress(UI.progress)
+        -- The model has no strip over the window: the scan shows on its button and its card.
+        UI.progress:SetAlpha(0)
     end
     UI.progress:SetMinMaxValues(0, 1)
     UI.progress:SetValue(0)
@@ -1906,6 +1931,7 @@ function UI.create()
                     UI.show(entry[1])
                 end, true)
                 sub.id, sub.isSub = entry[1], true
+                UI.menuKids[entry[1]] = sub
                 if UI.NAV_ICONS[entry[1]] then
                     navIcon(sub, UI.NAV_ICONS[entry[1]])
                 end
@@ -1938,6 +1964,8 @@ function UI.create()
         UI.setMode("simple")
     end)
     UI.modeButton:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X, 8)
+    -- The model has it in the header only (UIWindow's mode button): here it stays hidden.
+    UI.modeButton:Hide()
     -- The concept's chevron at the right of the button: it leads to the other window.
     local modeArrow = UI.modeButton:CreateTexture(nil, "OVERLAY")
     modeArrow:SetSize(12, 12)
@@ -1948,14 +1976,44 @@ function UI.create()
     local summaryBox = theme.box(left, "BACKGROUND", 2, "status")
     summaryBox.m:ClearAllPoints()
     summaryBox.ring:ClearAllPoints()
-    summaryBox.m:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 6, 36)
-    summaryBox.m:SetPoint("TOPRIGHT", left, "BOTTOMRIGHT", -6, layout.summary + 33)
+    summaryBox.m:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 0, 0)
+    summaryBox.m:SetPoint("TOPRIGHT", left, "BOTTOMRIGHT", 0, layout.summary + 33)
     summaryBox.ring:SetAllPoints(summaryBox.m)
     UI.summaryBox = summaryBox
+    if theme then
+        -- The model's scan bar: 3 px under the figures, violet over the hairline, as far as the scan
+        -- has come or, between scans, the time left to the next full one (UI.paintScan).
+        local track = left:CreateTexture(nil, "ARTWORK")
+        track:SetHeight(3)
+        track:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 12, 7)
+        track:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 7)
+        track:SetColorTexture(theme.rgb.line[1], theme.rgb.line[2], theme.rgb.line[3], 1)
+        local fill = left:CreateTexture(nil, "OVERLAY")
+        fill:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+        fill:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", 0, 0)
+        fill:SetWidth(1)
+        fill:SetColorTexture(theme.rgb.blue[1], theme.rgb.blue[2], theme.rgb.blue[3], 1)
+        if fill.SetGradient and CreateColor then
+            local a, b = theme.rgb.blue, theme.rgb.word
+            fill:SetColorTexture(1, 1, 1, 1)
+            if
+                not pcall(
+                    fill.SetGradient,
+                    fill,
+                    "HORIZONTAL",
+                    CreateColor(a[1], a[2], a[3], 1),
+                    CreateColor(b[1], b[2], b[3], 1)
+                )
+            then
+                fill:SetColorTexture(a[1], a[2], a[3], 1)
+            end
+        end
+        UI.scanBar = { track = track, fill = fill }
+    end
     UI.summary = text(left, "GameFontHighlightSmall")
     UI.summary:ClearAllPoints()
-    UI.summary:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", NAV_X + 3, 30)
-    UI.summary:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -7, 30)
+    UI.summary:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 12, 14)
+    UI.summary:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 14)
     UI.summary:SetHeight(layout.summary)
     UI.summary:SetSpacing(1)
     if UI.summary.SetJustifyV then
@@ -1979,6 +2037,10 @@ function UI.create()
     right:SetPoint("TOPLEFT", chips, "BOTTOMLEFT", 0, -layout.gap)
     right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -layout.inset, layout.bottom)
     UI.right = right
+    if theme and theme.bare then
+        theme.bare(right)
+        theme.bare(left)
+    end
     UI.pages = {}
     for _, id in ipairs({
         "transfer",
@@ -2036,32 +2098,14 @@ UI.GROUPS = {
         -- deals:shop id as a compatibility alias in UI.show, but hide duplicate navigation.
         pages = { { "shop", "My list" }, { "mybids", "My bids" } },
     },
-    -- Crafting and disenchanting: both turn bought items into something else with a profession, so
-    -- the group is named for both. The Disenchant page is the deals page shown with the disenchant
-    -- deals (its own reasons, see refreshDeals).
-    {
-        label = "Professions",
-        pages = { { "crafting", "Crafting" }, { "levelling", "Levelling" }, { "deals:disenchant", "Disenchant" } },
-    },
+    -- The model's menu: Selling holds For sale and Hidden as tabs of their own.
     {
         label = "Selling",
         pages = {
-            -- My items holds two views, the items for sale and the hidden ones (sell:sale, sell:hidden).
-            { "sell", "My items", kids = { { "sell:sale", "For sale" }, { "sell:hidden", "Hidden" } } },
+            { "sell:sale", "For sale" },
+            { "sell:hidden", "Hidden" },
             { "auctions", "My auctions" },
             { "undercuts", "Undercuts" },
-        },
-    },
-    {
-        label = "Analytics",
-        pages = {
-            { "analytics", "Overview" },
-            { "stats", "By item" },
-            {
-                "journal",
-                "Journal and profit",
-                kids = {}, -- All, then every strategy of F.STRATEGIES (below)
-            },
         },
     },
     -- The Advisor: what to do next with the money, the stock and the time (UIAdvisor.lua).
@@ -2077,15 +2121,25 @@ UI.GROUPS = {
         },
     },
     {
+        label = "Analytics",
+        pages = {
+            { "analytics", "Overview" },
+            { "stats", "By item" },
+            {
+                "journal",
+                "Journal and profit",
+                kids = {}, -- All, then every strategy of F.STRATEGIES (below)
+            },
+        },
+    },
+    {
         label = "Settings",
         pages = {
-            { "settings", "General" },
-            { "settings:auto", "Automation" },
-            { "settings:display", "Display" },
-            { "settings:keys", "Key bindings" },
-            { "settings:share", "Sharing" },
-            { "settings:messages", "Messages" },
-            { "settings:data", "Data" },
+            -- The model's three tabs; each holds sections of the addon's own pages one under another
+            -- (UI.SETTING_TABS), and an old page id opens its tab at that section.
+            { "settings:display", "Interface" },
+            { "settings", "Deals and scanning" },
+            { "settings:data", "Tooltip and data" },
         },
     },
 }
@@ -2093,7 +2147,6 @@ UI.GROUPS = {
 UI.NAV_ICONS = {
     Deals = "tag",
     ["Shopping list"] = "shopping-cart",
-    Professions = "hammer",
     Selling = "coins",
     Analytics = "chart-no-axes-column-increasing",
     Advisor = "lightbulb",
@@ -2104,6 +2157,27 @@ UI.NAV_ICONS = {
     bids = "gavel",
     ["deals:vendor"] = "shopping-bag",
     transfer = "house",
+    ["deals:disenchant"] = "sparkles",
+    crafting = "hammer",
+    levelling = "trending-up",
+    shop = "layout-grid",
+    mybids = "gavel",
+    ["sell:sale"] = "coins",
+    ["sell:hidden"] = "eye-off",
+    auctions = "clock",
+    undercuts = "arrow-down",
+    ["advisor:plan"] = "chevron-right",
+    ["settings:display"] = "layout-grid",
+    settings = "tag",
+    ["settings:data"] = "layers",
+    ["advisor:positions"] = "target",
+    ["advisor:gather"] = "package",
+    ["advisor:houses"] = "house",
+    ["advisor:rivals"] = "crosshair",
+    ["advisor:stock"] = "package",
+    analytics = "chart-no-axes-column-increasing",
+    stats = "layers",
+    journal = "calendar-days",
 }
 
 -- Deals and Journal list the strategies in the order of F.STRATEGIES: one table, so the two
@@ -2116,6 +2190,16 @@ do
         end
         journal[#journal + 1] = { "journal:" .. st.id, st.label }
     end
+    -- As the model: Disenchant, Crafting and Levelling are tabs of Deals (Professions left the menu).
+    local hasDisenchant
+    for _, page in ipairs(deals) do
+        hasDisenchant = hasDisenchant or page[1] == "deals:disenchant"
+    end
+    if not hasDisenchant then
+        deals[#deals + 1] = { "deals:disenchant", "Disenchant" }
+    end
+    deals[#deals + 1] = { "crafting", "Crafting" }
+    deals[#deals + 1] = { "levelling", "Levelling" }
     UI.GROUPS[1].pages = deals
     for _, g in ipairs(UI.GROUPS) do
         for _, page in ipairs(g.pages) do
@@ -2127,6 +2211,8 @@ do
 end
 
 function UI.groupOf(id)
+    -- A Settings page lives in one of the three tabs (UI.settingTabOf).
+    id = UI.settingTabOf and UI.settingTabOf(id) or id
     for _, group in ipairs(UI.GROUPS) do
         for _, entry in ipairs(group.pages) do
             if entry[1] == id then
@@ -2181,7 +2267,9 @@ function UI.layoutMenu(group, id, keepOffset)
                 k:Hide()
             end
             if c.group == group then
-                local open = sub.id == id or #sub.kids > 0 and id:sub(1, #sub.id + 1) == sub.id .. ":"
+                local open = sub.id == id
+                    or #sub.kids > 0 and id:sub(1, #sub.id + 1) == sub.id .. ":"
+                    or UI.settingTabOf and UI.settingTabOf(id) == sub.id
                 chips[#chips + 1] = { row = sub, on = open }
                 if open then
                     for i, k in ipairs(sub.kids or {}) do
@@ -2190,6 +2278,9 @@ function UI.layoutMenu(group, id, keepOffset)
                 end
             end
         end
+    end
+    if UI.dealChipCounts then
+        UI.dealChipCounts()
     end
     UI.layoutChips(chips)
     UI.menuBadges()
@@ -2211,11 +2302,34 @@ function UI.layoutMenu(group, id, keepOffset)
     end
     offset = math.max(0, math.min(maxOffset, offset))
     UI.menuOffset, UI.menuMaxOffset = offset, maxOffset
+    -- The model's .navsep: a hairline in a 14 px gap between the trading groups and Settings.
+    if not UI.navSep and UI.theme then
+        UI.navSep = UI.theme.rect(left, "ARTWORK", 0, UI.theme.rgb.line)
+        UI.navSep:SetHeight(1)
+    end
+    if UI.navSep then
+        UI.navSep:Hide()
+    end
+    local extra = 0
     for i = offset + 1, math.min(#list, offset + count) do
         local entry = list[i]
         local row, indent = entry.row, entry.depth * NAV_INDENT
+        if UI.navSep and i > offset + 1 and row.group and row.group.label == "Settings" then
+            local y = -layout.menuTop - (i - offset - 1) * layout.menuStep - extra
+            UI.navSep:ClearAllPoints()
+            UI.navSep:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + 4, y - 6)
+            UI.navSep:SetPoint("RIGHT", left, "LEFT", NAV_X + NAV_WIDTH - 4, 0)
+            UI.navSep:Show()
+            extra = extra + 14
+        end
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", left, "TOPLEFT", NAV_X + indent, -layout.menuTop - (i - offset - 1) * layout.menuStep)
+        row:SetPoint(
+            "TOPLEFT",
+            left,
+            "TOPLEFT",
+            NAV_X + indent,
+            -layout.menuTop - (i - offset - 1) * layout.menuStep - extra
+        )
         row:SetWidth(NAV_WIDTH - indent - (maxOffset > 0 and 8 or 0))
         row:Show()
     end
@@ -2266,9 +2380,11 @@ function UI.layoutMenu(group, id, keepOffset)
     UI.fitSummary()
 end
 
--- The chips of the open group, left to right on the bar under the scan bar: the group's pages,
--- then a gap and the views of the open page. When they are wider than the bar all of them narrow
--- alike and their labels are cut.
+-- The chips of the open group, left to right on the bar under the scan bar: the group's pages. The
+-- views of the open page (Journal's strategies) are the model's .jsub: a row of their own under them,
+-- UI.KID_ROW below the bar's top, on the page's first row. When a row is wider than the bar its chips
+-- narrow alike and their labels are cut.
+UI.KID_ROW = 35
 function UI.layoutChips(chips)
     local bar = UI.chipBar
     if not bar then
@@ -2278,30 +2394,37 @@ function UI.layoutChips(chips)
     if room <= 0 then
         room = 600
     end
-    local gap, split = 6, 14
-    local widths, total = {}, 0
-    for i, chip in ipairs(chips) do
-        local w = UI.theme and UI.theme.chipWidth(chip.row) or 90
-        widths[i] = w
-        total = total + w + (i > 1 and (chip.kid and not chips[i - 1].kid and split or gap) or 0)
-    end
-    local fit = total > room and room / total or 1
-    local x = 0
-    for i, chip in ipairs(chips) do
-        local row = chip.row
-        if i > 1 then
-            x = x + (chip.kid and not chips[i - 1].kid and split or gap) * fit
+    local gap = 6
+    local height = UI.theme and UI.theme.expert.chips or 24
+    for _, kid in ipairs({ false, true }) do
+        local widths, total = {}, 0
+        for i, chip in ipairs(chips) do
+            if (chip.kid or false) == kid then
+                widths[i] = UI.theme and UI.theme.chipWidth(chip.row) or 90
+                total = total + widths[i] + (total > 0 and gap or 0)
+            end
         end
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", bar, "TOPLEFT", math.floor(x), 0)
-        row:SetSize(math.floor(widths[i] * fit), UI.theme and UI.theme.expert.chips or 24)
-        row.selected:SetShown(chip.on and true or false)
-        local paint = rawget(row, "codexPaint")
-        if paint then
-            paint(chip.on and true or false)
+        local fit = total > room and room / total or 1
+        local x, first = 0, true
+        for i, chip in ipairs(chips) do
+            if widths[i] then
+                local row = chip.row
+                if not first then
+                    x = x + gap * fit
+                end
+                first = false
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", bar, "TOPLEFT", math.floor(x), kid and -UI.KID_ROW or 0)
+                row:SetSize(math.floor(widths[i] * fit), height)
+                row.selected:SetShown(chip.on and true or false)
+                local paint = rawget(row, "codexPaint")
+                if paint then
+                    paint(chip.on and true or false)
+                end
+                row:Show()
+                x = x + widths[i] * fit
+            end
         end
-        row:Show()
-        x = x + widths[i] * fit
     end
     bar:SetShown(#chips > 0)
     UI.chips = chips
@@ -2316,6 +2439,7 @@ function UI.menuBadges()
     local counts = {
         Deals = { #(F.Deals.list or {}) },
         Selling = { F.Trade.undercutList and #F.Trade.undercutList() or 0, true },
+        ["Shopping list"] = { F.Shopping and F.Shopping.keys and #F.Shopping.keys() or 0 },
     }
     for _, c in ipairs(UI.categories or {}) do
         local n = counts[c.group.label] or {}
@@ -2363,64 +2487,127 @@ function UI.paintSummary()
     -- The source text only feeds the rows. A change of its font gives it its alpha back, and it
     -- drew a second copy under the rows, so it is cleared on each paint.
     UI.summary:SetAlpha(0)
-    local limit = UI.summaryLines or math.huge
-    local n, y = 0, 0
-    for line in ((UI.summary:GetText() or "") .. "\n"):gmatch("(.-)\n") do
-        n = n + 1
-        local fs = rows[n]
+    local th = UI.theme
+    UI.summaryValues = UI.summaryValues or {}
+    local function pooled(pool, n, fontName, size, colour, justify)
+        local fs = pool[n]
         if not fs then
             fs = text(UI.summaryParent, "GameFontHighlightSmall")
-            local face = UI.theme.summaryFont()
-            if face then
-                fs:SetFontObject(face)
+            local font = th.face(fontName, size, colour)
+            if font then
+                fs:SetFontObject(font)
             end
             fs:SetWordWrap(false)
-            rows[n] = fs
+            fs:SetJustifyH(justify)
+            pool[n] = fs
         end
-        UI.summaryValues = UI.summaryValues or {}
-        local valueText = UI.summaryValues[n]
-        if not valueText then
-            valueText = text(UI.summaryParent, "GameFontHighlightSmall")
-            local face = UI.theme.summaryFont()
-            if face then
-                valueText:SetFontObject(face)
-            end
-            valueText:SetJustifyH("RIGHT")
-            valueText:SetWordWrap(false)
-            UI.summaryValues[n] = valueText
-        end
+        return fs
+    end
+    -- The model's scan card (.scan): "SCAN" and the scan's age on one line, the figures two to a row
+    -- (a dim name over its figure), the scan bar, then the sniper's line with its dot.
+    local room = UI.summaryRoom or math.huge
+    local width = UI.summary:GetWidth() or 0
+    local half = (width > 0 and width or 180) / 2
+    local n, figure, sniper = 0, 0, 0
+    -- The model's .scan at 0.903, from the top of the summary (19 under the card's top): the caption at
+    -- -4, the figures' names from 17 a row every 36 (each figure 14 under its name), the bar at 126,
+    -- the sniper's rule at 139 and its line at 148.
+    local GRID_TOP, GRID_STEP, BAR_TOP, RULE_TOP, SNIPER_TOP, SNIPER_STEP = 17, 36, 125, 137, 146, 13
+    local sniperTop
+    for line in ((UI.summary:GetText() or "") .. "\n"):gmatch("(.-)\n") do
+        n = n + 1
+        local fs = pooled(rows, n, "CodexSummaryLabel", 10, th.rgb.dim, "LEFT")
+        local valueText = pooled(UI.summaryValues, n, "CodexSummaryValue", 13, th.rgb.white, "LEFT")
         fs:ClearAllPoints()
-        fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -y)
-        fs:SetPoint("RIGHT", UI.summary, "RIGHT", 0, 0)
         valueText:ClearAllPoints()
-        valueText:SetPoint("TOPRIGHT", UI.summary, "TOPRIGHT", 0, -y)
-        -- The scan card of the concept: a name at the left, its figure at the right; the first line
-        -- (how old the scan is) whole, with the green dot in front.
         local label, value = line:match("^(.-):%s+(.+)$")
-        if n == 1 or not label then
-            label, value = line, nil
-        end
-        if value then
-            local m = UI.theme.rgb.muted
-            local function hex(v)
-                return math.floor(v * 255 + 0.5)
+        local y, visible, hasValue = 0, shown and line ~= "", false
+        if n == 1 then
+            local caption = th.mono("CodexSummaryCaption", 10, th.rgb.dim)
+            if caption then
+                fs:SetFontObject(caption)
             end
-            fs:SetText(string.format("|cff%02x%02x%02x%s|r", hex(m[1]), hex(m[2]), hex(m[3]), label))
+            fs:SetText(th.caps(label or line))
+            fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, 4)
+            valueText:SetJustifyH("RIGHT")
+            valueText:SetPoint("TOPRIGHT", UI.summary, "TOPRIGHT", 0, 6)
+            valueText:SetText(value or "")
+            hasValue = value ~= nil
+            y = 12
+        elseif label and not sniperTop and figure < 5 and line ~= "" then
+            figure = figure + 1
+            local col, row = (figure - 1) % 2, math.floor((figure - 1) / 2)
+            y = GRID_TOP + row * GRID_STEP
+            local named = th.face("CodexSummaryLabel", 10, th.rgb.dim)
+            if named then
+                fs:SetFontObject(named)
+            end
+            fs:SetText(label)
+            fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", col * half, -y)
+            fs:SetPoint("RIGHT", UI.summary, "LEFT", (col + 1) * half - 4, 0)
+            valueText:SetJustifyH("LEFT")
+            valueText:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", col * half, -(y + 14))
+            valueText:SetText(value)
+            hasValue = true
+            y = y + 29
+        elseif line == "" then
+            visible = false
         else
-            fs:SetText(n == 1 and line ~= "" and UI.theme.iconText("dot", 8, UI.theme.rgb.green) .. " " .. line or line)
+            if not sniperTop then
+                sniperTop = SNIPER_TOP
+            end
+            sniper = sniper + 1
+            y = sniperTop + (sniper - 1) * SNIPER_STEP
+            local on = F.db.settings.sniper
+            local dot = sniper == 1 and th.iconText("dot", 8, on and th.rgb.green or th.rgb.dim) .. " " or "    "
+            local c = on and th.rgb.soft or th.rgb.muted
+            local sniperFont = th.face("CodexSummarySniper", 12, c)
+            if sniperFont then
+                fs:SetFontObject(sniperFont)
+            end
+            fs:SetText(dot .. line)
+            fs:SetTextColor(c[1], c[2], c[3])
+            fs:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -y)
+            fs:SetPoint("RIGHT", UI.summary, "RIGHT", 0, 0)
+            valueText:SetText("")
+            y = y + 12
         end
-        valueText:SetText(value or "")
-        local visible = shown and line ~= "" and (n <= limit or y + UI.SUMMARY_TEXT <= (UI.summaryRoom or 0))
+        if n == 1 or hasValue then
+            local d = th.rgb.dim
+            fs:SetTextColor(d[1], d[2], d[3])
+        end
+        visible = visible and y <= room
         fs:SetShown(visible)
-        valueText:SetShown(visible and value ~= nil)
-        -- The blank line before the sniper's state is a short gap in the concept, not a whole line.
-        y = y + (line == "" and UI.SUMMARY_GAP or UI.SUMMARY_STEP)
+        valueText:SetShown(visible and hasValue)
     end
     for i = n + 1, #rows do
         rows[i]:Hide()
-        if UI.summaryValues and UI.summaryValues[i] then
+        if UI.summaryValues[i] then
             UI.summaryValues[i]:Hide()
         end
+    end
+    -- The hairline over the sniper's line (.sniperline's border-top).
+    if not UI.sniperRule then
+        UI.sniperRule = th.rect(UI.summaryParent, "ARTWORK", 0, th.rgb.line)
+        UI.sniperRule:SetHeight(1)
+    end
+    UI.sniperRule:ClearAllPoints()
+    UI.sniperRule:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -RULE_TOP)
+    UI.sniperRule:SetPoint("TOPRIGHT", UI.summary, "TOPRIGHT", 0, -RULE_TOP)
+    UI.sniperRule:SetShown(shown and sniper > 0 and RULE_TOP <= room)
+    -- The scan bar between the figures and the sniper's line.
+    local bar = UI.scanBar
+    if bar then
+        local top = BAR_TOP
+        bar.track:ClearAllPoints()
+        bar.track:SetPoint("TOPLEFT", UI.summary, "TOPLEFT", 0, -top)
+        bar.track:SetPoint("TOPRIGHT", UI.summary, "TOPRIGHT", 0, -top)
+        local on = shown and figure > 0 and top <= room
+        bar.track:SetShown(on)
+        if not on then
+            bar.fill:Hide()
+        end
+        bar.hidden = not on
     end
 end
 
@@ -2526,6 +2713,7 @@ local function footer(page, height, font)
     shade:SetHeight(1)
     shade:SetPoint("BOTTOMLEFT", line, "TOPLEFT", 0, 0)
     shade:SetPoint("BOTTOMRIGHT", line, "TOPRIGHT", 0, 0)
+    bar.rules = { line, shade }
     bar.text = text(bar, font or "GameFontHighlight")
     bar.text:SetPoint("TOPLEFT", bar, "TOPLEFT", 8, -6)
     bar.text:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -8, -6)
@@ -2666,6 +2854,97 @@ function UI.noResaleText(stats)
         )
     end
     return table.concat(lines, "\n")
+end
+
+-- The model's other pages (renderPage), at the window's 0.82: an input row on top, the table, the
+-- detail (UI.buildInsight) and a row of buttons at the foot, all 8 apart.
+UI.PAGE_GAP, UI.PAGE_ROW, UI.PAGE_BUTTON = 10, 33, 90
+UI.PAGE_SIZE = { row = 35, head = 31 }
+-- The row of the post fields (their names above, 40 + 7 + 10.5 in the model) and the pages that
+-- line their buttons up with it (.pbuttons.even), so the chart card sits at one height; a field 70.
+UI.PAGE_FOOT, UI.POST_CELL = 47, 57
+
+-- One button of a page's row: 33 high, at least 90 wide (the model's 40 and 110).
+local function rowButton(b)
+    b.labelHeight = UI.PAGE_ROW
+    b:SetHeight(UI.PAGE_ROW)
+    -- The label measured again at the row's height; never under the model's 110 (x 0.82).
+    if b.fitWidth then
+        b.fitWidth()
+    end
+    local w = tonumber((b:GetWidth())) or tonumber(rawget(b, "width")) or 0
+    if w < UI.PAGE_BUTTON then
+        b:SetWidth(UI.PAGE_BUTTON)
+    end
+    b:ClearAllPoints()
+end
+
+-- The model's pageButtons(): `left` from the left edge of the page `p`, `right` from its right edge
+-- in their order, the last one the primary (filled violet). `mid`, a frame, sits between them.
+function UI.buttonRow(p, left, right, mid)
+    for i, b in ipairs(left or {}) do
+        rowButton(b)
+        if i == 1 then
+            b:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
+        else
+            b:SetPoint("LEFT", left[i - 1], "RIGHT", 8, 0)
+        end
+    end
+    right = right or {}
+    for i = #right, 1, -1 do
+        local b = right[i]
+        rowButton(b)
+        if i == #right then
+            b:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+            if UI.theme and UI.theme.variant then
+                UI.theme.variant(b, "primary", true)
+            end
+        else
+            b:SetPoint("RIGHT", right[i + 1], "LEFT", -8, 0)
+        end
+    end
+    if mid then
+        mid:ClearAllPoints()
+        mid:SetHeight(UI.PAGE_ROW)
+        mid:SetPoint("BOTTOMRIGHT", right[1] or p, right[1] and "BOTTOMLEFT" or "BOTTOMRIGHT", right[1] and -10 or 0, 0)
+    end
+end
+
+-- The model's .addrow: one field across the page, a grey hint in it while it is empty.
+function UI.inputRow(p, hintText)
+    local e = editbox(p, 200)
+    e:ClearAllPoints()
+    e:SetPoint("TOPLEFT", p, "TOPLEFT", 6, 0)
+    e:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+    e:SetHeight(UI.PAGE_ROW)
+    local ghost = e:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    ghost:SetPoint("LEFT", e, "LEFT", 6, 0)
+    ghost:SetText(L(hintText))
+    if UI.theme and UI.theme.face then
+        ghost:SetFontObject(UI.theme.face("CodexFieldHint", 12, UI.theme.rgb.dim))
+    end
+    local function paint()
+        ghost:SetShown((e:GetText() or "") == "" and not (e.HasFocus and e:HasFocus()))
+    end
+    e:HookScript("OnTextChanged", paint)
+    e:HookScript("OnEditFocusGained", paint)
+    e:HookScript("OnEditFocusLost", paint)
+    e.ghost = ghost
+    paint()
+    return e
+end
+
+-- The frame of a page's table: under `top` pixels (the input row), over the buttons and, with
+-- `detail`, the insight card.
+function UI.pageList(p, top, detail, foot)
+    local list = CreateFrame("Frame", nil, p)
+    local bottom = (foot or UI.PAGE_ROW) + UI.PAGE_GAP + (detail and (UI.DEAL_DETAIL + UI.PAGE_GAP) or 0)
+    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(top or 0))
+    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, bottom)
+    if UI.theme and UI.theme.panel then
+        UI.theme.panel(list, UI.theme.rgb.panel, UI.theme.rgb.line)
+    end
+    return list
 end
 
 -- Locals the page files (UI*.lua, loaded after this file) share.

@@ -17,7 +17,12 @@ local text = S.text
 
 -- As tall as the auction house (800 x 538), so the two stand as one pair of windows.
 -- Reserve a dedicated status line below the scrollable list.
-local WIDTH, HEIGHT, ROWS, ROW = 400, 538, 8, 36
+-- The model's .swin (its CSS sizes): 16 in at the sides; the header to 56, the tabs 37 high with 10
+-- under them, Full scan and Check all 36 high with 10 under them, rows of 38, the status line 34
+-- high and the big button 50 high, 16 over the foot.
+local WIDTH, HEIGHT, ROWS, ROW = 400, 538, 7, 38
+local PAD, TABS_TOP, TOOLS_TOP = 16, 56, 103
+local LIST_TOP = 149
 -- The theme's face for one of the game's fonts, so no text in this window keeps the game's own.
 local function face(name)
     return UI.theme and UI.theme.fontName(name) or name
@@ -100,8 +105,11 @@ local function place(w)
     matchHouse(w)
     local at = F.db.settings[w.remember]
     w:ClearAllPoints()
+    local win = UI.win and UI.win.frame
     if type(at) == "table" then
         w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at.x, at.y)
+    elseif win and win:IsShown() then
+        w:SetPoint("TOPLEFT", win, "TOPRIGHT", 8, 0)
     elseif AuctionHouseFrame then
         w:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 8, 0)
     else
@@ -114,23 +122,15 @@ function UI.simpleMode()
     return F.db.settings.mode ~= "expert"
 end
 
--- The game's own Buy tab, as if the player had clicked it: our tab gives way to it.
-local function showBuyTab()
-    local house = AuctionHouseFrame
-    local tab = house and rawget(house, "BuyTab")
-    if tab and F.AH.isOpen() then
-        pcall(tab.Click, tab)
-    end
-end
-
--- "simple" opens the small window beside the game's Buy tab; "expert" Auction Codex's own window.
+-- As the model: Simple mode keeps our window on its Buy tab (the game's Buy page inside it, never
+-- the game's own window) and opens the small window beside it; Expert mode closes the small one
+-- and goes back to Auction Codex's page.
 function UI.setMode(mode)
     F.db.settings.mode = mode == "expert" and "expert" or "simple"
     if UI.simpleMode() then
-        UI.win.hide()
-        showBuyTab()
         -- Away from the auction house the choice is only kept: the window comes with the house.
         if F.AH.isOpen() then
+            UI.win.show("buy")
             UI.showSimple()
         end
         return
@@ -207,15 +207,18 @@ function UI.auctionHouseShown()
     if UI.theme then
         pcall(UI.theme.house)
     end
-    if not UI.simpleMode() then
+    -- The auction house always opens on Auction Codex's own window (the maintainer's choice, as the
+    -- model does); the simple window is a choice for the visit, made with the header's button.
+    if F.db.introSeen then
+        F.db.settings.mode = "expert"
+        if UI.simple then
+            UI.simple:Hide()
+        end
         UI.win.show("codex")
+        return
     end
-    if not F.db.introSeen then
-        F.db.introSeen = true
-        UI.showWelcome()
-    elseif UI.simpleMode() then
-        UI.showSimple()
-    end
+    F.db.introSeen = true
+    UI.showWelcome()
 end
 
 function UI.auctionHouseClosed()
@@ -235,11 +238,14 @@ UI.simpleState = state
 local function dealRows()
     local out = {}
     for _, d in ipairs(F.Deals.list) do
+        -- As the model's row: the name and how many, what the deal costs, its state under it.
         out[#out + 1] = {
             key = d.key,
             link = d.link,
-            detail = string.format(L("Buy %d for %s"), d.qty or 1, U.money(d.cost or 0)),
-            value = U.finite(d.profit) and "+" .. U.money(d.profit) or "",
+            qty = d.qty or 1,
+            detail = UI.dealStateText and UI.dealStateText(d)
+                or string.format(L("Buy %d for %s"), d.qty or 1, U.money(d.cost or 0)),
+            value = U.money(d.cost or 0),
             good = true,
         }
     end
@@ -274,7 +280,7 @@ local function auctionRows()
             key = a.key or ("i:" .. a.id),
             link = a.link,
             detail = string.format(L("%d at %s each"), a.qty, U.money(a.price or 0)),
-            value = L(STATUS[status] or "not checked"),
+            value = (status == "undercut" and UI.C.bad or UI.C.good) .. L(STATUS[status] or "not checked") .. "|r",
             good = status ~= "undercut",
         }
     end
@@ -375,13 +381,58 @@ local function secondary()
 end
 
 -- Tabs share the merchant tab's normal and selected plates.
+-- A segment of the model's .seg: the open one on the panel grey in a grey edge, white; the others
+-- bare and muted.
+local function paintTab(b, on)
+    local th = UI.theme
+    if not (th and rawget(b, "segFill")) then
+        if th then
+            th.tab(b, on)
+        end
+        return
+    end
+    b.segFill:SetShown(on)
+    for _, e in ipairs(b.segEdges) do
+        e:SetShown(on)
+    end
+    local c = on and th.rgb.white or th.rgb.muted
+    b.label:SetTextColor(c[1], c[2], c[3])
+end
+
 local function tabButton(parent, width, caption, onClick)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width, 21)
-    UI.theme.tab(b, false)
+    b:SetSize(width, 31)
     local label = text(b, "GameFontNormal")
     label:SetPoint("CENTER", b, "CENTER", 0, 0)
     label:SetText(caption)
+    b.label = label
+    if UI.theme then
+        local th = UI.theme
+        label:SetFontObject(th.face("CodexSegment", 13, th.rgb.muted))
+        b.segFill = th.rect(b, "BACKGROUND", 1, th.rgb.panel2)
+        b.segFill:SetAllPoints(b)
+        b.segEdges = {}
+        for _, side in ipairs({
+            { "TOPLEFT", "TOPRIGHT", true },
+            { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+            { "TOPLEFT", "BOTTOMLEFT" },
+            { "TOPRIGHT", "BOTTOMRIGHT" },
+        }) do
+            local e = th.rect(b, "BORDER", 0, th.rgb.hair)
+            if side[3] then
+                e:SetHeight(1)
+            else
+                e:SetWidth(1)
+            end
+            e:SetPoint(side[1], b, side[1], 0, 0)
+            e:SetPoint(side[2], b, side[2], 0, 0)
+            b.segEdges[#b.segEdges + 1] = e
+        end
+        local hover = th.rect(b, "HIGHLIGHT", 0, th.rgb.white, 0.03)
+        hover:SetAllPoints(b)
+    else
+        UI.theme.tab(b, false)
+    end
     b:SetScript("OnClick", function()
         F.Engine.input()
         onClick()
@@ -405,7 +456,7 @@ local function lookUp(key, link)
     if not name or not F.AH.isOpen() then
         return
     end
-    showBuyTab()
+    UI.win.show("buy") -- the game's Buy page inside our window
     local bar = AuctionHouseFrame and rawget(AuctionHouseFrame, "SearchBar")
     local box = bar and rawget(bar, "SearchBox")
     if box then
@@ -416,35 +467,42 @@ end
 
 local function createRow(page, i)
     local r = CreateFrame("Button", nil, page)
-    r:SetSize(WIDTH - 46, ROW) -- room on the right for the scrollbar
-    r:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -50 - (i - 1) * ROW)
-    local function art(layer, atlas)
-        local t = r:CreateTexture(nil, layer)
-        UI.atlasTexture(t, atlas)
-        t:SetAllPoints()
-        return t
-    end
-    if i % 2 == 0 then
-        art("BACKGROUND", "auctionhouse-rowstripe-1")
-    end
-    art("HIGHLIGHT", "auctionhouse-ui-row-highlight"):SetBlendMode("ADD")
-    r.mark = art("ARTWORK", "auctionhouse-ui-row-select")
-    r.mark:SetBlendMode("ADD")
-    r.mark:SetAlpha(0.55)
+    r:SetSize(WIDTH - PAD * 2 - 14, ROW) -- room on the right for the scrollbar
+    r:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -LIST_TOP - (i - 1) * ROW)
+    -- The model's .srow: no stripes; a faint light on hover; the selected row on the accent's soft
+    -- fill with a 3 px accent bar at its left.
+    local th = UI.theme
+    local hover = th.rect(r, "HIGHLIGHT", 0, th.rgb.white, 0.04)
+    hover:SetAllPoints(r)
+    local mark = CreateFrame("Frame", nil, r)
+    mark:SetAllPoints(r)
+    local fill = th.rect(mark, "BACKGROUND", 0, th.rgb.accentSoft)
+    fill:SetAllPoints(mark)
+    local bar = th.rect(mark, "ARTWORK", 0, th.rgb.blue)
+    bar:SetWidth(3)
+    bar:SetPoint("TOPLEFT", mark, "TOPLEFT", 0, 0)
+    bar:SetPoint("BOTTOMLEFT", mark, "BOTTOMLEFT", 0, 0)
+    r.mark = mark
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(28, 28)
-    r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
-    UI.theme.itemRim(r, r.icon)
+    r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
+    th.itemRim(r, r.icon)
+    -- At the right the figure (13.5 px) over a small line (11.5 px): the deal's state, the count.
     r.value = text(r, "GameFontHighlight")
-    r.value:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+    r.value:SetFontObject(th.face("CodexSimpleValue", 13, th.rgb.white))
+    r.value:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -4)
     r.value:SetJustifyH("RIGHT")
+    r.detail = text(r, "GameFontDisableSmall")
+    r.detail:SetFontObject(th.face("CodexSimpleDetail", 11, th.rgb.soft))
+    r.detail:SetPoint("TOPRIGHT", r.value, "BOTTOMRIGHT", 0, -1)
+    r.detail:SetJustifyH("RIGHT")
+    r.detail:SetWordWrap(false)
     r.name = text(r, "GameFontHighlight")
-    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -3)
-    r.name:SetPoint("RIGHT", r.value, "LEFT", -8, 0)
+    r.name:SetFontObject(th.face("CodexSimpleName", 14, th.rgb.white))
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 10, 0)
+    r.name:SetPoint("RIGHT", r, "RIGHT", -100, 0)
     r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
-    r.detail = text(r, "GameFontDisableSmall")
-    r.detail:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 44, 3)
     r:SetScript("OnClick", function(self)
         F.Engine.input()
         if self.key and IsModifiedClick and IsModifiedClick("CHATLINK") then
@@ -483,6 +541,7 @@ local function progressBar(w)
     bar.text:SetPoint("LEFT", bar, "LEFT", 6, 0)
     bar.text:SetPoint("RIGHT", bar, "RIGHT", -6, 0)
     bar.text:SetWordWrap(false)
+    bar.back = back
     return bar
 end
 
@@ -551,44 +610,89 @@ end
 local function createSimple()
     local w = window("AuctionCodexSimple", WIDTH, HEIGHT, "Auction Codex")
     w.remember = "simpleAt"
-    w.scan = action(w, "Full scan", 110, function()
-        UI.scanClick()
-    end)
-    w.scan:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -58)
-    w.say = text(w, "GameFontNormal")
-    w.say:SetPoint("TOPLEFT", w, "TOPLEFT", 14, -58)
-    w.say:SetPoint("RIGHT", w.scan, "LEFT", -6, 0)
-    w.say:SetJustifyH("LEFT")
-    w.say:SetWordWrap(false)
-    w.sub = text(w, "GameFontHighlightSmall")
-    w.sub:SetPoint("TOPLEFT", w, "TOPLEFT", 14, -74)
-    w.sub:SetPoint("RIGHT", w.scan, "LEFT", -6, 0)
-    w.sub:SetJustifyH("LEFT")
-    w.sub:SetWordWrap(false)
-
-    w.progress = progressBar(w)
-
-    local page = inset(w, "auctionhouse-background-index")
-    page:SetPoint("TOPLEFT", w, "TOPLEFT", 6, -118)
-    page:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -6, 40)
+    local page = CreateFrame("Frame", nil, w)
+    page:SetAllPoints(w)
+    local th = UI.theme
+    -- The model's header: the emblem 34, the wordmark at 16 px beside it, no rule under it.
+    if rawget(w, "codexEmblem") then
+        w.codexEmblem:ClearAllPoints()
+        w.codexEmblem:SetSize(34, 34)
+        w.codexEmblem:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -12)
+    end
+    if rawget(w, "codexRule") then
+        w.codexRule:Hide()
+    end
+    if rawget(w, "codexHeaderLow") then
+        w.codexHeaderLow:Hide()
+    end
+    if rawget(w, "codexMark") then
+        local mark = w.codexMark
+        mark:SetFont(th.INTER_BOLD, 16, "")
+        mark:ClearAllPoints()
+        mark:SetSize(220, 20)
+        if mark.SetJustifyV then
+            mark:SetJustifyV("MIDDLE")
+        end
+        mark:SetPoint("LEFT", w.codexEmblem, "RIGHT", 10, 0)
+    end
+    -- The tabs: one dark bar (.seg) with the three segments in it.
+    local seg = CreateFrame("Frame", nil, page)
+    seg:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -TABS_TOP)
+    seg:SetSize(WIDTH - PAD * 2, 37)
+    th.box(seg, "BACKGROUND", 0, "editor")
     w.tabs = {}
-    local third = (WIDTH - 20) / #TABS
+    local third = (WIDTH - PAD * 2 - 6 - 4) / #TABS
     for i, t in ipairs(TABS) do
-        local b = tabButton(page, third - 2, L(t.label), function()
+        local b = tabButton(seg, third, L(t.label), function()
             state.tab, state.offset = t.id, 0
             F.Engine.message = nil -- the last tab's news
             select_(nil)
         end)
-        b:SetPoint("TOPLEFT", page, "TOPLEFT", 4 + (i - 1) * third, -8)
+        b:SetPoint("TOPLEFT", seg, "TOPLEFT", 3 + (i - 1) * (third + 2), -3)
         w.tabs[t.id] = b
     end
+    -- Full scan and Check all, the plain button with their icons, 8 apart.
+    local half = (WIDTH - PAD * 2 - 8) / 2
+    w.scan = action(page, "Full scan", half, function()
+        UI.scanClick()
+    end)
+    w.scan:SetHeight(36)
+    w.scan:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -TOOLS_TOP)
+    w.second = action(page, "Check all", half, secondary)
+    w.second:SetHeight(36)
+    w.second:SetPoint("TOPRIGHT", w, "TOPRIGHT", -PAD, -TOOLS_TOP)
+    for _, b in ipairs({ w.scan, w.second }) do
+        b.labelHeight = 36
+        th.variant(b, "plain", true)
+    end
+    th.buttonIcon(w.scan, "search")
+    th.buttonIcon(w.second, "check")
+    -- The status line over the big button (.sstatus): 12.5 px, muted, two lines at most.
+    w.say = text(w, "GameFontHighlightSmall")
+    w.say:SetFontObject(th.face("CodexSimpleStatus", 12, th.rgb.muted))
+    w.say:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", PAD + 2, PAD + 50)
+    w.say:SetPoint("RIGHT", w, "RIGHT", -PAD - 2, 0)
+    w.say:SetHeight(34)
+    w.say:SetJustifyH("LEFT")
+    w.say:SetWordWrap(true)
+    w.sub = text(w, "GameFontHighlightSmall")
+    w.sub:Hide() -- the house is in our window's header
+    -- The scan's progress is read from this bar (its text and value) but the model draws none.
+    w.progress = progressBar(w)
+    w.progress.back:ClearAllPoints()
+    w.progress.back:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 8, 54)
+    w.progress.back:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -8, 54)
+    w.progress.back:SetAlpha(0)
     local header = CreateFrame("Frame", nil, page)
-    header:SetSize(WIDTH - 46, 16)
-    header:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -34)
+    header:SetSize(WIDTH - PAD * 2 - 14, 1)
+    header:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -LIST_TOP + 1)
+    -- The model has no column names over the list: they stay out of sight.
     w.column = text(header, "GameFontNormalSmall")
     w.column:SetPoint("LEFT", header, "LEFT", 6, 0)
+    w.column:SetAlpha(0)
     w.amount = text(header, "GameFontNormalSmall")
     w.amount:SetPoint("RIGHT", header, "RIGHT", -8, 0)
+    w.amount:SetAlpha(0)
     local function wheel(_, delta)
         state.offset = math.max(0, state.offset - delta)
         UI.refresh()
@@ -604,21 +708,41 @@ local function createSimple()
     w:EnableMouseWheel(true)
     w:SetScript("OnMouseWheel", wheel)
     w.empty = page:CreateFontString(nil, "OVERLAY", face("GameFontDisableLarge"))
-    w.empty:SetPoint("LEFT", page, "LEFT", 30, 20)
-    w.empty:SetPoint("RIGHT", page, "RIGHT", -30, 20)
+    w.empty:SetPoint("TOPLEFT", w, "TOPLEFT", PAD + 14, -LIST_TOP - 90)
+    w.empty:SetPoint("RIGHT", w, "RIGHT", -PAD - 14, 0)
+    -- The engine's news goes in the status line (UI.status says it); this one stays empty.
     w.message = page:CreateFontString(nil, "OVERLAY", face("GameFontNormalSmall"))
     w.message:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 10, 8)
     w.message:SetPoint("RIGHT", page, "RIGHT", -10, 0)
     w.message:SetJustifyH("CENTER")
+    w.message:SetAlpha(0)
 
-    w.expert = action(w, "Expert mode", 110, function()
+    -- Expert mode is the header's button beside the close button, as in the model.
+    w.expert = action(w, "Expert mode", 34, function()
         UI.setMode("expert")
     end)
-    w.expert:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 8, 9)
-    w.main = action(w, "Buy", 150, primary)
-    w.main:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -8, 9)
-    w.second = action(w, "Check all", 116, secondary)
-    w.second:SetPoint("RIGHT", w.main, "LEFT", -4, 0)
+    w.expert:SetSize(34, 34)
+    w.expert:SetText("")
+    w.expert:SetPoint("TOPRIGHT", w, "TOPRIGHT", -PAD - 34 - 10, -12)
+    -- The close button as the model's: a 34 px square with the cross.
+    if w.close then
+        w.close:ClearAllPoints()
+        w.close:SetSize(34, 34)
+        w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -PAD, -12)
+        th.box(w.close, "BACKGROUND", 0, "chip")
+    end
+    UI.tip(w.expert, nil, "Expert mode: the full Auction Codex tab", "ANCHOR_BOTTOM")
+    if UI.theme and UI.theme.glyph then
+        UI.theme.glyph(w.expert, "layout-grid", 15)
+    end
+    -- The big button across the whole width.
+    w.main = action(w, "Buy", WIDTH - PAD * 2, primary)
+    w.main:SetHeight(50)
+    w.main.labelHeight = 50
+    w.main.codexSize = 15 -- the model's 17 px caption
+    th.variant(w.main, "primary", true)
+    w.main:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", PAD, PAD)
+    w.main:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -PAD, PAD)
     wheelPost(w)
     -- The button is greyed while a post is on its way: the wheel must still be held and released.
     if w.main.SetMotionScriptsWhileDisabled then
@@ -708,13 +832,15 @@ function UI.refreshSimple()
     if state.selected and not found then
         select_(nil)
     end
-    w.say:SetText(advice(#rows))
+    -- The model's status line: the window's own line (UI.status), else what to do now.
+    local status = UI.status and UI.status:GetText()
+    w.say:SetText(status and status ~= "" and status or advice(#rows))
     w.sub:SetText(UI.houseName())
     refreshProgress(w)
     w.scan:SetText(F.Scan.busy() and L("Stop scan") or F.Scan.cooldown() > 0 and L("Quick scan") or L("Full scan"))
     w.scan:SetEnabled(UI.scanReady())
     for _, t in ipairs(TABS) do
-        UI.theme.tab(w.tabs[t.id], t.id == state.tab)
+        paintTab(w.tabs[t.id], t.id == state.tab)
     end
     for i, r in ipairs(w.rows) do
         local e = rows[i + state.offset]
@@ -722,9 +848,10 @@ function UI.refreshSimple()
             local item = U.parseKey(e.key)
             r.key, r.link = e.key, e.link
             r.icon:SetTexture(icon(item.id))
-            r.name:SetText((nameOf(e.key, e.link):gsub("|h%[(.-)%]|h", "|h%1|h")))
+            local name = nameOf(e.key, e.link):gsub("|h%[(.-)%]|h", "|h%1|h")
+            r.name:SetText(name .. (e.qty and UI.C.dim .. " ×" .. e.qty .. "|r" or ""))
             r.detail:SetText(e.detail)
-            r.value:SetText((e.good and UI.C.good or UI.C.gold) .. e.value .. "|r")
+            r.value:SetText(e.value)
             r.mark:SetShown(e.key == state.selected)
             r:Show()
         else

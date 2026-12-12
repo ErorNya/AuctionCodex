@@ -82,7 +82,7 @@ class MyItemsTests(unittest.TestCase):
     def test_for_sale_and_hidden_are_menu_views(self):
         run(SELL + '''local kids=UI.menuKids
         assert(kids['sell:sale'] and kids['sell:hidden'])
-        assert(kids['sell:sale'].label:GetText()=='For sale (1)', kids['sell:sale'].label:GetText())
+        assert(kids['sell:sale'].codexBadge.text:GetText()=='1', kids['sell:sale'].codexBadge.text:GetText())
         assert(kids['sell:sale']:IsShown() and kids['sell:sale'].selected:IsShown())
         kids['sell:hidden']:Click()
         assert(UI.sellView=='hidden' and UI.sellSelected==nil)
@@ -97,7 +97,7 @@ class MyItemsTests(unittest.TestCase):
         assert(UI.sellSureCheck and UI.sellSureCheck.price==50000)
         assert(UI.sellPrice:GetText()==posting, 'the posting price is left alone')
         local r=row('i:30')
-        assert(r.cols[5]:GetText():find('5g'), 'the row shows the price checked')
+        assert(r.cols[6]:GetText():find('5g'), 'the row shows the price checked')
         local full=UI.sellBox.full()
         UI.sellSureReset:Click()
         assert(UI.sellSureCheck==nil and not UI.sellBox.full():find('Check'))
@@ -114,9 +114,14 @@ class MyItemsTests(unittest.TestCase):
 
 
 class MarketResetCheckTests(unittest.TestCase):
-    def test_market_reset_has_check_sure_and_no_money_boxes(self):
-        run(RESALE + '''UI.show('deals:median')
-        assert(UI.dealCheckButton:IsShown() and UI.dealCheckReset:IsShown() and UI.dealCheckPrice:IsShown())
+    def test_no_sell_at_bar_on_any_page_and_no_money_boxes(self):
+        run(RESALE + '''for _, id in ipairs({ 'deals:all', 'deals:flip', 'deals:median', 'bids', 'sell:sale' }) do
+            UI.show(id)
+            for _, w in ipairs({ UI.dealCheckButton, UI.dealCheckReset, UI.dealCheckPrice, UI.dealCheckLabel,
+                UI.bidCheckButton, UI.bidCheckPrice, UI.sellSureButton, UI.sellCheckPrice, UI.sellSureReset }) do
+                assert(not w:IsShown(), 'the model has no Sell at / Check Sure / Reset bar: ' .. id)
+            end
+        end
         assert(UI.medianBoxes == nil, 'the limits live on Settings only')''')
 
 

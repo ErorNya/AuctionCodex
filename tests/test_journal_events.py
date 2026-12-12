@@ -56,7 +56,7 @@ class JournalEventTests(unittest.TestCase):
         assert(#UI.journalHistory.lines>=2)
         UI.lotTable.scroll(1); assert(UI.journalSelected.id==id and UI.lotTable.offset==3)
         UI.lotTable.headers[4]:Click(); assert(UI.journalSelected.id==id)
-        UI.show('journal:vendor'); assert(UI.journalSelected==nil and #UI.journalHistory.lines==0)
+        UI.show('journal:vendor'); assert(UI.journalSelected==nil)
         for _,r in ipairs(UI.lotTable.rows) do assert(not r:IsShown()) end''')
 
     def test_history_scrolls_independently_without_covering_table(self):
@@ -64,7 +64,7 @@ class JournalEventTests(unittest.TestCase):
         for i=1,8 do D.log(c,{kind='post',key='c:10',qty=1,amount=200,at=now+i}) end
         UI.show('journal'); UI.lotTable.rows[1]:Click()
         local box=UI.journalHistory
-        assert(#box.lines>box.rows and box.rows==3)
+        assert(#box.lines>box.rows and box.rows==4)
         local before=box.text:GetText()
         UI.journalHistoryFrame.scripts.OnMouseWheel(UI.journalHistoryFrame,-1)
         assert(box.offset==1 and box.text:GetText()~=before and UI.lotTable.offset==0)

@@ -11,43 +11,43 @@ local button = S.button
 local icon = S.icon
 local nameOf = S.nameOf
 local table_ = S.table_
-local footer = S.footer
 
 -- Journal page -------------------------------------------------------------------------------------
--- Top: the week's summary with Export CSV beside it; under it an unconfirmed purchase (up to two
--- lines) with its two buttons on a row of their own; then the journal, moved up when there is none.
-local JOURNAL_TOP, JOURNAL_BELOW_ASK = -56, -126
+-- As the model: the strategy chips on a row of their own (UI.layoutChips), the journal in its card,
+-- the chosen purchase's history in a card under it (the week's summary while none is chosen) and the
+-- button row: how a purchase ended at the left, Export CSV at the right. An unconfirmed purchase
+-- takes a row with its two buttons above the journal.
+local JOURNAL_TOP, JOURNAL_ASK = 35, 70
+local JOURNAL_DETAIL = 72
 function UI.createJournal(p)
     UI.journalPage = p
     UI.exportButton = button(p, "Export CSV", 120, function()
         UI.showExport()
     end)
-    UI.exportButton:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, -8)
-    UI.journalSummary = text(p, "GameFontHighlight")
-    UI.journalSummary:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -10)
-    UI.journalSummary:SetPoint("TOPRIGHT", p, "TOPRIGHT", -140, -10)
-    UI.journalSummary:SetSpacing(4)
-    UI.unknownText = text(p, "GameFontNormal")
-    UI.unknownText:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -58)
-    UI.unknownText:SetPoint("TOPRIGHT", p, "TOPRIGHT", -10, -58)
+    UI.unknownText = text(p, "GameFontHighlightSmall")
+    UI.unknownText:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -JOURNAL_TOP)
+    UI.unknownText:SetPoint("TOPRIGHT", p, "TOPRIGHT", -290, -JOURNAL_TOP)
+    UI.unknownText:SetJustifyH("LEFT")
     UI.unknownText:SetSpacing(2)
-    UI.unknownYes = button(p, "It was bought", 130, function()
-        F.Trade.settle(1, true)
-    end)
-    UI.unknownYes:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -94)
     UI.unknownNo = button(p, "Not bought", 130, function()
         F.Trade.settle(1, false)
     end)
-    UI.unknownNo:SetPoint("LEFT", UI.unknownYes, "RIGHT", 6, 0)
+    UI.unknownNo:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -JOURNAL_TOP)
+    UI.unknownYes = button(p, "It was bought", 130, function()
+        F.Trade.settle(1, true)
+    end)
+    UI.unknownYes:SetPoint("RIGHT", UI.unknownNo, "LEFT", -UI.PAGE_GAP, 0)
     -- Every purchase and what became of it: what it cost, what its posts lost, what it sold for.
     UI.journalList = CreateFrame("Frame", nil, p)
+    UI.theme.panel(UI.journalList, UI.theme.rgb.panel, UI.theme.rgb.line)
     UI.lotTable = table_(
         UI.journalList,
         {
             { "Name" },
-            { "Sold", 86 }, -- "4878/5148" fits
+            { "Strategy", 110 },
+            { "Sold", 76 }, -- "4878/5148" fits
             { "Buy at", 80 },
-            { "Cost", 76 },
+            { "Cost", 80 },
             {
                 "Lost",
                 64,
@@ -68,15 +68,18 @@ function UI.createJournal(p)
                 UI.journalSelected = { id = r.lotID, key = r.key }
                 UI.refreshJournal()
             end
-        end
+        end,
+        nil,
+        UI.PAGE_SIZE
     )
-    -- Use the same standard footer block as Deals/Selling: one separator line, the addon font
-    -- and the existing scrollbar, without inventing a second visual style for history.
-    UI.journalHistoryFrame = footer(p, 104, "GameFontHighlightSmall")
-    UI.journalHistoryFrame.text:Hide()
-    UI.journalHistory = UI.scrollText(UI.journalHistoryFrame, 3, 6, 26, 72)
+    -- The history card: the chosen purchase's movements, line by line, with the table's scrollbar.
+    UI.journalHistoryFrame = CreateFrame("Frame", nil, p)
+    UI.journalHistoryFrame:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
+    UI.journalHistoryFrame:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
+    UI.journalHistoryFrame:SetHeight(JOURNAL_DETAIL)
+    UI.theme.panel(UI.journalHistoryFrame, UI.theme.rgb.panel, UI.theme.rgb.hair)
+    UI.journalHistory = UI.scrollText(UI.journalHistoryFrame, 4, 8, 8)
     UI.journalResolve = {}
-    local lastResolve
     local function resolve(state)
         local pick = UI.journalSelected
         if not pick then
@@ -117,32 +120,32 @@ function UI.createJournal(p)
         F.Engine.changed()
         UI.refreshJournal()
     end
+    local left = {}
     for _, spec in ipairs({
         { "Vendor sold", "vendor" },
         { "Still held", "held" },
         { "Sold outside addon", "external" },
     }) do
-        local b = button(UI.journalHistoryFrame, spec[1], 130, function()
+        local b = button(p, spec[1], 130, function()
             resolve(spec[2])
         end)
-        b:SetPoint(
-            lastResolve and "LEFT" or "BOTTOMLEFT",
-            lastResolve or UI.journalHistoryFrame,
-            lastResolve and "RIGHT" or "BOTTOMLEFT",
-            lastResolve and 4 or 6,
-            lastResolve and 0 or 4
-        )
         UI.journalResolve[spec[2]] = b
-        lastResolve = b
+        left[#left + 1] = b
     end
+    UI.buttonRow(p, left, { UI.exportButton })
     UI.placeJournalLines(false)
 end
 
 function UI.placeJournalLines(ask)
-    local y = ask and JOURNAL_BELOW_ASK or JOURNAL_TOP
     UI.journalList:ClearAllPoints()
-    UI.journalList:SetPoint("TOPLEFT", UI.journalPage, "TOPLEFT", 0, y)
-    UI.journalList:SetPoint("BOTTOMRIGHT", UI.journalPage, "BOTTOMRIGHT", 0, 106)
+    UI.journalList:SetPoint("TOPLEFT", UI.journalPage, "TOPLEFT", 0, -(ask and JOURNAL_ASK or JOURNAL_TOP))
+    UI.journalList:SetPoint(
+        "BOTTOMRIGHT",
+        UI.journalPage,
+        "BOTTOMRIGHT",
+        0,
+        UI.PAGE_ROW + JOURNAL_DETAIL + 2 * UI.PAGE_GAP
+    )
 end
 
 -- Each line is one observed movement, with the purchase's original intent kept on the buy.
@@ -270,18 +273,42 @@ function UI.journalLots()
     return out
 end
 
+-- The count on each strategy chip under Journal and profit (All: every purchase), as in the model.
+function UI.journalCounts()
+    local counts, all = {}, 0
+    for _, lot in ipairs(F.Data.lots(F.Engine.char())) do
+        local kind = UI.lotKind(lot)
+        counts[kind] = (counts[kind] or 0) + 1
+        all = all + 1
+    end
+    local changed
+    for _, c in ipairs(UI.categories or {}) do
+        for _, sub in ipairs(c.subs or {}) do
+            for _, k in ipairs(sub.kids or {}) do
+                local id = k.id and k.id:match("^journal:(.+)$")
+                if id and UI.theme and UI.theme.badge then
+                    local n = id == "all" and all or counts[id] or 0
+                    changed = changed or rawget(k, "codexCount") ~= n
+                    k.codexCount = n
+                    UI.theme.badge(k, n)
+                end
+            end
+        end
+    end
+    -- A count that grew widens its chip: the row is laid out again.
+    if changed and UI.menuGroup then
+        UI.layoutMenu(UI.menuGroup, UI.menuId, true)
+    end
+end
+
 function UI.refreshJournal()
     local s = F.Trade.summary(7)
-    UI.journalSummary:SetText(
-        string.format(
-            L(
-                "Last 7 days: spent %s • received %s • profit of closed sales %s\nIn stock (bought, not sold yet): %s"
-            ),
-            U.money(s.spent),
-            U.money(s.earned),
-            U.money(s.profit),
-            U.money(s.held)
-        )
+    local summary = string.format(
+        L("Last 7 days: spent %s • received %s • profit of closed sales %s\nIn stock (bought, not sold yet): %s"),
+        U.money(s.spent),
+        U.money(s.earned),
+        U.money(s.profit),
+        U.money(s.held)
     )
     local c = F.Engine.char()
     local u = c.unknown and c.unknown[1]
@@ -315,6 +342,7 @@ function UI.refreshJournal()
         end
     end
     lots = UI.journalLots()
+    UI.journalCounts()
     local selected
     for _, lot in ipairs(lots) do
         local pick = UI.journalSelected
@@ -325,9 +353,15 @@ function UI.refreshJournal()
     if not selected then
         UI.journalSelected = nil
     end
+    -- No purchase chosen: the card holds the week's summary, as the model's detail holds the first row.
+    local week = {}
+    for line in summary:gmatch("[^\n]+") do
+        week[#week + 1] = line
+    end
+    week[#week + 1] = UI.C.dim .. L("Click a purchase for its history.") .. "|r"
     UI.journalHistory.set(
-        selected and UI.lotHistory(selected) or {},
-        selected and (selected.key .. ":" .. selected.id) or ""
+        selected and UI.lotHistory(selected) or week,
+        selected and (selected.key .. ":" .. selected.id) or "week"
     )
     for _, b in pairs(UI.journalResolve or {}) do
         b:SetEnabled(selected ~= nil and not selected.reconciled)
@@ -337,7 +371,17 @@ function UI.refreshJournal()
     end)
     lots = UI.lotTable.sort(lots, function(lot, column)
         local row = UI.lotRow(lot)
-        return ({ lot.name or "", lot.sold, row.each, lot.cost, lot.lost or 0, lot.received, row.profit })[column]
+        local st = F.STRATEGY[UI.lotKind(lot)]
+        return ({
+            lot.name or "",
+            st and st.order or 99,
+            lot.sold,
+            row.each,
+            lot.cost,
+            lot.lost or 0,
+            lot.received,
+            row.profit,
+        })[column]
     end)
     -- lots is already the part the rows show (sort windows it): windowing it again reset the scroll.
     for i, r in ipairs(UI.lotTable.rows) do
@@ -349,26 +393,28 @@ function UI.refreshJournal()
             r.lotID = lot.id
             r.icon:SetTexture(icon(item and item.id))
             r.name:SetText(date("%d.%m ", lot.at or 0) .. (lot.name or nameOf(lot.key or "")))
-            r.cols[1]:SetText(row.sold)
-            r.cols[2]:SetText(U.money(row.each))
-            r.cols[3]:SetText(U.money(lot.cost))
+            local st = F.STRATEGY[UI.lotKind(lot)]
+            r.cols[1]:SetText(st and L(st.label) or "-")
+            r.cols[2]:SetText(row.sold)
+            r.cols[3]:SetText(U.money(row.each))
+            r.cols[4]:SetText(U.money(lot.cost))
             local evidence = F.Data.lossEvidence(c, lot.key)
             local approximate = evidence.estimated > 0 or evidence.unattributed > 0
-            r.cols[4]:SetText(
+            r.cols[5]:SetText(
                 (lot.lost or 0) > 0 and (UI.C.warn .. (approximate and "~" or "") .. U.money(lot.lost) .. "|r") or "-"
             )
-            r.cols[5]:SetText(lot.sold > 0 and U.money(lot.received) or "-")
+            r.cols[6]:SetText(lot.sold > 0 and U.money(lot.received) or "-")
             if row.profit then
-                r.cols[6]:SetText((approximate and (lot.lost or 0) > 0 and "~" or "") .. UI.signed(row.profit))
+                r.cols[7]:SetText((approximate and (lot.lost or 0) > 0 and "~" or "") .. UI.signed(row.profit))
             elseif lot.reconciled then
                 local label = lot.reconciled == "vendor" and "Vendor sold"
                     or lot.reconciled == "held" and "Still held"
                     or "Sold outside addon"
-                r.cols[6]:SetText(UI.C.info .. L(label) .. "|r")
+                r.cols[7]:SetText(UI.C.info .. L(label) .. "|r")
             elseif lot.mode == "vendor" and (held[lot.key] or 0) < (pending[lot.key] or 0) then
-                r.cols[6]:SetText(UI.C.warn .. L("Unconfirmed") .. "|r")
+                r.cols[7]:SetText(UI.C.warn .. L("Unconfirmed") .. "|r")
             else
-                r.cols[6]:SetText(UI.C.dim .. string.format(L("%d in stock"), lot.left) .. "|r")
+                r.cols[7]:SetText(UI.C.dim .. string.format(L("%d in stock"), lot.left) .. "|r")
             end
             r.selected:SetShown(selected == lot)
             r:Show()

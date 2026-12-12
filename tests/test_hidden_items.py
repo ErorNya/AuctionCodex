@@ -21,7 +21,7 @@ class HiddenItemsTests(unittest.TestCase):
         run(HIDE + '''assert(row('i:30'));row('i:30'):Click();UI.sellHide:Click()
         assert(T.hidden('i:30') and not row('i:30'),'hidden from the list')
         for _,b in ipairs(T.toPostAll()) do assert(b.key~='i:30','not posted by Post all') end
-        assert(hiddenTab.label:GetText()=='Hidden (1)' and saleTab.label:GetText()=='For sale (1)',hiddenTab.label:GetText())''')
+        assert(hiddenTab.codexBadge.text:GetText()=='1' and saleTab.codexBadge.text:GetText()=='1',hiddenTab.codexBadge.text:GetText())''')
 
     def test_hidden_view_lists_and_returns_items(self):
         run(HIDE + '''row('i:30'):Click();UI.sellHide:Click()

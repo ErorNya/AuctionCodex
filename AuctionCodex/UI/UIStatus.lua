@@ -133,8 +133,33 @@ function UI.scanReady()
         or false
 end
 
+-- The model's scan: the scan button fills from the left with a light layer as the scan runs, and a
+-- thin bar under the scan figures shows the same, or between scans the time left to the next full one.
+function UI.paintScan()
+    local share = 0
+    if F.Scan.busy() then
+        local _, s = scanWork()
+        share = s or 0
+    end
+    local fill = UI.scanFill
+    if fill then
+        local w = (UI.scanButton:GetWidth() or 0) - 2
+        fill:SetWidth(math.max(1, w * share))
+        fill:SetShown(share > 0)
+    end
+    local bar = UI.scanBar
+    if bar then
+        local wait = F.Scan.COOLDOWN or 900
+        local left = F.Scan.busy() and share or math.max(0, math.min(1, F.Scan.cooldown() / wait))
+        local w = bar.track:GetWidth() or 0
+        bar.fill:SetWidth(math.max(1, w * left))
+        bar.fill:SetShown(left > 0 and not bar.hidden)
+    end
+end
+
 function UI.refreshStatus()
     UI.refreshHouse()
+    UI.paintScan()
     UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
     UI.sniperBox:SetChecked(F.db.settings.sniper)
     UI.scanButton:SetEnabled(UI.scanReady())
@@ -330,7 +355,7 @@ function UI.refreshSummary()
     -- One short line per figure, so none wraps in the narrow menu.
     local figures = string.format(
         L("Scan: %s\nAuctions: %d\nItems: %d\nVendor price: %d\nBelow vendor: %d\nSales data: %d"),
-        UI.age(last.at),
+        F.Scan.busy() and L("running…") or UI.age(last.at),
         last.total,
         s.items,
         s.vendorKnown,

@@ -37,7 +37,7 @@ class WindowTests(unittest.TestCase):
                 house.strata }, " ")
             return first .. " | " .. buy .. " | " .. simple
         """)
-        self.assertEqual(out, "true true 0 0.001 MEDIUM | false 1 1 HIGH | false 1 1 MEDIUM")
+        self.assertEqual(out, "true true 0 0.001 MEDIUM | false 1 1 HIGH | true 1 1 HIGH")
 
     def test_dragging_the_header_saves_the_place(self):
         out = run(HOUSE + """
