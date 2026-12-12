@@ -558,13 +558,15 @@ def main(out, what="expert"):
     lua = load()
     build(lua, what)
     g = lua.globals()
-    sizes = {"merchant": (436, 590), "details": (1460, 830)}
-    # The auction house is drawn at the UI scale of a 1080p screen (1.2), as it looks in the game.
+    # Expert mode is Auction Codex's own window (1180 x 740 where the player left it); the game's frame
+    # is out of sight under it, so it is not drawn.
+    sizes = {"merchant": (436, 590), "details": (1460, 830), "expert": (1260, 870)}
+    # The simple window is drawn at the UI scale of a 1080p screen (1.2), as it looks in the game.
     zoom = 1.0 if what in sizes else 1.2
     p = Painter(lua, sizes.get(what, (1040, 600)), zoom)
     if what == "merchant":
         p.draw_frame(g.MerchantFrame)
-    elif what != "details":
+    elif what not in ("details", "expert"):
         p.draw_frame(g.AuctionHouseFrame)
     for c in (get(g.UIParent, "children") or {}).values():
         p.draw_frame(c)

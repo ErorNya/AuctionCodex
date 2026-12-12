@@ -201,152 +201,43 @@ function UI.tabShown()
 end
 
 -- The window ---------------------------------------------------------------------------------------
--- In expert mode the auction house is Auction Codex's own window, as other auction addons do it: the
--- size of the web model (scaled to the screen), where the player dragged it last, not where the
--- game's panel manager puts its 800 x 538 frame. The game's frame stays shown (hiding it closes the
--- auction house) and keeps its tabs, Buy, Sell and Auctions, in the header row; our page covers its
--- page while the Auction Codex tab is open. Only the widget API is used on it: its size and anchor.
+-- In expert mode the auction house is Auction Codex's own window (UIWindow.lua). The game's frame
+-- keeps a tab of ours, Auction Codex, for simple mode: it opens our window. Its page is an empty
+-- frame of ours, never the window's pages.
 UI.WINDOW_W, UI.WINDOW_H = 1180, 740
 UI.HOUSE_W, UI.HOUSE_H = 800, 538
-local DEFAULT_SPOT = { "TOPLEFT", "TOPLEFT", 40, -90 }
-
-function UI.windowSize()
-    local w, h = UI.WINDOW_W, UI.WINDOW_H
-    local pw = UIParent and tonumber((UIParent:GetWidth())) or 0
-    local ph = UIParent and tonumber((UIParent:GetHeight())) or 0
-    if pw > 0 then
-        w = math.min(w, pw - 40)
-    end
-    if ph > 0 then
-        h = math.min(h, ph - 60)
-    end
-    return math.max(UI.HOUSE_W, math.floor(w)), math.max(UI.HOUSE_H, math.floor(h))
-end
-
--- An invisible frame on UIParent that holds the window's place; the auction house hangs from it.
-function UI.home()
-    local home = UI.homeFrame
-    if not home then
-        home = CreateFrame("Frame", "AuctionCodexHome", UIParent)
-        if home.SetMovable then
-            home:SetMovable(true)
-        end
-        if home.SetClampedToScreen then
-            home:SetClampedToScreen(true)
-        end
-        UI.homeFrame = home
-    end
-    home:SetSize(UI.windowSize())
-    home:ClearAllPoints()
-    local spot = F.db and F.db.settings and F.db.settings.windowPos
-    if type(spot) ~= "table" or type(spot[3]) ~= "number" or type(spot[4]) ~= "number" then
-        spot = DEFAULT_SPOT
-    end
-    home:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
-    return home
-end
 
 function UI.placeWindow()
-    local house = AuctionHouseFrame
-    if type(house) ~= "table" or UI.placing then
-        return
-    end
-    UI.placing = true
-    local ok, err = pcall(function()
-        if UI.simpleMode() then
-            -- The simple window sits beside the game's own frame, at the game's size and place.
-            if rawget(house, "codexSized") then
-                house.codexSized = nil
-                house:SetSize(UI.HOUSE_W, UI.HOUSE_H)
-                house:ClearAllPoints()
-                house:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
-            end
-            return
-        end
-        local home = UI.home()
-        house:SetSize(home:GetSize())
-        house.codexSized = true
-        house:ClearAllPoints()
-        house:SetPoint("TOPLEFT", home, "TOPLEFT", 0, 0)
-    end)
-    UI.placing = nil
-    if not ok then
-        F.Engine.report("AH window: " .. tostring(err))
-    end
-    if UI.frame and UI.applyScale then
-        UI.applyScale()
-    end
+    UI.win.placeHouse()
 end
 
--- The header row moves the window: a press there (not on a tab or a button, which take it first).
-local function inHeader(house)
-    if not GetCursorPosition then
-        return false
-    end
-    local _, y = GetCursorPosition()
-    local scale = tonumber((house:GetEffectiveScale())) or 1
-    local top = tonumber((house:GetTop()))
-    if not (y and top and scale > 0) then
-        return false
-    end
-    return top - y / scale <= UI.theme.expert.top
-end
-
-local hooked
-function UI.hookWindow()
-    local house = AuctionHouseFrame
-    if hooked or type(house) ~= "table" then
-        return
-    end
-    hooked = true
-    if hooksecurefunc and type(_G.UpdateUIPanelPositions) == "function" then
-        -- The panel manager anchors the frame again each time a panel opens or closes.
-        pcall(hooksecurefunc, "UpdateUIPanelPositions", function()
-            if house:IsShown() then
-                UI.placeWindow()
-            end
-        end)
-    end
-    if house.HookScript then
-        house:HookScript("OnShow", UI.placeWindow)
-        house:HookScript("OnMouseDown", function(_, mouse)
-            if mouse == "LeftButton" and not UI.simpleMode() and UI.homeFrame and inHeader(house) then
-                UI.homeFrame:StartMoving()
-                UI.dragging = true
-            end
-        end)
-        house:HookScript("OnMouseUp", function()
-            local home = UI.homeFrame
-            if not UI.dragging or not home then
-                return
-            end
-            UI.dragging = nil
-            home:StopMovingOrSizing()
-            local point, _, relPoint, x, y = home:GetPoint(1)
-            if point and x and y then
-                F.db.settings.windowPos = { point, relPoint or point, math.floor(x + 0.5), math.floor(y + 0.5) }
-            end
-            UI.placeWindow()
-        end)
+local function openWindow()
+    if UI.simpleMode() then
+        UI.setMode("expert")
+    else
+        UI.win.show("codex")
     end
 end
 
 function UI.attach()
-    UI.hookWindow()
+    UI.win.hook()
     if UI.tab then
         UI.tabShown()
-        UI.placeWindow()
         return
     end
     if not AuctionHouseFrame then
         return
     end
     UI.create()
-    UI.placeWindow()
+    local page = CreateFrame("Frame", nil, AuctionHouseFrame)
+    page:SetAllPoints(AuctionHouseFrame)
+    page:Hide()
+    page:SetScript("OnShow", openWindow)
+    UI.tabPage = page
     local lib = LibStub and LibStub("LibAHTab-1-0", true)
     if lib and lib.CreateTab then
         local ok = pcall(function()
-            lib:CreateTab("AuctionCodex", UI.frame, "Auction Codex", "Auction Codex")
+            lib:CreateTab("AuctionCodex", page, "Auction Codex", "Auction Codex")
         end)
         if ok then
             UI.tab, UI.tabLib = lib, lib
@@ -360,8 +251,7 @@ function UI.attach()
         end
     end
     -- Without the library (it is embedded in Libs/, so only if it failed to load) the tab is built the
-    -- way LibAHTab builds it: the button sits on a plain frame after the game's last tab, not on AuctionHouseFrame.
-    -- Any step that fails falls back to a plain button, so the page stays reachable.
+    -- way LibAHTab builds it: the button sits on a plain frame after the game's last tab.
     local tabs = AuctionHouseFrame.Tabs
     local root = CreateFrame("Frame", nil, AuctionHouseFrame)
     root:SetSize(10, 10)
@@ -370,11 +260,6 @@ function UI.attach()
         root:SetPoint("TOPLEFT", tabs[#tabs], "TOPRIGHT")
     else
         root:SetPoint("TOPLEFT", AuctionHouseFrame, "BOTTOMLEFT", 20, 0)
-    end
-    local function call(f, ...)
-        if f then
-            pcall(f, ...)
-        end
     end
     local ok, b = pcall(function()
         local tab = CreateFrame("Button", "AuctionCodexTab", root, "AuctionHouseFrameDisplayModeTabTemplate")
@@ -391,28 +276,11 @@ function UI.attach()
         b:SetText("Auction Codex")
     end
     b:SetPoint("TOPLEFT", root, "TOPLEFT", 3, 0)
-    call(PanelTemplates_DeselectTab, b)
-    UI.frame:Hide()
-    b:SetScript("OnClick", function()
-        call(AuctionHouseFrame.SetDisplayMode, AuctionHouseFrame, {})
-        AuctionHouseFrame.displayMode = nil
-        for _, t in ipairs(tabs or {}) do
-            call(PanelTemplates_DeselectTab, t)
-        end
-        call(PanelTemplates_SelectTab, b)
-        -- The house is named in the bottom bar (UI.houseName), not twice: the title stays the addon.
-        call(AuctionHouseFrame.SetTitle, AuctionHouseFrame, "Auction Codex")
-        UI.frame:Show()
-    end)
-    if hooksecurefunc and AuctionHouseFrame.SetDisplayMode then
-        pcall(hooksecurefunc, AuctionHouseFrame, "SetDisplayMode", function(_, mode)
-            if type(mode) == "table" and #mode > 0 then
-                UI.frame:Hide()
-                call(PanelTemplates_DeselectTab, b)
-            end
-        end)
+    if PanelTemplates_DeselectTab then
+        pcall(PanelTemplates_DeselectTab, b)
     end
-    UI.tab = b
+    b:SetScript("OnClick", openWindow)
+    UI.tab, UI.tabButton = b, b
     root:SetScript("OnShow", UI.tabShown)
     UI.tabShown()
 end

@@ -123,13 +123,11 @@ local function showBuyTab()
     end
 end
 
--- "simple" opens the small window beside the game's Buy tab; "expert" the Auction Codex tab.
+-- "simple" opens the small window beside the game's Buy tab; "expert" Auction Codex's own window.
 function UI.setMode(mode)
     F.db.settings.mode = mode == "expert" and "expert" or "simple"
-    if UI.placeWindow and F.AH.isOpen() then
-        UI.placeWindow()
-    end
     if UI.simpleMode() then
+        UI.win.hide()
         showBuyTab()
         -- Away from the auction house the choice is only kept: the window comes with the house.
         if F.AH.isOpen() then
@@ -141,7 +139,7 @@ function UI.setMode(mode)
         UI.simple:Hide()
     end
     if F.AH.isOpen() then
-        UI.openFromButton()
+        UI.win.show("codex")
     end
 end
 
@@ -209,6 +207,9 @@ function UI.auctionHouseShown()
     if UI.theme then
         pcall(UI.theme.house)
     end
+    if not UI.simpleMode() then
+        UI.win.show("codex")
+    end
     if not F.db.introSeen then
         F.db.introSeen = true
         UI.showWelcome()
@@ -218,6 +219,7 @@ function UI.auctionHouseShown()
 end
 
 function UI.auctionHouseClosed()
+    UI.win.hide()
     if UI.simple then
         UI.simple:Hide()
     end

@@ -67,6 +67,7 @@ UI\UIAdvisor.lua
 UI\UISettings.lua
 UI\UIStatus.lua
 UI\UITab.lua
+UI\UIWindow.lua
 UI\UITooltip.lua
 UI\UIMerchant.lua
 UI\UILauncher.lua

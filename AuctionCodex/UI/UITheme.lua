@@ -58,6 +58,7 @@ T.rgb = C
 -- The expert window's layout, on an 8 px rhythm.
 T.expert = {
     top = 44,
+    pad = 12, -- from the window's header to the pages
     bottom = 8,
     inset = 8,
     toolbar = 34,

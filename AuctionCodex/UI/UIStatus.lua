@@ -291,30 +291,16 @@ function UI.placeHouse()
     local badge = UI.houseBadge
     if UI.housePlaced ~= "expert" then
         UI.housePlaced = "expert"
-        badge:ClearAllPoints()
-        local money = type(AuctionHouseFrame) == "table" and rawget(AuctionHouseFrame, "codexMoney")
-        if type(money) == "table" and money.GetObjectType then
-            badge:SetPoint("RIGHT", money, "LEFT", -14, 0)
-        else
-            badge:SetPoint("BOTTOMRIGHT", UI.toolbar, "TOPRIGHT", -190, 14)
-        end
-        badge:SetJustifyH("RIGHT")
-        if UI.theme and UI.theme.box and not UI.houseBox then
-            UI.houseBox = UI.theme.box(UI.frame, "ARTWORK", 1, "chip", badge, 20, 9)
-        end
+        -- The house is named in the window's header (UIWindow.lua), so the old badge stays hidden.
+        badge:Hide()
         UI.status:ClearAllPoints()
         UI.status:SetPoint("LEFT", UI.bulkButton, "RIGHT", 12, 0)
         UI.status:SetPoint("RIGHT", UI.corner, "LEFT", 0, 0)
         UI.status:SetWordWrap(false)
     end
     if UI.expertWallet then
-        -- The auction house's own money display sits on the same spot of the footer and draws over
-        -- it, so the wallet shows only where the game has none: two amounts overlapped there.
-        local ah = AuctionHouseFrame
-        local game = type(ah) == "table" and rawget(ah, "MoneyFrameBorder")
-        local gameShown = type(game) == "table" and type(game.IsVisible) == "function" and game:IsVisible()
-        UI.expertWallet:SetShown(not gameShown)
-        UI.expertWallet:SetText(U.wallet(GetMoney and GetMoney() or 0))
+        -- The gold is in the window's header (UIWindow.lua).
+        UI.expertWallet:Hide()
     end
 end
 
@@ -323,6 +309,9 @@ function UI.refreshHouse()
         UI.placeHouse()
         local name, color = UI.houseName()
         UI.houseBadge:SetText("|cff" .. color .. name .. "|r")
+    end
+    if UI.win and UI.win.refreshHouse then
+        UI.win.refreshHouse()
     end
     if UI.menuBadges then
         UI.menuBadges()

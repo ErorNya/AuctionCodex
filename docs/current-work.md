@@ -83,20 +83,38 @@ and that Cascadia Mono loads.
 The maintainer asked for a window of its own, as TSM has, with the game's Buy, Sell and Auctions tabs
 kept in the top bar, and for the model's CSS split into layers and drawn as pictures.
 
-- Window: the game's `AuctionHouseFrame` cannot be hidden (its OnHide closes the auction house), so
-  in expert mode it is sized and placed as our window (`UI.placeWindow` in `UITab.lua`,
-  1180 × 740, never bigger than the screen) on a movable anchor, `AuctionCodexHome`; dragging the
-  header moves it and the spot is kept in `settings.windowPos`. A post-hook on
-  `UpdateUIPanelPositions` and the frame's OnShow put it back after the game's panel manager.
-  Simple mode gives the frame its own 800 × 538 and place back. Widget API only.
+- Window (2608eec) sized the game's frame as ours; dragging it did not work in game and its header
+  overlapped our tabs. Replaced the same day, see "Standalone window" below.
 - Layers (`tools/make_kit.py`): `Codex-window-light` (the two violet glows, the lit top edge, the
   inner top highlight and inner shade, cut to the window), `Codex-hatch` (the 135° hatch, tiled at
   1.3%), `Codex-shadow` (0 20px 60px at 45%), `Codex-btn` and `Codex-btn-primary` (the buttons'
   gradients, untinted, `T.FILL`), `Codex-orb` (a KPI tile's corner glow). `T.box` stacks a window
   as shadow, fill, hatch, light, header sheen, outline, lit corners.
 
-In game check: that dragging works and the spot survives a reload, the game tabs and gold at the new
-width, the hatch tiling (`SetHorizTile`), the shadow not covering other windows, the buttons' fills.
+In game check: the hatch tiling (`SetHorizTile`), the shadow not covering other windows, the buttons' fills.
+
+### Standalone window (12 December 2026; not committed, not checked in game)
+
+The maintainer asked for everything to be rewritten for the new UI, starting with a window that is
+really ours and moves.
+
+- `UI/UIWindow.lua` (`UI.win`): `AuctionCodexWindow` on UIParent, 1180 × 740 (never bigger than the
+  screen), movable and clamped, dragged by its header; the spot is in `settings.windowPos`. The
+  header is the model's: emblem, wordmark and tagline; BUY, SELL, AUCTIONS, AUCTION CODEX and MORE
+  (other addons' tabs); the house with its dot; the gold; the simple-mode and close buttons (close
+  calls `AH.close`, `C_AuctionHouse.CloseAuctionHouse`). `UI.frame` lives in the window's body.
+- The game frame stays shown (the client opens it itself; hiding it closes the house). On our pages
+  it is alpha 0, scale 0.001, under our window. On Buy, Sell, Auctions or another addon's tab its
+  tab is clicked and the frame is drawn in our body (strata HIGH, its own header and our theme's
+  pieces on it hidden). Simple mode gives it back as it was. A post-hook on `UpdateUIPanelPositions`
+  and its OnShow put it back after the panel manager.
+- The game frame keeps our Auction Codex tab (LibAHTab or the fallback) for simple mode; its page is
+  an empty frame that opens our window.
+
+In game check: dragging and the spot after a reload; the game frame never visible or clickable on our
+pages; Buy, Sell and Auctions in the body (expect an empty strip at the top where the game's header
+was); ESC closes the house and the window; the tab widths in Cascadia Mono; More with TSM or
+Auctionator. Next: our own Buy, Sell and Auctions panes and each page rebuilt to the model.
 
 ## Current priorities
 

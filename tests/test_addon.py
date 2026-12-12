@@ -320,12 +320,15 @@ class UITests(unittest.TestCase):
 
     def test_auction_house_tab_without_libahtab(self):
         # No Auctionator or TSM: no LibAHTab. The tab sits on a plain frame after the game's tabs,
-        # and opens the page; if the client's tab template fails, a plain button replaces it.
+        # and opens Auction Codex's window; if the client's tab template fails, a plain button
+        # replaces it.
         lua = runtime(False)
         lua.execute('''assert(LibStub==nil);fire('AUCTION_HOUSE_SHOW')
         local UI=AuctionCodex.UI;local tab=UI.tab
         assert(tab and tab.template=='AuctionHouseFrameDisplayModeTabTemplate' and tab.parent~=AuctionHouseFrame)
-        assert(not UI.frame:IsShown());tab:Click();assert(UI.frame:IsShown())''')
+        UI.win.hide();UI.frame:Hide()
+        assert(not UI.frame:IsShown());tab:Click()
+        assert(UI.frame:IsShown() and UI.win.frame:IsShown())''')
         lua = runtime(False)
         lua.execute('''local create=CreateFrame
         CreateFrame=function(kind,name,parent,template)

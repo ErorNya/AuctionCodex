@@ -36,11 +36,11 @@ end
 
 -- The Auction Codex tab while the auction house is open, else the Options page.
 function UI.openFromButton(mouse)
-    if mouse ~= "RightButton" and F.AH.isOpen() and UI.tab then
-        if UI.tabLib then
-            pcall(UI.tabLib.SetSelected, UI.tabLib, "AuctionCodex")
-        elseif UI.tab.Click then
-            UI.tab:Click()
+    if mouse ~= "RightButton" and F.AH.isOpen() then
+        if UI.simpleMode() then
+            UI.setMode("expert")
+        else
+            UI.win.show("codex")
         end
         return
     end

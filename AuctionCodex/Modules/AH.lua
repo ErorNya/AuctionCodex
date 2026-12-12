@@ -496,6 +496,13 @@ function A.isOpen()
     return AuctionHouseFrame and AuctionHouseFrame:IsShown() or false
 end
 
+-- Closes the auction house, as the game's close button does (Auction Codex's window has its own).
+function A.close()
+    if C_AuctionHouse and C_AuctionHouse.CloseAuctionHouse then
+        pcall(C_AuctionHouse.CloseAuctionHouse)
+    end
+end
+
 -- Is the server ready for the next auction house message? The client can get stuck on "not ready"
 -- after a message the server never answered, and then nothing would ever be sent again until the
 -- auction house is closed: after A.STUCK seconds of "not ready", watched without a break, one

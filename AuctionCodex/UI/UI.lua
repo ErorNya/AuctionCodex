@@ -1739,9 +1739,10 @@ function UI.applyScale()
     end
     f:ClearAllPoints()
     local layout = UI.theme.expert
-    if AuctionHouseFrame then
-        f:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPLEFT", layout.inset / scale, -layout.top / scale)
-        f:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "BOTTOMRIGHT", -layout.inset / scale, layout.bottom / scale)
+    local body = UI.win and UI.win.body
+    if body then
+        f:SetPoint("TOPLEFT", body, "TOPLEFT", layout.inset / scale, -layout.pad / scale)
+        f:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -layout.inset / scale, layout.bottom / scale)
     else
         f:SetSize(800, 500)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -1753,13 +1754,12 @@ function UI.applyScale()
 end
 
 function UI.create()
-    local f = CreateFrame("Frame", "AuctionCodexFrame", AuctionHouseFrame or UIParent)
+    -- Our pages live in the body of Auction Codex's own window (UIWindow.lua).
+    local f = CreateFrame("Frame", "AuctionCodexFrame", UI.win.create() and UI.win.body or UIParent)
     UI.frame = f
     UI.applyScale()
     local layout, theme = UI.theme.expert, UI.theme
     f.codexSkip = true
-    -- The window as the site draws it: cut corners, two of them lit in the accent.
-    f.codexBg = theme.slice9(f, "BACKGROUND", -8, "window").mid
     -- The site's layout: the menu runs down the left from the header to the foot; on the right the
     -- scan bar, the chips of the open group's pages and the page under them.
     local toolbar = CreateFrame("Frame", nil, f)
@@ -1836,20 +1836,6 @@ function UI.create()
     UI.corner = CreateFrame("Frame", nil, toolbar)
     UI.corner:SetSize(1, 1)
     UI.corner:SetPoint("RIGHT", toolbar, "RIGHT", -9, 0)
-    -- The concept's "minimize" beside the house's close button: our own button (the game's is only
-    -- read for its place), which turns the window into the simple one.
-    local houseClose = AuctionHouseFrame and rawget(AuctionHouseFrame, "CloseButton")
-    if UI.theme and houseClose then
-        local minimize = CreateFrame("Button", nil, f)
-        minimize:SetSize(20, 20)
-        minimize:SetPoint("RIGHT", houseClose, "LEFT", -8, -2)
-        UI.theme.glyph(minimize, "control-min", 17)
-        minimize:SetScript("OnClick", function()
-            UI.setMode("simple")
-        end)
-        UI.tip(minimize, nil, "Simple mode", "ANCHOR_BOTTOM")
-        UI.minimizeButton = minimize
-    end
     UI.status = text(toolbar, "GameFontNormal")
     UI.placeHouse()
     UI.status:SetWordWrap(false)

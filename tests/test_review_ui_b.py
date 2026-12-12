@@ -51,7 +51,8 @@ end
 
 class KeyCaptureTests(unittest.TestCase):
     def test_closing_the_auction_house_ends_a_waiting_capture(self):
-        run(KEYS + r'''gameHide(AuctionHouseFrame); fire('AUCTION_HOUSE_CLOSED')
+        # The pages are in Auction Codex's own window, which goes with the house.
+        run(KEYS + r'''gameHide(AuctionHouseFrame); gameHide(UI.win.frame); fire('AUCTION_HOUSE_CLOSED')
         assert(not UI.keyCatcher:IsVisible(), 'the catcher went with the window')
         assert(UI.capturing == nil, 'the capture ended')
         press('W')
