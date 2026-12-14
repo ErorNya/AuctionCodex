@@ -80,7 +80,8 @@ Check in game after a full restart (new pictures and fonts):
 ## Facts to keep in mind
 
 - Gear keys hold the ending's number. Sync and the aggregator send names; the addon maps them on import.
-- The game client was 1.60.1.71309 on 8 December 2026.
+- The game client is 1.60.1.71346 (its `.build.info` on 14 December 2026); the Blizzard UI mirror in
+  `references/wow-ui-source` in the ACX folder is 1.60.1.70938.
 - The CAMWOW beta records stay apart from the "EU Normal" history.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it after
   changes to scans, keys or saved data.

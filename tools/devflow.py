@@ -874,7 +874,7 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(2)
     args = sys.argv[2:]
-    if args[:1] in (["-h"], ["--help"]):
+    if "--help" in args or args[:1] == ["-h"]:
         # `commit --help` once committed and pushed work with "--help" as its message.
         print(__doc__)
         sys.exit(0)
