@@ -118,7 +118,7 @@ class SettingsSaveTests(unittest.TestCase):
 
 
 class MerchantPageTests(unittest.TestCase):
-    def test_the_merchant_opens_our_window_and_the_game_window_is_a_choice(self):
+    def test_the_merchant_defaults_to_codex_and_switches_only_on_request(self):
         run(BASE + r'''local alpha, scale, closed = 1, 1, 0
         function MerchantFrame:SetAlpha(a) alpha = a end
         function MerchantFrame:SetScale(s) scale = s end
@@ -133,16 +133,55 @@ class MerchantPageTests(unittest.TestCase):
         UI.merchantTab:Click()
         assert(UI.merchantView:IsShown() and not MW.pages.goods:IsShown())
         MW.game:Click()
-        assert(not MW.frame:IsShown() and alpha == 1 and scale == 1 and MW.back:IsShown() and closed == 0,
-            'the game window back, and the way to ours beside it')
+        assert(not MW.frame:IsShown() and MW.back:IsShown() and MerchantFrame:IsShown())
+        assert(alpha==1 and scale==1 and closed==0)
+        fire('MERCHANT_UPDATE'); fire('PLAYER_MONEY'); UI.merchant(true)
+        assert(MW.native and not MW.frame:IsShown() and MW.back:IsShown() and closed==0)
         MW.back:Click()
-        assert(MW.frame:IsShown() and alpha == 0 and not MW.back:IsShown())
+        assert(MW.frame:IsShown() and MW.view=='codex' and not MW.back:IsShown())
+        assert(alpha==0 and scale<0.01 and closed==0)
+        MW.game:Click()
         fire('MERCHANT_CLOSED'); MerchantFrame:Hide()
-        assert(not MW.frame:IsShown() and alpha == 1 and scale == 1 and closed == 0)
+        assert(not MW.frame:IsShown() and not MW.back:IsShown() and alpha == 1 and scale == 1 and closed == 0)
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         assert(MW.frame:IsShown() and MW.view == 'goods')
         MW.close:Click()
         assert(closed == 1, 'closing our window ends the talk with the merchant')''')
+
+    def test_hiding_the_ui_keeps_the_merchant_conversation(self):
+        run(BASE + r'''local closed=0
+        function CloseMerchant() closed=closed+1 end
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        local MW=UI.merchantWin
+        MW.tabs.buyback:Click()
+        gameHide(UIParent)
+        assert(closed==0 and MW.frame:IsShown() and not MW.frame:IsVisible())
+        UIParent:Show()
+        assert(MW.frame:IsVisible() and MW.view=='buyback')
+        gameHide(MW.frame)
+        assert(closed==1)''')
+
+    def test_switch_and_escape_restore_native_properties(self):
+        run(BASE + r'''local m=MerchantFrame
+        local alpha, scale, mouse, closed = .87, .92, true, 0
+        function m:SetAlpha(a) alpha=a end
+        function m:GetAlpha() return alpha end
+        function m:SetScale(s) scale=s end
+        function m:GetScale() return scale end
+        function m:EnableMouse(on) mouse=on end
+        function m:IsMouseEnabled() return mouse end
+        function CloseMerchant() closed=closed+1 end
+        m:Show(); fire('MERCHANT_SHOW')
+        local MW=UI.merchantWin
+        assert(not mouse and not MW.back:IsShown())
+        MW.game:Click()
+        assert(alpha==.87 and scale==.92 and mouse and closed==0)
+        MW.back:Click()
+        assert(not mouse and closed==0)
+        gameHide(MW.frame)
+        assert(closed==1)
+        fire('MERCHANT_CLOSED')
+        assert(alpha==.87 and scale==.92 and mouse and not MW.back:IsShown())''')
 
 
 class RefreshTests(unittest.TestCase):

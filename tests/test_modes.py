@@ -9,6 +9,17 @@ F.db.settings.mode = 'simple'
 
 
 class ModeTests(unittest.TestCase):
+    def test_welcome_simple_choice_survives_reopening(self):
+        run(SIMPLE + """F.db.introSeen = nil
+        UI.auctionHouseShown()
+        UI.welcomeFrame.simpleChoice:Click()
+        assert(F.db.settings.openSimple and UI.simple:IsShown())
+        fire('AUCTION_HOUSE_CLOSED')
+        assert(not UI.simple:IsShown())
+        fire('AUCTION_HOUSE_SHOW')
+        assert(UI.simple:IsShown() and UI.win.view == 'buy')
+        """)
+
     def test_the_welcome_page_shows_once_and_picks_the_mode(self):
         run(SIMPLE + """F.db.introSeen = nil
         UI.auctionHouseShown()
@@ -38,6 +49,40 @@ class ModeTests(unittest.TestCase):
         assert(UI.simple:IsShown())
         fire('AUCTION_HOUSE_CLOSED')
         assert(not UI.simple:IsShown())""")
+
+    def test_simple_control_surfaces_follow_selection_and_buy_readiness(self):
+        run(SIMPLE + """UI.showSimple()
+        UI.frame:Hide()
+        local w = UI.simple
+        for _, name in ipairs({'sell', 'auctions', 'buy'}) do
+            w.tabs[name]:Click()
+            UI.refreshSimple()
+            for id, tab in pairs(w.tabs) do
+                assert(tab.segFill:IsShown() == (id == name))
+                tab:GetScript('OnEnter')(tab)
+                tab:GetScript('OnLeave')(tab)
+                assert(tab.segFill:IsShown() == (id == name))
+            end
+        end
+        local b, width = w.main, 370
+        b.GetWidth = function() return width end
+        b.GetHeight = function() return 51 end
+        local slice = b.codexSlice
+        assert(not b:IsEnabled() and slice.artStyle == 'btn-blue-off')
+        slice:set('btn-blue-off') -- the mock has no secure SetEnabled hook
+        assert(slice.art:IsShown() and not slice.m:IsShown())
+        F.Trade.op = {state='quoted', cost=150}
+        UI.refreshSimple()
+        assert(b:IsEnabled() and b:GetText():find('Confirm') and slice.artStyle == 'btn-blue')
+        slice:set('btn-blue')
+        assert(slice.art:IsShown() and not slice.m:IsShown())
+        width = 385
+        slice:show(true)
+        assert(not slice.art:IsShown() and slice.m:IsShown())
+        width = 370
+        F.db.settings.accent = 'cyan'
+        UI.theme.applyPreferences()
+        assert(not slice.art:IsShown() and slice.m:IsShown() and b:IsEnabled())""")
 
     def test_each_mode_leaves_the_other(self):
         run(SIMPLE + """local clicks = 0

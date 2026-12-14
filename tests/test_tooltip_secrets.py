@@ -149,6 +149,22 @@ def clean(text):
 
 
 class SecretTooltipTests(unittest.TestCase):
+    def test_restricted_meter_and_frame_name_keep_visible_prices(self):
+        lua = instance(measure=True)
+        lua.execute('''
+            local UI = AuctionCodex.UI
+            UI.tipTextWidth("")
+            UI.tipMeter.GetUnboundedStringWidth = function() return secret() end
+            UI.tipMeter.GetStringWidth = function() return secret() end
+            GameTooltip.GetName = function() return secret("string") end
+        ''')
+        for _ in range(2):
+            text = clean(lua.eval('hover()'))
+            self.assertIn('Vendor price = (5 x 1s 00c)  5s 00c', text)
+            self.assertIn('AUCTION CODEX', text)
+            self.assertFalse(lua.eval('holdsSecret(AuctionCodex.UI.tipRules)'))
+            self.assertEqual(lua.eval('tooltipErrors()'), '')
+
     def test_a_secret_number_is_no_finite_number(self):
         instance().execute('''local U = AuctionCodex.Util
         assert(U.finite(12) and not U.finite(0 / 0) and not U.finite(math.huge))

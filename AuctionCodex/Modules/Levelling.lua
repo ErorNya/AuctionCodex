@@ -42,7 +42,7 @@ local BALANCED_CRAFT = 0.25 -- balanced: a craft also counts as this share of th
 local FAST_SAME = 0.05 -- fastest: counts of crafts this close are the same, gold decides
 local OVER_LISTED = 2 -- buying more than is listed counts the extra at this many times the price
 
--- The recipe table ---------------------------------------------------------------------------------
+-- The recipe table
 local unpacked, spellsOf = {}, {}
 
 function P.recipe(line, spell)
@@ -122,7 +122,7 @@ function P.chance(r, skill)
     return (r.grey - skill) / (r.grey - r.yellow)
 end
 
--- The plan -----------------------------------------------------------------------------------------
+-- The plan
 -- o = { line, skill, target, maxSkill, level, route, badLuck (false: average counts),
 --   known = { [spell] = true }, specializations = { [spell] = true },
 --   price(item), vendor(item) (what a merchant pays), patternPrice(spell), have(item), listed(item) }
@@ -512,7 +512,7 @@ function P.shopping(plan, have, price, listed)
     return list, total
 end
 
--- From the game ------------------------------------------------------------------------------------
+-- From the game
 -- The character's skill and cap in a profession of the table, or nil when not learned.
 function P.skillOf(line)
     for _, p in ipairs(F.Crafting.professions()) do

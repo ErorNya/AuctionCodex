@@ -49,7 +49,7 @@ class RefusedByMerchantTests(unittest.TestCase):
         local g={key='c:2930',kind='commodity',id=2930,rows={{unit=10,qty=20}}}
         AH.noteRefused(2930)
         assert(not D.evaluate(g,28,{},now))
-        AH.refusedItems()[2930]=nil -- /ff refused clear
+        AH.refusedItems()[2930]=nil -- /acx refused clear
         local d=D.evaluate(g,28,{},now)
         assert(d and d.mode=='vendor' and not d.refused,'a forgotten refusal lists it again')''')
 
@@ -77,7 +77,7 @@ class RefusedByMerchantTests(unittest.TestCase):
 
 
 class RefusedCommandTests(unittest.TestCase):
-    """/ff refused names the saved refusals and can forget them."""
+    """/acx refused names the saved refusals and can forget them."""
 
     def test_the_command_lists_and_clears(self):
         run(BASE + '''F.AH.noteRefused(2930);F.AH.noteRefused(2589)

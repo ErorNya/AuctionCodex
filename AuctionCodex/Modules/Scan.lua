@@ -86,7 +86,7 @@ function S.blocking()
     return S.job ~= nil and S.job.state == "waiting"
 end
 
--- The scan log: the last 20 requests and how each ended (shown by /ff diag).
+-- The scan log: the last 20 requests and how each ended (shown by /acx diag).
 function S.log(outcome, count)
     local p = F.db.scanPending
     F.db.scanLog = type(F.db.scanLog) == "table" and F.db.scanLog or {}
@@ -686,7 +686,7 @@ end
 -- `held`: items with a row waiting in this pass. Their later rows wait too: an item's lots must be
 -- read in scan order (lot tracking compares them in that order), and a row read before an earlier
 -- one of its item made a lot look partly sold.
-local function ingest(j, r, held)
+local function ingest(j, r, held, mine)
     if not r then
         j.skipped = j.skipped + 1
         j.unreadable = (j.unreadable or 0) + 1
@@ -707,17 +707,21 @@ local function ingest(j, r, held)
     if not j.named and r.owner and r.owner ~= "" then
         j.named = true -- the list names the sellers: the player's own lots are told apart
     end
-    local mine = F.AH.isPlayer(r.owner)
-    if (r.minBid or 0) > 0 and r.band and r.band <= 1 and not mine then
-        local key, kind = F.AH.keyFor(r.id, r.link)
-        if key then
-            F.Bids.consider(j, key, kind, r)
-        end
+    if mine == nil then
+        mine = F.AH.isPlayer(r.owner)
     end
-    if r.buyout <= 0 or r.count <= 0 then
-        return true -- bid only
+    local bid = (r.minBid or 0) > 0 and r.band and r.band <= 1 and not mine
+    local buyout = r.buyout > 0 and r.count > 0
+    if not bid and not buyout then
+        return true
     end
     local key, kind = F.AH.keyFor(r.id, r.link)
+    if bid and key then
+        F.Bids.consider(j, key, kind, r)
+    end
+    if not buyout then
+        return true
+    end
     if not key then
         held[r.id] = true
         return false
@@ -748,11 +752,9 @@ local function ingest(j, r, held)
         end
     end
     g.units = g.units + r.count
-    local row = { unit = unit, qty = r.count }
     local rows = g.rows
     if #rows < S.ROWS then
-        rows[#rows + 1] = row
-        g.worst = nil
+        rows[#rows + 1] = { unit = unit, qty = r.count }
     else
         if not g.worst then
             local w, at = -1, nil
@@ -764,7 +766,8 @@ local function ingest(j, r, held)
             g.worst, g.worstUnit = at, w
         end
         if unit < g.worstUnit then
-            rows[g.worst] = row
+            local row = rows[g.worst]
+            row.unit, row.qty = unit, r.count
             g.worst = nil
         end
     end
@@ -772,18 +775,23 @@ local function ingest(j, r, held)
     return true
 end
 
+local function cheaper(a, b)
+    return a.unit < b.unit
+end
+
 local function finish(j, done)
     local market = F.Data.market(F.db, j.scope)
     local history = market.history
     local now = j.finishAt
     local deals, stats = j.deals, j.stats
+    local slice = {}
     while j.cursor <= #j.order do
         local key = j.order[j.cursor]
         j.cursor = j.cursor + 1
         local g = j.groups[key]
-        table.sort(g.rows, function(a, b)
-            return a.unit < b.unit
-        end)
+        if #g.rows > 1 then
+            table.sort(g.rows, cheaper)
+        end
         local value = M.bucketValue(g.buckets)
         local h = history[key]
         -- Every item of the house gets a history, a single lot too: most gear is listed one at a
@@ -850,8 +858,8 @@ local function finish(j, done)
             h.hr = M.ringPut(h.hr, math.floor(now / 3600), price, M.HOURS_KEPT)
             h.mo = M.ringPut(h.mo, day, price, M.MONTH_KEPT)
         end
-        g.market = value
-        g.buckets = nil
+        -- Price checks keep rows for five minutes. The history already holds the packed lots.
+        g.market, g.buckets, g.seq, g.owners = value, nil, nil, nil
         j.listed[key] = g.units or 1
         stats.items = stats.items + 1
         local vendor = F.AH.vendorPrice(g.id)
@@ -871,7 +879,7 @@ local function finish(j, done)
             j.waitVendor[g.id] = j.waitVendor[g.id] or {}
             table.insert(j.waitVendor[g.id], waiting)
         end
-        local deal, reason, medianWhy = F.Deals.evaluate(g, vendor, h, now)
+        local deal, reason, medianWhy = F.Deals.evaluate(g, vendor, h, now, slice)
         if medianWhy and medianWhy ~= "off" then
             stats.medianReasons = stats.medianReasons or {}
             stats.medianReasons[medianWhy] = (stats.medianReasons[medianWhy] or 0) + 1
@@ -1251,6 +1259,7 @@ local function reprice()
     end
     local history = F.Data.market(F.db, last.scope).history
     local done = budget(2, 100)
+    local slice = {}
     while true do
         local key, group = next(last.groups, work.cursor)
         if not key then
@@ -1261,7 +1270,7 @@ local function reprice()
         local live = F.Deals.get(key)
         if not (live and live.verified) and not (last.purchased and last.purchased[key]) then
             group = last.checkedGroups and last.checkedGroups[key] or group
-            local deal = F.Deals.evaluate(group, F.AH.vendorPrice(group.id), history[key], last.at)
+            local deal = F.Deals.evaluate(group, F.AH.vendorPrice(group.id), history[key], last.at, slice)
             if deal then
                 F.Deals.add(deal, last.scope)
             elseif live and live.found == last.at then
@@ -1339,7 +1348,7 @@ recover = function(j, now)
     return (j.waitLeft or 0) <= 0
 end
 
--- Rebuild of the derived sales statistics (T32) ---------------------------------------------------
+-- Rebuild of the derived sales statistics (T32)
 -- When a house's statistics were built by older formulas (F.Data.STATS_VERSION), the raw full scans
 -- still kept for it (AuctionCodexRaw, F.Raw.scansFor) are replayed, oldest first, through the same
 -- lot comparison as a live scan (S.trackLots, M.recordFlow) into separate tables per item; once the
@@ -1624,16 +1633,19 @@ function S.step()
         while j.index < j.total do
             local i = j.index
             j.index = i + 1
-            local r
+            local r, mine
             if j.raw then
                 -- The raw line and the row from one read of the auction (F.AH.replicateRaw).
                 local ok, fields, row = pcall(F.AH.replicateRaw, i)
+                if ok and fields then
+                    mine = fields.own
+                end
                 F.Raw.capture(j, ok and fields or nil)
                 r = ok and row or nil
             else
                 r = readRow(i)
             end
-            if not ingest(j, r, j.held) then
+            if not ingest(j, r, j.held, mine) then
                 defer(j, i, r and r.id)
             end
             if done() then

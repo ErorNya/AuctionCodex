@@ -33,7 +33,7 @@ local function later()
     end
 end
 
--- Windows -----------------------------------------------------------------------------------------
+-- Windows
 function UI.padWindow(frame)
     if not P.available() then
         return
@@ -126,7 +126,7 @@ function P.update()
     end
 end
 
--- Numbers -----------------------------------------------------------------------------------------
+-- Numbers
 -- A on a box starts changing it; left and right step it (held: faster), A keeps the value, B puts
 -- the old one back. A whole number steps by 1, a price by about 1% of itself.
 function P.stepped(value, direction, times)
@@ -170,6 +170,15 @@ end
 
 local owner, held
 
+local function repeatStep(_, elapsed)
+    held.elapsed = held.elapsed + elapsed
+    if held.elapsed < (held.count == 0 and HOLD_DELAY or REPEAT_EVERY) then
+        return
+    end
+    held.elapsed, held.count = 0, held.count + 1
+    step(held.direction, held.count > FASTER and 10 or 1)
+end
+
 local function padButton(name, direction)
     local b = CreateFrame("Button", name, UIParent)
     b:RegisterForClicks("AnyDown", "AnyUp")
@@ -177,8 +186,9 @@ local function padButton(name, direction)
         if direction == 0 then
             return -- up and down: swallowed, the cursor stays on the box
         end
-        held = down and { direction = direction, elapsed = 0, count = 0 } or nil
-        if down then
+        held = down and P.editing and { direction = direction, elapsed = 0, count = 0 } or nil
+        owner:SetScript("OnUpdate", held and repeatStep or nil)
+        if held then
             step(direction, 1)
         end
     end)
@@ -192,17 +202,6 @@ local function bindings()
     padButton("AuctionCodexPadLess", -1)
     padButton("AuctionCodexPadMore", 1)
     padButton("AuctionCodexPadStay", 0)
-    owner:SetScript("OnUpdate", function(_, elapsed)
-        if not held then
-            return
-        end
-        held.elapsed = held.elapsed + elapsed
-        if held.elapsed < (held.count == 0 and HOLD_DELAY or REPEAT_EVERY) then
-            return
-        end
-        held.elapsed, held.count = 0, held.count + 1
-        step(held.direction, held.count > FASTER and 10 or 1)
-    end)
 end
 
 function P.startEdit(box)
@@ -230,6 +229,7 @@ function P.endEdit(undo)
         return
     end
     P.editing, held = nil, nil
+    owner:SetScript("OnUpdate", nil)
     if owner and not (InCombatLockdown and InCombatLockdown()) then
         ClearOverrideBindings(owner)
     end
@@ -259,7 +259,7 @@ function UI.padBox(box)
     end)
 end
 
--- Events ------------------------------------------------------------------------------------------
+-- Events
 local function leaveForCombat()
     P.endEdit(false)
     for _, w in ipairs(P.windows) do

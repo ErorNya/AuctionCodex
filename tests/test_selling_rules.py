@@ -71,6 +71,62 @@ class DurationTests(unittest.TestCase):
     local function units(hours) return math.max(1,math.floor(per*hours/24)) end
     """
 
+    def test_auto_label_tooltip_and_post_agree_on_the_edited_stack(self):
+        run(self.AUTO + """
+        local UI=F.UI
+        putBag(0,1,10,11); UI.show('sell')
+        UI.selectSell(F.AH.bagItems()[1])
+        local item=UI.sellSelected
+        local auto=UI.durations[4]
+        assert(item.count==11 and item.key=='c:10')
+        T.expectedHours=function(key,qty,price)
+            assert(key==item.key and type(qty)=='number')
+            return qty==1 and 0.1 or 176.7, 'own posts'
+        end
+        T.undercutsPerHour=function() return 3.1 end
+        T.depositFor=function(_,q,d)
+            return q==1 and 1 or ({7,26,79})[d]
+        end
+        UI.sellPrice:SetText('9s 61c')
+        UI.sellQty:SetText('1')
+        assert(auto:GetText()=='Auto · 24',auto:GetText())
+        UI.sellQty:SetText('11')
+        assert(auto:GetText()=='Auto · 2',auto:GetText())
+        GameTooltip.itemLink=link(10)
+        GameTooltip.HookScript=GameTooltip.SetScript
+        UI.tipShow(GameTooltip,true)
+        assert(GameTooltip.codexIcon:IsShown())
+        tooltipLines={}
+        auto:GetScript('OnEnter')(auto)
+        assert(not GameTooltip.codexIcon:IsShown() and not GameTooltip.codexIconRim:IsShown())
+        assert(table.concat(tooltipLines):find('176.7 h',1,true))
+        local posted=false
+        T.post=function(it,q,p,d)
+            assert(it==item and q==11 and p==961 and d==1)
+            posted=true
+            return false,'busy'
+        end
+        UI.postButton:GetScript('OnClick')(UI.postButton)
+        assert(posted)
+        UI.sellQty:SetText('0')
+        assert(auto:GetText()=='Auto')
+        """)
+
+    def test_auto_tooltip_uses_the_clients_longest_duration_without_a_rate(self):
+        run(self.AUTO + """
+        local UI=F.UI
+        putBag(0,1,10,11); UI.show('sell')
+        UI.selectSell(F.AH.bagItems()[1])
+        T.expectedHours=function() return nil end
+        local b=UI.durations[4]
+        for _,n in ipairs({24,48}) do
+            T.DURATION_HOURS[3]=n
+            tooltipLines={}
+            b:GetScript('OnEnter')(b)
+            assert(table.concat(tooltipLines):find(n..' hours',1,true))
+        end
+        """)
+
     def test_equal_deposits_post_for_24_hours(self):
         run(self.AUTO + """-- the game asks the same 1 silver for every duration (as on WoW Forever)
         F.AH.resetDeposits();C_AuctionHouse.CalculateCommodityDeposit=function() return 100 end

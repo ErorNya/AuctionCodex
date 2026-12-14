@@ -1,4 +1,4 @@
-"""/ff probe saves the links of the full scan's auctions."""
+"""/acx probe saves the links of the full scan's auctions."""
 
 import unittest
 

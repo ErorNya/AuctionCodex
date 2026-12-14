@@ -17,11 +17,50 @@ local function row(key) for _,r in ipairs(UI.sellTable.rows) do if r.key==key an
 
 
 class HiddenItemsTests(unittest.TestCase):
+    def test_direct_sale_link_selects_its_group_and_first_view(self):
+        run(HIDE + """
+        assert(UI.menuGroup == UI.groupOf('sell:sale') and UI.menuId == 'sell:sale')
+        assert(saleTab.selected:IsShown() and not hiddenTab.selected:IsShown())
+        assert(saleTab.codexBadge.text:GetText()=='2')
+        """)
+
+    def test_selling_counts_refresh_from_either_auction_view(self):
+        run(SETUP + """
+        local F = AuctionCodex
+        putBag(0,1,30,1)
+        putBag(0,2,10,20)
+        putBag(0,3,10,5)
+        F.UI.show('auctions')
+        local function count(id)
+            local fs = F.UI.menuKids['sell:' .. id].codexBadge.text
+            assert(fs:IsShown())
+            return fs:GetText()
+        end
+        assert(count('sale') == '2' and count('hidden') == '0')
+        F.Trade.hide('i:30', 'Linen Bag')
+        F.UI.show('undercuts')
+        assert(count('sale') == '1' and count('hidden') == '1')
+        F.Trade.hide('c:99', 'Old Junk')
+        F.UI.refresh()
+        assert(count('sale') == '1' and count('hidden') == '2')
+        """)
+
     def test_hide_removes_the_item_from_sale_and_post_all(self):
         run(HIDE + '''assert(row('i:30'));row('i:30'):Click();UI.sellHide:Click()
         assert(T.hidden('i:30') and not row('i:30'),'hidden from the list')
         for _,b in ipairs(T.toPostAll()) do assert(b.key~='i:30','not posted by Post all') end
         assert(hiddenTab.codexBadge.text:GetText()=='1' and saleTab.codexBadge.text:GetText()=='1',hiddenTab.codexBadge.text:GetText())''')
+
+    def test_leaving_a_selected_sale_clears_the_old_stack_size(self):
+        run(HIDE + '''row('c:10'):Click()
+        UI.sellQty:SetText('3')
+        UI.sellHide:Click()
+        assert(not UI.sellSelected and UI.sellQty:GetText()=='' and UI.sellQtyGhost:IsShown())
+        row('i:30'):Click()
+        UI.sellQty:SetText('1')
+        hiddenTab:Click()
+        saleTab:Click()
+        assert(not UI.sellSelected and UI.sellQty:GetText()=='' and UI.sellQtyGhost:IsShown())''')
 
     def test_hidden_view_lists_and_returns_items(self):
         run(HIDE + '''row('i:30'):Click();UI.sellHide:Click()

@@ -63,7 +63,9 @@ D.DEFAULTS = {
     soundOutbid = true, -- an alarm when another player outbids the player
     mode = "simple", -- "simple": the small window beside the auction house; "expert": the tab
     tellAuctions = true, -- chat lines: an auction undercut, a cancelled one back in the bags
-    windowScale = 1, -- the size of Auction Codex's window (Settings, Display)
+    uiScalePercent = 100, -- relative to the original, automatically fitted windows
+    pixelPerfect = false, -- keep the last manual percentage while matching the display
+    windowScale = 1, -- independent scale of the content inside the Expert page
     logTabMade = false, -- the tab was made once; a closed tab is not made again by itself
     -- A whole vendor deal must bring 10 silver and 5% (Market.THRESHOLDS): smaller ones cost more
     -- clicks than they pay.
@@ -171,7 +173,7 @@ function D.resetSettings(db)
     return db
 end
 
--- A clean start the player asked for (Settings, /ff reset): a new profile of nothing but the
+-- A clean start the player asked for (Settings, /acx reset): a new profile of nothing but the
 -- player's own settings. Prices, sales, journals, positions and the shopping list all go.
 function D.reset(db)
     local fresh = D.open(nil)
@@ -714,7 +716,7 @@ function D.rehome(db, from, to)
     return true
 end
 
--- Gear keys by ending number (U.key) ------------------------------------------------------------
+-- Gear keys by ending number (U.key)
 -- Two records of one item that met under the new key: price days are joined by day, a position's
 -- quantity and cost are added, lists are appended, and anything else only one of them has is kept.
 local function combine(have, old)
@@ -1298,20 +1300,31 @@ end
 
 -- Journal losses can be exact recorded charges, reconstructed estimates, or an older
 -- total whose source event has aged out. Keep that distinction visible to the user.
-function D.lossEvidence(char, key)
-    local out = { recorded = 0, estimated = 0, unattributed = 0 }
+-- Only index the keys displayed together. Never reuse totals across journal edits.
+function D.lossEvidenceFor(char, keys)
+    local byKey = {}
+    for _, key in ipairs(keys) do
+        byKey[key] = { recorded = 0, estimated = 0 }
+    end
     for _, e in ipairs(char.journal or {}) do
-        if e.key == key and FAILED_KINDS[e.kind] then
+        local out = byKey[e.key]
+        if out and FAILED_KINDS[e.kind] then
             local field = e.estimated and "estimated" or "recorded"
             out[field] = out[field] + (e.amount or 0)
         end
     end
-    local total = char.stats and char.stats[key] and char.stats[key].lost or 0
-    out.unattributed = math.max(0, total - out.recorded - out.estimated)
-    return out
+    for key, out in pairs(byKey) do
+        local total = char.stats and char.stats[key] and char.stats[key].lost or 0
+        out.unattributed = math.max(0, total - out.recorded - out.estimated)
+    end
+    return byKey
 end
 
--- Recount ------------------------------------------------------------------------------------------
+function D.lossEvidence(char, key)
+    return D.lossEvidenceFor(char, { key })[key]
+end
+
+-- Recount
 -- WoW Forever mails the items of a cancelled auction with a buyer invoice. Up to 2.0.0-beta.1 that
 -- was booked as a purchase at the post's price: tens of gold "spent" that never left the bags. The
 -- journal holds such returns as buys of one item that follow each other within D.RETURN_GAP

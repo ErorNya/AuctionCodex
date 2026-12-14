@@ -10,15 +10,18 @@ local text = S.text
 local button = S.button
 local icon = S.icon
 
--- Merchant window ----------------------------------------------------------------------------------
+-- Merchant window
 -- The Auction Codex page of our merchant window: what to sell to this merchant (one button sells it
--- all) and what to buy here for the auction house. The goods page has a header button that sells the
+-- all) and what to buy here for the auction house. The goods page has a footer button that sells the
 -- same list at once.
--- As the model's merchant tab (.mcx): the sell list in a bordered panel of 28 px rows, its two
--- buttons side by side, then the offers as cards of four lines (.offer). The model fits four to a
--- page in a taller pane; this window has room for three.
-local MERCHANT_SELL_ROWS, MERCHANT_BUY_ROWS = 3, 3
-local SELL_ROW, MERCHANT_BUY_HEIGHT, OFFER_GAP = 28, 68, 4
+-- The design pane is taller than the game window. Keep item art square
+-- and fit rows to the available height, with room for the refusal notice.
+local MERCHANT_SELL_ROWS, MERCHANT_BUY_ROWS = 4, 3
+local SELL_ROW, MERCHANT_BUY_HEIGHT, OFFER_GAP = 26, 68, 6
+local INSET, LIST_TOP, ACTION_HEIGHT = 12, -32, 32
+local WIN_W, WIN_H, HEAD, TALL_HEAD = 600, 560, 46, 56
+local FOOT = 44
+local MW = {}
 
 -- Sets one line of a buy row: `full` when it fits beside the Buy button, else `short` (a large
 -- price ran onto a second line, over the next row).
@@ -31,50 +34,203 @@ local function fitLine(fs, full, short)
     end
 end
 
-local function merchantRow(parent, y, withButton, inset)
+-- The gradient, rules and plain card surfaces share one atlas. Item art,
+-- prices, text, buttons and mouse targets are independent of these fills.
+local function merchantMaterial(owner, u, v, width, height, level)
+    local tex = owner:CreateTexture(nil, "BACKGROUND", nil, level or -8)
+    tex.codex = true
+    tex:SetTexture(UI.theme.PATH .. "merchant-light")
+    tex:SetTexCoord(u / 1024, (u + width) / 1024, v / 1024, (v + height) / 1024)
+    tex:SetSize(width, height)
+    return tex
+end
+
+-- Stretch only the quiet interior of the card. The one-pixel rules follow
+-- its real boundaries, even when two offers share the height of three.
+local function cardSurface(frame, filtered, stripe)
+    if frame.filteredSurface == filtered then
+        return
+    end
+    frame.filteredSurface = filtered
+    local parts = rawget(frame, "material")
+    if filtered and not parts then
+        parts = {}
+        for half = 0, 1 do
+            local tex = merchantMaterial(frame, 4 + half * 288, stripe and 656 or 576, 288, 68)
+            tex:SetPoint("TOPLEFT", frame, half == 0 and "TOPLEFT" or "TOP", 0, 0)
+            tex:SetPoint("BOTTOMRIGHT", frame, half == 0 and "BOTTOM" or "BOTTOMRIGHT", 0, 0)
+            parts[#parts + 1] = tex
+        end
+        frame.material = parts
+    end
+    if parts then
+        local visible = filtered and (not stripe or frame:IsShown())
+        for _, tex in ipairs(parts) do
+            tex:SetShown(visible)
+        end
+    end
+    if not filtered and not rawget(frame, "plainFill") then
+        local t = UI.theme
+        frame.plainFill = t.rect(frame, "BACKGROUND", -7, stripe and t.rgb.grayB or t.rgb.panel)
+        frame.plainFill:SetAllPoints()
+    end
+    if rawget(frame, "plainFill") then
+        frame.plainFill:SetShown(not filtered)
+    end
+    if not stripe then
+        UI.theme.border(frame, UI.theme.rgb.line)
+    end
+end
+
+local function itemIcon(row, size, inset)
+    local art = row:CreateTexture(nil, "ARTWORK")
+    art:SetSize(size, size)
+    art:SetPoint("LEFT", row, "LEFT", inset, 0)
+    UI.theme.itemRim(row, art)
+    return art
+end
+
+local function offerLine(fs, font)
+    fs:SetFontObject(font)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function arrangeOffers(view, large, stacks, offers, refused)
+    local native = UI.theme.nativePixels(view)
+    local sales = math.min(MERCHANT_SELL_ROWS, stacks or rawget(view, "saleCount") or 4)
+    local count = math.min(MERCHANT_BUY_ROWS, offers or rawget(view, "offerCount") or 3)
+    local note = refused or rawget(view, "refusals") or 0
+    local head = MW.headerHeight or HEAD
+    if
+        view.largeOffers == large
+        and view.sharpCards == native
+        and view.saleCount == sales
+        and view.offerCount == count
+        and view.refusals == note
+        and view.headHeight == head
+    then
+        return
+    end
+    view.saleCount, view.offerCount, view.refusals, view.headHeight = sales, count, note, head
+    view.largeOffers = large
+    view.sharpCards = native
+    local fixed = -LIST_TOP + 6 + ACTION_HEIGHT + 22 + 24
+    local room = WIN_H - head - FOOT - fixed - 10 - (sales > 0 and note > 0 and 24 or 0)
+    local listHeight = count == 0 and 196 or count == 1 and 172 or count == 2 and 124 or 114
+    if sales == 0 then
+        listHeight = 76
+    end
+    local height = large and 70 or MERCHANT_BUY_HEIGHT
+    if count > 0 then
+        local gaps = OFFER_GAP * (count - 1)
+        height = math.max(large and 67 or 64, math.floor((room - listHeight - gaps) / count))
+        listHeight = room - height * count - gaps
+    end
+    view.sellList:SetHeight(listHeight)
+    cardSurface(view.sellList, native)
+    local step = (listHeight - 2) / math.max(sales, 1)
+    for i, row in ipairs(view.sellRows) do
+        local top = -1 - math.floor((i - 1) * step)
+        local h = math.floor(i * step) + top + 1
+        row:SetPoint("TOPLEFT", view.sellList, "TOPLEFT", 1, top)
+        row:SetPoint("TOPRIGHT", view.sellList, "TOPRIGHT", -1, top)
+        row:SetHeight(h)
+        local size = math.max(20, math.min(36, h - 6))
+        row.icon:SetSize(size, size)
+        if i % 2 == 0 then
+            cardSurface(row, native, true)
+        end
+    end
+    local below = LIST_TOP - listHeight - 6
+    view.sellAll:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, below)
+    view.sellGear:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, below)
+    local title = below - ACTION_HEIGHT - 22
+    view.divider:SetPoint("TOP", view, "TOP", 0, title + 12)
+    view.buyTitle:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, title)
+    view.buyTitle:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET - 68, title)
+    for i, b in ipairs(view.pager) do
+        b:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET - (2 - i) * 32, title + 4)
+    end
+    view.offerTop = title - 24
+    local leading = math.min(21, math.floor(height / 4))
+    for i, row in ipairs(view.rows) do
+        local top = view.offerTop - (i - 1) * (height + OFFER_GAP)
+        row:SetHeight(height)
+        row:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, top)
+        row:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, top)
+        cardSurface(row, native and not large)
+        for n, line in ipairs({ row.text, row.prices, row.gain, row.cost }) do
+            local dy = math.floor((height - 3 * leading - (large and 15 or 14)) / 2) + (n - 1) * leading
+            line:SetPoint("TOPLEFT", row, "TOPLEFT", 66, -dy)
+            line:SetPoint("TOPRIGHT", row.buy, "TOPLEFT", -10, (height - ACTION_HEIGHT) / 2 - dy)
+        end
+    end
+end
+
+local function itemTip(row)
+    if not GameTooltip then
+        return
+    end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if rawget(row, "goods") and GameTooltip.SetMerchantItem then
+        GameTooltip:SetMerchantItem(row.goods)
+        GameTooltip:AddLine(
+            L("Click buys one, Shift-click a stack. Right-click an item in the bags to sell it."),
+            1,
+            1,
+            1,
+            true
+        )
+    elseif rawget(row, "buyback") and GameTooltip.SetBuybackItem then
+        GameTooltip:SetBuybackItem(row.buyback)
+    elseif rawget(row, "bag") and GameTooltip.SetBagItem then
+        GameTooltip:SetBagItem(row.bag, row.slot)
+    elseif rawget(row, "index") and GameTooltip.SetMerchantItem then
+        GameTooltip:SetMerchantItem(row.index)
+    elseif rawget(row, "link") and GameTooltip.SetHyperlink then
+        GameTooltip:SetHyperlink(row.link)
+    end
+    UI.tipShow(GameTooltip, true)
+end
+
+local function leaveItem(row)
+    if GameTooltip and GameTooltip:IsOwned(row) then
+        GameTooltip:Hide()
+    end
+end
+
+-- A wheel event reuses the button under the mouse without another OnEnter.
+local function displayRow(row, item, changed)
+    row:SetShown(not not item)
+    if GameTooltip and GameTooltip:IsShown() and GameTooltip:IsOwned(row) then
+        if not row:IsVisible() then
+            GameTooltip:Hide()
+        elseif changed then
+            itemTip(row)
+        end
+    end
+end
+
+local function merchantRow(parent, y, offerSlot, inset)
     local row = CreateFrame("Frame", nil, parent)
     inset = inset or 8
-    row:SetHeight(withButton and MERCHANT_BUY_HEIGHT or SELL_ROW)
+    row:SetHeight(offerSlot and MERCHANT_BUY_HEIGHT or SELL_ROW)
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", inset, y)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -inset, y)
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(withButton and 22 or 20, withButton and 22 or 20)
-    row.icon:SetPoint("LEFT", row, "LEFT", withButton and 0 or 10, 0)
+    row.icon = itemIcon(row, offerSlot and 40 or 20, offerSlot and 13 or 10)
     row.text = text(row, "GameFontHighlightSmall")
-    row.text:SetPoint("LEFT", row.icon, "RIGHT", 10, 0)
     row.text:SetJustifyH("LEFT")
-    row.text:SetWordWrap(withButton and true or false)
-    row.value = text(row, "GameFontHighlightSmall")
-    row.value:SetJustifyH("RIGHT")
+    row.text:SetWordWrap(false)
     if row.EnableMouse then
         row:EnableMouse(true)
     end
-    row:SetScript("OnEnter", function(self)
-        if not GameTooltip then
-            return
-        end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.bag and GameTooltip.SetBagItem then
-            GameTooltip:SetBagItem(self.bag, self.slot)
-        elseif self.index and GameTooltip.SetMerchantItem then
-            GameTooltip:SetMerchantItem(self.index)
-        elseif self.link and GameTooltip.SetHyperlink then
-            GameTooltip:SetHyperlink(self.link)
-        end
-        UI.tipShow(GameTooltip)
-    end)
-    row:SetScript("OnLeave", function()
-        if GameTooltip then
-            GameTooltip:Hide()
-        end
-    end)
-    if withButton then
+    row:SetScript("OnEnter", itemTip)
+    row:SetScript("OnLeave", leaveItem)
+    if offerSlot then
         -- A card: the icon over the four lines' height, the name, the prices, the gain, the cost,
         -- and the Buy button at the right, in the middle.
-        UI.theme.box(row, "BACKGROUND", 0, "tile")
-        row.icon:SetSize(36, 36)
-        row.icon:ClearAllPoints()
-        row.icon:SetPoint("LEFT", row, "LEFT", 12, 0)
         row.buy = button(row, "Buy", 74, function(self)
             local ok, why = F.Merchant.buy(self.offer)
             if not ok and why then
@@ -82,35 +238,26 @@ local function merchantRow(parent, y, withButton, inset)
             end
             UI.merchant(true)
         end)
-        row.buy.labelHeight = 32
-        row.buy:SetHeight(32)
+        row.buy.labelHeight = ACTION_HEIGHT
+        row.buy:SetHeight(ACTION_HEIGHT)
         row.buy:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-        if UI.theme.variant then
-            UI.theme.variant(row.buy, "primary", true)
-        end
-        row.text:ClearAllPoints()
-        row.text:SetFontObject(UI.theme and UI.theme.fontObject("GameFontNormal") or GameFontNormal)
-        row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 60, -6)
-        row.text:SetPoint("RIGHT", row.buy, "LEFT", -12, 0)
-        row.text:SetWordWrap(false)
-        row.prices = text(row, "GameFontHighlightSmall")
-        row.prices:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -1)
-        row.prices:SetPoint("RIGHT", row.buy, "LEFT", -6, 0)
-        row.prices:SetJustifyH("LEFT")
-        row.prices:SetWordWrap(false)
-        row.gain = text(row, "GameFontHighlightSmall")
-        row.gain:SetPoint("TOPLEFT", row.prices, "BOTTOMLEFT", 0, -1)
-        row.gain:SetPoint("RIGHT", row.buy, "LEFT", -6, 0)
-        row.gain:SetJustifyH("LEFT")
-        row.gain:SetWordWrap(false)
-        row.cost = text(row, "GameFontHighlightSmall")
-        row.cost:SetPoint("TOPLEFT", row.gain, "BOTTOMLEFT", 0, -1)
-        row.cost:SetJustifyH("LEFT")
+        UI.theme.variant(row.buy, "primary", true)
+        local t, c = UI.theme, UI.theme.rgb
+        local secondary = t.face("CodexOfferDetail", 11, c.muted, "")
+        offerLine(row.text, t.strong("CodexOfferName", 12, c.white))
+        row.prices = offerLine(text(row), secondary)
+        row.gain = offerLine(text(row), t.face("CodexOffer", 12, c.white, ""))
+        row.cost = offerLine(text(row), secondary)
     else
+        local font = UI.theme.face("CodexSellStack", 12, UI.theme.rgb.white, "")
+        row.value = text(row)
+        row.value:SetJustifyH("RIGHT")
+        row.text:SetFontObject(font)
+        row.value:SetFontObject(font)
+        row.text:SetPoint("LEFT", row.icon, "RIGHT", 10, 0)
         row.value:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-        row.text:SetPoint("RIGHT", row.value, "LEFT", -6, 0)
+        row.text:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
     end
-    UI.theme.itemRim(row, row.icon)
     return row
 end
 
@@ -126,17 +273,17 @@ local function sellGear()
     UI.merchant(true)
 end
 
--- Auction Codex's own merchant window ---------------------------------------------------------------
+-- Auction Codex's own merchant window
 -- A window of ours on UIParent, as the auction house has: the merchant's goods, the buyback list and
 -- the Auction Codex page (what to sell here, what to buy here for the auction house). Nothing is put
--- into the game's merchant frame. That frame stays shown, as hiding it ends the talk with the
+-- into the game's stock list. Its frame stays shown, as hiding it ends the talk with the
 -- merchant: while our window is open it is see-through and shrunk to a point; the header's Game
 -- window button gives it back as it was, with a small button beside it to come back. Every visit
 -- opens on our window.
-local MW = {}
 UI.merchantWin = MW
-local WIN_W, WIN_H, HEAD = 600, 560, 56
-local GOODS_PER_PAGE, GOODS_ROW = 10, 56
+local GOODS_PER_PAGE, GOODS_ROW, GOODS_TOP = 10, 80, 10
+local GOODS_ICON, GOODS_PAD, GOODS_GAP = 42, 10, 11
+local GOODS_WIDTH = WIN_W / 2 - INSET - 4 - 2 * GOODS_PAD - GOODS_ICON - GOODS_GAP
 local BUYBACK_ROWS = 12
 
 local function th()
@@ -144,7 +291,7 @@ local function th()
 end
 
 -- The game's frame out of sight, or back as it was. Only the widget API: alpha, scale, mouse.
-local nativeHidden, nativeScale
+local nativeHidden, nativeScale, nativeAlpha, nativeMouse
 local function hideNative(hide)
     local m = MerchantFrame
     if type(m) ~= "table" then
@@ -153,6 +300,11 @@ local function hideNative(hide)
     if hide then
         if not nativeHidden then
             nativeScale = tonumber((m.GetScale and m:GetScale())) or 1
+            nativeAlpha = tonumber((m.GetAlpha and m:GetAlpha())) or 1
+            nativeMouse = true
+            if m.IsMouseEnabled then
+                nativeMouse = m:IsMouseEnabled() ~= false
+            end
             nativeHidden = true
         end
         m:SetAlpha(0)
@@ -162,16 +314,56 @@ local function hideNative(hide)
         end
     elseif nativeHidden then
         nativeHidden = nil
-        m:SetAlpha(1)
         m:SetScale(nativeScale or 1)
+        m:SetAlpha(nativeAlpha or 1)
         if m.EnableMouse then
-            pcall(m.EnableMouse, m, true)
+            pcall(m.EnableMouse, m, nativeMouse)
         end
     end
 end
 
 local function merchantOpen()
     return MerchantFrame and MerchantFrame:IsShown() and true or false
+end
+
+-- The quantity picker and purchase prompts live on UIParent, so shrinking
+-- MerchantFrame leaves them active. Its own helper checks the picker owner
+-- and leaves a bag split alone. Never accept a purchase on the way back.
+local function cancelNativeActions()
+    if MerchantFrame_CloseStackSplitFrame then
+        pcall(MerchantFrame_CloseStackSplitFrame)
+    end
+    if StaticPopup_Hide then
+        pcall(StaticPopup_Hide, "CONFIRM_PURCHASE_TOKEN_ITEM")
+        pcall(StaticPopup_Hide, "CONFIRM_PURCHASE_NONREFUNDABLE_ITEM")
+        pcall(StaticPopup_Hide, "CONFIRM_HIGH_COST_ITEM")
+        pcall(StaticPopup_Hide, "CONFIRM_PURCHASE_ITEM_DELAYED")
+    end
+    -- The repair button toggles the mode. Older clients implement its
+    -- handler inline, without the global function.
+    if not InRepairMode then
+        return
+    end
+    local ok, repairing = pcall(InRepairMode)
+    if not ok or not repairing then
+        return
+    end
+    if MerchantRepairItemButton_OnClick then
+        pcall(MerchantRepairItemButton_OnClick)
+    elseif HideRepairCursor and pcall(HideRepairCursor) and MerchantFrame.UnregisterEvent then
+        pcall(MerchantFrame.UnregisterEvent, MerchantFrame, "PLAYER_MONEY")
+    end
+end
+
+-- A wrapping FontString grows equally above and below its centre anchor.
+-- Use individual baselines so the name can never grow over a price.
+local function stockLine(row, font)
+    local fs = text(row)
+    fs:SetFontObject(font)
+    fs:SetJustifyH("LEFT")
+    fs:SetWidth(GOODS_WIDTH)
+    fs:SetWordWrap(false)
+    return fs
 end
 
 -- A row of goods or buyback: icon, name in its quality's colour, price and count; a click buys.
@@ -182,102 +374,239 @@ local function goodsRow(parent)
     if r.RegisterForClicks then
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     end
-    th().box(r, "BACKGROUND", 0, "tile")
+    th().surface(r, C.panel, C.line)
     local hover = th().rect(r, "HIGHLIGHT", 0, C.white, 0.05)
     hover:SetAllPoints()
-    r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(36, 36)
-    r.icon:SetPoint("LEFT", r, "LEFT", 7, 0)
-    th().itemRim(r, r.icon)
+    r.icon = itemIcon(r, GOODS_ICON, GOODS_PAD)
     r.count = text(r, "NumberFontNormal")
     r.count:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", -1, 1)
-    r.name = text(r, "GameFontHighlight")
-    r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -2)
-    r.name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
-    r.name:SetJustifyH("LEFT")
-    r.name:SetWordWrap(false)
-    r.price = text(r, "GameFontHighlightSmall")
-    r.price:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 2)
-    r.price:SetPoint("RIGHT", r, "RIGHT", -8, 0)
-    r.price:SetJustifyH("LEFT")
-    r.price:SetWordWrap(false)
-    r:SetScript("OnEnter", function(self)
-        if not GameTooltip then
-            return
-        end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.goods and GameTooltip.SetMerchantItem then
-            GameTooltip:SetMerchantItem(self.goods)
-        elseif self.buyback and GameTooltip.SetBuybackItem then
-            GameTooltip:SetBuybackItem(self.buyback)
-        elseif self.link and GameTooltip.SetHyperlink then
-            GameTooltip:SetHyperlink(self.link)
-        end
-        UI.tipShow(GameTooltip)
-    end)
-    r:SetScript("OnLeave", function()
-        if GameTooltip then
-            GameTooltip:Hide()
-        end
-    end)
+    local title = th().face("CodexGoodsName", 13, C.white, "")
+    local price = th().face("CodexGoodsPrice", 12, C.soft, "")
+    r.name, r.nameMore = stockLine(r, title), stockLine(r, title)
+    r.price, r.priceMore = stockLine(r, price), stockLine(r, price)
+    r:SetScript("OnEnter", itemTip)
+    r:SetScript("OnLeave", leaveItem)
     r:Hide()
     return r
 end
 
-local function qualityColor(fs, link)
+local function qualityColor(row, link)
     local id = tonumber(link and link:match("item:(%d+)"))
     local quality = id and select(3, U.itemInfo(id))
     local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-    if color then
-        fs:SetTextColor(color.r, color.g, color.b)
-    else
-        fs:SetTextColor(1, 1, 1)
+    local r, g, b = color and color.r or 1, color and color.g or 1, color and color.b or 1
+    row.name:SetTextColor(r, g, b)
+    row.nameMore:SetTextColor(r, g, b)
+end
+
+local function fitsLine(fs, value, room)
+    fs:SetText(value)
+    local width = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+    return not U.finite(width) or width <= room
+end
+
+local function splitName(fs, name, room)
+    if fitsLine(fs, name, room) then
+        return
     end
+    -- Split at a word boundary. Never slice a translated character.
+    local first
+    for at, word in name:gmatch("()(%S+)") do
+        local nextLine = name:sub(1, at + #word - 1)
+        if first and not fitsLine(fs, nextLine, room) then
+            fs:SetText(first)
+            return name:sub(at)
+        end
+        first = nextLine
+    end
+end
+
+local function join(a, b)
+    if a == "" then
+        return b
+    end
+    return b == "" and a or (a .. "  " .. b)
+end
+
+local function stockText(r, g, buyback, wide)
+    local name = g.name or "?"
+    local money = (buyback or g.price > 0) and U.noteMoney(g.price) or ""
+    local currency = not buyback and g.extended and (UI.C.soft .. L("special currency") .. "|r") or ""
+    local left = not buyback and g.available >= 0 and (UI.C.dim .. string.format(L("%d left"), g.available) .. "|r")
+        or ""
+    local last = rawget(r, "stock")
+    if
+        last
+        and last.name == name
+        and last.money == money
+        and last.currency == currency
+        and last.left == left
+        and last.size == th().textDelta
+        and last.wide == wide
+    then
+        return
+    end
+    r.stock = { name = name, money = money, currency = currency, left = left, size = th().textDelta, wide = wide }
+    local width = wide and WIN_W - 2 * (INSET + GOODS_PAD) - GOODS_ICON - GOODS_GAP or GOODS_WIDTH
+
+    local extra
+    local price = join(join(money, currency), left)
+    -- On short pages use the same two columns as an auction row. A long
+    -- translated price or name can use a second line without crossing over.
+    local priceWidth = wide and 212 or width
+    local nameWidth = wide and width - priceWidth - 12 or width
+    local more = splitName(r.name, name, nameWidth)
+    if not fitsLine(r.price, price, priceWidth) then
+        if currency ~= "" and fitsLine(r.price, join(money, left), priceWidth) then
+            extra = currency
+        elseif left ~= "" then
+            r.price:SetText(money)
+            extra = join(currency, left)
+        end
+    end
+    r.nameMore:SetText(more or "")
+    r.priceMore:SetText(extra or "")
+    local count = 1 + (more and 1 or 0) + (price ~= "" and 1 or 0) + (extra and 1 or 0)
+    r.tall = not wide and count == 4
+    local y = count == 2 and 9 or (count - 1) * 8.5
+    for _, fs in ipairs({ r.name, r.nameMore, r.price, r.priceMore }) do
+        local right = fs == r.price or fs == r.priceMore
+        fs:SetWidth(right and priceWidth or nameWidth)
+        fs:SetJustifyH(wide and right and "RIGHT" or "LEFT")
+        local shown = (fs:GetText() or "") ~= ""
+        fs:SetShown(shown)
+        if shown then
+            fs:ClearAllPoints()
+            if wide and right then
+                fs:SetPoint("RIGHT", r, "RIGHT", -GOODS_PAD, fs == r.priceMore and -10 or extra and 10 or 0)
+            else
+                if wide then
+                    y = fs == r.nameMore and -10 or more and 10 or 0
+                end
+                fs:SetPoint("LEFT", r.icon, "RIGHT", GOODS_GAP, y)
+                y = y - (count == 2 and 20 or 17)
+            end
+        end
+    end
+end
+
+local function canBuyGoods(g)
+    -- Merchants report -1 for unlimited stock and 0 for a sold-out item.
+    return g and g.purchasable ~= false and g.available ~= 0
+end
+
+-- A merchant may reuse a slot or update a price before MERCHANT_UPDATE.
+-- Availability can change without changing the offer and is checked live.
+local function sameGoods(row, index, item)
+    return item
+        and rawget(row, "goods") == index
+        and rawget(row, "link") == item.link
+        and row.stock.name == item.name
+        and row.goodsStack == item.stack
+        and row.goodsPrice == item.price
+        and row.extended == item.extended
 end
 
 -- A click on goods buys one; with Shift a full stack. A chat-link click puts the link in the chat.
 local function goodsClick(self)
-    if IsModifiedClick and IsModifiedClick("CHATLINK") and self.link then
+    if IsModifiedClick and IsModifiedClick("CHATLINK") and rawget(self, "link") then
         F.Compat.insertLink(self.link)
         return
     end
-    local i = self.goods
-    if not i then
+    local i = rawget(self, "goods")
+    if not i or not merchantOpen() then
+        return
+    end
+    local g = i <= F.Compat.merchantCount() and F.Compat.merchantGoods(i)
+    if not sameGoods(self, i, g) then
+        UI.merchant(true)
+        return
+    end
+    if not canBuyGoods(g) then
         return
     end
     local qty = 1
     if IsShiftKeyDown and IsShiftKeyDown() then
-        local id = tonumber(self.link and self.link:match("item:(%d+)"))
+        local id = tonumber(g.link and g.link:match("item:(%d+)"))
         local most = id and select(8, U.itemInfo(id))
         qty = math.max(1, tonumber(most) or 1)
-        if self.available and self.available > 0 then
-            qty = math.min(qty, self.available)
+        if g.available > 0 then
+            qty = math.min(qty, g.available)
         end
     end
     F.Compat.merchantBuy(i, qty)
 end
 
+local function sameBuyback(row, item)
+    return item
+        and rawget(row, "buyback")
+        and rawget(row, "link") == item.link
+        and row.stock.name == item.name
+        and row.buybackStack == item.stack
+        and row.buybackPrice == item.price
+end
+
 local function buybackClick(self)
-    if IsModifiedClick and IsModifiedClick("CHATLINK") and self.link then
+    if IsModifiedClick and IsModifiedClick("CHATLINK") and rawget(self, "link") then
         F.Compat.insertLink(self.link)
         return
     end
-    if self.buyback then
-        F.Compat.buyback(self.buyback)
+    -- Selling another item shifts the buyback slots even before MERCHANT_UPDATE.
+    local i = rawget(self, "buyback")
+    if not i or not merchantOpen() then
+        return
     end
+    if i > F.Compat.buybackCount() or not sameBuyback(self, F.Compat.buybackGoods(i)) then
+        UI.merchant(true)
+        return
+    end
+    F.Compat.buyback(i)
 end
 
 local function grid(page, count, onClick)
     local list = {}
     for i = 1, count do
         local r = goodsRow(page)
-        local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
-        r:SetPoint("TOPLEFT", page, col == 0 and "TOPLEFT" or "TOP", col == 0 and 14 or 5, -14 - line * GOODS_ROW)
-        r:SetPoint("RIGHT", page, col == 0 and "CENTER" or "RIGHT", col == 0 and -5 or -14, 0)
         r:SetScript("OnClick", onClick)
         list[i] = r
     end
     return list
+end
+
+-- Use one column when everything fits, including an unpaired final item.
+-- Keep the original item order and never stretch one item to a whole page.
+local function wideStock(list, count, index)
+    return count <= #list / 2 or (index == count and count % 2 == 1)
+end
+
+local function arrangeStock(page, list, count)
+    if count == 0 then
+        return
+    end
+    local top = GOODS_TOP
+    local reserve = list == MW.goods and 42 or 4
+    local rows = count <= #list / 2 and count or math.ceil(count / 2)
+    local room = WIN_H - FOOT - MW.headerHeight - top - reserve
+    local pitch = math.min(152, math.floor(room / rows))
+    local i = 1
+    while i <= count do
+        local wide = wideStock(list, count, i)
+        local last = wide and i or i + 1
+        local tall = rawget(list[i], "tall") or not wide and rawget(list[last], "tall")
+        local step = tall and pitch or pitch - 2
+        for j = i, last do
+            local r = list[j]
+            if rawget(r, "stockTop") ~= top or rawget(r, "stockStep") ~= step or r.wideStock ~= wide then
+                r.stockTop, r.stockStep, r.wideStock = top, step, wide
+                r:SetHeight(step - 6)
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", page, j == i and "TOPLEFT" or "TOP", j == i and INSET or 4, -top)
+                r:SetPoint("TOPRIGHT", page, j == last and "TOPRIGHT" or "TOP", j == last and -INSET or -4, -top)
+            end
+        end
+        i = last + 1
+        top = top + pitch
+    end
 end
 
 function MW.page(key)
@@ -291,20 +620,50 @@ function MW.page(key)
     UI.merchant(true)
 end
 
--- Our window away, the game's merchant window back, with the way back to ours beside it.
-function MW.toGame()
-    MW.switching = true
-    MW.frame:Hide()
-    MW.switching = nil
-    hideNative(false)
-    MW.back:Show()
-end
-
-function MW.toOurs()
-    MW.back:Hide()
-    hideNative(true)
-    MW.frame:Show()
-    UI.merchant(true)
+local function merchantName(name)
+    local T = th()
+    if F.Compat.secret(name) then
+        name = L("Merchant")
+    end
+    if MW.npcName == name and MW.tabSize == T.textDelta then
+        return
+    end
+    MW.npcName, MW.tabSize = name, T.textDelta
+    -- Compact padding leaves room for the merchant's name when the tab
+    -- text gets larger. Keep the tab icon aligned with its caption.
+    for key, tab in pairs(MW.tabs) do
+        local metrics = T.metrics.header
+        local prefix = key == "codex" and metrics.mark + metrics.space or 0
+        local width = tonumber((tab.label:GetStringWidth())) or 60
+        tab:SetWidth(width + prefix + 22)
+        tab.label:ClearAllPoints()
+        tab.label:SetPoint("LEFT", tab, "LEFT", 11 + prefix, 1)
+    end
+    local function place(fs, y)
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", MW.head, "LEFT", 55, y)
+        fs:SetPoint("RIGHT", MW.tabs.goods, "LEFT", -6, y - 1)
+    end
+    place(MW.name, 7)
+    local room = MW.name:GetWidth()
+    local more = splitName(MW.name, name, U.finite(room) and room > 0 and room or 120)
+    if more then
+        place(MW.name, 18)
+    end
+    place(MW.nameMore, 0)
+    MW.nameMore:SetText(more or "")
+    MW.nameMore:SetShown(more ~= nil)
+    place(MW.tag, more and -17 or -10)
+    -- Let a wrapped NPC name use the taller header without changing the
+    -- window or rescaling the artwork underneath the tabs.
+    local height = more and TALL_HEAD or HEAD
+    if MW.headerHeight ~= height then
+        MW.headerHeight = height
+        MW.head:SetHeight(height)
+        for _, tab in pairs(MW.tabs) do
+            tab:SetHeight(height - 2)
+        end
+    end
 end
 
 local function buildWindow()
@@ -317,23 +676,24 @@ local function buildWindow()
         win:SetToplevel(true)
     end
     win:SetMovable(true)
-    win:SetClampedToScreen(true)
     win:EnableMouse(true)
     win:SetSize(WIN_W, WIN_H)
+    UI.scaleWindow(win, WIN_W, WIN_H)
     local at = F.db and F.db.settings and F.db.settings.merchantPos
     if type(at) == "table" and type(at[3]) == "number" and type(at[4]) == "number" then
         win:SetPoint(at[1], UIParent, at[2], at[3], at[4])
     else
         win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
     end
-    T.box(win, "BACKGROUND", -8, "window")
+    merchantMaterial(win, 4, 4, WIN_W, WIN_H):SetAllPoints()
     win:Hide()
     -- Escape closes it, and with it the talk with the merchant.
     if type(UISpecialFrames) == "table" then
         table.insert(UISpecialFrames, "AuctionCodexMerchant")
     end
     win:SetScript("OnHide", function()
-        if not MW.switching and merchantOpen() then
+        -- Alt+Z hides UIParent and triggers this handler on a still-open window.
+        if not win:IsShown() and not MW.switching and merchantOpen() then
             F.Compat.closeMerchant()
         end
     end)
@@ -363,31 +723,29 @@ local function buildWindow()
     emblem:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Logo", nil, nil, "TRILINEAR")
     emblem:SetSize(30, 30)
     emblem:SetPoint("LEFT", head, "LEFT", 16, 0)
-    local name = head:CreateFontString(nil, "OVERLAY")
-    name:SetFontObject(T.face("CodexMerchantName", 14, C.white) or GameFontHighlight)
-    name:SetPoint("TOPLEFT", emblem, "TOPRIGHT", 9, -2)
-    name:SetWidth(150)
-    name:SetJustifyH("LEFT")
-    name:SetWordWrap(false)
+    MW.name, MW.nameMore = head:CreateFontString(nil, "OVERLAY"), head:CreateFontString(nil, "OVERLAY")
+    for _, fs in ipairs({ MW.name, MW.nameMore }) do
+        fs:SetFontObject(T.face("CodexMerchantName", 14, C.white) or GameFontHighlight)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+    end
     local tag = head:CreateFontString(nil, "OVERLAY")
     tag:SetFontObject(T.mono("CodexTagline", 9, C.muted) or GameFontDisableSmall)
     tag:SetText(L("MERCHANT"))
-    tag:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
-    MW.name = name
+    tag:SetJustifyH("LEFT")
+    tag:SetWordWrap(false)
+    MW.tag = tag
 
     MW.tabs, MW.pages = {}, {}
-    local x = 210
     for _, t in ipairs({ { "goods", "Merchant" }, { "buyback", "Buyback" }, { "codex", "Auction Codex" } }) do
         local key = t[1]
         local b = W.headerTab(head, key, t[2], function()
             MW.page(key)
-        end)
-        b:SetPoint("TOPLEFT", head, "TOPLEFT", x, 0)
-        x = x + (tonumber((b:GetWidth())) or 80) + 2
+        end, true)
         MW.tabs[key] = b
         local page = CreateFrame("Frame", nil, win)
-        page:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -HEAD)
-        page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 44)
+        page:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+        page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, FOOT)
         page:Hide()
         MW.pages[key] = page
     end
@@ -399,8 +757,34 @@ local function buildWindow()
         F.Compat.closeMerchant()
     end)
     close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
+    -- Switch presentation only. Hiding MerchantFrame itself would end
+    -- the conversation and invalidate the merchant item indices.
+    MW.back = button(MerchantFrame, "Auction Codex", 128, function()
+        if not MW.native or not merchantOpen() then
+            return
+        end
+        cancelNativeActions()
+        MW.back:Hide()
+        MW.native = nil
+        hideNative(true)
+        win:Show()
+        UI.merchant(true)
+    end)
+    MW.back:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 6, -6)
+    MW.back:SetClampedToScreen(true)
+    MW.back:Hide()
     local game = W.squareButton(head, "store", "Game window: the merchant's own window", function()
-        MW.toGame()
+        if not MW.opened or not merchantOpen() then
+            return
+        end
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+        MW.native, MW.switching = true, true
+        win:Hide()
+        MW.switching = nil
+        hideNative(false)
+        MW.back:Show()
     end)
     game:SetPoint("RIGHT", close, "LEFT", -8, 0)
     MW.close, MW.game = close, game
@@ -418,11 +802,12 @@ local function buildWindow()
         right = b
     end
 
-    -- The foot: the player's gold on the right, repair on the left.
+    -- The footer keeps sale actions away from the tab hit areas.
     local foot = CreateFrame("Frame", nil, win)
     foot:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 0, 0)
     foot:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
-    foot:SetHeight(44)
+    MW.foot = foot
+    foot:SetHeight(FOOT)
     local footRule = T.rect(foot, "ARTWORK", 0, C.line)
     footRule:SetHeight(1)
     footRule:SetPoint("TOPLEFT", foot, "TOPLEFT", 1, 0)
@@ -447,6 +832,7 @@ local function buildWindow()
     end)
     if foot.RegisterEvent then
         foot:RegisterEvent("PLAYER_MONEY")
+        foot:RegisterEvent("MERCHANT_UPDATE")
     end
     MW.updateMoney = money
 
@@ -458,17 +844,16 @@ local function buildWindow()
         MW.goodsPage = math.max(1, MW.goodsPage - 1)
         UI.merchant(true)
     end)
-    MW.prev:SetPoint("BOTTOMLEFT", goods, "BOTTOMLEFT", 14, 10)
+    MW.prev:SetSize(32, 28)
     MW.next = button(goods, ">", 34, function()
         MW.goodsPage = MW.goodsPage + 1
         UI.merchant(true)
     end)
-    MW.next:SetPoint("BOTTOMRIGHT", goods, "BOTTOMRIGHT", -14, 10)
+    MW.next:SetSize(32, 28)
     MW.pageText = text(goods, "GameFontHighlightSmall")
-    MW.pageText:SetPoint("BOTTOM", goods, "BOTTOM", 0, 16)
-    MW.hint = text(goods, "GameFontDisableSmall")
-    MW.hint:SetPoint("BOTTOM", MW.pageText, "TOP", 0, 8)
-    MW.hint:SetText(L("Click buys one, Shift-click a stack. Right-click an item in the bags to sell it."))
+    MW.pageText:SetFontObject(T.face("CodexGoodsPager", 12, C.soft, ""))
+    MW.prev:SetPoint("RIGHT", MW.pageText, "LEFT", -12, 0)
+    MW.next:SetPoint("LEFT", MW.pageText, "RIGHT", 12, 0)
     goods:EnableMouseWheel(true)
     goods:SetScript("OnMouseWheel", function(_, delta)
         MW.goodsPage = math.max(1, MW.goodsPage - delta)
@@ -478,17 +863,12 @@ local function buildWindow()
     local buyback = MW.pages.buyback
     MW.buyback = grid(buyback, BUYBACK_ROWS, buybackClick)
     MW.buybackEmpty = text(buyback, "GameFontDisable")
+    MW.buybackEmpty:SetFontObject(T.face("CodexBuybackNote", 13, C.muted, ""))
     MW.buybackEmpty:SetPoint("CENTER", buyback, "CENTER", 0, 0)
-    MW.buybackEmpty:SetText(L("Nothing sold here yet."))
-
-    -- The way back from the game's window: a small button of ours over its top edge.
-    local back = button(UIParent, "Auction Codex", 120, function()
-        MW.toOurs()
-    end)
-    back:SetFrameStrata("DIALOG")
-    back:SetPoint("BOTTOMRIGHT", MerchantFrame, "TOPRIGHT", 0, 2)
-    back:Hide()
-    MW.back = back
+    MW.buybackEmpty:SetWidth(WIN_W - 2 * INSET)
+    MW.buybackEmpty:SetJustifyH("CENTER")
+    MW.buybackEmpty:SetWordWrap(true)
+    MW.buybackEmpty:SetText(L("Items you sell to this merchant can be bought back here."))
 end
 
 -- UI.merchantSelect(true) opens the Auction Codex page, (false) the goods.
@@ -509,33 +889,32 @@ local function createMerchantTab()
     UI.merchantTab = MW.tabs.codex
 
     -- The model's section titles: the emblem, then the name in spaced violet capitals.
-    local function sectionTitle(fs)
+    local function sectionTitle(fs, emblem)
         local t = th()
-        local font = t.mono("CodexMerchantSection", 11, t.rgb.word)
+        local font = t.strong("CodexMerchantSection", 11, t.rgb.word)
         if font then
             fs:SetFontObject(font)
         end
-        local mark = view:CreateTexture(nil, "OVERLAY")
-        mark.codex = true
-        mark:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Logo", nil, nil, "TRILINEAR")
-        mark:SetSize(18, 18)
-        mark:SetPoint("RIGHT", fs, "LEFT", -7, 0)
+        if emblem then
+            local mark = view:CreateTexture(nil, "OVERLAY")
+            mark.codex = true
+            mark:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Codex-emblem", nil, nil, "TRILINEAR")
+            mark:SetSize(18, 18)
+            mark:SetPoint("RIGHT", fs, "LEFT", -7, 0)
+        end
         local set = fs.SetText
         fs.SetText = function(self, value)
             return set(self, t.caps(value))
         end
     end
     local sellTitle = text(view, "GameFontNormal")
-    sellTitle:SetPoint("TOPLEFT", view, "TOPLEFT", 41, -14)
-    sectionTitle(sellTitle)
+    sellTitle:SetPoint("TOPLEFT", view, "TOPLEFT", INSET + 25, -10)
+    sectionTitle(sellTitle, true)
     sellTitle:SetText(L("Sell to this merchant"))
     -- The list (.mlist): a bordered panel, its rows striped every second one; the wheel scrolls it.
-    local LIST_TOP = -37
     view.sellList = CreateFrame("Frame", nil, view)
-    view.sellList:SetPoint("TOPLEFT", view, "TOPLEFT", 16, LIST_TOP)
-    view.sellList:SetPoint("TOPRIGHT", view, "TOPRIGHT", -16, LIST_TOP)
-    view.sellList:SetHeight(MERCHANT_SELL_ROWS * SELL_ROW + 2)
-    th().box(view.sellList, "BACKGROUND", 0, "panel")
+    view.sellList:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, LIST_TOP)
+    view.sellList:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, LIST_TOP)
     view.sellOffset = 0
     local function sellWheel(_, delta)
         view.sellOffset = math.max(0, (view.sellOffset or 0) - delta)
@@ -544,53 +923,45 @@ local function createMerchantTab()
     view.sellWheel = sellWheel
     view.sellRows = {}
     for i = 1, MERCHANT_SELL_ROWS do
-        local row = merchantRow(view.sellList, -1 - (i - 1) * SELL_ROW, false, 1)
-        if i % 2 == 0 then
-            local stripe = th().rect(row, "BACKGROUND", 1, th().rgb.white, 0.025)
-            stripe:SetAllPoints(row)
-        end
+        local row = merchantRow(view.sellList, 0, false, 1)
         if row.EnableMouseWheel then
             row:EnableMouseWheel(true)
             row:SetScript("OnMouseWheel", sellWheel)
         end
         view.sellRows[i] = row
     end
-    local below = LIST_TOP - MERCHANT_SELL_ROWS * SELL_ROW - 2 - 9
     -- The two buttons share the width (.mbtns): gear the class cannot use, then Sell all.
-    local half = (WIN_W - 32 - 8) / 2
+    local half = (WIN_W - 2 * INSET - 8) / 2
     view.sellAll = button(view, "Sell all", half, sellAll)
-    view.sellAll:SetPoint("TOPRIGHT", view, "TOPRIGHT", -16, below)
     -- The one action of the section: violet, as the model's Sell all.
     if th().variant then
         th().variant(view.sellAll, "primary", true)
     end
     -- Gear the class cannot use: its own button (bound pieces are never on the list above).
     view.sellGear = button(view, "Sell gear I can't use", half, sellGear)
-    view.sellGear:SetPoint("TOPLEFT", view, "TOPLEFT", 16, below)
     for _, b in ipairs({ view.sellAll, view.sellGear }) do
-        b.labelHeight = 34
-        b:SetHeight(34)
+        b.labelHeight = ACTION_HEIGHT
+        b:SetSize(half, ACTION_HEIGHT)
     end
     view.sellNote = text(view, "GameFontDisableSmall")
     view.sellNote:SetJustifyH("LEFT")
     view.sellNote:SetWordWrap(true)
-    local line = th().rect(view, "ARTWORK", 0, th().rgb.line)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", view, "TOPLEFT", 16, below - 34 - 9)
-    line:SetPoint("TOPRIGHT", view, "TOPRIGHT", -16, below - 34 - 9)
+    view.sellNote:SetFontObject(UI.theme.face("CodexSellNote", 11, UI.theme.rgb.muted))
+    view.divider = th().rect(view, "BACKGROUND", 0, th().rgb.line)
+    view.divider:SetSize(WIN_W - 2 * INSET, 1)
     local buyTitle = text(view, "GameFontNormal")
-    local buyTop = below - 34 - 21
-    view.noteBelow = below
-    buyTitle:SetPoint("TOPLEFT", view, "TOPLEFT", 41, buyTop)
+    buyTitle:SetWordWrap(false)
     sectionTitle(buyTitle)
     buyTitle:SetText(L("Buy here, sell on the auction house"))
     view.buyTitle = buyTitle
     view.rows = {}
     for i = 1, MERCHANT_BUY_ROWS do
-        view.rows[i] = merchantRow(view, buyTop - 24 - (i - 1) * (MERCHANT_BUY_HEIGHT + OFFER_GAP), true, 16)
+        view.rows[i] = merchantRow(view, 0, i, INSET)
     end
     view.buyNote = text(view, "GameFontDisableSmall")
-    view.buyNote:SetPoint("TOPLEFT", view, "TOPLEFT", 16, buyTop - 26)
+    view.buyNote:SetFontObject(th().face("CodexOfferNote", 12, th().rgb.muted, ""))
+    view.buyNote:SetPoint("TOPLEFT", view.rows[1], "TOPLEFT", 0, -8)
+    view.buyNote:SetPoint("TOPRIGHT", view.rows[1], "TOPRIGHT", 0, -8)
     UI.offerPanel = view -- the buy rows (UI.offerPanel.rows)
     -- More offers than rows: the mouse wheel over the buy list scrolls it.
     view.buyOffset = 0
@@ -609,20 +980,31 @@ local function createMerchantTab()
     view.pager = {}
     for i, step in ipairs({ -1, 1 }) do
         local b = button(view, step < 0 and "<" or ">", 26, function()
-            view.buyOffset = math.max(0, (view.buyOffset or 0) + step * MERCHANT_BUY_ROWS)
+            -- The last page can overlap its predecessor to keep all rows filled.
+            -- Go back to the preceding page boundary, even after that short hop.
+            local page = view.buyOffset / MERCHANT_BUY_ROWS
+            local target = step < 0 and math.ceil(page) - 1 or math.floor(page) + 1
+            view.buyOffset = math.max(0, target * MERCHANT_BUY_ROWS)
             UI.merchant(true)
         end)
         b.labelHeight = 22
-        b:SetSize(26, 22)
-        b:SetPoint("TOPRIGHT", view, "TOPRIGHT", -16 - (2 - i) * 30, buyTop + 4)
+        b:SetSize(28, 22)
+        th().variant(b, "pager", true)
         view.pager[i] = b
     end
+    arrangeOffers(view, (th().textDelta or 0) > 0)
+    MW.frame.codexScaleChanged = function()
+        -- Reuse the displayed counts and offsets. Scaling must not rescan the bags or merchant.
+        if MW.frame:IsShown() then
+            arrangeOffers(view, view.largeOffers)
+        end
+    end
 
-    -- On the goods page the header has the quick sale: "Sell (14): 2700g", what it does on hover.
-    UI.merchantButton = button(MW.head, "Sell to vendor", 90, sellAll)
+    -- On the goods page, show the quick sale beside the repair and wallet.
+    UI.merchantButton = button(MW.foot, "Sell to vendor", 90, sellAll)
     UI.merchantButton.smallLabel, UI.merchantButton.labelHeight = true, 22
     UI.merchantButton.fitWidth()
-    UI.merchantButton:SetPoint("RIGHT", MW.game, "LEFT", -10, 0)
+    UI.merchantButton:SetPoint("LEFT", MW.foot, "LEFT", 14, 0)
     UI.merchantButton:SetScript("OnEnter", function(self)
         if not GameTooltip then
             return
@@ -653,61 +1035,75 @@ local function refreshGoods()
     local pages = math.max(1, math.ceil(n / GOODS_PER_PAGE))
     MW.goodsPage = math.max(1, math.min(MW.goodsPage or 1, pages))
     local first = (MW.goodsPage - 1) * GOODS_PER_PAGE
+    local count = math.min(GOODS_PER_PAGE, n - first)
     for i, r in ipairs(MW.goods) do
         local index = first + i
         local g = index <= n and F.Compat.merchantGoods(index)
+        local changed = not sameGoods(r, index, g)
         if g then
-            r.goods, r.link, r.available = index, g.link, g.available
+            r.goods, r.link = index, g.link
+            r.goodsStack, r.goodsPrice, r.extended = g.stack, g.price, g.extended
             local id = tonumber(g.link and g.link:match("item:(%d+)"))
             r.icon:SetTexture(g.texture or icon(id or 0))
             if r.icon.SetVertexColor then
                 if g.usable then
                     r.icon:SetVertexColor(1, 1, 1)
                 else
-                    r.icon:SetVertexColor(0.9, 0.25, 0.25)
+                    r.icon:SetVertexColor(1, 0.48, 0.48)
                 end
             end
-            r.name:SetText(g.name or "?")
-            qualityColor(r.name, g.link)
+            stockText(r, g, false, wideStock(MW.goods, count, i))
+            qualityColor(r, g.link)
             r.count:SetText(g.stack > 1 and g.stack or "")
-            local price = g.price > 0 and U.money(g.price) or ""
-            if g.extended then
-                price = price .. (price ~= "" and "  " or "") .. UI.C.soft .. L("special currency") .. "|r"
-            end
-            if g.available >= 0 then
-                price = price .. "  " .. UI.C.dim .. string.format(L("%d left"), g.available) .. "|r"
-            end
-            r.price:SetText(price)
-            r:SetEnabled(g.purchasable ~= false)
-            r:Show()
+            r:SetEnabled(canBuyGoods(g))
         else
             r.goods, r.link = nil, nil
-            r:Hide()
+            r.goodsStack, r.goodsPrice, r.extended = nil, nil, nil
         end
+        displayRow(r, g, changed)
     end
+    arrangeStock(MW.pages.goods, MW.goods, count)
+    MW.pageText:ClearAllPoints()
+    MW.pageText:SetPoint("CENTER", MW.pages.goods, "BOTTOM", 0, 24)
     MW.pageText:SetText(string.format(L("Page %d of %d"), MW.goodsPage, pages))
     MW.prev:SetEnabled(MW.goodsPage > 1)
     MW.next:SetEnabled(MW.goodsPage < pages)
 end
 
 local function refreshBuyback()
-    local n = F.Compat.buybackCount()
+    local n = math.min(BUYBACK_ROWS, F.Compat.buybackCount())
     for i, r in ipairs(MW.buyback) do
         local g = i <= n and F.Compat.buybackGoods(i)
+        local changed = not sameBuyback(r, g)
         if g then
             r.buyback, r.link = i, g.link
-            r.icon:SetTexture(g.texture)
-            r.name:SetText(g.name)
-            qualityColor(r.name, g.link)
+            r.buybackStack, r.buybackPrice = g.stack, g.price
+            r.icon:SetTexture(g.link and icon(tonumber(g.link:match("item:(%d+)"))) or g.texture)
+            stockText(r, g, true, wideStock(MW.buyback, n, i))
+            qualityColor(r, g.link)
             r.count:SetText(g.stack > 1 and g.stack or "")
-            r.price:SetText(U.money(g.price))
-            r:Show()
         else
             r.buyback, r.link = nil, nil
-            r:Hide()
+            r.buybackStack, r.buybackPrice = nil, nil
         end
+        displayRow(r, g, changed)
     end
+    arrangeStock(MW.pages.buyback, MW.buyback, n)
     MW.buybackEmpty:SetShown(n == 0)
+end
+
+function MW.refreshLayout()
+    if not UI.merchantView or not MW.npcName or not MW.frame:IsShown() then
+        return
+    end
+    merchantName(MW.npcName)
+    arrangeOffers(UI.merchantView, (th().textDelta or 0) > 0)
+    if MW.view == "goods" then
+        refreshGoods()
+    end
+    if MW.view == "buyback" then
+        refreshBuyback()
+    end
 end
 
 function UI.merchantOffers(open)
@@ -730,16 +1126,20 @@ function UI.merchant(open)
         MW.frame:Hide()
         MW.switching = nil
         MW.back:Hide()
+        MW.native = nil
         hideNative(false)
         UI.merchantButton:Hide()
         MW.opened = nil
+        return
+    end
+    if MW.native then
         return
     end
     -- Each visit opens on our window, on the goods.
     if not MW.opened then
         MW.opened = true
         MW.goodsPage = 1
-        MW.back:Hide()
+        UI.merchantView.buyOffset, UI.merchantView.sellOffset = 0, 0
         hideNative(true)
         MW.view = "goods"
         MW.frame:Show()
@@ -750,7 +1150,7 @@ function UI.merchant(open)
             tab:select(k == "goods")
         end
     end
-    MW.name:SetText(UnitName and UnitName("npc") or L("Merchant"))
+    merchantName(UnitName and UnitName("npc") or L("Merchant"))
     MW.updateMoney()
     local cost = F.Compat.repairCost()
     MW.repair:SetShown(cost ~= nil)
@@ -770,7 +1170,17 @@ function UI.merchant(open)
         busy(#gear > 0 and string.format(L("Gear I can't use (%d)"), #gear) or L("No unusable gear"))
     )
     UI.merchantView.sellGear:SetEnabled(#gear > 0 and not selling)
-    local list = F.Trade.vendorSellList()
+    -- Present the bags in inventory order without changing sale priority.
+    local list = {}
+    for i, stack in ipairs(F.Trade.vendorSellList()) do
+        list[i] = stack
+    end
+    table.sort(list, function(a, b)
+        if a.bag ~= b.bag then
+            return (a.bag or 0) < (b.bag or 0)
+        end
+        return (a.slot or 0) < (b.slot or 0)
+    end)
     local total = 0
     for _, v in ipairs(list) do
         total = total + v.price
@@ -780,34 +1190,47 @@ function UI.merchant(open)
     -- (T.vendorRefusedCount), so the merchant page scans the bags once.
     local refused = F.Trade.vendorRefusedCount or 0
     local view = UI.merchantView
+    local offers = F.Merchant.offers()
+    arrangeOffers(view, (th().textDelta or 0) > 0, #list, #offers, refused)
     if #list > 0 and MW.view == "goods" and MW.frame:IsShown() then
         UI.merchantButton:SetText(string.format(L("Sell (%d): %s"), #list, U.money(total)))
         if UI.merchantButton.fitWidth then
             UI.merchantButton.fitWidth()
         end
+        UI.merchantButton:SetPoint("LEFT", MW.foot, "LEFT", cost ~= nil and 184 or 14, 0)
         UI.merchantButton:Show()
     else
         UI.merchantButton:Hide()
     end
     view.sellNote:ClearAllPoints()
     if #list == 0 then
-        view.sellNote:SetPoint("TOPLEFT", view, "TOPLEFT", 16, -40)
-        view.sellNote:SetPoint("TOPRIGHT", view, "TOPRIGHT", -16, -40)
+        view.sellNote:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, LIST_TOP - 8)
+        view.sellNote:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, LIST_TOP - 8)
+    elseif refused > 0 then
+        -- Keep a full sale list readable even when some inventory cannot be sold.
+        view.sellNote:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", INSET, 4)
+        view.sellNote:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -INSET, 4)
     end
     view.sellOffset = math.max(0, math.min(view.sellOffset or 0, #list - MERCHANT_SELL_ROWS))
     view.sellList:SetShown(#list > 0)
     for i, row in ipairs(view.sellRows) do
         local v = list[i + view.sellOffset]
+        local changed = v and (row.bag ~= v.bag or row.slot ~= v.slot or rawget(row, "link") ~= v.link)
+        if rawget(row, "filteredSurface") and rawget(row, "material") then
+            for _, tex in ipairs(row.material) do
+                tex:SetShown(v ~= nil)
+            end
+        end
         if v then
             row.icon:SetTexture(icon(v.id))
-            row.bag, row.slot = v.bag, v.slot
+            row.bag, row.slot, row.link = v.bag, v.slot, v.link
             local name = v.link and v.link:gsub("|h%[(.-)%]|h", "|h%1|h") or (v.id and U.itemInfo(v.id)) or v.key
-            row.text:SetText(name .. (v.count > 1 and (" x" .. v.count) or ""))
-            row.value:SetText(U.money(v.price))
-            row:Show()
-        else
-            row:Hide()
+            -- The merchant list uses neutral labels. Keep the original link for hover.
+            local label = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            row.text:SetText(label .. (v.count > 1 and (" x" .. v.count) or ""))
+            row.value:SetText(U.tableMoney(v.price, true))
         end
+        displayRow(row, v, changed)
     end
     if #list == 0 then
         view.sellNote:SetText(
@@ -825,19 +1248,18 @@ function UI.merchant(open)
         view.sellNote:SetText(prev ~= "" and (prev .. " " .. note) or note)
     end
     view.sellAll:SetText(
-        busy(#list > 0 and string.format(L("Sell all (%d): %s"), #list, U.money(total)) or L("Sell all"))
+        busy(#list > 0 and string.format(L("Sell all (%d): %s"), #list, U.plainMoney(total)) or L("Sell all"))
     )
     view.sellAll:SetEnabled(#list > 0 and not selling)
-    local offers = F.Merchant.offers()
     view.buyOffset = math.max(0, math.min(view.buyOffset or 0, #offers - MERCHANT_BUY_ROWS))
     view.buyTitle:SetText(
         L("Buy here, sell on the auction house")
             .. (
-                #offers > MERCHANT_BUY_ROWS
+                #offers > 0
                     and string.format(
                         " " .. UI.C.dim .. "(%d-%d / %d)|r",
                         view.buyOffset + 1,
-                        view.buyOffset + MERCHANT_BUY_ROWS,
+                        math.min(#offers, view.buyOffset + MERCHANT_BUY_ROWS),
                         #offers
                     )
                 or ""
@@ -845,30 +1267,16 @@ function UI.merchant(open)
     )
     for i, row in ipairs(view.rows) do
         local o = offers[view.buyOffset + i]
+        local changed = o and (row.index ~= o.index or rawget(row, "link") ~= o.link)
         if o then
             local id = tonumber(o.link and o.link:match("item:(%d+)"))
             row.icon:SetTexture(icon(id or 0))
             row.text:SetText(U.linkName(o.link) or o.name or "?")
-            local quality = id and select(3, U.itemInfo(id))
-            local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
-            if color then
-                row.text:SetTextColor(color.r, color.g, color.b)
-            else
-                row.text:SetTextColor(1, 1, 1)
-            end
-            local dot = " " .. UI.C.dim .. L("•") .. "|r "
+            local dot = " " .. L("•") .. " "
             fitLine(
                 row.prices,
-                UI.C.soft
-                    .. L("Vendor")
-                    .. "|r "
-                    .. U.money(o.unit)
-                    .. dot
-                    .. UI.C.soft
-                    .. L("AH")
-                    .. "|r "
-                    .. U.money(o.exit),
-                U.money(o.unit) .. " " .. UI.C.dim .. "->|r " .. U.money(o.exit)
+                L("Vendor") .. " " .. U.noteMoney(o.unit) .. dot .. L("AH") .. " " .. U.noteMoney(o.exit),
+                U.noteMoney(o.unit) .. " " .. UI.C.dim .. "->|r " .. U.noteMoney(o.exit)
             )
             -- The model's line is green throughout: the gain, "each" and the sales a day.
             local gain = "+" .. U.money(math.floor(o.each))
@@ -879,25 +1287,21 @@ function UI.merchant(open)
                 UI.C.good .. gain .. " " .. L("each") .. sep .. perDay .. "|r",
                 UI.C.good .. gain .. sep .. perDay .. "|r"
             )
-            row.cost:SetText(UI.C.soft .. L("Cost") .. ":|r " .. U.money(math.ceil(o.unit * o.qty)))
+            row.cost:SetText(L("Cost") .. ": " .. U.noteMoney(math.ceil(o.unit * o.qty)))
             row.buy.offer = o
             row.index, row.link = o.index, o.link
             row.buy:SetText(L("Buy") .. " " .. o.qty)
             if row.buy.fitWidth then
                 row.buy.fitWidth()
             end
-            row:Show()
-        else
-            row:Hide()
         end
+        displayRow(row, o, changed)
     end
     if #offers == 0 then
         view.buyNote:Show()
     else
         view.buyNote:Hide()
     end
-    view.pager[1]:SetShown(#offers > MERCHANT_BUY_ROWS)
-    view.pager[2]:SetShown(#offers > MERCHANT_BUY_ROWS)
     view.pager[1]:SetEnabled(view.buyOffset > 0)
     view.pager[2]:SetEnabled(view.buyOffset + MERCHANT_BUY_ROWS < #offers)
     view.buyNote:SetText(L("Nothing here sells for more on the auction house."))

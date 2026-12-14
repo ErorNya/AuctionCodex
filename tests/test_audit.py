@@ -553,6 +553,13 @@ class CoinTests(unittest.TestCase):
     def test_money_shows_coins_and_edit_boxes_get_plain_text(self):
         run('''local U = AuctionCodex.Util
         U.coins = true
+        local icons = U.moneyIcons
+        assert(icons and icons.g ~= icons.s and icons.s ~= icons.c)
+        assert(U.money(123456) == '12' .. icons.g .. ' 34' .. icons.s)
+        assert(U.money(2650) == '26' .. icons.s .. ' 50' .. icons.c)
+        icons = U.largeMoneyIcons
+        assert(U.wallet(123456) == '12' .. icons.g .. ' 34' .. icons.s .. ' 56' .. icons.c)
+        U.moneyIcons = nil  -- core-only fallback
         local shown = U.money(123456)
         assert(shown:find('12|T', 1, true) and shown:find('UI-GoldIcon', 1, true) and shown:find('34|T', 1, true) and not shown:find('CopperIcon', 1, true), 'gold and silver, the copper left out: ' .. shown)
         assert(U.money(2650):find('26|T', 1, true) and U.money(2650):find('50|T', 1, true), 'silver and copper')
@@ -683,6 +690,43 @@ class AntiUndercutTests(unittest.TestCase):
     h['i:30'] = h['i:30'] or {}
     h['i:30'].flow = { hours = 24, sold = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6}, pairs = 4, at = now, market = 25000 }
     '''
+
+    def test_undercut_warning_rules_follow_the_live_card_and_scale(self):
+        run(self.PLAN + """UI.show('undercuts')
+        local bar, width, height = UI.warBar, 909.72, 48
+        function bar:GetLeft() return 248 end
+        function bar:GetRight() return 248 + width end
+        function bar:GetHeight() return height end
+        local function check(expected)
+            assert(bar.topRule:IsShown() == expected and bar.bottomRule:IsShown() == expected)
+            assert(bar.codexCard.m:IsShown() and bar.text:IsShown())
+        end
+        UI.refreshUndercuts()
+        local message = bar.text:GetText()
+        check(true)
+        width = 895; bar.scripts.OnSizeChanged(bar); check(false)
+        width, height = 909.72, 58; bar.scripts.OnSizeChanged(bar); check(false)
+        height = 48; bar.scripts.OnSizeChanged(bar); check(true)
+        UI.shownScale = .9; UI.refreshUndercuts(); check(false)
+        UI.shownScale = 1; UI.theme.textDelta = 1; UI.refreshUndercuts(); check(false)
+        UI.theme.textDelta = 0; UI.refreshUndercuts(); check(true)
+        assert(bar.text:GetText() == message)
+        T.fightPlans = function() return {} end
+        UI.refreshUndercuts(); check(false)
+        assert(bar.text:GetText() == UI.shared.L('Nobody is below you.'))""")
+
+    def test_undercut_preview_is_read_only_until_selection(self):
+        run(self.PLAN + """UI.show('undercuts')
+        assert(UI.fightBox.preview and not UI.fightSelected)
+        local n = 0
+        for line, cells in pairs(UI.fightBox.preview) do
+            assert(UI.fightBox.full():find(line, 1, true) and #cells == 3)
+            n = n + 1
+        end
+        assert(n == #T.fightPlans()[1].options)
+        for _, b in pairs(UI.fightButtons) do assert(not b:IsEnabled()) end
+        UI.undercutTable.rows[1]:Click()
+        assert(UI.fightSelected and not UI.fightBox.preview and UI.fightButtons.wait:IsEnabled())""")
 
     def test_every_option_is_priced_and_the_best_advised(self):
         run(self.PLAN + '''local plan = T.fightPlans()[1]

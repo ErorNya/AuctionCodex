@@ -31,6 +31,216 @@ end
 
 
 class TableTests(unittest.TestCase):
+    def test_icon_border_tracks_row_pitch_and_compact_mode_without_moving_the_item(self):
+        runtime().execute(DEALS + """
+        local t=UI.dealTable
+        local row=t.rows[1]
+        local rim,icon=row.rim,row.icon
+        local side=icon.width
+        local u,v,y
+        local key,enter=row.key,row:GetScript("OnEnter")
+        function rim:SetPoint(point,anchor,other,x,offset)
+            assert(point=="CENTER" and anchor==icon and other=="CENTER" and x==0)
+            y=offset
+        end
+        function rim:SetTexCoord(l,r,top,bottom)
+            assert(l*1024==992 and r*1024==1023)
+            u,v=top*256,bottom*256
+        end
+        for i=0,3 do
+            UI.theme.positionItemRim(rim, icon, 200.5, 200+i/4, side)
+            assert(y==.5 and u==128+32*i and v==u+32)
+            assert(icon.width==side and icon.height==side and rim.width==31 and rim.height==32)
+        end
+        F.db.settings.compactRows=true
+        t.window(D.list)
+        assert(icon.width==math.floor(t.rowHeight*.75) and icon.width<side)
+        assert(math.abs(rim.width/31-icon.width/side)<.0001 and rim.height<t.rowHeight)
+        F.db.settings.compactRows=false
+        t.window(D.list)
+        assert(icon.width==side and rim.width==31 and rim.height==32)
+        assert(row.key==key and row:GetScript("OnEnter")==enter)
+        """)
+
+    def test_icon_border_follows_the_real_texture_when_a_row_is_recycled(self):
+        runtime().execute(DEALS + """
+        enableHooks()
+        local owner=UI.dealTable.rows[1]
+        local icon=owner:CreateTexture()
+        function icon:SetTexture(file) self.file=file end
+        local rim=UI.theme.itemRim(owner,icon,false,true)
+        assert(not rim:IsShown())
+        icon:SetTexture(1234)
+        assert(rim:IsShown() and icon.file==1234)
+        icon:SetTexture(nil)
+        assert(not rim:IsShown())
+        icon:SetTexture(5678)
+        assert(rim:IsShown() and icon.file==5678)
+        """)
+
+    def test_strategy_explanation_adjusts_at_the_same_width_without_stale_line_breaks(self):
+        runtime().execute("""
+        local UI=AuctionCodex.UI
+        UI.show('deals:disenchant')
+        local t=UI.dealTable
+        local fs=t.empty
+        measureText=true
+        local top
+        function fs:GetWidth() return 420 end
+        function fs:SetPoint(point,anchor,side,x,y)
+            if point=='TOPLEFT' then top=y end
+        end
+        local function topAfter(message)
+            fs:SetText(message)
+            t.showEmpty()
+            return top
+        end
+        local wrapped=topAfter(string.rep('long message ',8))
+        local short=topAfter('No deals')
+        assert(short and wrapped and wrapped>short)
+        assert(topAfter('First line\\nSecond line')==wrapped)
+        assert(topAfter('Try again')==short)
+        assert(fs:IsShown() and fs:GetText()=='Try again')
+        """)
+
+    def test_sell_table_swaps_the_empty_rule_for_live_price_rows(self):
+        runtime().execute("""
+        local F = AuctionCodex
+        local UI, A, T = F.UI, F.AH, F.Trade
+        local place, head, empty, final = UI.theme.tableRule
+        function UI.theme.tableRule(rule, anchor, origin, depth, style, ...)
+            if style == 0 then head = rule
+            elseif style == 3 and depth > 100 then empty = rule
+            elseif style == 3 then final = rule end
+            return place(rule, anchor, origin, depth, style, ...)
+        end
+        addItem(71, "Copper Ore", 8, "commodity")
+        putBag(0, 1, 71, 3)
+        UI.win.show("sell")
+        assert(head and head:IsShown() and empty and empty:IsShown())
+        local item = A.bagItems()[1]
+        T.prices[item.key] = {at=now, rows={{unit=18, qty=4, timeLeft=7200}}}
+        UI.selectAuctionItem(item)
+        assert(not empty:IsShown() and final and final:IsVisible())
+        local last = final
+        UI.win.show("buy")
+        UI.win.show("sell")
+        assert(empty:IsShown() and not last:IsVisible())
+        """)
+
+    def test_summary_coins_keep_amounts_and_switch_back_to_letters(self):
+        runtime().execute(DEALS + """
+        local U, s = F.Util, F.db.settings
+        U.coins = true
+        for _, style in ipairs({"coins", "letters", "short"}) do
+            s.moneyStyle = style
+            for _, amount in ipairs({0, 7, 103, 10509, -507, -10008}) do
+                local function digits(text)
+                    return text:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                end
+                assert(digits(U.tileMoney(amount)) == digits(U.money(amount)))
+                if style ~= "coins" then assert(U.tileMoney(amount) == U.money(amount)) end
+            end
+            UI.refreshDeals()
+            local totals = UI.kpis.tiles
+            assert(totals[2].value:GetText() == U.tileMoney(z.cost + a.cost + b.cost))
+            assert(totals[3].value:GetText() == U.tileMoney(z.profit + a.profit + b.profit))
+        end
+        assert(U.tileMoney(nil) == "?")
+        D.list={}
+        UI.refreshDeals()
+        assert(UI.kpis.tiles[2].value:GetText() == U.tileMoney(0))
+        """)
+
+    def test_final_column_tracks_the_scrollbar_after_sort_and_resize(self):
+        runtime().execute(DEALS + """
+        UI.show("shop")
+        local t=UI.shopTable
+        local n=#t.headers
+        local price=t.rows[1].cols[n-1]
+        local list={a,b,z}
+        t.window(list)
+        assert(price.codexRight>0 and not t.bar:IsShown())
+        t.setSort(n,true)
+        assert(t.headers[n].Arrow:IsShown())
+        for i=4,#t.rows+1 do list[i]=a end
+        t.window(list)
+        assert(price.codexRight==-6 and t.bar:IsShown())
+        t.setSort(1,false)
+        t.window({})
+        assert(not t.headers[n].Arrow:IsShown() and not t.bar:IsShown())
+        t.window({b})
+        assert(price.codexRight>0 and not t.bar:IsShown())
+        """)
+
+    def test_all_filters_preserve_dedicated_routes_and_order(self):
+        runtime().execute(DEALS + """
+        UI.show("settings")
+        local s=F.db.settings
+        local flip=UI.strategySwitches.allFlip
+        assert(flip:GetChecked() and #UI.dealsForView("all")==3)
+        flip:SetChecked(false);flip:Click()
+        assert(s.allFlip==false and #UI.dealsForView("all")==2)
+        assert(#D.list==3 and #D.visible("all")==3 and #UI.dealsForView("flip")==1)
+        assert(D.list[1]==z and D.list[2]==a and D.list[3]==b)
+        UI.show("deals:all")
+        assert(keys()=="c:10,c:30" and not UI.order("deals")[a.key])
+        UI.show("deals:flip")
+        assert(keys()=="c:20")
+        UI.show("settings")
+        flip:SetChecked(true);flip:Click()
+        UI.allFilters[2]:SetText("0.02")
+        UI.allFilters[1]:SetText("100")
+        UI.advancedSettings:Click()
+        assert(UI.saveButton:IsEnabled() and UI.allFilters[2]:GetText()=="0.02")
+        UI.advancedSettings:Click()
+        assert(#UI.dealsForView("all")==3 and s.allMaxGold==nil)
+        UI.saveButton:Click()
+        assert(s.allMaxGold==0.02 and s.allMinSure==0.9 and not UI.saveButton:IsEnabled())
+        assert(not UI.matchesAll(z,now) and UI.matchesAll(b,now))
+        s.allMinSure=0
+        assert(UI.matchesAll(a,now))
+        s.allHideWeak=true
+        assert(not UI.matchesAll(a,now) and UI.matchesAll(b,now))
+        UI.resetSettings()
+        assert(#UI.dealsForView("all")==3 and flip:GetChecked())
+        """)
+
+    def test_market_order_is_separate_from_deal_sort_and_respects_header_clicks(self):
+        runtime().execute(DEALS + """
+        D.list={b,z,a}
+        UI.show("stats")
+        local t=UI.priceTable
+        assert(t.sorted[1].key==z.key and t.sorted[2].key==a.key and t.sorted[3].key==b.key)
+        t.headers[1]:Click()
+        assert(t.sorted[1].key==a.key and t.sorted[3].key==z.key)
+        assert(D.list[1]==b and D.list[2]==z and D.list[3]==a)
+        """)
+
+    def test_resale_layout_reuses_the_meter_and_restores_all_columns(self):
+        runtime().execute(DEALS + '''
+        local t=UI.dealTable
+        local first=t.rows[1]
+        local meter=first.sureBar.track
+        local price=first.cols[2]
+        local width,edge=t.headers[3].columnWidth,price.codexRight
+        local sure=first.cols[6]
+        local original=sure:GetSize()
+        for i=1,3 do
+            UI.show("deals:flip")
+            assert(UI.dealView()==t and keys()=="c:20")
+            assert(t.headers[3].columnWidth~=width and price.codexRight~=edge)
+            assert(sure:GetSize()==sure.codexWidth-UI.SURE_BAR-7)
+            assert(first.sureBar.track==meter)
+            UI.show("deals:vendor")
+            assert(UI.dealView()==UI.vendorTable and keys()=="c:10,c:30")
+            UI.show("deals:all")
+            assert(UI.dealView()==t and price.codexRight==edge)
+            assert(t.headers[3].columnWidth==width and sure:GetSize()==original)
+            assert(first.sureBar.track==meter and D.list[1]==z)
+        end
+        ''')
+
     def test_default_profit_sort_is_a_view_and_does_not_reorder_verification_queue(self):
         runtime().execute(DEALS + '''
         assert(keys()=='c:20,c:10,c:30',keys())

@@ -95,7 +95,7 @@ class LogTests(unittest.TestCase):
         assert(Log.chatFrame() == tab and tab.lines[#tab.lines]:find('before the tab', 1, true))
         Log.add('scan', 'after the tab')
         assert(tab.lines[#tab.lines]:find('after the tab', 1, true), 'new lines go to the tab')
-        -- The player closes it: not made again at the next login, /ff log makes it and brings it forward.
+        -- The player closes it: not made again at the next login, /acx log makes it and brings it forward.
         windows[2] = { name = 'Auction Codex', shown = false, docked = false }
         assert(Log.chatFrame() == nil)
         Log.entered(); waits()

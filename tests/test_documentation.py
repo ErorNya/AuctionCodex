@@ -56,7 +56,7 @@ class DocumentationTests(unittest.TestCase):
         for name in ("trace", "traceStats", "traceSlow", "tipSkew", "Server"):
             with self.subTest(saved_field=name):
                 self.assertIn(name, saved)
-        for command in ("/ff trace", "/ff dev", "/ff stats rollback"):
+        for command in ("/acx trace", "/acx dev", "/acx stats rollback"):
             with self.subTest(command=command):
                 self.assertIn(command, guide)
         # A beta's release notes link these (tools/release_notes.py).

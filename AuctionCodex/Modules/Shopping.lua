@@ -18,7 +18,7 @@ local function blockedList()
     return F.db.ignored
 end
 
--- Looking an item up ------------------------------------------------------------------------------
+-- Looking an item up
 -- The game turns a name into an item only for items it has seen this session (in the bags, mostly):
 -- "Rugged Leather" typed by a player without one was unknown. Such a name is searched on the auction
 -- house, whose answer names every item listed, in the client's own language.
@@ -281,13 +281,30 @@ function S.keys()
     return out
 end
 
-function S.block(key, name)
+-- Keep a removed shopping rule separate from active rules and orders.
+-- The old ignored map remains readable by previous addon versions.
+local function origins()
+    if type(F.db.hiddenShopping) ~= "table" then
+        F.db.hiddenShopping = {}
+    end
+    return F.db.hiddenShopping
+end
+
+function S.block(key, name, origin)
+    if not blockedList()[key] or type(origin) == "table" then
+        origins()[key] = origin
+    end
     blockedList()[key] = name or key
     F.Deals.remove(key)
     F.Engine.changed()
 end
 
-function S.unblock(key)
+function S.unblock(key, restore)
+    local rule = origins()[key]
+    if restore and S.blocked(key) and type(rule) == "table" and not S.saved(key) then
+        S.add(key, rule.max, rule.qty, rule.name, rule.resell, rule.percent)
+    end
+    origins()[key] = nil
     blockedList()[key] = nil
     F.Engine.changed()
 end
@@ -302,7 +319,7 @@ function S.blockedKeys()
         return out
     end
     for key, name in pairs(blockedList()) do
-        out[#out + 1] = { key = key, name = name }
+        out[#out + 1] = { key = key, name = name, origin = origins()[key] }
     end
     table.sort(out, function(a, b)
         return tostring(a.name) < tostring(b.name)
@@ -310,7 +327,7 @@ function S.blockedKeys()
     return out
 end
 
--- The list as text ---------------------------------------------------------------------------------
+-- The list as text
 -- One line: "Auction Codex^Linen Cloth;id=2589;max=80%;qty=20^...". The same format as Goldwright's
 -- shopping lists: several lines and lists are all read into the one list here. max in plain digits
 -- is copper; s = a gear ending's number, so a list names the same gear in another client language.

@@ -376,7 +376,7 @@ function B.outbid(name)
     return false
 end
 
--- My bids -----------------------------------------------------------------------------------------
+-- My bids
 -- The game's Bids list is asked for every minute while the auction house is open and a bid runs
 -- (or My bids is shown), and read on BIDS_UPDATED. It tells for each auction whether the player
 -- leads and the next bid the house takes. Bids placed in the game's own window are tracked too.

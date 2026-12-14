@@ -11,7 +11,7 @@ local text = S.text
 local button = S.button
 local nameOf = S.nameOf
 
--- Status -------------------------------------------------------------------------------------------
+-- Status
 local PROGRESS = {
     scan_waiting = "Waiting for the full scan: %d / %d s",
     scan_reading = "Reading auctions %d / %d",
@@ -183,7 +183,6 @@ function UI.refreshStatus()
     UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
     UI.sniperBox:SetChecked(F.db.settings.sniper)
     UI.scanButton:SetEnabled(UI.scanReady())
-    local scope, keys = UI.statusTargets()
     local batchDone, batchTotal, batchActive, batchFailed = F.Deals.batchProgress()
     if F.Deals.stoppingWork() then
         UI.bulkButton:SetText(L("Stop"))
@@ -193,7 +192,7 @@ function UI.refreshStatus()
         -- than Stop, which used to end the scan the player was waiting for.
         UI.bulkButton:SetText(L("Check all"))
         UI.bulkButton:SetEnabled(
-            scope ~= nil and #keys > 0 and F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking()
+            F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking() and UI.hasStatusTargets()
         )
     end
     local op = F.Trade.op
@@ -256,7 +255,7 @@ function UI.refreshStatus()
         return
     end
     local msg = F.Engine.message
-    if msg and F.Engine.clock() - (F.Engine.messageAt or 0) < 20 then
+    if msg and msg ~= "scan_done" and F.Engine.clock() - (F.Engine.messageAt or 0) < 20 then
         UI.status:SetText(L(MESSAGES[msg] or msg))
         return
     end
@@ -297,7 +296,7 @@ function UI.refreshStatus()
                     L("Deals: %d • checked: %d • from the scan %s"),
                     all,
                     checked,
-                    UI.age(F.Scan.last.at)
+                    UI.age(F.Scan.last.at, true)
                 )
         )
     else
@@ -369,7 +368,7 @@ function UI.refreshSummary()
     -- One short line per figure, so none wraps in the narrow menu.
     local figures = string.format(
         L("Scan: %s\nAuctions: %d\nItems: %d\nVendor price: %d\nBelow vendor: %d\nSales data: %d"),
-        F.Scan.busy() and L("running…") or UI.age(last.at),
+        F.Scan.busy() and L("running…") or UI.age(last.at, true),
         last.total,
         s.items,
         s.vendorKnown,
@@ -418,6 +417,9 @@ function UI.sniperSummary()
 end
 
 function UI.refresh()
+    if UI.refreshHousePage then
+        UI.refreshHousePage()
+    end
     if UI.refreshSimple then
         UI.refreshSimple()
     end
@@ -473,7 +475,7 @@ function UI.refresh()
     elseif UI.section == "advisor" then
         UI.refreshAdvisor()
     elseif UI.section == "settings" then
-        if UI.settingsTab == "keys" then
+        if UI.settingsTab == "keys" or UI.settingsTab == "display" then
             UI.refreshKeys()
         elseif UI.settingsTab == "share" then
             UI.refreshShare()
@@ -483,7 +485,7 @@ function UI.refresh()
     end
 end
 
--- Deals in the game's Buy tab ------------------------------------------------------------------------
+-- Deals in the game's Buy tab
 -- Rows of the game's browse results get a green mark when the item has a deal now, or when its
 -- lowest price is at or below what the sniper would check. Only reads what the game shows.
 -- A row is marked when its price is at or below what can still hold a deal (the sniper's threshold:
@@ -629,7 +631,7 @@ function UI.markRows(box, perRow, frame)
     end)
 end
 
--- Price history window -------------------------------------------------------------------------------
+-- Price history window
 local HISTORY_DAYS = 14
 
 -- T24: the market reference of the window, one row a line; with the house's scan data a day old
@@ -757,6 +759,7 @@ function UI.showHistory(key, link)
     if not w then
         w = CreateFrame("Frame", "AuctionCodexHistory", UIParent)
         w:SetSize(520, 624)
+        UI.scaleWindow(w, 520, 624)
         w:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
         w:SetFrameStrata("DIALOG")
         if w.EnableMouse then

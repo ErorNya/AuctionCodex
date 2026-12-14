@@ -335,6 +335,9 @@ class PricesShownTests(unittest.TestCase):
             r.cols[1]:GetText() .. ' / ' .. r.cols[2]:GetText())
         S.block('i:30', 'Linen Bag'); assert(S.order('i:30', 100, 1, 'Linen Bag', 200))
         UI.refresh()
+        for _,row in ipairs(shownRows(UI.shopTable)) do assert(row.key~='i:30') end
+        UI.show('shop:hidden')
+        assert(UI.shopRemove:GetText()=='Show again')
         for _, row in ipairs(shownRows(UI.shopTable)) do if row.key == 'i:30' then row:Click() end end
         UI.shopRemove:Click()
         assert(not S.blocked('i:30'), 'Remove on the ignored row stops ignoring it')''')
@@ -393,6 +396,49 @@ class PricesShownTests(unittest.TestCase):
 
 
 class DealsRepaintTests(unittest.TestCase):
+    def test_row_calculations_are_shared_with_sort_filter_and_offscreen_selection(self):
+        run(BASE + r'''D.list = {}
+        for n = 1, 40 do
+            local id = 600 + n
+            addItem(id, 'Potion ' .. n, 10, 'commodity')
+            D.list[n] = { key = 'c:' .. id, id = id, kind = 'commodity', mode = 'flip', qty = 1,
+                cost = 100, profit = 10 + n, maxUnit = 100, exit = 200, found = now }
+        end
+        UI.show('deals:all')
+        local rates, scores, replacement = 0, 0, false
+        D.rateOf = function(key)
+            rates = rates + 1
+            return {known = true, perDay = tonumber(key:sub(3))}
+        end
+        UI.dealSure = function(d)
+            scores = scores + 1
+            if d.id == 640 then return replacement and .8 or .6, true end
+            if d.id == 601 then return nil, false end
+            return .3, false
+        end
+        local function check(column, offset, expectedRates, expectedScores)
+            rates, scores = 0, 0
+            UI.dealSort, UI.dealDescending, UI.dealTable.offset = column, true, offset
+            UI.refreshDeals()
+            assert(rates == expectedRates, 'rate calculations: ' .. rates)
+            assert(scores == expectedScores, 'Sure calculations: ' .. scores)
+        end
+        local count = UI.dealTable.size
+        check(5, 0, count, count)
+        assert(UI.dealTable.rows[1].cols[6]:GetText():find('~60%', 1, true))
+        replacement = true
+        check(6, 0, 40, count)
+        assert(UI.dealTable.rows[1].cols[6]:GetText():find('~80%', 1, true))
+        check(7, 40 - count, count, 40)
+        assert(UI.dealSorted[1].id == 640 and UI.dealSorted[40].id == 601)
+        UI.selected = 'c:640'
+        check(5, 4, count + 1, count)
+        F.db.settings.allMinSure = .1
+        UI.selected = nil
+        check(7, 0, count, 40)
+        assert(#UI.dealSorted == 39)
+        ''')
+
     def test_sure_is_worked_out_for_the_rows_in_view_unless_sorted_by_it(self):
         run(BASE + r'''D.list = {}
         for n = 1, 40 do

@@ -125,8 +125,7 @@ end
 -- Price a resale may count on: the usual asking price, capped by what buyers really paid. An item
 -- watched for an hour or more without one confirmed sale has none (nil, second value true): its
 -- asking prices are not a price anyone pays.
-function D.resaleCap(market, history)
-    local cap = F.Market.saleCap(history)
+local function resaleCap(market, history, cap)
     if cap and U.finite(market) then
         return math.min(market, cap)
     end
@@ -136,7 +135,10 @@ function D.resaleCap(market, history)
     return market or cap
 end
 
--- T25: what the resale below the median has spent today (its journal purchases).
+function D.resaleCap(market, history)
+    return resaleCap(market, history, F.Market.saleCap(history))
+end
+
 function D.medianSpent(now)
     local today = math.floor((now or clock()) / 86400)
     local spent = 0
@@ -148,15 +150,24 @@ function D.medianSpent(now)
     return spent
 end
 
--- T25: copper the resale below the median may still spend: the day's limit less today's
+-- Copper the resale below the median may still spend: the day's limit less today's
 -- purchases, its share of the money on hand and, with `key`, the item's limit less the stock of it.
 -- Never more than the ordinary budget (D.budget).
-function D.medianRoom(key, now)
+function D.medianRoom(key, now, slice)
     local s = settings()
     local wallet = F.Engine.wallet()
+    -- One synchronous scan slice shares a journal total. Between frames purchases may settle.
+    -- A live trade never supplies a slice and always reads the current journal.
+    local spent = slice and slice.spent
+    if not spent then
+        spent = D.medianSpent(now)
+        if slice then
+            slice.spent = spent
+        end
+    end
     local room = math.min(
         D.budget(),
-        math.floor((tonumber(s.medianDayGold) or 0) * 10000) - D.medianSpent(now),
+        math.floor((tonumber(s.medianDayGold) or 0) * 10000) - spent,
         math.floor(wallet * (tonumber(s.medianShare) or 0))
     )
     if key then
@@ -172,80 +183,67 @@ function D.medianOff()
     return s.median == false or (tonumber(s.medianShare) or 0) <= 0 or (tonumber(s.medianDayGold) or 0) <= 0
 end
 
--- T25: the market reset of a group (every lot under the usual price); nil and a reason.
-function D.evaluateMedian(g, history, now)
+local function evaluation(g, history, now)
+    local room, held = itemRoom(g.key)
+    local saleCap = F.Market.saleCap(history)
+    local cap, unsold = resaleCap(g.market, history, saleCap)
+    local duration = F.Market.duration(g.key, nil, cap)
+    return {
+        kind = g.kind,
+        history = history,
+        now = now or clock(),
+        held = held,
+        itemBudget = room,
+        market = cap,
+        saleCap = saleCap,
+        noResale = unsold,
+        trust = D.trust(g.key, now),
+        depositVendor = F.AH.clientVendorPrice(g.id),
+        deposit = F.AH.depositFn(g.id, g.kind, duration),
+        duration = duration,
+        settings = settings(),
+    }
+end
+
+function D.evaluateMedian(g, history, now, ctx, slice)
     if D.medianOff() then
         return nil, "off"
     end
-    if F.Shopping.blocked(g.key) then
+    if not ctx and F.Shopping.blocked(g.key) then
         return nil, "blocked"
     end
-    local room, held = itemRoom(g.key)
-    local cap, unsold = D.resaleCap(g.market, history)
-    if unsold then
+    ctx = ctx or evaluation(g, history, now)
+    if ctx.noResale then
         return nil, "not_selling"
     end
-    local duration = F.Market.duration(g.key, nil, cap)
-    -- The market reset relists at the median (Market.usualTarget) itself: capped by what buyers
-    -- paid (D.resaleCap) it sold where Resale does, and the two pages showed the same deals. It
-    -- stays under what most buyers paid (Market.paidTop) instead.
-    return F.Market.evaluateMedian(g.rows, {
-        kind = g.kind,
-        history = history,
-        now = now or clock(),
-        held = held,
-        budget = math.min(room, D.medianRoom(g.key, now)),
-        trust = D.trust(g.key, now),
-        depositVendor = F.AH.clientVendorPrice(g.id),
-        deposit = F.AH.depositFn(g.id, g.kind, duration),
-        duration = duration,
-        settings = settings(),
-    })
+    -- Resale and median share the same lot, deposit and stock. Only resale uses the
+    -- ordinary price cap. The median route uses Market.paidTop instead.
+    ctx.market = nil
+    ctx.budget = math.min(ctx.itemBudget, D.medianRoom(g.key, now, slice))
+    return F.Market.evaluateMedian(g.rows, ctx)
 end
 
 -- Evaluates a scan group or live listings. `g` has key, kind, id, rows, market, link.
-function D.evaluate(g, vendor, history, now)
+function D.evaluate(g, vendor, history, now, slice)
     if F.Shopping.blocked(g.key) then
         return nil, "blocked"
     end
-    local room, held = itemRoom(g.key)
-    local cap, unsold = D.resaleCap(g.market, history)
-    local duration = F.Market.duration(g.key, nil, cap)
-    local deal, reason = F.Market.evaluate(g.rows, {
-        kind = g.kind,
-        vendor = vendor,
-        depositVendor = F.AH.clientVendorPrice(g.id),
-        held = held,
-        itemBudget = room,
-        trust = D.trust(g.key, now),
-        budget = D.budget(),
-        vendorBudget = F.Engine.wallet(),
-        deposit = F.AH.depositFn(g.id, g.kind, duration),
-        duration = duration,
-        history = history,
-        market = cap,
-        noResale = unsold,
-        -- The exit is the price the Sell page suggests (Market.postPrice, Trade.suggest).
-        usual = F.Market.usual(history) or g.market,
-        -- Resale picks its price by the sales seen (Market.evaluate): up to one step under the
-        -- cheapest lot left, down to what buyers really paid, whichever brings the most money
-        -- expected (Sure); it buys only what sells there in a day (Est./day).
-        saleCap = F.Market.saleCap(history),
-        limit = F.Trade.postLimit(F.Market.usual(history) or g.market),
-        undercut = F.Trade.undercut,
-        now = now or clock(),
-        settings = settings(),
-    })
-    if not deal and F.Shopping.entry(g.key) then
-        deal = F.Shopping.evaluate(g.rows, g.key, D.budget())
-    end
+    local ctx = evaluation(g, history, now)
+    ctx.vendor, ctx.vendorBudget = vendor, F.Engine.wallet()
+    ctx.budget = D.budget()
+    -- Use the same price and posting limit as Sell.
+    ctx.usual = F.Market.usual(history) or g.market
+    ctx.limit, ctx.undercut = F.Trade.postLimit(ctx.usual), F.Trade.undercut
+    local deal, reason = F.Market.evaluate(g.rows, ctx)
     local ordered = F.Shopping.orderEntry and F.Shopping.orderEntry(g.key)
     if ordered then
-        deal, reason = F.Shopping.evaluate(g.rows, g.key, D.budget()), nil
+        deal, reason = F.Shopping.evaluate(g.rows, g.key, ctx.budget), nil
+    elseif not deal then
+        deal = F.Shopping.evaluate(g.rows, g.key, ctx.budget)
     end
     if not ordered and g.kind == "gear" and F.Disenchant.active() then
-        local keep = F.Disenchant.sellValue(g.id, g.kind, g.key, vendor, F.Market.usual(history) or g.market)
-        local de = F.Disenchant.evaluate(g.rows, g.id, D.budget(), keep)
+        local keep = F.Disenchant.sellValue(g.id, g.kind, g.key, vendor, ctx.usual)
+        local de = F.Disenchant.evaluate(g.rows, g.id, ctx.budget, keep)
         -- A shopping deal counts one auction (the player wants the item), a disenchant deal every
         -- lot: their profits do not compare, and the shopping list wins as an order does.
         if de and (not deal or deal.mode ~= "shop" and de.profit > deal.profit) then
@@ -288,10 +286,8 @@ function D.evaluate(g, vendor, history, now)
         end
         deal.alt = alt
     end
-    -- T25: the resale below the median rides along as `median` (its own page), or is the deal
-    -- when the lot has no other. Its own reason is the third result: the scan counts them, so the
-    -- Market reset page says why it is empty.
-    local median, medianWhy = D.evaluateMedian(g, history, now)
+    -- Keep the median rejection reason for the empty page, even if another route won.
+    local median, medianWhy = D.evaluateMedian(g, history, now, ctx, slice)
     if median then
         median.key, median.kind, median.id, median.link = g.key, g.kind, g.id, g.link
         median.market, median.vendor = g.market, vendor
@@ -814,16 +810,30 @@ function D.add(deal, scope)
     if scope ~= D.scope or U.otherLanguage(deal.key) then
         return
     end
+    -- Wallet changes and failed checks can change the rank of an existing row in place.
+    -- Detect that during the key lookup. Otherwise only the incoming row needs moving.
+    local old, previous, at, unsorted
     for i, d in ipairs(D.list) do
-        if d.key == deal.key then
-            D.list[i] = deal
-            table.sort(D.list, order)
-            F.Engine.changed()
-            return
+        if not old and d.key == deal.key then
+            old = i
+        elseif previous and order(d, previous) then
+            unsorted = true
+        else
+            if not at and order(deal, d) then
+                at = old and i - 1 or i
+            end
+            previous = d
         end
     end
-    D.list[#D.list + 1] = deal
-    table.sort(D.list, order)
+    if unsorted then
+        D.list[old or #D.list + 1] = deal
+        table.sort(D.list, order)
+    else
+        if old then
+            table.remove(D.list, old)
+        end
+        table.insert(D.list, at or #D.list + 1, deal)
+    end
     F.Engine.changed()
 end
 
@@ -949,7 +959,7 @@ function D.visible(filter)
     return out
 end
 
--- Exact search -------------------------------------------------------------------------------------
+-- Exact search
 -- D.search = { key, item, at, pages, source, callbacks }. Foreground work is FIFO;
 -- a background retry has its own slot and can never replace a player's request.
 D.requests = {}
@@ -1229,14 +1239,14 @@ local function parkSearch()
     return false
 end
 
-local function newRequest(key, callback, source, identity, fast)
-    local item = U.parseKey(key)
+local function newRequest(key, callback, source, identity, fast, inspect)
+    local item = inspect and { id = inspect.version.itemID, kind = "gear", name = "" } or U.parseKey(key)
     if not item then
         return nil
     end
     local now = precise()
     local r = { key = key, item = item, source = source or "manual", callbacks = {}, readyAt = now, fast = fast }
-    r.createdAt = now
+    r.createdAt, r.inspect = now, inspect
     r.priority = priority(r)
     r.dealCheck = D.dealCheckNext
     addCallback(r, callback, identity)
@@ -1503,7 +1513,9 @@ local function startRequest(r)
     -- Ordinary items (including recipes) can carry nonzero key levels too. Reuse the
     -- server's owned/browse key instead of first waiting for an ignored zero-level query.
     local cached, every
-    if r.item.kind ~= "commodity" and F.AH.cachedKeys then
+    if r.inspect then
+        cached = { r.inspect.version }
+    elseif r.item.kind ~= "commodity" and F.AH.cachedKeys then
         cached, every = F.AH.cachedKeys(r.item)
     end
     local plain = not (cached or r.item.kind == "gear" or D.byName[r.item.id])
@@ -1521,7 +1533,7 @@ local function startRequest(r)
     noteHeld(r, nil, now)
     if r.waitKey then
         D.search, r.waitKey, r.at, r.budgetAt = r, nil, clock(), now
-        if not pcall(F.AH.searchKey, r.keys[r.keyIndex]) then
+        if not pcall(F.AH.searchKey, r.keys[r.keyIndex], r.inspect) then
             D.search = nil
             completeRequest(r, nil, false)
         end
@@ -1550,12 +1562,12 @@ local function startRequest(r)
     if cached then
         -- Its versions are known from an earlier browse: they are searched straight away.
         r.phase, r.keys, r.keyIndex, r.found, r.foundIDs, r.allComplete, r.cached =
-            "keys", cached, 0, {}, {}, true, true
+            "keys", cached, 0, {}, {}, true, not r.inspect
         r.every, r.shared = every and r.item.kind == "gear", {}
         -- Many versions: their prices first, in one query, and only the versions listed are read
         -- (a deal check: only those within its reach). A ring of 35 versions took 25 s of My
         -- auctions' Check prices, one version after another, all but one of them empty.
-        if #cached >= D.VERSION_QUERY and not (r.dealCheck and not D.get(r.key)) then
+        if not r.inspect and #cached >= D.VERSION_QUERY and not (r.dealCheck and not D.get(r.key)) then
             local known = seenPrices(r.item.id, cached)
             if known then
                 r.foreign = nil
@@ -1613,7 +1625,7 @@ end
 -- Manual requests are accepted even while throttled or another search is in flight. A repeated
 -- key shares that query; each distinct callback is retained and completed once.
 -- `ahead`: before the other requests of its priority (a batch's second try of an item).
-function D.enqueue(key, callback, identity, fast, ahead)
+function D.enqueue(key, callback, identity, fast, ahead, inspect)
     if D.clearing or not F.AH.isOpen() then
         return false
     end
@@ -1657,7 +1669,7 @@ function D.enqueue(key, callback, identity, fast, ahead)
             end
         end
     else
-        r = newRequest(key, callback, "manual", identity, fast)
+        r = newRequest(key, callback, "manual", identity, fast, inspect)
         if not r then
             return false
         end
@@ -1677,6 +1689,17 @@ function D.enqueue(key, callback, identity, fast, ahead)
     end
     F.Engine.changed()
     return true
+end
+
+-- A Buy row with an unknown ending needs the actual links. Keep its one
+-- read in the normal manual queue under a non-tradable key, separate from
+-- every deal, order, cached sweep and price verification.
+function D.inspectVersion(version, callback, spec)
+    local low, high = spec and spec.minLevel or 0, spec and spec.maxLevel or 0
+    local key = "browse:" .. version.itemID .. ":" .. (version.itemLevel or 0) .. ":" .. (version.itemSuffix or 0)
+    -- Different ranges can return different links for the very same key.
+    local inspect = { version = version, minLevel = low, maxLevel = high }
+    return D.enqueue(key .. ":" .. low .. ":" .. high, callback, nil, nil, nil, inspect)
 end
 
 local function finishSearch(rows, complete)
@@ -1805,7 +1828,7 @@ function nextGearKey(s)
     s.phase, s.at, s.waitKey = "keys", clock(), true
     if priority(s) == 0 and (isClick(s) or not F.Scan.blocking()) and not F.Trade.busy() and F.AH.ready() then
         s.waitKey, s.budgetAt = nil, precise()
-        if not pcall(F.AH.searchKey, key) then
+        if not pcall(F.AH.searchKey, key, s.inspect) then
             finishSearch(nil, false)
         end
     end
@@ -2043,7 +2066,11 @@ function D.onResults(itemID, searchKey)
         -- Every ending's lots of this version: the version learns its ending's name (the next check
         -- searches only its own ending's versions), and other deals of the item can be answered
         -- from this sweep (D.shareSweep). A version not read to its end answers no other deal.
-        local okNamed, named, all, mixed = pcall(F.AH.versionRows, searchKey)
+        local okNamed, named, all, mixed = pcall(F.AH.versionRows, searchKey, s.inspect)
+        if s.inspect then
+            finishSearch(okNamed and all or nil, okNamed and wholeVersion)
+            return
+        end
         if s.shared and s.every then
             if not okNamed or not wholeVersion or mixed then
                 s.every = false
@@ -3060,7 +3087,7 @@ function D.step()
         noteHeld(s, why, precise())
         if not why then
             s.waitKey, s.at, s.budgetAt = nil, now, precise()
-            if not pcall(F.AH.searchKey, s.keys[s.keyIndex]) then
+            if not pcall(F.AH.searchKey, s.keys[s.keyIndex], s.inspect) then
                 finishSearch(nil, false)
             end
         end

@@ -64,6 +64,9 @@ function M.bucketValue(buckets)
     if total == 0 then
         return nil, 0
     end
+    if #keys == 1 then
+        return math.floor(buckets[keys[1] + 1]), total
+    end
     table.sort(keys)
     local seen = 0
     for _, b in ipairs(keys) do
@@ -526,7 +529,7 @@ function M.usual(h)
     end
 end
 
--- Sales tracked auction by auction ----------------------------------------------------------------
+-- Sales tracked auction by auction
 -- A full scan lists the auctions of an item in the order they were created, with a time-left band
 -- (0 = under 30 minutes, 1 = up to 2 hours, 2 = up to 12 hours, 3 = longer). Comparing two scans
 -- lot by lot tells sales apart from expiry and cancelling:
@@ -1053,7 +1056,7 @@ function M.saleEvidence(h, floor)
     }
 end
 
--- Price at `share` of the sold units (cheapest first); nil with fewer than `need` units sold.
+-- Find the median and the higher percentile in one pass over the same sorted buckets.
 local function soldQuantile(h, share, need)
     local s = type(h) == "table" and h.sales
     if type(s) ~= "table" or type(s.b) ~= "table" then
@@ -1069,12 +1072,17 @@ local function soldQuantile(h, share, need)
     if total < (need or 3) then
         return nil
     end
-    table.sort(keys)
-    local seen = 0
+    if #keys > 1 then
+        table.sort(keys)
+    end
+    local seen, median = 0
     for _, b in ipairs(keys) do
         seen = seen + s.b[b]
+        if not median and seen >= total * 0.5 then
+            median = math.floor(s.b[b + 1])
+        end
         if seen >= total * share then
-            return math.floor(s.b[b + 1])
+            return math.floor(s.b[b + 1]), median
         end
     end
 end
@@ -1088,21 +1096,22 @@ end
 
 -- Typical price of the units seen sold (median), or nil without at least 3 sales.
 function M.salePrice(h)
-    return soldQuantile(h, 0.5, 3)
+    return (soldQuantile(h, 0.5, 3))
 end
 
--- Highest price a resale may count on: the price that a quarter of the sales reached, but at most
--- M.CAP_SPREAD times the typical (median) sale: a few sales far above the rest are rare luck, or
--- reposts read as sales, not a price to count on.
+-- Outliers may be reposts. Never count on more than this multiple of the median sale.
 M.CAP_SPREAD = 3
--- One or two confirmed sales already cap it: their price is what a buyer really paid.
-function M.saleCap(h)
-    local cap = soldQuantile(h, 0.75, 0.5)
-    local median = soldQuantile(h, 0.5, 0.5)
+local function cappedSale(h, share)
+    local cap, median = soldQuantile(h, share, 0.5)
     if cap and median then
         cap = math.min(cap, math.floor(median * M.CAP_SPREAD))
     end
     return cap
+end
+
+-- Even a single confirmed sale limits the price.
+function M.saleCap(h)
+    return cappedSale(h, 0.75)
 end
 
 -- The price level of other sellers a new lot has to beat. Buyers take the cheapest first, so units
@@ -1212,7 +1221,7 @@ function M.medianLot(h)
     return math.max(1, counts[math.floor((#counts + 1) / 2)])
 end
 
--- Chances of sales -------------------------------------------------------------------------------
+-- Chances of sales
 -- The negative binomial behind Sure and the anti-undercut plan (Trade.fightPlan): see the
 -- Anti-undercut comment in Trade.lua for the model.
 -- The error function (Abramowitz and Stegun 7.1.26), for the normal approximation of the chances
@@ -1479,7 +1488,7 @@ function M.undercutRate(h)
     return { perHour = cuts / (s.hours + M.PRIOR_HOURS), cuts = cuts, hours = s.hours }
 end
 
--- Sample quality and confidence limits (T32) --------------------------------------------------------
+-- Sample quality and confidence limits (T32)
 -- What an Est./day or a Sure rests on, so a page can show "no reliable data" instead of a number
 -- made of one scan pair, and limits around the number otherwise. See docs/analytics-model.md.
 M.RELIABLE_PAIRS = 4 -- scan pairs compared lot by lot (an hour of 15-minute scans)
@@ -2244,12 +2253,7 @@ M.RESET_CUTS_SEEN = 2
 -- The highest price a market reset may count on: what M.RESET_PAID_SHARE of the units seen sold
 -- reached, at most M.CAP_SPREAD times their median; nil before one sale is seen.
 function M.paidTop(h)
-    local top = soldQuantile(h, M.RESET_PAID_SHARE, 0.5)
-    local median = soldQuantile(h, 0.5, 0.5)
-    if top and median then
-        top = math.min(top, math.floor(median * M.CAP_SPREAD))
-    end
-    return top
+    return cappedSale(h, M.RESET_PAID_SHARE)
 end
 
 -- What a deal is worth on average: its profit when it sells (chance `sure`), the deposits it loses
@@ -2335,7 +2339,7 @@ end
 
 -- The median of an item's daily usual prices over the last `span` days before `now` (today
 -- included); nil and the days found when fewer than M.MEDIAN_MIN_DAYS have a price.
-function M.medianTarget(h, now, span)
+local function medianTarget(h, now, span)
     span = span or M.MEDIAN_DAYS
     local days = type(h) == "table" and type(h.days) == "table" and h.days or {}
     local today = math.floor((now or 0) / 86400)
@@ -2348,7 +2352,13 @@ function M.medianTarget(h, now, span)
         end
     end
     if #values < M.MEDIAN_MIN_DAYS then
-        return nil, #values
+        local low
+        for _, v in ipairs(values) do
+            if not low or v < low then
+                low = v
+            end
+        end
+        return nil, #values, low
     end
     table.sort(values)
     local n = #values
@@ -2356,41 +2366,32 @@ function M.medianTarget(h, now, span)
     return median, n
 end
 
--- The usual price the strategy relists at: the 7-day median when there are M.MEDIAN_MIN_DAYS days
--- of prices; otherwise the lowest of what is known (the days there are, the last usual price,
--- the measured market price), marked `short` so the find is offered weak. The page was empty
--- for nearly every item ("19464 have fewer than 3 days of prices"): a day of scans is enough now.
--- Returns price, days of prices, short; nil when nothing at all is known.
+function M.medianTarget(h, now, span)
+    local median, n = medianTarget(h, now, span)
+    return median, n
+end
+
+-- A short sample uses the lowest known price and marks the result as weak.
 function M.usualTarget(h, now)
-    local median, n = M.medianTarget(h, now)
+    local median, n, low = medianTarget(h, now)
     if median then
         return median, n, false
     end
     if type(h) ~= "table" then
         return nil, 0
     end
-    local values = {}
-    local today = math.floor((now or 0) / 86400)
-    for _, d in ipairs(type(h.days) == "table" and h.days or {}) do
-        if type(d) == "table" and U.finite(d.m) and d.m > 0 and U.finite(d.d) then
-            if d.d <= today and d.d > today - M.MEDIAN_DAYS then
-                values[#values + 1] = d.m
-            end
-        end
-    end
     local usual = M.usual(h)
-    if usual then
-        values[#values + 1] = usual
+    if usual and (not low or usual < low) then
+        low = usual
     end
-    if type(h.flow) == "table" and U.finite(h.flow.market) and h.flow.market > 0 then
-        values[#values + 1] = h.flow.market
+    local flow = type(h.flow) == "table" and h.flow.market
+    if U.finite(flow) and flow > 0 and (not low or flow < low) then
+        low = flow
     end
-    if #values == 0 then
-        return nil, n or 0
+    if not low then
+        return nil, n
     end
-    -- The lowest of them: with this little data the target stays cautious.
-    table.sort(values)
-    return values[1], n or 0, true
+    return low, n, true
 end
 
 -- Evaluates one item's listings (cheapest first) for a market reset (Deals -> Market reset): every
@@ -2527,7 +2528,7 @@ function M.evaluateMedian(rows, ctx)
     return best
 end
 
--- T24: market reference -----------------------------------------------------------------------------
+-- T24: market reference
 -- What an item's price has been, by source, for its tooltip and its history window. Only the
 -- history of the open house is read (it is kept per house and faction), so houses never mix:
 --   own        the player's own full scans; the only source of what was listed at a scan (the

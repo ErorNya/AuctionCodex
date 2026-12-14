@@ -89,7 +89,7 @@ function C.secret(v)
     return not ok or s == true
 end
 
--- Realms -------------------------------------------------------------------------------------------
+-- Realms
 -- A realm name as the game compares them: no spaces or hyphens, case ignored ("Argent Dawn" and
 -- "ArgentDawn" are one realm).
 function C.realmKey(name)
@@ -121,7 +121,7 @@ function C.connectedRealms()
     return set
 end
 
--- Spells ------------------------------------------------------------------------------------------
+-- Spells
 -- Whether the character knows spell `id`: true, false, or nil when no answer (Crafting: a recipe's
 -- ID is its spell's). No answer reads as "not known" to the callers.
 function C.spellKnown(id)
@@ -162,7 +162,7 @@ function C.playerSpell(id)
     return false
 end
 
--- Item links ---------------------------------------------------------------------------------------
+-- Item links
 -- The game's Shift-click calls ChatFrameUtil.InsertLink; ChatEdit_InsertLink is a deprecated alias
 -- of it on WoW Forever and Retail, so a hook on the alias never hears of a click.
 function C.insertLink(link)
@@ -191,7 +191,7 @@ function C.onInsertLink(fn)
     end
 end
 
--- Items -------------------------------------------------------------------------------------------
+-- Items
 -- A spell's name in the client's language, or nil.
 function C.spellName(spell)
     if C_Spell then
@@ -279,7 +279,7 @@ function C.itemIcon(id)
     return 134400
 end
 
--- Bags --------------------------------------------------------------------------------------------
+-- Bags
 -- Slots of bag `bag` (0 without the container API) and the item in a slot (ContainerItemInfo or nil).
 function C.bagSlots(bag)
     if not C_Container then
@@ -367,7 +367,7 @@ function C.tooltipSellLine(id)
     end
 end
 
--- Calendar ----------------------------------------------------------------------------------------
+-- Calendar
 -- The game's calendar loads its events after OpenCalendar; nothing without C_Calendar.
 function C.openCalendar()
     if C_Calendar and C_Calendar.OpenCalendar then
@@ -404,7 +404,7 @@ function C.holidays(days)
     return out
 end
 
--- Merchants ---------------------------------------------------------------------------------------
+-- Merchants
 -- Auction Codex's own merchant window reads the merchant through these. The goods and buyback
 -- calls have no C_ form on this client (C_MerchantFrame has only item info, junk and buyback ids),
 -- so the plain functions are used.

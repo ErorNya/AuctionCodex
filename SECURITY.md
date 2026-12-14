@@ -4,9 +4,9 @@
 
 | Version | Supported |
 |---|---|
-| The latest release | ✅ |
-| The latest beta (pre-release) | ✅ while it is the newest version |
-| Older versions | ❌ update first |
+| The latest release | Yes |
+| The latest beta (pre-release) | Yes, while it is the newest version |
+| Older versions | No: update first |
 
 ## What counts as a security problem
 

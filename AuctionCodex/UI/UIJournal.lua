@@ -1,6 +1,3 @@
--- Auction Codex window: Journal page.
--- Moved from UI.lua as it was and loaded after it (AuctionCodex.toc); locals of the
--- earlier UI files come through UI.shared.
 local UI = AuctionCodex.UI
 local S = UI.shared
 local F = S.F
@@ -11,19 +8,18 @@ local button = S.button
 local icon = S.icon
 local nameOf = S.nameOf
 local table_ = S.table_
+local rowMoney = S.rowMoney
 
--- Journal page -------------------------------------------------------------------------------------
--- As the model: the strategy chips on a row of their own (UI.layoutChips), the journal in its card,
--- the chosen purchase's history in a card under it (the week's summary while none is chosen) and the
--- button row: how a purchase ended at the left, Export CSV at the right. An unconfirmed purchase
--- takes a row with its two buttons above the journal.
-local JOURNAL_TOP, JOURNAL_ASK = 35, 70
-local JOURNAL_DETAIL = 72
+-- The strategy chips sit above a single card. Reserve its foot for the
+-- purchase history (or weekly summary) and the reconciliation and export
+-- buttons. An unconfirmed purchase gets a separate row above the card.
+local JOURNAL_TOP, JOURNAL_ASK = 38, 70
+local JOURNAL_DETAIL = 66
+-- The six numeric/text columns after Name in the sketch. Reserve the Loss
+-- column whenever fees are present, including lots outside the visible page.
+local NO_FEES = { 0, 126.5, 72.5, 116.7, 116.7, 0, 116.7, 107.92 }
 function UI.createJournal(p)
     UI.journalPage = p
-    UI.exportButton = button(p, "Export CSV", 120, function()
-        UI.showExport()
-    end)
     UI.unknownText = text(p, "GameFontHighlightSmall")
     UI.unknownText:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -JOURNAL_TOP)
     UI.unknownText:SetPoint("TOPRIGHT", p, "TOPRIGHT", -290, -JOURNAL_TOP)
@@ -39,25 +35,26 @@ function UI.createJournal(p)
     UI.unknownYes:SetPoint("RIGHT", UI.unknownNo, "LEFT", -UI.PAGE_GAP, 0)
     -- Every purchase and what became of it: what it cost, what its posts lost, what it sold for.
     UI.journalList = CreateFrame("Frame", nil, p)
+    UI.journalList.footerHeight = UI.PAGE_ROW + JOURNAL_DETAIL + UI.PAGE_GAP
     UI.theme.panel(UI.journalList, UI.theme.rgb.panel, UI.theme.rgb.line)
     UI.lotTable = table_(
         UI.journalList,
         {
             { "Name" },
-            { "Strategy", 110 },
-            { "Sold", 76 }, -- "4878/5148" fits
-            { "Buy at", 80 },
-            { "Cost", 80 },
+            { "Strategy", 92 },
+            { "Sold", 70 }, -- "4878/5148" fits
+            { "Buy at", 110 },
+            { "Cost", 88 },
             {
                 "Lost",
                 64,
                 nil,
                 "Lost deposits and cancellation fees. ~ includes estimates or charges without a surviving journal entry.",
             },
-            { "Sold for", 80 },
+            { "Sold for", 90 },
             {
                 "Profit",
-                96,
+                108,
                 nil,
                 "Unconfirmed: some vendor stock is absent from bags, but no sale was recorded. It may be elsewhere; no revenue is invented.",
             },
@@ -72,13 +69,34 @@ function UI.createJournal(p)
         nil,
         UI.PAGE_SIZE
     )
-    -- The history card: the chosen purchase's movements, line by line, with the table's scrollbar.
-    UI.journalHistoryFrame = CreateFrame("Frame", nil, p)
-    UI.journalHistoryFrame:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
-    UI.journalHistoryFrame:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
+    -- Some saved lots have only a plain name. A live item link still
+    -- supplies its own quality colour when one is available.
+    for _, row in ipairs(UI.lotTable.rows) do
+        row.name:SetTextColor(118 / 255, 199 / 255, 77 / 255)
+        -- Loss and profit use coloured inline amounts or status text.
+        for i = 3, 7 do
+            local price = row.cols[i]
+            price.columnLift = i == 7 and 0 or i == 5 and -0.35 or 0.82
+            price:SetPoint("RIGHT", row, "RIGHT", price.codexRight, price.columnLift)
+        end
+    end
+    -- The movements scroll independently of the table above them.
+    UI.journalHistoryFrame = CreateFrame("Frame", nil, UI.journalList)
+    UI.journalHistoryFrame:SetPoint("BOTTOMLEFT", UI.journalList, "BOTTOMLEFT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
+    UI.journalHistoryFrame:SetPoint("BOTTOMRIGHT", UI.journalList, "BOTTOMRIGHT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
     UI.journalHistoryFrame:SetHeight(JOURNAL_DETAIL)
-    UI.theme.panel(UI.journalHistoryFrame, UI.theme.rgb.panel, UI.theme.rgb.hair)
-    UI.journalHistory = UI.scrollText(UI.journalHistoryFrame, 4, 8, 8)
+    UI.journalHistory = UI.scrollText(UI.journalHistoryFrame, 4, 8, 8, nil, 14, 12)
+    local note = UI.theme.text("CodexJournalHistory", 11, UI.theme.rgb.soft)
+    for _, line in ipairs(UI.journalHistory.rowTexts) do
+        line:SetFontObject(note)
+    end
+    local actions = CreateFrame("Frame", nil, UI.journalList)
+    actions:SetPoint("BOTTOMLEFT", UI.journalList, "BOTTOMLEFT", 12, 7)
+    actions:SetPoint("BOTTOMRIGHT", UI.journalList, "BOTTOMRIGHT", -12, 7)
+    actions:SetHeight(UI.PAGE_ROW)
+    UI.exportButton = button(actions, "Export CSV", 120, function()
+        UI.showExport()
+    end)
     UI.journalResolve = {}
     local function resolve(state)
         local pick = UI.journalSelected
@@ -126,26 +144,20 @@ function UI.createJournal(p)
         { "Still held", "held" },
         { "Sold outside addon", "external" },
     }) do
-        local b = button(p, spec[1], 130, function()
+        local b = button(actions, spec[1], 130, function()
             resolve(spec[2])
         end)
         UI.journalResolve[spec[2]] = b
         left[#left + 1] = b
     end
-    UI.buttonRow(p, left, { UI.exportButton })
+    UI.buttonRow(actions, left, { UI.exportButton })
     UI.placeJournalLines(false)
 end
 
 function UI.placeJournalLines(ask)
     UI.journalList:ClearAllPoints()
     UI.journalList:SetPoint("TOPLEFT", UI.journalPage, "TOPLEFT", 0, -(ask and JOURNAL_ASK or JOURNAL_TOP))
-    UI.journalList:SetPoint(
-        "BOTTOMRIGHT",
-        UI.journalPage,
-        "BOTTOMRIGHT",
-        0,
-        UI.PAGE_ROW + JOURNAL_DETAIL + 2 * UI.PAGE_GAP
-    )
+    UI.journalList:SetPoint("BOTTOMRIGHT", UI.journalPage, "BOTTOMRIGHT", 0, UI.PAGE_GAP)
 end
 
 -- Each line is one observed movement, with the purchase's original intent kept on the buy.
@@ -238,59 +250,67 @@ function UI.chainSummary(char, id)
     )
 end
 
--- One purchase lot as the table shows it: profit only once every unit is sold (else what came
--- back so far), the money its sold units brought each.
+local function lotProfit(lot)
+    -- Converted units passed their cost to the chain's products.
+    if lot.left <= 0 then
+        return lot.received + (lot.convertedCost or 0) - lot.cost - (lot.lost or 0)
+    end
+end
+
+local function unitCost(lot)
+    return math.floor(lot.cost / math.max(lot.qty, 1) + 0.5)
+end
+
 function UI.lotRow(lot)
-    local closed = lot.left <= 0
-    -- Units made into other items (T21) took their cost along to the chain's products.
-    local profit = closed and (lot.received + (lot.convertedCost or 0) - lot.cost - (lot.lost or 0)) or nil
     return {
         sold = string.format("%d/%d", lot.sold, lot.qty),
-        each = math.floor(lot.cost / math.max(lot.qty, 1) + 0.5),
-        profit = profit,
-        closed = closed,
+        each = unitCost(lot),
+        profit = lotProfit(lot),
+        closed = lot.left <= 0,
     }
 end
 
--- The way a lot came and is dealt, as the Journal's views name it: "craft" or "disenchant" (the
--- products of a chain, T21, or stock bought to disenchant), "bid" (won with a bid), "median" (a
--- market reset), "vendor" (bought for a merchant) or "flip" (bought for resale; also purchases
--- made elsewhere).
-function UI.lotKind(lot)
-    return F.Analytics.lotKind(lot)
-end
+UI.lotKind = F.Analytics.lotKind
 
--- The lots the Journal page lists, for the view chosen under it (UI.lotKind). Shared with the Check all of that page, so both read the same rows.
-function UI.journalLots()
+-- Check all uses the same filter. Only the page needs counts and bag reconciliation.
+function UI.journalLots(counts, pending)
     local view = UI.journalFilter or "all"
     local out = {}
     local c = F.Engine.char()
-    for _, lot in ipairs(F.Data.lots(c)) do
-        if view == "all" or UI.lotKind(lot) == view then
+    local lots = F.Data.lots(c)
+    for _, lot in ipairs(lots) do
+        local kind = (counts or view ~= "all") and UI.lotKind(lot)
+        if counts then
+            counts[kind] = (counts[kind] or 0) + 1
+        end
+        if pending and lot.mode == "vendor" and not lot.reconciled then
+            pending[lot.key] = (pending[lot.key] or 0) + lot.left
+        end
+        if view == "all" or kind == view then
             out[#out + 1] = lot
         end
+    end
+    if counts then
+        counts.all = #lots
     end
     return out
 end
 
--- The count on each strategy chip under Journal and profit (All: every purchase), as in the model.
-function UI.journalCounts()
-    local counts, all = {}, 0
-    for _, lot in ipairs(F.Data.lots(F.Engine.char())) do
-        local kind = UI.lotKind(lot)
-        counts[kind] = (counts[kind] or 0) + 1
-        all = all + 1
+function UI.journalCounts(counts)
+    if not counts then
+        counts = {}
+        UI.journalLots(counts)
     end
     local changed
     for _, c in ipairs(UI.categories or {}) do
         for _, sub in ipairs(c.subs or {}) do
             for _, k in ipairs(sub.kids or {}) do
                 local id = k.id and k.id:match("^journal:(.+)$")
-                if id and UI.theme and UI.theme.badge then
-                    local n = id == "all" and all or counts[id] or 0
+                if id and UI.theme and UI.theme.chipCount then
+                    local n = counts[id] or 0
                     changed = changed or rawget(k, "codexCount") ~= n
                     k.codexCount = n
-                    UI.theme.badge(k, n)
+                    UI.theme.chipCount(k, n)
                 end
             end
         end
@@ -301,14 +321,42 @@ function UI.journalCounts()
     end
 end
 
+local function sortValue(lot, column)
+    if column == 1 then
+        return nameOf(lot.key or "", nil, lot.name)
+    end
+    if column == 2 then
+        local st = F.STRATEGY[UI.lotKind(lot)]
+        return st and st.order or 99
+    end
+    if column == 3 then
+        return lot.sold
+    end
+    if column == 4 then
+        return unitCost(lot)
+    end
+    if column == 5 then
+        return lot.cost
+    end
+    if column == 6 then
+        return lot.lost or 0
+    end
+    if column == 7 then
+        return lot.received
+    end
+    if column == 8 then
+        return lotProfit(lot)
+    end
+end
+
 function UI.refreshJournal()
     local s = F.Trade.summary(7)
     local summary = string.format(
         L("Last 7 days: spent %s • received %s • profit of closed sales %s\nIn stock (bought, not sold yet): %s"),
-        U.money(s.spent),
-        U.money(s.earned),
-        U.money(s.profit),
-        U.money(s.held)
+        U.noteMoney(s.spent),
+        U.noteMoney(s.earned),
+        U.noteMoney(s.profit),
+        U.noteMoney(s.held)
     )
     local c = F.Engine.char()
     local u = c.unknown and c.unknown[1]
@@ -329,31 +377,30 @@ function UI.refreshJournal()
         UI.unknownNo:Hide()
     end
     UI.placeJournalLines(u ~= nil)
-    -- The view chosen under Journal and profit: all purchases, or those of one way of dealing.
-    local lots, held, pending = {}, {}, {}
+    local counts, held, pending = {}, {}, {}
+    local lots = UI.journalLots(counts, pending)
+    UI.journalCounts(counts)
     for _, item in ipairs(F.AH.merchantItems()) do
         held[item.key] = (held[item.key] or 0) + item.count
     end
-    for _, lot in ipairs(F.Data.lots(c)) do
-        -- A lot the player resolved (held, sold elsewhere) is accounted for: its units are not
-        -- expected in the bags.
-        if lot.mode == "vendor" and not lot.reconciled then
-            pending[lot.key] = (pending[lot.key] or 0) + lot.left
-        end
-    end
-    lots = UI.journalLots()
-    UI.journalCounts()
-    local selected
+    local selected, fees
     for _, lot in ipairs(lots) do
+        if (lot.lost or 0) > 0 then
+            fees = true
+        end
         local pick = UI.journalSelected
         if pick and lot.id == pick.id and lot.key == pick.key then
             selected = lot
         end
     end
+    local widths = NO_FEES
+    if fees or UI.lotTable.sortIndex == 6 then
+        widths = nil
+    end
+    UI.lotTable.columnWidths(widths)
     if not selected then
         UI.journalSelected = nil
     end
-    -- No purchase chosen: the card holds the week's summary, as the model's detail holds the first row.
     local week = {}
     for line in summary:gmatch("[^\n]+") do
         week[#week + 1] = line
@@ -363,47 +410,47 @@ function UI.refreshJournal()
         selected and UI.lotHistory(selected) or week,
         selected and (selected.key .. ":" .. selected.id) or "week"
     )
+    -- Keep secondary actions on the card's surface. Give a reconciliation
+    -- its normal button face only while a purchase can be resolved.
+    local enabled = selected ~= nil and not selected.reconciled
     for _, b in pairs(UI.journalResolve or {}) do
-        b:SetEnabled(selected ~= nil and not selected.reconciled)
+        b:SetEnabled(enabled)
+        b.codexSlice:set(enabled and "btn-gray" or "chip")
     end
+    UI.exportButton.codexSlice:set("tab-active")
     table.sort(lots, function(a, b)
         return (a.at or 0) > (b.at or 0)
     end)
-    lots = UI.lotTable.sort(lots, function(lot, column)
-        local row = UI.lotRow(lot)
-        local st = F.STRATEGY[UI.lotKind(lot)]
-        return ({
-            nameOf(lot.key or "", nil, lot.name),
-            st and st.order or 99,
-            lot.sold,
-            row.each,
-            lot.cost,
-            lot.lost or 0,
-            lot.received,
-            row.profit,
-        })[column]
-    end)
-    -- lots is already the part the rows show (sort windows it): windowing it again reset the scroll.
+    lots = UI.lotTable.sort(lots, sortValue)
+    local keys = {}
+    for _, lot in ipairs(lots) do
+        if (lot.lost or 0) > 0 then
+            keys[#keys + 1] = lot.key
+        end
+    end
+    local losses = #keys > 0 and F.Data.lossEvidenceFor(c, keys)
     for i, r in ipairs(UI.lotTable.rows) do
         local lot = lots[i]
         if lot then
             local row = UI.lotRow(lot)
             local item = U.parseKey(lot.key or "")
-            r.key = lot.key
+            UI.bindRowItem(r, lot.key)
             r.lotID = lot.id
             r.icon:SetTexture(icon(item and item.id))
-            r.name:SetText(date("%d.%m ", lot.at or 0) .. nameOf(lot.key or "", nil, lot.name))
+            r.name:SetText(nameOf(lot.key or "", nil, lot.name))
             local st = F.STRATEGY[UI.lotKind(lot)]
             r.cols[1]:SetText(st and L(st.label) or "-")
-            r.cols[2]:SetText(row.sold)
-            r.cols[3]:SetText(U.money(row.each))
-            r.cols[4]:SetText(U.money(lot.cost))
-            local evidence = F.Data.lossEvidence(c, lot.key)
-            local approximate = evidence.estimated > 0 or evidence.unattributed > 0
+            r.cols[2]:SetText(lot.sold == lot.qty and tostring(lot.sold) or row.sold)
+            r.cols[3]:SetText(rowMoney(row.each))
+            r.cols[4]:SetText(rowMoney(lot.cost))
+            local evidence = losses and losses[lot.key]
+            local approximate = evidence and (evidence.estimated > 0 or evidence.unattributed > 0)
             r.cols[5]:SetText(
-                (lot.lost or 0) > 0 and (UI.C.warn .. (approximate and "~" or "") .. U.money(lot.lost) .. "|r") or "-"
+                (lot.lost or 0) > 0
+                        and (UI.C.warn .. (approximate and "~" or "") .. rowMoney(lot.lost, U.money) .. "|r")
+                    or "-"
             )
-            r.cols[6]:SetText(lot.sold > 0 and U.money(lot.received) or "-")
+            r.cols[6]:SetText(lot.sold > 0 and rowMoney(lot.received) or "-")
             if row.profit then
                 r.cols[7]:SetText((approximate and (lot.lost or 0) > 0 and "~" or "") .. UI.signed(row.profit))
             elseif lot.reconciled then
@@ -419,7 +466,7 @@ function UI.refreshJournal()
             r.selected:SetShown(selected == lot)
             r:Show()
         else
-            r.key = nil
+            UI.bindRowItem(r)
             r.lotID = nil
             r:Hide()
         end
@@ -433,7 +480,7 @@ function UI.refreshJournal()
     end
 end
 
--- /ff dump: how the auction house window is built, frame by frame: name, type, size, anchors,
+-- /acx dump: how the auction house window is built, frame by frame: name, type, size, anchors,
 -- strata and level, and every texture (atlas or file, coordinates, colour, layer, size, anchors)
 -- and text (font, size, colour, justification, anchors). Shown in a box to copy, to rebuild
 -- Auction Codex's window with the same sizes, distances, fonts and colours.
@@ -582,6 +629,7 @@ function UI.showText(title, value, onImport)
     if not w then
         w = CreateFrame("Frame", "AuctionCodexExport", UIParent)
         w:SetSize(640, 420)
+        UI.scaleWindow(w, 640, 420)
         w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         w:SetFrameStrata("DIALOG")
         local bg = w:CreateTexture(nil, "BACKGROUND")

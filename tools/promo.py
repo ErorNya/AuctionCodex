@@ -63,7 +63,7 @@ def post(changelog: str, version: str, channel: str, repository: str = REPO) -> 
             lines.append(f"…and {len(fixed)} fix{'' if len(fixed) == 1 else 'es'}.")
         lines += [release, "Share your scans with Auction Codex Sync: every player makes the community prices better."]
     elif channel == "telegram":
-        lines = [f"🔄 Auction Codex {name} — безкоштовний аддон для перепродажу на аукціоні WoW Forever", "",
+        lines = [f"Auction Codex {name} — безкоштовний аддон для перепродажу на аукціоні WoW Forever", "",
                  "Ще до покупки показує прибуток після комісії, скільки продається за день і наскільки "
                  "ймовірно продасться за цією ціною. Працює сам, без TSM.", ""]
         if added:

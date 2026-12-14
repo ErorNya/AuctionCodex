@@ -59,8 +59,7 @@ Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.p
 | `post-commit` | Copies the installed addon and its `Auction Codex*.lua` saved data to `..\backups\auto-install-<time>` (the last five are kept; `ACX_BACKUPS` moves them), installs `AuctionCodex/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
 
 Nothing else is published automatically: a release needs a tag (see [Releasing](#releasing)), which
-the hooks never push. `ACX_NO_PUSH=1` or `ACX_NO_INSTALL=1` skip a step for one commit (the `FF_*` names from before the
-rename still work). A push that
+the hooks never push. `ACX_NO_PUSH=1` or `ACX_NO_INSTALL=1` skip a step for one commit. A push that
 fails (no network) is retried at the next commit, or with `python tools/devflow.py push`.
 
 Assistant and editor settings are local, not tracked repository files. A clean checkout does not

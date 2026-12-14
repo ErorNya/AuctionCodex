@@ -128,7 +128,8 @@ class SellingPagesAndHoverTests(unittest.TestCase):
         tooltipLines = {}
         local lines = {}
         GameTooltip.AddDoubleLine = function(_, left, right) lines[#lines + 1] = left .. '=' .. right end
-        r.scripts.OnEnter(r)
+        assert(r.iconTip and not r.scripts.OnEnter)
+        r.iconTip.scripts.OnEnter(r.iconTip)
         local all = table.concat(lines, ' | ')
         assert(not all:find('Status=') and not all:find('Profit='), all)''')
 

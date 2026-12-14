@@ -38,4 +38,34 @@ AuctionCodex.UI.ICONS = {
     ["trending-up"] = 34,
     ["upload"] = 35,
     ["x"] = 36,
+    ["coin-gold"] = 37,
+    ["coin-silver"] = 38,
+    ["coin-copper"] = 39,
+    ["wallet"] = 40,
+    ["list"] = 41,
+    ["split"] = 42,
+    ["time-buy"] = 43,
+    ["time-sell"] = 44,
+    ["swing"] = 45,
+    ["expert"] = 46,
+    ["down"] = 47,
+    ["route"] = 48,
+    ["sprout"] = 49,
+    ["swords"] = 50,
+    ["book"] = 51,
+    ["filter"] = 52,
+    ["favorite"] = 53,
+    ["ascending"] = 54,
+    ["descending"] = 55,
+    ["slot"] = 56,
 }
+
+-- The small white masks use their original indices. Coins only have full-colour art.
+function AuctionCodex.UI.smallIconCoord(n)
+    if n >= 37 and n <= 39 then
+        return
+    end
+    local x = 66 + n % 21 * 21
+    local y = 450 + math.floor(n / 21) * 21
+    return x / 512, (x + 18) / 512, y / 512, (y + 18) / 512
+end

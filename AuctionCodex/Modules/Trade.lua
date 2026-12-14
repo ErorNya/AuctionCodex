@@ -35,7 +35,7 @@ function T.postingNow()
     return l ~= nil and #l.ids < l.auctions and clock() - l.at < 10
 end
 
--- Buying ----------------------------------------------------------------------------------------
+-- Buying
 -- T.op = { state = "quote" | "quoted" | "awaiting", key, kind, id, qty, cost, unit, auctionID, deal }
 -- A purchase goes out only while no search waits for its answer and the server is ready: the game
 -- queues a message behind an unanswered one, and on WoW Forever some are never answered, so a
@@ -878,7 +878,7 @@ function T.settle(index, wasBought)
     F.Engine.changed()
 end
 
--- Selling on the auction house -------------------------------------------------------------------------
+-- Selling on the auction house
 -- Price suggestion for a bag item: one legal step below the cheapest listing of another seller,
 -- never below the price that returns what the item cost.
 T.prices = {} -- key -> { rows, at }
@@ -1015,7 +1015,7 @@ function T.checkPrice(key, callback, fast, ahead)
     end, callback or rememberPrice, fast, ahead)
 end
 
--- Posting rules -------------------------------------------------------------------------------------
+-- Posting rules
 -- Per item (F.db.rules[key]): min = never post below, normal = price when nobody else sells or the
 -- others ask too much, max = above it the cheapest other seller is ignored, keep = units that stay
 -- in the bags. Settings give the defaults: undercut (one legal step or a percent), a minimum and a
@@ -1830,7 +1830,7 @@ function T.onAuctionCreated(auctionID)
     F.Engine.changed()
 end
 
--- Cancels -------------------------------------------------------------------------------------------
+-- Cancels
 -- A post Auction Codex did not make is taken as an 8-hour one when its cancel books the deposit.
 local CANCEL_DURATION = 2
 
@@ -2102,7 +2102,7 @@ function T.onOwned()
     T.noticeUndercuts()
 end
 
--- Sale invoices and failed posts -----------------------------------------------------------------
+-- Sale invoices and failed posts
 -- Sale rate of an item: posts that sold against posts that came back (expired or cancelled).
 function T.rate(name)
     local r = name and char().rates and char().rates[string.lower(name)]
@@ -3098,7 +3098,7 @@ function T.cancelAuction(a)
     return true
 end
 
--- Anti-undercut ------------------------------------------------------------------------------------
+-- Anti-undercut
 -- When another seller lists an item cheaper than the player's auction, every way out is priced and
 -- the player chooses. Each option's value is its expected money, from the item's measured sales.
 --
@@ -3632,6 +3632,30 @@ function T.afterScan()
     T.toldFights = n
 end
 
+-- Purchases for personal use are excluded even when held for more than three days.
+local function staleStock(p, lastSale, now)
+    return p
+            and p.mode ~= "shop"
+            and p.mode ~= "disenchant"
+            and (p.qty or 0) > 0
+            and p.since
+            and now - p.since > 3 * 86400
+            and (not lastSale or now - lastSale > 3 * 86400)
+        or false
+end
+
+-- The price view only needs the footer, without the lifetime trade history.
+function T.staleCount()
+    local c, now, n = char(), clock(), 0
+    for key, p in pairs(c.positions) do
+        local s = c.stats[key]
+        if staleStock(p, s and s.lastSale, now) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
 -- Statistics per item: totals, stock and how long it has been held.
 function T.itemStats()
     local c = char()
@@ -3652,6 +3676,7 @@ function T.itemStats()
             stockCost = p and p.cost or 0,
             held = p and p.since and (now - p.since) / 86400 or nil,
             lastSale = s.lastSale,
+            stale = staleStock(p, s.lastSale, now),
         }
     end
     for key, p in pairs(c.positions) do
@@ -3665,15 +3690,9 @@ function T.itemStats()
                 stock = p.qty,
                 stockCost = p.cost,
                 held = p.since and (now - p.since) / 86400 or nil,
+                stale = staleStock(p, nil, now),
             }
         end
-    end
-    for _, s in ipairs(out) do
-        -- Stale: in stock for 3 days without a sale since it was bought. Not stock bought from the
-        -- shopping list or to disenchant: it is for the player's own use, not for sale.
-        local p = c.positions[s.key]
-        local own = p and (p.mode == "shop" or p.mode == "disenchant")
-        s.stale = not own and s.stock > 0 and (s.held or 0) > 3 and (not s.lastSale or now - s.lastSale > 3 * 86400)
     end
     table.sort(out, function(a, b)
         if a.stale ~= b.stale then
@@ -3946,7 +3965,7 @@ local function sendStack(job, v)
                 -- deals go with it, so it is not bought again for a merchant that refuses it.
                 -- Only while the merchant is open: a sale cut short by the window closing or by a
                 -- throttled UseContainerItem says nothing about what the merchant buys, and a wrong
-                -- verdict would keep a good item off the list until /ff refused clear.
+                -- verdict would keep a good item off the list until /acx refused clear.
                 if MerchantFrame and MerchantFrame:IsShown() and slotHolds(v) then
                     F.AH.noteRefused(v.id)
                     job.refused = true

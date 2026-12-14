@@ -77,6 +77,47 @@ class TodayTests(unittest.TestCase):
         assert(not UI.periodButtons[1]:IsEnabled() and UI.periodButtons[7]:IsEnabled())''')
 
 
+class OverviewTests(unittest.TestCase):
+    def test_bag_allocation_uses_sellable_counts_and_current_quotes(self):
+        run(BASE + '''addItem(40, 'Wool', 17, 'commodity')
+        putBag(0, 1, 10, 4)
+        putBag(0, 2, 30, 1)
+        putBag(0, 3, 40, 3)
+        fullScan()
+        c.positions['c:10'] = { qty = 15, cost = 900, exit = 140, since = now }
+        F.db.toVendor = { ['c:40'] = now }
+        UI.show('analytics')
+        local function check(expected)
+            UI.refreshAnalytics()
+            local label = UI.overview.goldKeys[4].text:GetText()
+            assert(label:find(F.Util.noteMoney(expected), 1, true), label)
+        end
+        check(4 * 140 + 30000 + 3 * 17)
+        F.Trade.hide('c:10')
+        check(30000 + 3 * 17)
+        assert(c.positions['c:10'].cost == 900 and c.positions['c:10'].qty == 15)''')
+
+    def test_strategy_projections_follow_live_deals_and_leave_the_journal_alone(self):
+        run(BASE + '''sell(now - 60, 1700)
+        UI.show('analytics')
+        F.Deals.list = {
+            {mode='flip', profit=220, alt={mode='vendor', profit=120}},
+            {mode='flip', profit=110}, {mode='flip', strategy='median', profit=190},
+            {mode='vendor', profit=450}, {mode='vendor', profit=-50}
+        }
+        local function check(flip, median, vendor)
+            UI.refreshOverview(A.results(7), 7)
+            local expected = {flip=flip, median=median, vendor=vendor}
+            for _, col in ipairs(UI.overview.strategies) do
+                assert(col.value:GetText() == F.Util.noteMoney(expected[col.id] or 0), col.id)
+            end
+        end
+        check(330, 190, 450)
+        F.Deals.list = {}
+        check(0, 0, 0)
+        assert(A.results(7).profit == 1700)''')
+
+
 class FitTests(unittest.TestCase):
     def test_compact_money_keeps_the_coin(self):
         run(BASE + '''local function plain(x) return (x:gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '')) end

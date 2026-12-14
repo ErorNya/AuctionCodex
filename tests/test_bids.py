@@ -45,7 +45,11 @@ class BidTests(unittest.TestCase):
 
     def test_bids_page_lists_the_candidate(self):
         run(BIDS + '''local UI=F.UI;UI.show('bids');assert(UI.bidTable.rows[1].key=='i:30')
-        UI.bidTable.rows[1]:Click();run(0.1);answer();UI.refresh();assert(UI.bidButton:IsEnabled())''')
+        assert(not UI.bidButton:IsEnabled() and not UI.bidCheck:IsEnabled() and not UI.bidIgnore:IsEnabled())
+        UI.bidTable.rows[1]:Click();run(0.1);answer();UI.refresh();assert(UI.bidButton:IsEnabled())
+        assert(UI.bidCheck:IsEnabled() and UI.bidIgnore:IsEnabled())
+        UI.bidButton:Click()
+        local call=lastCall('PlaceBid');assert(call and call[2]==a.id and call[3]==500)''')
 
 
 if __name__ == '__main__':

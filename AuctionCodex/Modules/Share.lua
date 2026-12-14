@@ -502,7 +502,7 @@ function S.mergeDay(h, day, it, own)
     end
 end
 
--- Sending ------------------------------------------------------------------------------------------
+-- Sending
 function S.canSend()
     return C_ChatInfo ~= nil and C_ChatInfo.SendAddonMessage ~= nil
 end
@@ -719,7 +719,7 @@ function S.afterScan()
     end)
 end
 
--- Receiving ----------------------------------------------------------------------------------------
+-- Receiving
 local function isSelf(sender)
     local name = Ambiguate and Ambiguate(sender, "none") or sender
     return F.AH.isPlayer(name) -- with the surname too
@@ -834,7 +834,7 @@ function S.import(text)
     return S.merge(snap, "text", "import")
 end
 
--- The realm channel ---------------------------------------------------------------------------------
+-- The realm channel
 S.waits = {} -- delayed answers: { at, run, id }
 S.heard = {} -- scope -> newest scan time announced on the channel (by anyone)
 S.asked = {} -- "<holder>@<time>" -> when a request for it was seen or sent

@@ -139,6 +139,33 @@ end
 
 
 class SaleabilityTableTests(unittest.TestCase):
+    def test_vendor_row_preserves_all_amounts_across_styles_and_fallback_fonts(self):
+        for face in ("Codex-Body.ttf", "game.ttf"):
+            lua = runtime(open_ah=False)
+            lua.globals().rowFace = face
+            lua.execute(SETUP + '''
+            UI.theme.numericFont = function()
+                return { GetFont = function() return rowFace end }
+            end
+            fire('AUCTION_HOUSE_SHOW')
+            local d=deal(10)
+            d.qty,d.cost,d.profit,d.maxUnit,d.exit=3,303,306,101,203
+            D.list={d}
+            local U=F.Util
+            U.coins=true
+            UI.show('deals:vendor')
+            for _,style in ipairs({'coins','letters','short','coins'}) do
+                F.db.settings.moneyStyle=style
+                UI.refreshDeals()
+                local cells=UI.vendorTable.rows[1].cols
+                for i,amount in ipairs({101,203,303,102}) do
+                    local text=i==4 and U.money(amount) or U.tableMoney(amount)
+                    assert(cells[i+1]:GetText()==text)
+                    assert(not text:find(string.char(226,128,138),1,true))
+                end
+            end
+            ''')
+
     def test_estimates_use_resale_exit_history_and_distinguish_zero_unknown_and_vendor(self):
         runtime().execute(SALEABILITY + '''
         assert(UI.dealTable.headers[6]:GetText()=='Est./day')

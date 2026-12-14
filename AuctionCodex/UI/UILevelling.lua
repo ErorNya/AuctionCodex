@@ -51,10 +51,13 @@ local function choose(line)
 end
 
 function UI.createLevelling(p)
+    state.summary = UI.strategySummary(p, { "Materials", "All: cost", "Training", "Vendor return" })
+    state.insight = UI.buildInsight(p, 120)
+    local listTop = UI.KPI_HEIGHT + UI.PAGE_GAP
     local function area()
         local f = CreateFrame("Frame", nil, p)
-        f:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -(UI.PAGE_ROW + UI.PAGE_GAP))
-        f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 120)
+        f:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -listTop)
+        f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 130 + UI.DEAL_DETAIL)
         return f
     end
     state.routeFrame, state.buyFrame = area(), area()
@@ -64,7 +67,7 @@ function UI.createLevelling(p)
         { "Crafts", 90, nil, "On average, and how many to be ready for so it is enough 49 times in 50." },
         { "Each", 86, nil, "Materials of one craft at today's prices." },
         { "To learn", 110, "LEFT" },
-    }, ROWS, function() end, function() end)
+    }, ROWS, function() end, function() end, UI.PAGE_SIZE)
     UI.levelBuyTable = table_(state.buyFrame, {
         { "Material" },
         { "Have", 60 },
@@ -72,16 +75,13 @@ function UI.createLevelling(p)
         { "Buy", 60 },
         { "Each", 86 },
         { "Cost", 96 },
-    }, ROWS, function() end, function() end)
-    -- The plan's inputs in a row over the tables, as the model's pages put their field on top; the
-    -- footer keeps the plan's summary and the row of buttons, 33 high as on every page.
-    local top = CreateFrame("Frame", nil, p)
-    top:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-    top:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-    top:SetHeight(UI.PAGE_ROW)
+    }, ROWS, function() end, function() end, UI.PAGE_SIZE)
     local bar = footer(p, 116)
+    local controls = CreateFrame("Frame", nil, bar)
+    controls:SetHeight(UI.PAGE_ROW)
+    state.layout = UI.strategyLayout(p, state.insight, { state.routeFrame, state.buyFrame }, bar)
     UI.levelText = bar.text
-    UI.levelProfession = button(top, "Profession", 160, function()
+    UI.levelProfession = button(controls, "Profession", 160, function()
         local lines = F.Levelling.LINES
         local at = 1
         for i, line in ipairs(lines) do
@@ -92,7 +92,7 @@ function UI.createLevelling(p)
         choose(lines[at % #lines + 1])
         UI.refresh()
     end)
-    UI.levelRoute = button(top, "Cheapest", 110, function()
+    UI.levelRoute = button(controls, "Cheapest", 110, function()
         for i, route in ipairs(F.Levelling.ROUTES) do
             if route == state.route then
                 state.route = F.Levelling.ROUTES[i % #F.Levelling.ROUTES + 1]
@@ -102,17 +102,17 @@ function UI.createLevelling(p)
         state.plan = nil
         UI.refresh()
     end)
-    UI.levelPlan = button(top, "Plan", 90, UI.planLevelling)
-    UI.buttonRow(top, { UI.levelProfession, UI.levelRoute }, { UI.levelPlan })
-    local fromLabel = text(top, "GameFontNormal")
+    UI.levelPlan = button(controls, "Plan", 90, UI.planLevelling)
+    UI.buttonRow(controls, { UI.levelProfession, UI.levelRoute }, { UI.levelPlan })
+    local fromLabel = text(controls, "GameFontNormal")
     fromLabel:SetPoint("LEFT", UI.levelRoute, "RIGHT", 16, 0)
     fromLabel:SetText(L("From"))
-    UI.levelFrom = editbox(top, 50)
+    UI.levelFrom = editbox(controls, 50)
     UI.levelFrom:SetPoint("LEFT", fromLabel, "RIGHT", 8, 0)
-    local toLabel = text(top, "GameFontNormal")
+    local toLabel = text(controls, "GameFontNormal")
     toLabel:SetPoint("LEFT", UI.levelFrom, "RIGHT", 12, 0)
     toLabel:SetText(L("To"))
-    UI.levelTo = editbox(top, 50)
+    UI.levelTo = editbox(controls, 50)
     UI.levelTo:SetPoint("LEFT", toLabel, "RIGHT", 8, 0)
     UI.levelTo:SetText(tostring(F.Levelling.MAX_SKILL))
     for _, box in ipairs({ UI.levelFrom, UI.levelTo }) do
@@ -126,7 +126,7 @@ function UI.createLevelling(p)
         state.view = state.view == "route" and "buy" or "route"
         UI.refresh()
     end)
-    UI.levelShop = button(bar, "Shop materials", 150, function()
+    UI.levelShop = UI.strategyAction(bar, "Shop materials", function()
         if not state.plan then
             return
         end
@@ -139,6 +139,39 @@ function UI.createLevelling(p)
         F.Engine.notify(F.Crafting.shopNeeds(needs) > 0 and "craft_saved" or "craft_nothing")
     end)
     UI.buttonRow(bar, { UI.levelView }, { UI.levelShop })
+
+    -- Keep the table directly under the totals, as on the other strategy pages.
+    -- If the translated inputs don't fit between the footer actions, give them
+    -- their own row above both tables. Allow for the inset of the compact footer.
+    local inline
+    local row =
+        { UI.levelView, UI.levelProfession, UI.levelRoute, UI.levelFrom, UI.levelTo, UI.levelPlan, UI.levelShop }
+    local function placeControls()
+        local labels = 16 + (fromLabel:GetStringWidth() or 0) + 8 + 12 + (toLabel:GetStringWidth() or 0) + 8
+        local need = 2 * 7 + 4 * 8 + labels -- side insets and four button gaps
+        for _, widget in ipairs(row) do
+            need = need + (widget:GetWidth() or 0)
+        end
+        local fits = (p:GetWidth() or 0) >= need
+        if fits == inline then
+            return
+        end
+        inline = fits
+        UI.theme.variant(UI.levelPlan, fits and "plain" or "primary", true)
+        controls:ClearAllPoints()
+        if fits then
+            controls:SetPoint("BOTTOMLEFT", UI.levelView, "BOTTOMRIGHT", 8, 0)
+            controls:SetPoint("BOTTOMRIGHT", UI.levelShop, "BOTTOMLEFT", -8, 0)
+        else
+            controls:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -listTop)
+            controls:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -listTop)
+        end
+        local offset = fits and listTop or listTop + UI.PAGE_ROW + UI.PAGE_GAP
+        state.routeFrame:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -offset)
+        state.buyFrame:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -offset)
+    end
+    state.placeControls = placeControls
+    p:HookScript("OnSizeChanged", placeControls)
 end
 
 local function stepName(s)
@@ -185,9 +218,14 @@ function UI.refreshLevelling()
         choose(firstLine())
     end
     local plan = state.plan
+    if not plan then
+        UI.levelText:SetText("")
+    end
+    state.layout(plan)
     UI.levelProfession:SetText(L(F.Levelling.NAMES[state.line]))
     UI.levelRoute:SetText(L(ROUTE_LABELS[state.route]))
     UI.levelView:SetText(state.view == "route" and L("Materials") or L("Route"))
+    state.placeControls()
     state.routeFrame:SetShown(state.view == "route")
     state.buyFrame:SetShown(state.view == "buy")
     UI.levelShop:SetEnabled(plan ~= nil)
@@ -195,6 +233,10 @@ function UI.refreshLevelling()
     if plan then
         rows, total = F.Levelling.shopping(plan, F.Levelling.have, F.Levelling.price, F.Levelling.listed)
     end
+    state.summary(#rows, plan and total, plan and plan.training, plan and plan.vendorBack)
+    local first = rows[1]
+    local kind = first and F.AH.kindOf(first.item)
+    UI.previewMarket(state.insight, kind and U.key(kind, first.item), first and first.unit, true)
     fill(UI.levelTable, plan and plan.steps or {}, function(r, s)
         r.icon:SetTexture(s.recipe and s.recipe.item > 0 and icon(s.recipe.item) or 134400)
         r.name:SetText(stepName(s))
@@ -218,15 +260,15 @@ function UI.refreshLevelling()
     if not plan then
         empty:SetText(
             L(
-                "Choose a profession and press Plan: the recipes to craft from your skill to the target, what to learn on the way and what to buy, at today's prices. Scan the auction house first."
+                "Scan the auction house, choose a profession and set your target. Click Plan to see recipes, training and materials."
             )
         )
         empty:Show()
     else
         empty:Hide()
     end
-    local lines = {}
     if plan then
+        local lines = {}
         lines[1] = string.format(
             L("About %s: materials, training %s, recipes %s, less %s from a merchant for what you make."),
             U.money(math.max(0, math.floor(total))),
@@ -241,6 +283,6 @@ function UI.refreshLevelling()
             lines[#lines + 1] = L("Some prices are unknown; the total leaves them out.")
         end
         lines[#lines + 1] = L("Red: more to buy than the last scan saw listed.")
+        UI.levelText:SetText(table.concat(lines, "\n"))
     end
-    UI.levelText:SetText(table.concat(lines, "\n"))
 end

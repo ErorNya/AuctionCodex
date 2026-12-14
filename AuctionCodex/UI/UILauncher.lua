@@ -22,7 +22,7 @@ function UI.showReport()
     UI.showText(L("Bug report: press Ctrl+C to copy, then paste it into your message."), F.Report.text())
 end
 
--- Opening --------------------------------------------------------------------------------------------
+-- Opening
 function UI.openOptions()
     if InCombatLockdown and InCombatLockdown() then
         return false
@@ -81,7 +81,7 @@ function AuctionCodex_OnCompartmentLeave()
     end
 end
 
--- Minimap button -------------------------------------------------------------------------------------
+-- Minimap button
 -- Without a choice of the player's it shows only where the client has no add-on compartment.
 function UI.minimapWanted()
     local chosen = F.db.settings.minimapButton
@@ -133,9 +133,11 @@ function UI.updateMinimap()
         b:SetScript("OnDragStart", function(self)
             self:SetScript("OnUpdate", drag)
         end)
-        b:SetScript("OnDragStop", function(self)
+        local function stopDrag(self)
             self:SetScript("OnUpdate", nil)
-        end)
+        end
+        b:SetScript("OnDragStop", stopDrag)
+        b:SetScript("OnHide", stopDrag)
         b:SetScript("OnEnter", function(self)
             UI.launcherTooltip(self)
         end)
@@ -146,7 +148,7 @@ function UI.updateMinimap()
     b:Show()
 end
 
--- Options -> AddOns -> Auction Codex -----------------------------------------------------------------------
+-- Options -> AddOns -> Auction Codex
 local OPTIONS = {
     { "tooltipPrices", "Price history from the scans in item tooltips" },
     { "highlight", "Mark deals in the game's Buy tab" },

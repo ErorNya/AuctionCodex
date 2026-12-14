@@ -21,103 +21,51 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
-- **ForeverFlip is now Auction Codex.** The name players see, the new mark and the look follow the
-  Auction Codex concept: ink-black rounded windows, glossy gray, red and blue buttons, gold-edged
-  menu boxes, a bold AUCTION CODEX wordmark and gold and blue tooltip headings in place of the
-  game's marble. The rounded blocks are small pictures (`Media/Codex-*.tga`). It covers our windows,
-  the side menu, the tables, buttons, check boxes and edit boxes, and the game's own auction house
-  window, which is only recoloured and covered (never its code or rows). A full game restart is
-  needed once, because the pictures are new files. The chat tab is now named Auction Codex: the
-  old ForeverFlip tab can be closed. ElvUI and EllesmereUI still style our widgets when they run.
-- **The addon itself is renamed too: folder `AuctionCodex`, saved data `AuctionCodexData` and
-  `AuctionCodexRaw`.** On the first login Auction Codex takes over everything ForeverFlip saved
-  (settings, journal, prices, scans), so nothing is lost. The release carries a `ForeverFlip`
-  folder with only a TOC in it: unpacked over an old install it replaces the old code, and it keeps
-  the old saved file readable until the data has moved. Install over the old one, never beside a
-  full copy of it. `/ff` and `/foreverflip` still work beside the new `/auctioncodex`, key bindings
-  are kept, other addons may still call `ForeverFlipAPI`, and prices are still shared with players
-  on older versions (the addon message names stay). **Sync users: update Sync first.** The new
-  helper reads both names, moves its settings, its Windows autostart entry and the shared-data
+- **Auction Codex has a new look and a window of its own.** It opens in its own window, which you
+  drag by its header and which stays where you leave it. Buy, Sell and Auctions in its header are now
+  Auction Codex pages too, with the same purchase confirmation and posting rules as the rest of the
+  addon, and More opens other addons' tabs. The look is the Auction Codex
+  site's: dark grey panels with cut corners and a violet accent. Pages open from the groups on the
+  left and the chips above each page; deals have tiles on top, a bar beside every Sure percentage and
+  a price chart over 24 hours, 7 days or 31 days. Sell offers a Quick or a Patient price, typed in
+  gold, silver and copper, and Settings has three tabs. The merchant gets a window of ours too: the
+  game's own stays open behind it, and Game window brings it back. A full game restart is needed
+  once, because the pictures and fonts are new files. ElvUI and EllesmereUI still style our widgets
+  when they run.
+- **ForeverFlip is now Auction Codex, on disk too: folder `AuctionCodex`, saved data
+  `AuctionCodexData` and `AuctionCodexRaw`.** On the first login Auction Codex takes over everything
+  ForeverFlip saved (settings, journal, prices, scans), so nothing is lost. The chat tab is now named
+  Auction Codex: the old ForeverFlip tab can be closed. The release carries a `ForeverFlip` folder
+  with only a TOC in it: unpacked over an old install it replaces the old code, and it keeps the old
+  saved file readable until the data has moved. Install over the old one, never beside a full copy of
+  it. The chat commands are `/acx` and `/auctioncodex`; `/ff` and `/foreverflip` still work, key
+  bindings are kept, other addons may still call `ForeverFlipAPI`, and prices are still shared with
+  players on older versions (the addon message names stay). **Sync users: update Sync first.** The
+  new helper reads both names, moves its settings, its Windows autostart entry and the shared-data
   addon (`AuctionCodex_Shared`) over, and replaces the old addon folder with the TOC, keeping a
   backup. Older helpers find the update as `ForeverFlipSync.exe` on the same release. The old
   `ForeverFlipSync` settings folder is removed at every start, even when an old helper wrote it
   again beside the new one: what the new folder lacks is copied over first, nothing is lost.
-- **The Codex look is closer to the concept.** Buttons, menu boxes, tabs and edit boxes are drawn
-  from the concept's own colours with no step where their ends meet the stretched middle; the
-  auction house tabs keep one font and a centred label; the Filter button gets a button face; table
-  headers use the rows' font; an item tooltip shows the item's large icon beside it; a text block
-  whose lines all fit has no scrollbar; and the header line starts after the tagline.
-- **Text uses the concept's font.** Auction Codex now carries Carlito (SIL Open Font License,
-  `Media/Carlito-Regular.ttf` and `Carlito-Bold.ttf`) for Latin and Cyrillic clients: a narrow
-  face with Calibri's widths, as the concept is set, so words sit as tight and as tall as there
-  (Open Sans, tried first, ran wide and loose); if the file cannot be read, Arial Narrow stands in. The summary
-  groups thousands (402,427), and the selected top menu entry is dark with a gold edge. A full game
-  restart is needed once for the new font file.
-- **The main window has the concept's sizes and spacing.** Buttons are 22 high; the scan, Sniper
-  and Check all buttons are 137, 102 and 91 wide and 12 apart; the side menu is wider, its boxes
-  22 apart, sub entries start further right and end with the top ones, and an open group is set
-  off from the next. The summary under the menu starts at the top of its room and shows every line
-  that fits (it was cut to four, in the middle of the room), the table's scrollbar is slimmer,
-  item icons are larger, the Deals columns and footer buttons have the concept's widths, the house
-  name is larger, and a "minimize" button beside the close button switches to the simple window.
 - **The Sync helper is Auction Codex Sync**, in the dark Absolute Error look or the light Porcelain
-  one, following Windows' app mode (`FF_SYNC_THEME=dark` or `light` forces one).
-- **The window is closer to the concept in its details.** Headings, buttons, column names and gold labels are set in Carlito Bold,
-  as heavy as the concept's. Text has a soft dark shadow, so the thin
-  face stays readable on the buttons and gradients; the menu starts a little lower with its boxes
-  set as close as the concept's; the line under the wordmark runs from the window's edge; the table
-  headers are darker; the scan states in Status are a shade brighter; the totals under a table are
-  set off with bullets; and Check price, Buy and Cancel are equally wide, Buy growing only while it
-  shows a commodity's price to confirm.
-- **A second pass against the visual audit.** The line under the wordmark runs low for a quarter of
-  the window, steps up, and carries a brighter blue and red step before it fades to the right, as in
-  the concept. The close and minimise marks are larger, brighter and set further in from the corner.
-  Coins are drawn a little larger than the figures beside them. The gold edges of Deals and the
-  selected menu entry, and of a focused edit box, are thicker and brighter. The scroll arrows are
-  white and larger. The window and panels are graphite rather than black, with a brighter outer
-  edge; the table headers are darker. The footer buttons sit higher and Cancel ends where the
-  concept's does; Qty, Buy at and Sells at have the concept's widths; Simple mode and the house
-  name sit higher, and the house name is bold in the concept's deeper Alliance blue. The money
-  backing starts further in from the window's edge.
-- **The rest of the visual audit, measured against the concept.** The wordmark is heavier, with a
-  soft shadow and a faint glow on AUCTION, and the tagline is a lighter, dimmer semibold. Text is a cleaner white and the
-  gold paler, on a solid shadow. Button captions, column names, the status line and Sell at are set
-  in the regular weight, as the concept sets them; the status line is a paler gold. The menu's sub
-  entries stand a pixel further apart, and the scan summary starts higher, keeps a short gap before
-  the sniper's line and ends clear of Simple mode. In the tables the icons and names stand further
-  in, and Status (name and rows) starts after a gap of its own. Under the table the totals, Sell at,
-  the rule and the deal message sit higher, the rule is engraved (a light line under a dark one) and
-  the footer buttons a pixel lower. The window's frame is the concept's metal one: a rim bright
-  along the top and bottom and dimmer down the sides, with a dark line either side of it, and the
-  bottom right corner cut on a slant, where a blue and red notch hangs under the rim. Panels have a
-  deeper shadow along their inner edges, and the blue action (Buy) is captioned in bold, a size up.
-- **The gold under the menu reads like the concept.** The balance is the addon's own line in the
-  Codex face, a size up, with gold, silver and copper all shown (10g 82s 90c). The game's own
-  display stays in place underneath, only made transparent, and the line follows every change to
-  the player's money.
-
-### Development
-
-- **The addon's windows can be drawn without the game.** `tools/render/render.py` runs the real Lua
-  against the simulated client, lays the frames out and paints them with the real pictures, with a
-  sample scan; `tools/make_textures.py` draws the pictures and `tools/mockup/` holds the HTML mock-up
-  of the concept. The small window's header no longer overlaps its text. A table header's name is
-  drawn where the game draws it (its own justified string), not centred over the header.
+  one, following Windows' app mode (`ACX_SYNC_THEME=dark` or `light` forces one).
+- **The auction house tab always uses LibAHTab.** The library (MIT) and LibStub now ship inside the
+  addon, so the tab is made the same way Auctionator and TradeSkillMaster make theirs, with or
+  without them installed. The hand-built tab stays only as a fallback if the library fails to load.
+- **My items opens with fewer bag reads.** The page read every bag slot up to three times per redraw;
+  it now reads them once for the view shown (the Hidden view took 178 ms the first time in a trace).
+- **Item tooltips no longer recompute every recipe.** With 400 saved recipes one pass took about 8 ms
+  and a tooltip made two; the rows are now kept until prices, stock or settings change (about 0.4 ms).
+- **The tooltip's rules no longer jitter.** The game redraws an item tooltip while it is shown (a cooldown
+  counts down each second) and the header and X lines were fitted again each time, moving by a pixel or
+  two; the same block of the same item now keeps its rules.
+- **The tooltip's header and X lines pad both sides alike.** A space was added only to the right of the
+  middle when the rule needed one, which showed next to the X; spaces now come in pairs, one on each
+  side, and a spare "=" goes to the left (the header looked a sign short there).
+- **No hitch from a full trace.** Once the trace held 2000 lines, every new line copied them all; it
+  now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
 
 ### Fixed
 
-- **The auction house tabs keep their font and width after reopening.** Each tab is now sized
-  from its own label in our font every time the game resizes it, so the labels no longer change
-  face or get cut when the auction house is closed and opened again.
-- **The window really uses its own font now.** The game's font call returns nothing, so the check
-  that was meant to fall back to Arial Narrow only when our font could not be read fell back every
-  time, and all text was drawn narrow and small. Text is now one size larger, as in the concept, and
-  the simple window's scan line and messages use the same font as the rest.
-- **Disabled buttons can be read.** Their caption is light gray on a slightly darker face instead of
-  dark gray on near-black, and a disabled Buy stays blue.
-- **The scan summary under the menu shows the sniper again.** Its lines are set a size smaller and
-  closer together, as in the concept, so all six figures and the sniper's state fit above the
-  Simple mode button instead of stopping at Sales data.
 - **Errors in the addon's own code are no longer swallowed.** A failure while booking taken mail,
   after a scan, in the Buy tab marks, in a price check or in the saved-data size check at logout was
   ignored, so sales could go missing with nothing to report. Each is now logged once.
@@ -132,36 +80,22 @@ All notable changes are listed here. The format follows
 - **Community data:** an upload that unpacks far beyond any real scan is refused instead of using up
   the memory of the run that processes it.
 
-### Changed
-
-- **The auction house tab always uses LibAHTab.** The library (MIT) and LibStub now ship inside the
-  addon, so the tab is made the same way Auctionator and TradeSkillMaster make theirs, with or
-  without them installed. The hand-built tab stays only as a fallback if the library fails to load.
-- **The merchant's ForeverFlip tab no longer calls the game's merchant update.** Leaving it shows the
-  item frames again and lets the game redraw the rest by itself, so nothing of ForeverFlip runs
-  inside the game's own merchant code.
-- **My items opens with fewer bag reads.** The page read every bag slot up to three times per redraw;
-  it now reads them once for the view shown (the Hidden view took 178 ms the first time in a trace).
-- **Item tooltips no longer recompute every recipe.** With 400 saved recipes one pass took about 8 ms
-  and a tooltip made two; the rows are now kept until prices, stock or settings change (about 0.4 ms).
-- **The tooltip's rules no longer jitter.** The game redraws an item tooltip while it is shown (a cooldown
-  counts down each second) and the header and X lines were fitted again each time, moving by a pixel or
-  two; the same block of the same item now keeps its rules.
-- **The tooltip's header and X lines pad both sides alike.** A space was added only to the right of the
-  middle when the rule needed one, which showed next to the X; spaces now come in pairs, one on each side, and a spare "=" goes to the left (the header looked a sign short there).
-- **No hitch from a full trace.** Once the trace held 2000 lines, every new line copied them all; it
-  now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
-
 ### Development
 
+- **The addon's windows can be drawn without the game.** `tools/render/render.py` runs the real Lua
+  against the simulated client, lays the frames out and paints them with the real pictures, with a
+  sample scan. `tools/make_kit.py` draws the pictures and `tools/icons/render.mjs` the icon sheet.
 - The Discord release post is a card like the community's own: what is new in English and Ukrainian,
   the date, and buttons for the download, notes, all releases, guide and previous version. Highlights
   can be written in `.github/announcements/<version>.md`.
 - Five browse queries share one helper, Mail uses the shared message pattern, and unused code, three
   translations of removed texts and comments left above the wrong functions are cleaned up.
 - The Market reset's unused boxes on the Deals page and other code with no effect are removed.
-- `tools/savedata.py` honours `git config ff.backups` like `devflow.py`, and the release messages name
+- `tools/savedata.py` honours `git config acx.backups` like `devflow.py`, and the release messages name
   every file a stopped release leaves changed.
+- The developer tools read only the `ACX_*` variables and `acx.*` git settings; Sync still reads the
+  `FF_*` ones players may have set. Sync's scan format module is `acxscan.py` (it was `ffscan.py`).
+- `devflow.py commit --help` shows the help; it used to commit and push with "--help" as the message.
 - The guides name the real menu and settings pages, scan waits and files a release writes.
 - The Sync spinner test no longer fails at random on a fast machine.
 

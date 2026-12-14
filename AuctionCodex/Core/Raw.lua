@@ -20,7 +20,7 @@ R.FORMAT = "FFR1"
 R.KEEP = 3
 
 -- Checksum of a scan ("seal"): the helper and the data repository recompute it and refuse a scan
--- whose lines were changed after the game read them. sync/ffscan.py computes the same numbers.
+-- whose lines were changed after the game read them. sync/acxscan.py computes the same numbers.
 local P = 2147483647
 local byte = string.byte
 -- Four bytes a step, one remainder per step: h stays below P (2^31), and 31^4 * 2^31 plus the bytes
@@ -499,7 +499,7 @@ function R.official(scope)
     return U.finite(at) and at or nil
 end
 
--- Reading the raw scans back (T32: the derived sales statistics are rebuilt from them) -----------
+-- Reading the raw scans back (T32: the derived sales statistics are rebuilt from them)
 -- The raw scans of one auction house, oldest first: a scan saved twice (same time) once, scans of
 -- other houses never, entries without rows or time left out.
 function R.scansFor(scope)

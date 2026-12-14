@@ -377,7 +377,7 @@ class OtherTests(unittest.TestCase):
         assert(shown == 9 and current.selected:IsShown(), 'the pages open under Deals, the open one marked')
         UI.show('deals:shop')
         assert(UI.categories[2].group.label == 'Shopping list' and UI.categories[2].open, 'list deals sit with the list')
-        assert(UI.section == 'shop' and #UI.categories[2].subs == 2, 'shopping list and live deals share one panel')
+        assert(UI.section == 'shop' and #UI.categories[2].subs == 3, 'My list, My bids and Hidden')
         UI.show('stats'); deals.scripts.OnClick(deals)
         assert(UI.section == 'bids', 'a group opens the page it showed last')
         UI.show('settings')
@@ -578,14 +578,14 @@ class TrackingTests(unittest.TestCase):
     MailFrame:Show(); fire('MAIL_SHOW')
     """
 
-    def test_a_purchase_made_outside_foreverflip_is_booked_from_its_mail(self):
+    def test_a_purchase_made_outside_auction_codex_is_booked_from_its_mail(self):
         run(self.MAIL + """inbox = { { sender = 'Auction House', subject = 'Auction won: Linen Bag', items = 1, link = link(30),
             invoice = { kind = 'buyer', item = 'Linen Bag', bid = 25000, count = 1 } } }
         fire('MAIL_INBOX_UPDATE'); F.Mail.record(1)
         local p = c.positions['i:30']
         assert(p and p.qty == 1 and p.cost == 25000 and p.mode == 'other', 'booked as bought elsewhere')""")
 
-    def test_a_purchase_of_foreverflip_is_not_booked_again_by_its_mail(self):
+    def test_a_purchase_of_auction_codex_is_not_booked_again_by_its_mail(self):
         run(self.MAIL + """F.Data.addPosition(c, 'c:10', 'Linen Cloth', 5, 300, 'vendor', 100, now)
         c.awaitMail = { ['linen cloth'] = { n = 5, at = now } }
         inbox = { { sender = 'Auction House', subject = 'Auction won: Linen Cloth (5)', items = 1, link = link(10),

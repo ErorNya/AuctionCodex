@@ -9,7 +9,7 @@ local L = S.L
 local button = S.button
 local gold = S.gold
 
--- Auction house tab ---------------------------------------------------------------------------------
+-- Auction house tab
 -- Where other tabs are is only read (GetLeft, GetRight, GetTop, IsVisible, GetObjectType): no other
 -- addon's or the game's tab is moved, and ours is anchored to AuctionHouseFrame by an offset, never
 -- to another addon's tab (that addon may anchor its tab to ours: two anchors would loop).
@@ -200,7 +200,7 @@ function UI.tabShown()
     end)
 end
 
--- The window ---------------------------------------------------------------------------------------
+-- The window
 -- In expert mode the auction house is Auction Codex's own window (UIWindow.lua). The game's frame
 -- keeps a tab of ours, Auction Codex, for simple mode: it opens our window. Its page is an empty
 -- frame of ours, never the window's pages.
@@ -704,9 +704,10 @@ function UI.bestTooltip(cell, w, name)
 end
 
 function UI.refreshPostNext()
-    local n = #F.Trade.toPost()
+    local queue = F.Trade.toPost()
     UI.postNext:SetText(L("Post next"))
-    UI.postNext:SetEnabled(n > 0 and not F.Trade.posting and F.Trade.wayReady())
+    UI.postNext:SetEnabled(#queue > 0 and not F.Trade.posting and F.Trade.wayReady())
+    return queue
 end
 
 -- Mailbox: one button takes all auction house mail (paced).
@@ -733,11 +734,14 @@ function UI.mail(open)
 end
 
 -- How long ago a time was: "5 min ago", "3 h ago", "2 d ago".
-function UI.age(at)
+function UI.age(at, brief)
     if not U.finite(at) then
         return "?"
     end
     local s = math.max(0, F.Engine.clock() - at)
+    if brief and s < 60 then
+        return L("just now")
+    end
     if s < 3600 then
         return string.format(L("%d min ago"), math.floor(s / 60))
     elseif s < 2 * 86400 then

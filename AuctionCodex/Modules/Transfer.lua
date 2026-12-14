@@ -91,7 +91,7 @@ function T.plan(direction, budget, slots)
     return plan
 end
 
--- The trip under way ------------------------------------------------------------------------------
+-- The trip under way
 function T.trip()
     local trip = F.db and F.db.trip
     return type(trip) == "table" and type(trip.items) == "table" and trip or nil

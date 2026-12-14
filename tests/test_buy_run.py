@@ -36,6 +36,10 @@ class BuyRunTests(unittest.TestCase):
         T.runClick()
         fire('COMMODITY_PRICE_UPDATED', d.cost / d.qty, d.cost)
         assert(T.runState() == 'confirm')
+        UI.refresh()
+        assert(UI.runButton:IsShown() and UI.runButton:IsEnabled())
+        assert(UI.runButton:GetText():find('Confirm') and UI.runButton.codexVariant == 'primary')
+        assert(not lastCall('ConfirmCommoditiesPurchase'))
         local ok, what = T.runClick()
         assert(ok and what == 'confirm' and lastCall('ConfirmCommoditiesPurchase'))''')
 
@@ -61,6 +65,33 @@ class BuyRunTests(unittest.TestCase):
         assert(UI.buyButton:IsShown() and not UI.runButton:IsShown(), 'a lot selected: Buy')
         UI.show('deals:all'); UI.refresh()
         assert(UI.buyButton:IsShown() and not UI.runButton:IsShown())''')
+
+    def test_action_surfaces_follow_batch_selection_and_button_state(self):
+        run(RUN + '''
+        local b, cancel = UI.runButton, UI.cancelButton
+        local slice, other = b.codexSlice, cancel.codexSlice
+        local w = 118
+        function b:GetWidth() return w end
+        function b:GetHeight() return 33 end
+        slice:show(true)
+        assert(slice.art:IsShown() and not slice.m:IsShown())
+        local art = other.art
+        assert(other.artWidth == 63)
+        w = 186
+        slice:show(true)
+        assert(not slice.art:IsShown() and slice.m:IsShown())
+        w = 118
+        b:SetEnabled(false)
+        -- The test client has no secure post-hooks on SetEnabled.
+        UI.theme.variant(b, b.codexVariant)
+        assert(slice.name == 'btn-blue-off' and not slice.art:IsShown() and slice.m:IsShown())
+        UI.selectDeal(D.list[1].key); UI.refresh()
+        assert(other.art == art and other.artWidth == 62 and not b:IsShown())
+        UI.selected = nil; UI.refresh()
+        UI.theme.variant(b, b.codexVariant)
+        assert(other.art == art and other.artWidth == 63 and b:IsShown())
+        assert(b:IsEnabled() and slice.art:IsShown() and purchases() == 0)
+        ''')
 
     def test_a_busy_moment_does_not_skip_a_checked_deal(self):
         run(RUN + '''T.runClick(); answer(); run(0.1)

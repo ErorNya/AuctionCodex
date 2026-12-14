@@ -6,7 +6,7 @@
 -- The game opens its auction house frame itself (the event is routed inside the client, not through
 -- UIParent), and hiding that frame closes the auction house. So it stays shown, only out of sight:
 -- while our pages are open it is see-through and shrunk to a point under our window; while one of
--- the game's tabs is open (Buy, Sell, Auctions or another addon's) it is drawn in our window's body,
+-- another addon's tabs is open through More, it is drawn in our window's body,
 -- its own header hidden. Only the widget API is used on it: its alpha, scale, strata and anchors, and
 -- :Click() on its tabs.
 local UI = AuctionCodex.UI
@@ -19,7 +19,6 @@ local W = {}
 UI.win = W
 
 W.HEAD = 54 -- the header row's height (the model's 66 at 0.82, the scale of the whole window)
-local TAB_PAD = 18 -- the model's 20 at 0.903
 -- The line icon before each header tab's name (the model's 14 px svg, 7 before the caption); the
 -- addon's own tab has the emblem.
 local TAB_ICON = { buy = "shopping-cart", sell = "tag", mine = "gavel", more = "chevron-down" }
@@ -49,7 +48,7 @@ local function savePlace(win)
     end
 end
 
--- The game's frame -----------------------------------------------------------------------------------
+-- The game's frame
 -- Our theme's pieces on it (the window surface, emblem, wordmark, lines, gold) and its own header
 -- widgets (tabs, close button) are hidden while it is drawn inside our window.
 local function houseTabs(house)
@@ -131,7 +130,7 @@ function W.placeHouse()
             house.codexHidden = true
         end
         house:ClearAllPoints()
-        if W.view == "codex" then
+        if W.view ~= "other" then
             -- Out of sight: no click can land on it, and our window is all the player sees.
             house:SetAlpha(0)
             house:SetFrameStrata(W.houseStrata or "MEDIUM")
@@ -155,37 +154,126 @@ function W.placeHouse()
     end
 end
 
--- Header ---------------------------------------------------------------------------------------------
-local function headerTab(parent, key, label, onClick)
+-- Header
+local function headerEmblem(icon, projected, tab, merchant)
+    if projected then
+        -- The fixed expert layout uses the two filtered sizes in make_kit.header_marks.
+        local u, size = tab and 984 or 936, tab and 18 or 33
+        icon:SetTexture(T().PATH .. "toolbar", nil, nil, "TRILINEAR")
+        icon:SetTexCoord(u / 1024, (u + size) / 1024, 336 / 512, (336 + size) / 512)
+    else
+        local mark = merchant and "Logo" or "Codex-emblem"
+        icon:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\" .. mark, nil, nil, "TRILINEAR")
+    end
+end
+
+-- The native-size glyphs keep three pixels of transparent filter fringe.
+-- Origins match tools/icons/header.py. The icon remains on its own button.
+local function projectedGlyph(icon, parent, u, v, side, x, y, point)
+    T().releaseIcon(icon)
+    icon:SetTexture(T().PATH .. "header", nil, nil, "TRILINEAR")
+    icon:SetTexCoord(u / 256, (u + side) / 256, v / 128, (v + side) / 128)
+    icon:SetVertexColor(1, 1, 1)
+    icon:SetSize(side, side)
+    icon:ClearAllPoints()
+    icon:SetPoint("TOPLEFT", parent, point or "TOPLEFT", x, y)
+end
+
+local TAB_GLYPH = {
+    buy = { u = 4, left = 246 },
+    sell = { u = 36, left = 325 },
+    mine = { u = 68, left = 411 },
+    codex = { u = 100, left = 525 },
+}
+
+local function headerTab(parent, key, label, onClick, merchant, projected, x)
     local th, C = T(), rgb()
     local b = CreateFrame("Button", nil, parent)
     b.key = key
     b:SetHeight(W.HEAD)
     local fs = b:CreateFontString(nil, "OVERLAY")
-    fs:SetFontObject(th.mono("CodexHeadTab", 12, C.muted) or GameFontHighlight)
-    fs:SetText(string.upper(L(label)))
+    local m = th.metrics.header
+    local titleFont = merchant and th.strong("CodexMerchantTab", 11, C.muted)
+        or th.tracked("CodexHeadTab", 9.92, C.muted)
+    fs:SetFontObject(titleFont or GameFontHighlight)
+    fs:SetText(th.caps(L(label)))
     local icon = b:CreateTexture(nil, "OVERLAY")
     icon.codex = true
     -- Only the auction house's tabs and ours have an icon (the merchant's own tabs have none).
-    local iw = 0
-    if key == "codex" then
-        icon:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Logo", nil, nil, "TRILINEAR")
-        icon:SetSize(18, 18)
-        iw = 18 + 7
-    elseif TAB_ICON[key] then
-        th.asset(icon, "icon-" .. TAB_ICON[key])
-        icon:SetSize(13, 13)
-        iw = 13 + 7
-    else
+    local size = key == "codex" and m.mark or TAB_ICON[key] and m.icon
+    local iw = size and size + m.space or 0
+    if not size then
         icon:Hide()
     end
-    fs:SetPoint("LEFT", b, "LEFT", TAB_PAD + iw, 0)
-    icon:SetPoint("RIGHT", fs, "LEFT", -7, 0)
+    fs:SetPoint("LEFT", b, "LEFT", m.pad + iw, merchant and 1 or 0.5)
+    local glyph = projected and TAB_GLYPH[key]
+    local original
+    local function paintIcon(on, color)
+        if not size then
+            return
+        end
+        -- Translated or resized captions can move the following tabs off
+        -- the design grid. Use the tintable sheet at any other origin.
+        if
+            glyph
+            and x
+            and math.floor(x + 0.5) == glyph.left
+            and not th.customAccent
+            and th.textDelta == 0
+            and th.nativePixels(b)
+        then
+            local mark = key == "codex"
+            projectedGlyph(
+                icon,
+                b,
+                glyph.u,
+                on and 86 or 54,
+                mark and 24 or 19,
+                glyph.left - x + (mark and 14 or 13),
+                mark and -15 or -17
+            )
+            original = false
+            return
+        end
+        if key ~= "codex" then
+            icon:SetVertexColor(color[1], color[2], color[3])
+        end
+        -- More places its arrow after the label once the tab is built.
+        if original then
+            return
+        end
+        original = true
+        icon:ClearAllPoints()
+        icon:SetSize(size, size)
+        if key == "codex" then
+            headerEmblem(icon, projected and th.nativePixels(b), true, merchant)
+        else
+            th.asset(icon, "icon-" .. TAB_ICON[key])
+        end
+        if projected and key == "codex" then
+            icon:SetPoint("LEFT", b, "LEFT", math.ceil(m.pad), 0)
+        else
+            icon:SetPoint("RIGHT", fs, "LEFT", -m.space, (merchant or key == "codex") and 0 or -0.5)
+        end
+    end
     b.label, b.icon = fs, icon
-    b:SetWidth(math.ceil(tonumber((fs:GetStringWidth())) or 60) + TAB_PAD * 2 + iw)
+    -- For the fixed-pitch caption use its design advance, without rounding each
+    -- glyph. Let the client measure translated titles in its fallback fonts.
+    local textWidth = tonumber((fs:GetStringWidth())) or 60
+    local words = fs:GetText() or ""
+    if not merchant and words:match("^[A-Z ]+$") then
+        textWidth = #words * 7.14
+    end
+    b:SetWidth(textWidth + m.pad * 2 + iw)
     -- The open tab: white text, an accent line along its foot and a faint light over it.
-    local glow = th.rect(b, "BACKGROUND", 0, C.white, 0.04)
+    local glow = th.rect(b, "BACKGROUND", 0, C.white, merchant and 0.04 or 0.02)
     glow:SetAllPoints()
+    if not merchant and glow.SetGradient and CreateColor then
+        glow:SetColorTexture(1, 1, 1, 1)
+        if not pcall(glow.SetGradient, glow, "VERTICAL", CreateColor(1, 1, 1, 0.04), CreateColor(1, 1, 1, 0)) then
+            glow:SetColorTexture(1, 1, 1, 0.02)
+        end
+    end
     local line = th.rect(b, "ARTWORK", 0, C.blue)
     line:SetHeight(2)
     line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
@@ -193,24 +281,32 @@ local function headerTab(parent, key, label, onClick)
     local hover = th.rect(b, "HIGHLIGHT", 0, C.white, 0.05)
     hover:SetAllPoints()
     function b:select(on)
-        glow:SetShown(on)
-        line:SetShown(on)
+        local wash = rawget(self, "codexSelection")
+        local filtered = wash and not th.customAccent
+        if wash then
+            wash:SetShown(on and filtered)
+        end
+        glow:SetShown(on and not filtered)
+        line:SetShown(on and not filtered)
+        if on and not filtered then
+            line:SetColorTexture(C.blue[1], C.blue[2], C.blue[3], 1)
+        end
         local c = on and C.white or C.muted
         fs:SetTextColor(c[1], c[2], c[3])
-        if key ~= "codex" and TAB_ICON[key] then
-            icon:SetVertexColor(c[1], c[2], c[3])
-        end
+        paintIcon(on, c)
     end
     b:select(false)
     b:SetScript("OnClick", onClick)
     return b
 end
 
-local function squareButton(parent, glyph, tip, onClick)
+local function squareButton(parent, glyph, tip, onClick, bare)
     local th, C = T(), rgb()
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(34, 34)
-    th.box(b, "BACKGROUND", 0, "chip")
+    if not bare then
+        th.box(b, "BACKGROUND", 0, "chip")
+    end
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon.codex = true
     th.asset(icon, glyph)
@@ -285,6 +381,7 @@ local function moreMenu(anchor)
         menu:SetFrameStrata("DIALOG")
         T().box(menu, "BACKGROUND", 0, "panel")
         menu.rows = {}
+        menu:Hide()
         W.menu = menu
     end
     if menu:IsShown() then
@@ -326,7 +423,7 @@ local function moreMenu(anchor)
     menu:Show()
 end
 
-local function buildHeader(win)
+local function buildHeader(win, frameRules)
     local th, C = T(), rgb()
     local head = CreateFrame("Frame", nil, win)
     head:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
@@ -342,33 +439,70 @@ local function buildHeader(win)
         savePlace(win)
     end)
     W.head = head
-    local rule = th.rect(head, "ARTWORK", 0, C.line)
-    rule:SetHeight(1)
-    rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 1, 0)
-    rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -1, 0)
+    if not frameRules then
+        -- The fixed expert material already contains this hairline.
+        local rule = th.rect(head, "ARTWORK", 0, C.line)
+        rule:SetHeight(1)
+        rule:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 1, 0)
+        rule:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -1, 0)
+    end
 
-    -- The brand: emblem, wordmark and the tagline under it.
+    -- The brand: emblem and wordmark.
     local emblem = head:CreateTexture(nil, "OVERLAY")
     emblem.codex = true
-    emblem:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Logo", nil, nil, "TRILINEAR")
-    emblem:SetSize(34, 34)
-    emblem:SetPoint("LEFT", head, "LEFT", 18, 0)
+    local projectedEmblem
     local mark = head:CreateFontString(nil, "OVERLAY")
-    mark:SetFont(th.INTER_BOLD, 19, "")
-    if not (mark.GetFont and mark:GetFont()) then
-        mark:SetFontObject(GameFontHighlightLarge)
+    mark:SetPoint("LEFT", head, "LEFT", 59.9, 0.68)
+    -- The wordmark is part of the fixed header artwork. Use the scalable
+    -- display face for palettes that colour the letters individually.
+    local function logoPart(x, width, v)
+        local art = head:CreateTexture(nil, "OVERLAY")
+        art.codex = true
+        art:SetTexture(th.PATH .. "header", nil, nil, "TRILINEAR")
+        art:SetTexCoord(132 / 256, (132 + width) / 256, v / 128, (v + 21) / 128)
+        art:SetSize(width, 21)
+        art:SetPoint("TOPLEFT", head, "TOPLEFT", x, -18)
+        return art
     end
-    mark:SetText(th.wordmark())
-    mark:SetPoint("TOPLEFT", emblem, "TOPRIGHT", 10, -3)
+    local title = frameRules and logoPart(58, 98, 4)
+    local suffix = frameRules and logoPart(156, 76, 36)
+    function W.refreshMark()
+        local projected = frameRules and th.nativePixels(win) or false
+        if projectedEmblem ~= projected then
+            projectedEmblem = projected
+            if projected then
+                projectedGlyph(emblem, head, 4, 4, 39, 16, -8)
+            else
+                headerEmblem(emblem)
+                emblem:ClearAllPoints()
+                emblem:SetSize(32.78, 32.78)
+                emblem:SetPoint("LEFT", head, "LEFT", 19, -0.82)
+            end
+        end
+        local art = projected and not th.customAccent and th.textDelta == 0
+        if title then
+            title:SetShown(art)
+            suffix:SetShown(art)
+        end
+        mark:SetShown(not art)
+        if not art then
+            mark:SetFont(th.DISPLAY, th.pixelFontHeight(win, 17 + (th.textDelta or 0)), "")
+            if not (mark.GetFont and mark:GetFont()) then
+                mark:SetFontObject(GameFontHighlightLarge)
+            end
+            mark:SetText(th.wordmark())
+        end
+    end
+    W.refreshMark()
     local tagline = head:CreateFontString(nil, "OVERLAY")
     tagline:SetFontObject(th.mono("CodexTagline", 9, C.muted) or GameFontDisableSmall)
-    tagline:SetText(L("THE CODE OF VALUE"))
+    tagline:Hide()
     tagline:SetPoint("TOPLEFT", mark, "BOTTOMLEFT", 0, -5)
     W.mark, W.tagline = mark, tagline
 
     -- The house's tabs and ours.
     W.tabs = {}
-    local x = 246 -- the model's tabs from 272 at 0.903, 4 apart
+    local x = th.metrics.header.start
     for _, t in ipairs({
         { "buy", "Buy" },
         { "sell", "Sell" },
@@ -378,87 +512,137 @@ local function buildHeader(win)
         local key = t[1]
         local b = headerTab(head, key, t[2], function()
             W.show(key)
-        end)
+        end, false, frameRules, x)
         b:SetPoint("TOPLEFT", head, "TOPLEFT", x, 0)
-        x = x + (tonumber((b:GetWidth())) or 80) + 4
+        if frameRules then
+            th.headerSelection(b, x)
+        end
+        x = x + (tonumber((b:GetWidth())) or 80) + th.metrics.header.gap
         W.tabs[key] = b
     end
     local more = headerTab(head, "more", "More", function(self)
         moreMenu(self)
     end)
     more:SetPoint("TOPLEFT", head, "TOPLEFT", x, 0)
+    -- Keep the dropdown arrow after the caption, with an ellipsis in the icon slot.
+    more.icon:ClearAllPoints()
+    more.icon:SetPoint("LEFT", more.label, "RIGHT", 6, 0)
+    more.icon:SetSize(10, 10)
+    more:SetWidth((tonumber((more:GetWidth())) or 85) + 16)
+    for i = 0, 2 do
+        local dot = th.rect(more, "ARTWORK", 0, C.muted)
+        dot:SetSize(3, 3)
+        dot:SetPoint("RIGHT", more.label, "LEFT", -8 - i * 4, 0)
+    end
     W.more = more
 
     -- The right side, from the edge in: close, mode, the gold, the house.
     local close = squareButton(head, "control-close", nil, function()
         F.AH.close()
-    end)
+    end, true)
+    close:SetSize(28, 28)
     close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
-    -- The model's mode button: a window with a pane at its right (the small window beside ours),
-    -- drawn with lines, as the atlas has no such icon.
+    -- The split-pane glyph switches to Simple mode.
     local mode = squareButton(
         head,
         "control-min",
         "Simple mode: the small window with the three everyday jobs, beside the auction house",
         function()
             UI.setMode("simple")
-        end
+        end,
+        frameRules
     )
-    mode:SetPoint("RIGHT", close, "LEFT", -8, 0)
-    mode.icon:Hide()
-    local function line(w, h, x, y)
-        local t = th.rect(mode, "ARTWORK", 0, C.muted)
-        t.codex = true
-        t:SetSize(w, h)
-        t:SetPoint("TOPLEFT", mode, "CENTER", x, y)
-        return t
+    mode:SetSize(28, 28)
+    mode:SetPoint("RIGHT", close, "LEFT", -18, 0)
+    if frameRules then
+        local edge = mode:CreateTexture(nil, "BACKGROUND")
+        edge.codex = true
+        edge:SetTexture(th.PATH .. "toolbar")
+        edge:SetTexCoord(2 / 1024, 34 / 1024, 432 / 512, 465 / 512)
+        edge:SetSize(32, 33)
+        edge:SetPoint("CENTER", mode, "CENTER", 0, -0.5)
+        local hover = th.box(mode, "HIGHLIGHT", 0, "chip")
+        hover.hasFill = false
+        hover:outline(C.blue)
     end
-    line(14, 2, -7, 6)
-    line(14, 2, -7, -5)
-    line(2, 13, -7, 6)
-    line(2, 13, 5, 6)
-    line(2, 13, 1, 6)
     W.close, W.mode = close, mode
 
     local purse = CreateFrame("Frame", nil, head)
-    purse:SetSize(150, 36)
+    purse:SetSize(95, 36)
     purse:SetPoint("RIGHT", mode, "LEFT", -18, 0)
     local label = purse:CreateFontString(nil, "OVERLAY")
-    label:SetFontObject(th.mono("CodexPurseLabel", 9, C.dim) or GameFontDisableSmall)
-    label:SetText(string.upper(L("Gold")))
-    label:SetPoint("TOPRIGHT", purse, "TOPRIGHT", 0, -2)
+    label:SetFontObject(th.caption("CodexPurseLabel", 8.3, C.dim) or GameFontDisableSmall)
+    label:SetText(th.caps(L("Gold")))
+    label:SetPoint("TOPRIGHT", purse, "TOPRIGHT", -1, -1)
     local money = purse:CreateFontString(nil, "OVERLAY")
-    money:SetFontObject(th.face("CodexPurse", 15, C.white) or GameFontHighlightLarge)
-    money:SetPoint("BOTTOMRIGHT", purse, "BOTTOMRIGHT", 0, 2)
+    money:SetFontObject(th.face("CodexPurse", 14, C.white) or GameFontHighlightLarge)
+    money:SetPoint("BOTTOMRIGHT", purse, "BOTTOMRIGHT", 0, 2.5)
     money:SetJustifyH("RIGHT")
+    local balance
     local function update()
-        money:SetText(U.wallet(GetMoney and GetMoney() or 0))
+        local value = U.wallet(GetMoney and GetMoney() or 0)
+        if value == balance then
+            return
+        end
+        balance = value
+        money:SetText(value)
+        -- Allow an extra tabular advance per digit beyond the usual six.
+        -- Measuring the formatted string can include the inline icon tags.
+        local digits = value:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("%D", "")
+        purse:SetWidth(95 + math.max(0, #digits - 6) * 8)
     end
+    W.refreshPurse = update
     purse:SetScript("OnShow", update)
-    purse:SetScript("OnEvent", update)
+    purse:SetScript("OnEvent", function()
+        if win:IsShown() then
+            update()
+        end
+    end)
     if purse.RegisterEvent then
         purse:RegisterEvent("PLAYER_MONEY")
     end
     update()
     W.purse, W.money = purse, money
     local line = th.rect(head, "ARTWORK", 0, C.line)
-    line:SetSize(1, 34)
+    line:SetHeight(34)
     line:SetPoint("RIGHT", purse, "LEFT", -16, 0)
+    function W.refreshHeaderScale()
+        line:SetWidth(1 / (th.pixelRatio(head) or 1))
+        if frameRules and th.nativePixels(win) then
+            projectedGlyph(mode.icon, mode, 68, 4, 19, -10, 9, "CENTER")
+            projectedGlyph(close.icon, close, 100, 4, 21, -11, 10, "CENTER")
+        else
+            th.asset(mode.icon, "icon-split")
+            th.asset(close.icon, "control-close")
+            local c = C.muted
+            mode.icon:SetVertexColor(c[1], c[2], c[3])
+            close.icon:SetVertexColor(c[1], c[2], c[3])
+            mode.icon:SetSize(13, 13)
+            close.icon:SetSize(16, 16)
+            close.icon:ClearAllPoints()
+            mode.icon:ClearAllPoints()
+            close.icon:SetPoint("CENTER", close, "CENTER", 0, -1)
+            mode.icon:SetPoint("CENTER", mode, "CENTER", 0, -1)
+        end
+    end
+    W.refreshHeaderScale()
 
     -- The house as the model's .faction: the side in white mono capitals after a round dot in its
     -- colour, the cut in small grey under it, both at the right.
     local faction = head:CreateFontString(nil, "OVERLAY")
-    faction:SetFontObject(th.mono("CodexFaction", 12, C.white) or GameFontHighlight)
-    faction:SetPoint("BOTTOMRIGHT", line, "LEFT", -16, 1)
+    faction:SetFontObject(th.caption("CodexFaction", 10, C.white) or GameFontHighlight)
+    faction:SetPoint("BOTTOMRIGHT", line, "LEFT", -19, 2)
     faction:SetJustifyH("RIGHT")
     local cut = head:CreateFontString(nil, "OVERLAY")
-    cut:SetFontObject(th.face("CodexFactionCut", 11, C.dim) or GameFontDisableSmall)
-    cut:SetPoint("TOPRIGHT", line, "LEFT", -16, -3)
+    cut:SetFontObject(th.text("CodexFactionCut", 9.83, C.dim) or GameFontDisableSmall)
+    cut:SetPoint("TOPRIGHT", line, "LEFT", -18, -2)
     cut:SetJustifyH("RIGHT")
     local dot = head:CreateTexture(nil, "OVERLAY")
-    dot:SetTexture("Interface\\AddOns\\AuctionCodex\\Media\\Codex-dot", nil, nil, "TRILINEAR")
-    dot:SetSize(7, 7)
-    dot:SetPoint("RIGHT", faction, "LEFT", -7, 0)
+    dot.codex = true
+    dot:SetTexture(th.PATH .. "toolbar")
+    dot:SetTexCoord(48 / 1024, 74 / 1024, 432 / 512, 458 / 512)
+    dot:SetSize(26, 26)
+    dot:SetPoint("CENTER", faction, "LEFT", -8, 0)
     W.faction, W.factionDot, W.factionCut = faction, dot, cut
 end
 
@@ -466,50 +650,234 @@ function W.refreshHouse()
     if not W.faction then
         return
     end
+    if W.refreshPurse then
+        W.refreshPurse()
+    end
     local _, color = UI.houseName()
     local name, cut = UI.houseShort()
-    W.faction:SetText(string.upper(name))
+    W.faction:SetText(T().caps(name))
     W.factionCut:SetText(string.format(L("%d%% cut"), cut))
     local r, g, b = tonumber(color:sub(1, 2), 16), tonumber(color:sub(3, 4), 16), tonumber(color:sub(5, 6), 16)
     W.factionDot:SetVertexColor(r / 255, g / 255, b / 255, 1)
 end
 
--- The window -----------------------------------------------------------------------------------------
+-- The window
 function W.size()
-    local w, h = UI.WINDOW_W, UI.WINDOW_H
+    return UI.WINDOW_W, UI.WINDOW_H
+end
+
+-- Scale our windows from the size players already have. Never multiply
+-- the current frame scale: docking or reopening must not compound it.
+function UI.uiScalePercent()
+    local settings = F.db and F.db.settings
+    local percent = settings and tonumber(settings.uiScalePercent)
+    if not percent or percent ~= percent then
+        return 100
+    end
+    return math.max(70, math.min(130, math.floor(percent + 0.5)))
+end
+
+local function room()
     local pw = UIParent and tonumber((UIParent:GetWidth())) or 0
     local ph = UIParent and tonumber((UIParent:GetHeight())) or 0
-    if pw > 0 then
-        w = math.min(w, pw - 40)
+    if pw > 24 and ph > 52 then
+        return pw, ph
     end
-    if ph > 0 then
-        h = math.min(h, ph - 60)
+end
+
+local function scaleBounds(w, h, dock)
+    local pw, ph = room()
+    if not pw then
+        return 1, 130, 1.3
     end
-    return math.max(UI.HOUSE_W, math.floor(w)), math.max(UI.HOUSE_H + W.HEAD, math.floor(h))
+    -- Preserve the original bag allowance at 100%. Larger sizes may
+    -- use the remaining space, keeping the dock and close button in reach.
+    local base = math.min(1440 / w, (pw - 24) / (w + math.max(346, dock)), (ph - 52) / (h + 20))
+    local fit = math.min((pw - 16) / (w + dock), (ph - 16) / h)
+    return base, math.min(130, 5 * math.floor(fit * 20 / base)), fit
+end
+
+function UI.uiScaleLimit()
+    local w, h = W.size()
+    local dock = UI.simple and UI.simple:IsShown() and UI.simple.dockWidth or 0
+    local _, limit = scaleBounds(w, h, dock)
+    return limit
+end
+
+-- A manual percentage is relative to the old auto-fit, whereas one
+-- physical pixel is relative to UIParent. Never derive it from a window
+-- that has already been scaled, or apply the manual 5% steps to it.
+local function displayScale(manual, fit)
+    if F.db and F.db.settings.pixelPerfect then
+        local ratio = T().pixelRatio(UIParent)
+        if ratio then
+            local exact = 1 / ratio
+            return math.min(exact, fit), exact > fit and "Fitted to screen" or "One pixel per screen pixel"
+        end
+        return manual, "Screen size unavailable"
+    end
+    return manual
+end
+
+local function windowScale(w, h, dock)
+    local base, limit, fit = scaleBounds(w, h, dock)
+    local scale, mode = displayScale(base * (math.min(UI.uiScalePercent(), limit) / 100), fit)
+    return scale, mode, scale / base * 100
+end
+
+function UI.displayScalePercent()
+    local w, h = W.size()
+    local dock = UI.simple and UI.simple:IsShown() and UI.simple.dockWidth or 0
+    local _, mode, percent = windowScale(w, h, dock)
+    if mode then
+        return percent, mode
+    end
+    return math.min(UI.uiScalePercent(), UI.uiScaleLimit())
+end
+
+-- These windows are direct children of UIParent. The native merchant,
+-- game tooltips and containers must keep their own scales.
+local windows = {}
+function UI.scaleWindow(frame, width, height)
+    local function fit(_, event)
+        local pw, ph = room()
+        local limit = pw and math.min((pw - 16) / width, (ph - 16) / height) or 1.3
+        local factor = displayScale(math.min(UI.uiScalePercent() / 100, limit), limit)
+        frame:SetScale(factor)
+        if UI.merchantWin and UI.merchantWin.frame == frame then
+            T().refreshFonts()
+        end
+        local repaint = rawget(frame, "codexScaleChanged")
+        if repaint then
+            repaint()
+        end
+        if event and frame:IsShown() then
+            T().refreshEdges()
+        end
+    end
+    windows[frame] = fit
+    if frame.SetRoundLayoutToNearestPixel then
+        frame:SetRoundLayoutToNearestPixel(true)
+    end
+    frame:SetClampedToScreen(true)
+    frame:RegisterEvent("UI_SCALE_CHANGED")
+    frame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    if frame:GetScript("OnEvent") then
+        frame:HookScript("OnEvent", fit)
+    else
+        frame:SetScript("OnEvent", fit)
+    end
+    fit()
+end
+
+local function fitWindow(win, event)
+    local w, h = W.size()
+    local simple = UI.simple and UI.simple:IsShown() and UI.simple
+    local dock = simple and simple.dockWidth or 0
+    local scale = windowScale(w, h, dock)
+    win:SetSize(w, h)
+    win:SetScale(scale)
+    if win.SetClampRectInsets then
+        win:SetClampRectInsets(0, dock, 0, 0)
+    end
+    -- Both windows are children of UIParent. The native AuctionHouseFrame
+    -- is deliberately at 0.001 while Buy is shown and cannot supply a scale.
+    if simple then
+        if simple.SetRoundLayoutToNearestPixel then
+            simple:SetRoundLayoutToNearestPixel(true)
+        end
+        simple:SetScale(scale)
+        if simple.refreshScaleMark then
+            simple.refreshScaleMark()
+        end
+    end
+    T().refreshFonts()
+    if W.refreshMark then
+        W.refreshMark()
+    end
+    if event then
+        if UI.syncUIScale then
+            UI.syncUIScale()
+        end
+        T().refreshEdges()
+        T().refreshChipInk()
+        if W.refreshHeaderScale then
+            W.refreshHeaderScale()
+        end
+        for key, tab in pairs(W.tabs) do
+            tab:select(key == W.view)
+        end
+        for _, row in ipairs(UI.categories or {}) do
+            local paint = rawget(row, "codexPaint")
+            if paint then
+                paint(row.selected:IsShown())
+            end
+        end
+    end
+end
+
+function UI.applyUIScale()
+    for _, fit in pairs(windows) do
+        fit()
+    end
+    if W.frame then
+        fitWindow(W.frame, true)
+    else
+        T().refreshEdges()
+    end
+end
+
+function UI.setPixelPerfect(enabled)
+    F.db.settings.pixelPerfect = enabled == true
+    UI.applyUIScale()
+end
+
+function UI.setUIScale(percent)
+    percent = tonumber(percent)
+    if not percent or percent ~= percent then
+        return
+    end
+    F.db.settings.pixelPerfect = false
+    F.db.settings.uiScalePercent = math.max(70, math.min(UI.uiScaleLimit(), math.floor(percent + 0.5)))
+    UI.applyUIScale()
+end
+
+function W.fitSimple()
+    if W.frame and W.frame:IsShown() then
+        fitWindow(W.frame, true)
+    end
 end
 
 function W.create()
     if W.frame then
         return W.frame
     end
+    T().applyPreferences()
     local win = CreateFrame("Frame", "AuctionCodexWindow", UIParent)
     W.frame = win
+    win:RegisterEvent("UI_SCALE_CHANGED")
+    win:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    win:SetScript("OnEvent", fitWindow)
     win:SetFrameStrata("MEDIUM")
     if win.SetToplevel then
         win:SetToplevel(true)
     end
     win:SetMovable(true)
+    if win.SetRoundLayoutToNearestPixel then
+        win:SetRoundLayoutToNearestPixel(true)
+    end
     win:SetClampedToScreen(true)
     win:EnableMouse(true)
-    win:SetSize(W.size())
+    fitWindow(win)
     local s = spot()
     win:SetPoint(s[1], UIParent, s[2], s[3], s[4])
-    T().box(win, "BACKGROUND", -8, "window")
+    win.expertLayout = true
+    local surface = T().box(win, "BACKGROUND", -8, "window")
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", win, "TOPLEFT", 0, -W.HEAD)
     body:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
     W.body = body
-    buildHeader(win)
+    buildHeader(win, surface.frameRules)
     win:Hide()
     win:SetScript("OnHide", function()
         if W.menu then
@@ -524,15 +892,26 @@ end
 W.view = "codex"
 function W.show(view, tab)
     local win = W.create()
-    local house = AuctionHouseFrame
     W.view = view or W.view or "codex"
-    win:SetSize(W.size())
+    if W.view ~= "codex" and F.Trade.op and (F.Trade.op.state == "quote" or F.Trade.op.state == "quoted") then
+        F.Trade.cancel()
+    end
+    fitWindow(win)
     win:Show()
     for key, b in pairs(W.tabs) do
         b:select(key == W.view)
     end
     W.more:select(W.view == "other")
     W.more:SetShown(#otherTabs() > 0)
+    if W.menu then
+        W.menu:Hide()
+    end
+    if UI.housePage then
+        UI.housePage(W.view)
+    end
+    if UI.houseBags then
+        UI.houseBags()
+    end
     if W.view == "codex" then
         if UI.frame then
             UI.frame:Show()
@@ -541,7 +920,7 @@ function W.show(view, tab)
         if UI.frame then
             UI.frame:Hide()
         end
-        local target = tab or (type(house) == "table" and houseTab(house, W.view))
+        local target = W.view == "other" and tab
         if type(target) == "table" and target.Click then
             pcall(target.Click, target)
         end
@@ -551,6 +930,9 @@ function W.show(view, tab)
 end
 
 function W.hide()
+    if UI.housePage then
+        UI.housePage(nil)
+    end
     if W.frame then
         W.frame:Hide()
     end

@@ -1,6 +1,3 @@
--- Auction Codex window: Crafting page.
--- Moved from UI.lua as it was and loaded after it (AuctionCodex.toc); locals of the
--- earlier UI files come through UI.shared.
 local UI = AuctionCodex.UI
 local S = UI.shared
 local F = S.F
@@ -22,12 +19,14 @@ local table_ = S.table_
 local footer = S.footer
 local gold = S.gold
 
--- Crafting page ------------------------------------------------------------------------------------
+-- Crafting page
 local CRAFT_ROWS = 14 -- the footer is 116 high since its buttons are the page row (33)
 function UI.createCrafting(p)
     local list = CreateFrame("Frame", nil, p)
-    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 120)
+    UI.craftTotals = UI.strategySummary(p, { "Deals", "All: cost", "Profit", "Expected" })
+    UI.craftInsight = UI.buildInsight(p, 120)
+    list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -UI.KPI_HEIGHT - 10)
+    list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 130 + UI.DEAL_DETAIL)
     UI.craftTable = table_(
         list,
         {
@@ -43,7 +42,9 @@ function UI.createCrafting(p)
         function(row)
             UI.craftSelected = row.recipe
             UI.refresh()
-        end
+        end,
+        nil,
+        UI.PAGE_SIZE
     )
     UI.craftTable.rowTooltip = function(row)
         if row.recipe then
@@ -55,6 +56,7 @@ function UI.createCrafting(p)
     -- (33 high, as on every page of the model: their top is 83). The table fits the rows it has room
     -- for (UI.table_).
     local bar = footer(p, 116)
+    UI.craftLayout = UI.strategyLayout(p, UI.craftInsight, { list }, bar)
     UI.craftText = bar.text
     -- The professions are a list as long as the character has professions: a plain font string ran
     -- off the bottom of the window. The scrolling block reaches every line (the box height is its 4
@@ -74,7 +76,7 @@ function UI.createCrafting(p)
     end)
     -- The plan under the table (F.Crafting.plan) goes on the shopping list: the units to buy of
     -- each material, at the dearest price that keeps the crafts paying.
-    UI.craftShop = button(bar, "Shop materials", 150, function()
+    UI.craftShop = UI.strategyAction(bar, "Shop materials", function()
         local r = UI.craftSelected
         if r then
             local n = F.Crafting.shopMaterials(r.id)
@@ -97,6 +99,7 @@ function UI.createCrafting(p)
 end
 
 function UI.refreshCrafting()
+    UI.craftLayout(UI.craftSelected or UI.craftProfOpen)
     local rows = UI.craftTable.sort(F.Crafting.profits(), function(e, column)
         return ({ recipeName(e), e.cost, e.value, e.profit, e.perDay, e.route ~= "vendor" and e.sure or -1, e.route })[column]
     end)
@@ -133,6 +136,23 @@ function UI.refreshCrafting()
             r:Hide()
         end
     end
+    local cost, profit, expected
+    for _, e in ipairs(UI.craftTable.sorted) do
+        if e.cost then
+            cost = (cost or 0) + e.cost
+        end
+        if e.profit then
+            profit = (profit or 0) + e.profit
+            local sure = e.route == "vendor" and 1 or e.sure
+            if U.finite(sure) then
+                expected = (expected or 0) + e.profit * sure
+            end
+        end
+    end
+    UI.craftTotals(#UI.craftTable.sorted, cost, profit, expected)
+    local shown = UI.craftSelected or rows[1]
+    local kind = shown and shown.out and F.AH.kindOf(shown.out)
+    UI.previewMarket(UI.craftInsight, kind and U.key(kind, shown.out), shown and shown.value, not UI.craftSelected)
     local empty = UI.craftTable.empty
     if #rows == 0 then
         -- Every recipe is unlearned (not merely "some recipes exist"): a learned recipe with no
@@ -141,11 +161,9 @@ function UI.refreshCrafting()
         empty:SetText(
             hiddenAll
                     and L(
-                        "Every saved recipe is one this character has not learned. Press Learned recipes only to list them anyway."
+                        "This character has not learned any saved recipes. Click Learned recipes only to show all recipes."
                     )
-                or L(
-                    "Open each of your profession windows once: Auction Codex reads the recipes and prices them here with the auction prices of the materials and the product."
-                )
+                or L("Open each profession window once to import recipes and compare material costs with sale prices.")
         )
         empty:Show()
     else
@@ -172,14 +190,12 @@ function UI.refreshCrafting()
         if #professions == 0 then
             lines[#lines + 1] = L("No learned professions found. Open a profession window to refresh it.")
         end
-        UI.craftText:Hide()
         -- The line above (craftText) is hidden: the list starts in its place, one line higher.
         UI.craftProfText.moveTop(6)
         UI.craftProfText.set(lines, "professions")
     else
         UI.craftProfText.moveTop(20)
         UI.craftProfText.set(s and not s.missing and UI.craftPlanLines(s) or {}, s and ("plan" .. s.id) or "")
-        UI.craftText:Show()
     end
     if s and s.missing then
         UI.craftText:SetText(
@@ -198,6 +214,7 @@ function UI.refreshCrafting()
     else
         UI.craftText:SetText(L("Material prices: the cheapest of the auction house, a merchant and your own recipes."))
     end
+    UI.craftText:SetShown(s ~= nil and not UI.craftProfOpen)
     UI.craftShop:SetEnabled(s ~= nil and not s.missing)
 end
 
@@ -359,7 +376,7 @@ function UI.craftPlanLines(s)
     return lines
 end
 
--- Profession book ----------------------------------------------------------------------------------
+-- Profession book
 -- A button under the profession book disenchants what was bought on the Disenchant page
 -- (Disenchant.queue), one item a click: a spell needs a click of the player's own for each cast.
 -- It is a secure button of ours casting Disenchant with the item as its target (target-bag and

@@ -1,6 +1,6 @@
 """T32 on the pages: sample quality next to Est./day and Sure (tooltip, Check Sure, deal detail),
 "No reliable data" and the reason below the thresholds, the prediction kept on a post, the Sure
-check on Analytics, the log defaults, /ff stats rollback and the Scan button during a rebuild."""
+check on Analytics, the log defaults, /acx stats rollback and the Scan button during a rebuild."""
 
 import re
 import unittest

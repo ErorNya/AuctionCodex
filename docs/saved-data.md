@@ -39,17 +39,17 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `toVendor` | table | `toVendor[key]` = time an item was marked by the anti-undercut plan for a merchant sale. A mark counts for 3 days and is cleared when the item is sold or posted. |
 | `shopping` | table | `shopping[key]` = shopping list entry `{ max, qty, name }`; `percent` instead of `max` for a limit as a share of the usual price. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
-| `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/ff refused clear` empties it. |
-| `blockedActions` | list | The last game reports of "Auction Codex has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/ff diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
+| `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/acx refused clear` empties it. |
+| `blockedActions` | list | The last game reports of "Auction Codex has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/acx diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
 | `merchantPrices` | table | `merchantPrices[itemID]` = price per unit a merchant asked. |
 | `gold` | table | `gold[owner][day]` = the character's money on that day (day = Unix time / 86400), kept 60 days. |
 | `errors` | array | The latest 20 addon errors, newest first: `{ at, version, message }`. |
-| `diag` | table | The last `/ff diag` result. |
+| `diag` | table | The last `/acx diag` result. |
 | `gearEndings`, `gearPending`, `gearLocale`, `gearSeeded` | table, table, string, boolean | The ending numbers of gear names learned from lots (`gearLocale` = the client language of the names), pairs waiting for the next login to rekey saved tables, and whether `itemKeys` was already read for them. |
 | `trip` | table, while a trip is under way | `{ direction = "out" \| "back", from, to, at, items = { [key] = { name, qty, bought, max, sell, net } } }` (Between houses). |
 | `carried` | table | `carried[key]` = the auction house scope stock of a trip was bought for; cleared when the trip ends. |
 | `introSeen` | boolean | The welcome page of the first opening was shown. |
-| `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/ff trace off`. |
+| `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/acx trace off`. |
 | `traceStats` | table | Measurements by kind: `{ [kind] = { n, total, max, maxAt } }`; values are milliseconds unless the kind specifies seconds. |
 | `traceSlow` | array | Up to 25 slowest searches, sorted by duration: `{ ms, key, name, why, at }`. |
 | `tipSkew` | table | Per-font tooltip width correction (`tipSkew[font]`), learned from rendered tooltips; observations are bounded to ±20 pixels. |
@@ -111,8 +111,8 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `vendorMinDeal` | `1000` | The least a whole vendor deal must bring (copper). |
 | `vendorMinROI` | `0.05` | The least return a whole vendor deal must bring. |
 | `adaptivePrice` | `false` | Posts of an item that nearly always sells go up to 10% above the cheapest seller (Advisor -> Plan). |
-| `trace` | enabled unless `false` | Collect bounded trace records. `/ff trace on` enables; `/ff trace off` disables. |
-| `dev` | off unless `true` | Include detailed actions, events, pages and frame timings in the trace. `/ff dev` toggles this mode. |
+| `trace` | enabled unless `false` | Collect bounded trace records. `/acx trace on` enables; `/acx trace off` disables. |
+| `dev` | off unless `true` | Include detailed actions, events, pages and frame timings in the trace. `/acx dev` toggles this mode. |
 
 These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NEW_PRESET = "careful"` overrides six thresholds: `minROI`, `minProfit`, `vendorMinProfit`, `spendShare`, `itemShare`, and `alertMinProfit`. Existing saved settings are preserved. Missing settings are filled in from `D.DEFAULTS` at load.
 

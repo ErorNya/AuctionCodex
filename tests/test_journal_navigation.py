@@ -69,6 +69,46 @@ F.Data.addPosition(c, 'c:10', 'Linen Cloth', 10, 600, 'flip', 150, now)
 F.Data.log(c, { at = now, kind = 'buy', key = 'c:10', name = 'Linen Cloth', qty = 10, amount = 600, mode = 'flip' })
 '''
 
+    def test_footer_keeps_export_and_tracks_reconciliation(self):
+        run(self.BUY + """UI.show('journal:all')
+        local function checkFooter(enabled)
+            assert(UI.exportButton:IsShown() and UI.exportButton:IsEnabled())
+            assert(UI.exportButton.codexSlice.name == 'tab-active')
+            for _, b in pairs(UI.journalResolve) do
+                assert(b:IsShown() and b:IsEnabled() == enabled)
+                assert(b.codexSlice.name == (enabled and 'btn-gray' or 'chip'))
+            end
+        end
+        checkFooter(false)
+        local week = UI.journalHistory.text:GetText()
+        UI.lotTable.rows[1]:Click()
+        checkFooter(true)
+        local history = UI.journalHistory.text:GetText()
+        assert(history ~= week and history:find('Linen Cloth'))
+        UI.journalResolve.held:Click()
+        checkFooter(false)
+        local lot = c.lots[1]
+        assert(lot.reconciled == 'held' and lot.left == 10 and lot.received == 0)
+        UI.exportButton:Click()
+        assert(UI.exportFrame:IsShown() and UI.exportFrame.box:GetText():find('Linen Cloth'))
+        """)
+
+    def test_loss_column_returns_when_there_are_fees(self):
+        run(self.BUY + """UI.show('journal:all')
+        local t=UI.lotTable
+        local first=c.lots[1]
+        assert(not t.headers[6]:IsShown() and not t.rows[1].cols[5]:IsShown())
+        assert(t.rows[1].cols[2]:GetText() == '0/10')
+        local id=t.rows[1].lotID
+        first.lost=17
+        UI.refreshJournal()
+        assert(t.headers[6]:IsShown() and t.rows[1].cols[5]:IsShown())
+        assert(t.rows[1].lotID==id and t.rows[1].cols[5]:GetText():find('17'))
+        first.lost=0
+        UI.refreshJournal()
+        assert(not t.headers[6]:IsShown() and t.rows[1].lotID==id)
+        """)
+
     def test_check_all_reads_the_items_the_page_lists(self):
         run(self.BUY + '''UI.show('journal:all')
         local scope, keys, verify = UI.statusTargets()

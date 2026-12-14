@@ -99,7 +99,7 @@ local function stackOf(index, id)
     return math.max(1, stack)
 end
 
--- Merchant transactions ----------------------------------------------------------------------------
+-- Merchant transactions
 -- Sales and purchases sent to a merchant are booked when the bags show them, never at the click:
 -- the merchant may refuse a call (no room, sold out) or its answer may come late. A transaction
 -- { kind = "sell" | "buy", qty, wait, seen(), onDone(n), onGiveUp(left, closing) } tells through
@@ -215,7 +215,7 @@ function V.buy(offer)
     return true, qty
 end
 
--- Refused by hand -------------------------------------------------------------------------------------
+-- Refused by hand
 -- The item data prices some items no merchant buys, and only a try tells. The player's own
 -- right-click is one: the item used at an open merchant, and then the game's "the merchant doesn't
 -- want that item". The error names no item, so it is the one used just before that is still in its
@@ -261,7 +261,7 @@ function V.hook()
     end
 end
 
--- What merchants really pay ---------------------------------------------------------------------------
+-- What merchants really pay
 -- WoW Forever's server pays less than the client's item data says for some items. The buyback list
 -- shows what was paid for each of the last things sold, so every price there is remembered for the
 -- account (F.db.vendorSeen) and used before the client's (F.AH.vendorPrice). The newest sale wins,

@@ -1,6 +1,4 @@
 -- Auction Codex window: item tooltips and the post price reasons.
--- Moved from UI.lua as it was and loaded after it (AuctionCodex.toc); locals of the
--- earlier UI files come through UI.shared.
 local UI = AuctionCodex.UI
 local S = UI.shared
 local F = S.F
@@ -109,7 +107,7 @@ local function ownSelling(key)
     return units, price
 end
 
--- T31: Auction Codex's tooltip block is replaced by a short warning once the house's scan data
+-- Auction Codex's tooltip block is replaced by a short warning once the house's scan data
 -- are a day old. Fresh data come either way, and either is enough: a complete full scan in the
 -- game (scannedAt; older saved data: peak.at) or a scan of the house brought by the Sync helper
 -- (syncScanAt, Raw.importCommunity). Sync is optional. Prices, Sure, Est/day, analytics and advice
@@ -119,16 +117,12 @@ UI.STALE_AFTER = 24 * 3600
 -- The time of the newest scan data of this house, by whichever way they came; nil when none.
 function UI.scanDataAt()
     local market = F.Data.market(F.db, F.Engine.scope())
-    local best
-    for _, at in ipairs({
-        market.scannedAt or (type(market.peak) == "table" and market.peak.at) or false,
-        market.syncScanAt or false,
-    }) do
-        if U.finite(at) and (not best or at > best) then
-            best = at
-        end
+    local own = market.scannedAt or (type(market.peak) == "table" and market.peak.at)
+    local sync = market.syncScanAt
+    if U.finite(own) and (not U.finite(sync) or own >= sync) then
+        return own
     end
-    return best
+    return U.finite(sync) and sync or nil
 end
 
 -- nil while the data are fresh; otherwise their time (false when there are none).
@@ -143,17 +137,11 @@ function UI.staleData(now)
     return nil
 end
 
--- The rules around Auction Codex's part of a tooltip: "=== AUCTION CODEX: <HOUSE> ===" above and
--- "=== X ===" below, so it stands apart from the game's lines and other addons'. Both are centred:
--- Auction Codex's lines are collected first (UI.tipRecorder), then each rule gets as many "=" on
--- either side as make it as wide as the widest line of the tooltip (the game's lines read through
--- the widget API, ours measured on a hidden font string of our own). Without a measure (no font)
--- the fixed counts below are used.
+-- The model's 440px tooltip has 420px for text. Let the client lay out the
+-- original item lines, and size only our own decoration inside this budget.
+UI.TIP_WIDTH_MAX = 420
+UI.TIP_PAIR_GAP = 40 -- TextRight follows TextLeft in SharedTooltipTemplates.xml
 UI.TIP_END = string.rep("=", 19) .. " X " .. string.rep("=", 18)
-UI.TIP_RULE_MIN = 3 -- "=" on each side at least
-UI.TIP_PAIR_GAP = 40 -- pixels between the two halves of a double line (TextRight is anchored 40 px
--- after TextLeft in SharedTooltipTemplates.xml)
-UI.TIP_WIDTH_MAX = 420 -- a game line wider than this is wrapping text, not a width to match
 
 -- A stand-in tooltip that only records AddLine and AddDoubleLine, to be replayed on the real one.
 function UI.tipRecorder()
@@ -167,139 +155,93 @@ function UI.tipRecorder()
     return r
 end
 
--- The width of a text in the tooltip's font, nil without a measure.
-function UI.tipTextWidth(text)
+local function meter()
     if not UI.tipMeter then
         local frame = CreateFrame("Frame")
         frame:Hide()
         UI.tipMeter = frame:CreateFontString(nil, "OVERLAY", "GameTooltipText")
     end
-    local meter = UI.tipMeter
-    -- The sparkline's bars are measured by their own widths: the hidden meter took the line of
-    -- inline textures for hundreds of pixels and the rules made the tooltip as wide as the screen.
-    local bars = 0
-    text = tostring(text or ""):gsub("|T[^|]*WHITE8X8:%d+:(%d+):[^|]*|t", function(width)
-        bars = bars + (tonumber(width) or 0)
+    return UI.tipMeter
+end
+
+-- Some hidden FontStrings measure an entire texture escape, including its
+-- file name and atlas coordinates. Only pass visible glyphs to the meter.
+-- Coin, sparkline and rule escapes all specify height first, then width.
+local function visibleWidth(text)
+    local pixels = 0
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    text = text:gsub("|T([^|]*)|t", function(spec)
+        local height, width, x = spec:match("^[^:]*:(%d+):(%d+):?(%-?%d*)")
+        width, height = tonumber(width) or 0, tonumber(height) or 0
+        local size = width > 0 and width or height > 0 and height or UI.tipFontSize or 12
+        pixels = pixels + size + math.max(0, tonumber(x) or 0)
         return ""
     end)
-    meter:SetText(text)
-    local w = meter.GetUnboundedStringWidth and meter:GetUnboundedStringWidth() or meter:GetStringWidth()
-    if not U.finite(w) then
+    local fs = meter()
+    if text == "" then
+        return pixels
+    end
+    fs:SetText(text)
+    local width = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+    if not U.finite(width) or width <= 0 then
+        width = fs.GetStringWidth and fs:GetStringWidth()
+    end
+    if U.finite(width) and width > 0 then
+        return width + pixels
+    end
+end
+
+function UI.tipTextWidth(text)
+    if F.Compat.secret(text) then
         return nil
     end
-    w = w + bars
-    -- A coin icon is written "|T...:0:0:2:0|t": moved 2 px right, which the measure of a hidden
-    -- string leaves out. A price line has up to three of them: the rules came out a sign short.
-    for x in tostring(text or ""):gmatch("|T[^|]-:%-?%d+:%-?%d+:(%-?%d+):%-?%d+|t") do
-        w = w + math.max(0, tonumber(x) or 0)
+    local ok, width = pcall(visibleWidth, tostring(text or ""))
+    if ok and U.finite(width) then
+        return width
     end
-    return w
 end
 
--- The widest line already in the tooltip (the game's), read through the widget API only.
-local function shownWidth(tooltip)
-    local name = tooltip.GetName and tooltip:GetName()
-    local count = tooltip.NumLines and tooltip:NumLines()
-    local widest = 0
-    -- In an instance the game may keep the line count, a line's text or its width secret: what
-    -- cannot be read is left out of the measure, never compared.
-    if type(name) ~= "string" or not U.finite(count) then
-        return widest
-    end
-    for i = 1, count do
-        local left, right = _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i]
-        local w = 0
-        -- A wrapping line (an item's "Use:" text) reports its unwrapped width and takes whatever
-        -- width the tooltip gets: it must not decide the width, or the rules stretch it across
-        -- the screen. The same for any line wider than a tooltip ever is.
-        local wraps = left and left.CanWordWrap and left:CanWordWrap()
-        if left and left:IsShown() and not wraps then
-            local lw = left:GetStringWidth()
-            w = U.finite(lw) and lw or 0
-        end
-        local rightText = right and right:GetText()
-        if not wraps and right and right:IsShown() and not F.Compat.secret(rightText) and (rightText or "") ~= "" then
-            local rw = right:GetStringWidth()
-            w = w + UI.TIP_PAIR_GAP + (U.finite(rw) and rw or 0)
-        end
-        if w <= UI.TIP_WIDTH_MAX then
-            widest = math.max(widest, w)
-        end
-    end
-    return widest
-end
-
--- A rule: `middle` between "=" signs, as near `target` pixels as the font allows. Signs come in
--- whole widths: the same count on both sides moved the width two signs at a time, so the header and
--- the footer ("X" is narrower than the house name) came out up to a sign apart. Now the left side
--- may hold one sign more than the right, and up to UI.TIP_RULE_PAD spaces around the middle take
--- up what a sign cannot. Returns the "=" on the left and right, the spaces before and after the
--- middle, and the width it measures.
-UI.TIP_RULE_PAD = 4
-local fits = {}
-local function rule(middle, target, eq)
-    local id = (UI.tipFont or "") .. "@" .. middle .. "@" .. math.floor(target * 4 + 0.5)
-    local f = fits[id]
-    if f then
-        return f[1], f[2], f[3], f[4], f[5]
-    end
-    local plain = UI.tipTextWidth(middle) or 0
-    local min = 2 * UI.TIP_RULE_MIN
-    local base = math.max(min, math.floor((target - plain) / eq))
-    local best, gap
-    -- Fewer spaces first: they fill only what the signs leave.
-    -- An even number of them, as many before the middle as after it: a space on one side only showed.
-    for pad = 0, UI.TIP_RULE_PAD, 2 do
-        for n = math.max(min, base - 2), base + 2 do
-            local l = math.ceil(n / 2) -- an odd sign goes to the left: a rule short on the left showed
-            local before = math.floor(pad / 2)
-            local text = string.rep("=", l)
-                .. string.rep(" ", before)
-                .. middle
-                .. string.rep(" ", pad - before)
-                .. string.rep("=", n - l)
-            local w = UI.tipTextWidth(text) or 0
-            if not gap or math.abs(w - target) < gap - 0.01 then
-                best, gap = { l, n - l, before, pad - before, w }, math.abs(w - target)
-            end
-        end
-    end
-    fits[id] = best
-    return best[1], best[2], best[3], best[4], best[5]
-end
-
--- The measure takes the font the tooltip's own lines are drawn in, read through the widget API:
--- measured in the font object GameTooltipText, "=", spaces and letters kept other proportions than
--- in the game's lines, and the header and the X line came out a sign apart however they were fitted.
+-- Read only the font for the meter and (optionally) the short-rule skew.
+-- The client can restrict these calls in an instance. Never infer the
+-- target width from a native line or the previously displayed tooltip.
 local function lineOf(tooltip, i)
     local name = tooltip.GetName and tooltip:GetName()
-    return type(name) == "string" and _G[name .. "TextLeft" .. i] or nil
+    if type(name) == "string" and not F.Compat.secret(name) then
+        return _G[name .. "TextLeft" .. i]
+    end
 end
 local function useFontOf(tooltip)
     local line = lineOf(tooltip, 2)
     if not (line and line.GetFont) then
         return
     end
-    local ok, font, size, flags = pcall(line.GetFont, line)
-    if not ok or type(font) ~= "string" or type(size) ~= "number" then
+    local font, size, flags = line:GetFont()
+    if
+        type(font) ~= "string"
+        or F.Compat.secret(font)
+        or F.Compat.secret(flags)
+        or not U.finite(size)
+        or size <= 0
+        or size > 96
+    then
         return
     end
-    -- In an instance the font of the game's lines may be secret: the meter keeps the font it has.
-    if F.Compat.secret(font) or F.Compat.secret(size) or F.Compat.secret(flags) then
-        return
-    end
-    UI.tipTextWidth("") -- the meter exists
     local id = font .. ":" .. size .. ":" .. tostring(flags or "")
-    if UI.tipFont ~= id and pcall(UI.tipMeter.SetFont, UI.tipMeter, font, size, flags) then
-        UI.tipFont = id
+    if UI.tipFont ~= id and meter():SetFont(font, size, flags) ~= false then
+        UI.tipFont, UI.tipFontSize = id, size
     end
 end
--- The drawn width of the tooltip's last line, or nil.
+
 local function lastWidth(tooltip)
     local n = tooltip.NumLines and tooltip:NumLines()
-    local line = U.finite(n) and lineOf(tooltip, n)
-    local w = line and line.GetStringWidth and line:GetStringWidth()
-    return U.finite(w) and w or nil
+    if not U.finite(n) or n < 1 then
+        return nil
+    end
+    local line = lineOf(tooltip, n)
+    local width = line and line.GetStringWidth and line:GetStringWidth()
+    if U.finite(width) and width > 0 and width <= UI.TIP_WIDTH_MAX then
+        return width
+    end
 end
 
 -- How much wider than the header, against the meter, the game draws the X line in the tooltip's
@@ -309,7 +251,7 @@ UI.TIP_SKEW_MAX = 20
 function UI.tipSkew()
     local skews = F.db and F.db.tipSkew
     local v = type(skews) == "table" and skews[UI.tipFont or ""]
-    return U.finite(v) and v or 0
+    return U.finite(v) and math.abs(v) <= UI.TIP_SKEW_MAX and v or 0
 end
 function UI.learnTipSkew(seen)
     if not (F.db and U.finite(seen)) or math.abs(seen) > UI.TIP_SKEW_MAX then
@@ -321,7 +263,7 @@ function UI.learnTipSkew(seen)
     local font = UI.tipFont or ""
     local old = F.db.tipSkew[font]
     -- Smoothed: one tooltip's rounding does not move the next one's rule.
-    F.db.tipSkew[font] = U.finite(old) and old * 0.7 + seen * 0.3 or seen
+    F.db.tipSkew[font] = U.finite(old) and math.abs(old) <= UI.TIP_SKEW_MAX and old * 0.7 + seen * 0.3 or seen
 end
 
 -- The model's tooltip colours (.gtip): the header, the recommendation and the X in its text gold,
@@ -356,107 +298,159 @@ function UI.tipSpark(points)
     return table.concat(out, "|TInterface\\Buttons\\WHITE8X8:1:2:0:0:8:8:0:8:0:8:0:0:0|t")
 end
 
--- Writes Auction Codex's block into the tooltip: the header, the recorded lines, the footer.
-function UI.tipBlock(tooltip, calls, house, colour)
-    local head = " AUCTION CODEX: " .. house:upper() .. " "
-    local width
-    useFontOf(tooltip)
-    -- The game redraws an item tooltip while it is shown (a cooldown line counts down every second),
-    -- and each redraw measured the lines again and learned the skew again: the rules moved by a pixel
-    -- or two every second. The same block of the same item in the same font keeps the rules it had.
-    local parts = { tostring(UI.tipFont), house }
-    for _, c in ipairs(calls) do
-        parts[#parts + 1] = tostring(c[2]) .. "" .. tostring(c[3])
-    end
-    local sig = table.concat(parts, "")
-    local kept = UI.tipRules
-    if kept and kept.sig == sig then
-        tooltip:AddLine(kept.head)
-        for _, c in ipairs(calls) do
-            tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
-        end
-        tooltip:AddLine(kept.bottom)
-        UI.tipShow(tooltip)
-        return
-    end
-    local eq = UI.tipTextWidth("=")
-    if eq and eq > 0 then
-        width = shownWidth(tooltip)
-        for _, c in ipairs(calls) do
-            local w
-            if c[1] == "AddDoubleLine" then
-                w = (UI.tipTextWidth(c[2]) or 0) + UI.TIP_PAIR_GAP + (UI.tipTextWidth(c[3]) or 0)
-            elseif not c[6] then -- a wrapped line takes the width it is given
-                w = UI.tipTextWidth(c[2]) or 0
+-- A double line cannot wrap in GameTooltip. The letter count in UI.tipPair
+-- catches verbose notes, but shorter translations can still be wide in a
+-- different font. Reflow them without changing the saved prices or advice.
+local function fitLines(calls, layout)
+    local widest = 0
+    for i, c in ipairs(calls) do
+        local pair = c[1] == "AddDoubleLine"
+        if pair or not c[6] then
+            local width = UI.tipTextWidth(c[2]) or 0
+            if pair and c[3] and c[3] ~= "" then
+                width = width + UI.TIP_PAIR_GAP + (UI.tipTextWidth(c[3]) or 0)
             end
-            width = math.max(width, w or 0)
+            if width > UI.TIP_WIDTH_MAX then
+                layout.wrap[i] = true
+            end
+            widest = math.max(widest, math.min(width, UI.TIP_WIDTH_MAX))
         end
-        local headPlain = UI.tipTextWidth(head) or 0
-        width = math.max(width, headPlain + 2 * UI.TIP_RULE_MIN * eq)
     end
-    local bottom = UI.TIP_END
-    local hl, hr, hb, ha = 11, 11, 0, 0
-    local function drawRule(count)
-        if eq and eq > 0 and UI.theme then
-            return UI.theme.tipRule(count * eq)
-        end
-        return UI.C.rule .. string.rep("=", count) .. "|r"
+    return widest
+end
+
+-- Rule widths are already expressed in pixels. Fitting them to a guessed
+-- number of '=' glyphs magnified any inaccurate or missing font measurement.
+local function flank(width, plain)
+    local half = math.max(0, math.floor((width - plain) * 0.5))
+    return half > 0 and UI.theme.tipRule(half) or "", plain + 2 * half
+end
+
+local function fitBlock(calls, house, colour, showHeading)
+    local layout = {
+        calls = calls,
+        house = house,
+        colour = colour,
+        font = UI.tipFont,
+        showHeading = showHeading,
+        wrap = {},
+    }
+    local width = fitLines(calls, layout)
+    if not showHeading then
+        return layout
     end
-    if width then
-        -- Both rules aimed at the lines' width; then both at the wider of the two, so neither
-        -- stands out past the other.
-        local w1, w2
-        hl, hr, hb, ha, w1 = rule(head, width, eq)
-        local fl, fr, fb, fa
-        fl, fr, fb, fa, w2 = rule(" X ", width, eq)
-        local target = math.max(w1, w2)
-        -- The game draws the X line wider than the meter says, by more than the header (5 to 6
-        -- px in FRIZQT 12, in the trace): the difference learned from the tooltips drawn before
-        -- is taken off the X line's aim.
-        local skew = UI.tipSkew()
-        hl, hr, hb, ha, w1 = rule(head, target, eq)
-        fl, fr, fb, fa, w2 = rule(" X ", target - skew, eq)
-        UI.tipFit = { head = w1, foot = w2, skew = skew }
-        bottom = drawRule(fl) .. string.rep(" ", fb) .. TIP_GOLD .. " X |r" .. string.rep(" ", fa) .. drawRule(fr)
-    else
-        bottom = UI.C.rule .. bottom .. "|r"
-    end
-    local heading = drawRule(hl)
-        .. string.rep(" ", hb)
-        .. TIP_GOLD
+    local caption = UI.theme.caps(house)
+    local heading = TIP_GOLD
         .. " AUCTION CODEX:|r |cff"
         .. (TIP_HOUSE[colour or ""] or colour or "ffffff")
-        .. house:upper()
+        .. caption
         .. "|r "
-        .. string.rep(" ", ha)
-        .. drawRule(hr)
-    tooltip:AddLine(heading)
-    local drawnHead = lastWidth(tooltip)
-    UI.tipRules = { sig = sig, head = heading, bottom = bottom }
-    for _, c in ipairs(calls) do
-        tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
+    local title, foot = UI.tipTextWidth(heading), UI.tipTextWidth(" X ")
+    if not title or not foot then
+        local side = UI.C.rule .. string.rep("=", 11) .. "|r"
+        layout.head, layout.bottom = side .. heading .. side, UI.C.rule .. UI.TIP_END .. "|r"
+        layout.wrapRules = true
+    elseif title > UI.TIP_WIDTH_MAX or foot > UI.TIP_WIDTH_MAX then
+        layout.head, layout.bottom = heading, TIP_GOLD .. " X |r"
+        layout.wrapRules = true
+    else
+        local skew = UI.tipSkew()
+        width = math.min(UI.TIP_WIDTH_MAX, math.max(width, title + 36))
+        local topRule, headWidth = flank(width, title)
+        local bottomRule, footWidth = flank(math.min(UI.TIP_WIDTH_MAX, width - skew), foot)
+        layout.head = topRule .. heading .. topRule
+        layout.bottom = bottomRule .. TIP_GOLD .. " X |r" .. bottomRule
+        layout.fit = { head = headWidth, foot = footWidth, skew = skew }
     end
-    tooltip:AddLine(bottom)
-    local fit, drawnFoot = width and UI.tipFit, lastWidth(tooltip)
-    if fit and drawnHead and drawnFoot then
-        UI.learnTipSkew((drawnFoot - fit.foot) - (drawnHead - fit.head))
-        -- What the meter expected against what the game drew, header and X line; written when the
-        -- difference moves by 2 px or more, not for every tooltip.
-        local note = string.format(
-            "font %s: header %.1f drawn %.1f, X line %.1f drawn %.1f, skew %.1f",
-            tostring(UI.tipFont),
-            fit.head,
-            drawnHead,
-            fit.foot,
-            drawnFoot,
-            fit.skew
-        )
-        if not UI.tipTraced or math.abs((fit.skew or 0) - UI.tipTraced) >= 2 then
-            UI.tipTraced, UI.tipNote = fit.skew or 0, note
-            F.Log.trace("tooltip.rules", "%s", note)
+    return layout
+end
+
+local function writeLine(tooltip, c, wrap)
+    if not wrap then
+        tooltip[c[1]](tooltip, unpack(c, 2, c.n + 1))
+    elseif c[1] == "AddDoubleLine" then
+        local text = c[2]
+        if c[3] and c[3] ~= "" then
+            text = text .. "  " .. UI.C.white .. c[3] .. "|r"
+        end
+        tooltip:AddLine(text, c[4], c[5], c[6], true)
+    else
+        tooltip:AddLine(c[2], c[3], c[4], c[5], true)
+    end
+end
+
+-- The item cache normally reuses the recorded lines during cooldown redraws.
+-- After it expires, the same contents should retain precisely the same rules.
+local function sameLines(previous, calls)
+    if previous == calls then
+        return true
+    end
+    if #previous ~= #calls then
+        return false
+    end
+    for i, c in ipairs(calls) do
+        local p = previous[i]
+        if p[1] ~= c[1] or p[2] ~= c[2] or p[3] ~= c[3] or p[6] ~= c[6] then
+            return false
         end
     end
-    UI.tipShow(tooltip)
+    return true
+end
+
+function UI.tipBlock(tooltip, calls, house, colour)
+    pcall(useFontOf, tooltip)
+    local heading = not (F.db and F.db.settings.tooltipHeading == false)
+    local layout = UI.tipRules
+    local fresh = not layout
+        or layout.font ~= UI.tipFont
+        or layout.house ~= house
+        or layout.colour ~= colour
+        or layout.showHeading ~= heading
+        or not sameLines(layout.calls, calls)
+    if fresh then
+        layout = fitBlock(calls, house, colour, heading)
+        UI.tipRules, UI.tipFit = layout, layout.fit
+    else
+        layout.calls = calls
+    end
+    local fit = fresh and layout.fit
+    local drawnHead
+    if layout.head then
+        tooltip:AddLine(layout.head, 1, 1, 1, layout.wrapRules or false)
+        if fit then
+            local ok, w = pcall(lastWidth, tooltip)
+            if ok then
+                drawnHead = w
+            end
+        end
+    end
+    for i, c in ipairs(calls) do
+        writeLine(tooltip, c, layout.wrap[i])
+    end
+    if layout.bottom then
+        tooltip:AddLine(layout.bottom, 1, 1, 1, layout.wrapRules or false)
+    end
+    if drawnHead then
+        local ok, drawnFoot = pcall(lastWidth, tooltip)
+        if ok and drawnFoot then
+            UI.learnTipSkew((drawnFoot - fit.foot) - (drawnHead - fit.head))
+            if not UI.tipTraced or math.abs(fit.skew - UI.tipTraced) >= 2 then
+                UI.tipTraced, UI.tipNote =
+                    fit.skew,
+                    string.format(
+                        "font %s: header %.1f drawn %.1f, X line %.1f drawn %.1f, skew %.1f",
+                        tostring(UI.tipFont),
+                        fit.head,
+                        drawnHead,
+                        fit.foot,
+                        drawnFoot,
+                        fit.skew
+                    )
+                F.Log.trace("tooltip.rules", "%s", UI.tipNote)
+            end
+        end
+    end
+    UI.tipShow(tooltip, true)
 end
 
 local function staleWarning(tooltip, at)
@@ -470,15 +464,38 @@ local function staleWarning(tooltip, at)
     )
     orange(L("Run a Full scan, or Auction Codex Sync and then /reload."))
     if UI.theme then
-        pcall(UI.theme.tooltip, tooltip)
+        pcall(UI.theme.tooltip, tooltip, true)
     end
 end
 
--- T31: the production chain of the item: sell it on the auction house, to a vendor, disenchant it
--- or craft it into something (F.Market.chainRoutes). Kept per item until the next scan data (or
--- UI.CHAIN_KEEP seconds: a merchant's price or a recipe can come meanwhile).
+-- Per-item expiry alone leaves every item ever inspected in memory. Keep a
+-- bounded batch for the current market and player, retiring it in O(1).
+local function itemCache(name)
+    UI[name] = {}
+    local scope, owner, stamp, version, count
+    return function(key)
+        local market, player, at = F.Engine.scope(), F.Engine.owner(), UI.scanDataAt()
+        if
+            scope ~= market
+            or owner ~= player
+            or stamp ~= at
+            or version ~= F.Engine.version
+            or (count >= 128 and not UI[name][key])
+        then
+            UI[name], count = {}, 0
+            scope, owner, stamp, version = market, player, at, F.Engine.version
+        end
+        local entry = UI[name][key]
+        if not entry then
+            entry = {}
+            UI[name][key], count = entry, count + 1
+        end
+        return entry
+    end
+end
+
 UI.CHAIN_KEEP = 300
-UI.chainCache = {}
+local chainEntry = itemCache("chainCache")
 
 -- The lowest price of an item on this house now: the newer of the cheapest of today's full scan and
 -- the quick scan or sniper browse (Sniper.low, which reads the whole house in a minute). Returns
@@ -536,9 +553,11 @@ function UI.craftRoutes(id, limit, now)
             end
         end
     end
-    table.sort(list, function(a, b)
-        return a.value > b.value
-    end)
+    if #list > 1 then
+        table.sort(list, function(a, b)
+            return a.value > b.value
+        end)
+    end
     for i = #list, (limit or #list) + 1, -1 do
         list[i] = nil
     end
@@ -571,31 +590,47 @@ function UI.disenchantLow(id, now)
     return math.floor(total)
 end
 
-function UI.chainFor(key, id, advice, now, qty)
-    local stamp = tostring(UI.scanDataAt())
-    local c = UI.chainCache[key]
+function UI.chainFor(key, id, advice, now, qty, crafts)
+    local c = chainEntry(key)
     local net = advice and (advice.belowFloor and advice.marketNet or advice.net)
+    local vendor, post, disenchant = advice and advice.vendor, advice and advice.post, advice and advice.disenchant
+    local craft = crafts and crafts[1]
     qty = qty or F.Deals.sellQty(nil, key)
-    if c and c.stamp == stamp and c.net == net and c.qty == qty and now - c.at < UI.CHAIN_KEEP then
+    if
+        c.at
+        and now >= c.at
+        and now - c.at < UI.CHAIN_KEEP
+        and c.net == net
+        and c.qty == qty
+        and c.post == post
+        and c.vendor == vendor
+        and c.disenchant == disenchant
+        and (not crafts or (c.craft == (craft and craft.value) and c.name == (craft and craft.name)))
+    then
         return c.chain
+    end
+    if not crafts then
+        craft = UI.craftRoute(id)
     end
     -- The one Sure of the item: the units to sell at the price to post (Deals.sellQty), as the
     -- Demand line, the deal line and Selling -> My items.
     local sure
-    if advice and U.finite(advice.post) then
-        sure = F.Deals.sureAt(key, advice.post, qty, now)
+    if U.finite(post) then
+        sure = F.Deals.sureAt(key, post, qty, now)
     end
     -- A minimum above the market only lifts the price posted: the route is judged at the market
     -- (as Market.sellRoutes and the Best column), or a vendor item would read as an auction one.
     local chain = F.Market.chainRoutes({
         auction = net,
         sure = sure,
-        post = advice and advice.post,
-        vendor = advice and advice.vendor,
-        disenchant = advice and advice.disenchant,
-        craft = UI.craftRoute(id),
+        post = post,
+        vendor = vendor,
+        disenchant = disenchant,
+        craft = craft,
     })
-    UI.chainCache[key] = { stamp = stamp, at = now, net = net, qty = qty, chain = chain }
+    c.at, c.net, c.qty, c.chain = now, net, qty, chain
+    c.post, c.vendor, c.disenchant = post, vendor, disenchant
+    c.craft, c.name = craft and craft.value, craft and craft.name
     return chain
 end
 
@@ -621,29 +656,31 @@ local function chainLabel(r)
     return label
 end
 
--- T24: the market reference of an item (F.Market.marketReference): its prices of the last 14 days
+-- The market reference of an item (F.Market.marketReference): its prices of the last 14 days
 -- from the player's own scans and from shared (community) scans, apart, with the cheapest of the
 -- last own scan. Only the open house's history is read. Kept per item until the house's scan data,
 -- the item's last scans or the day change, or UI.REFERENCE_KEEP seconds pass (the age of the last
 -- scan decides whether its cheapest says anything of now).
 UI.REFERENCE_KEEP = 300
-UI.referenceCache = {}
+local referenceEntry = itemCache("referenceCache")
 
 function UI.referenceFor(key, h, now)
-    local scope = F.Engine.scope()
-    local stamp = table.concat({
-        tostring(scope),
-        tostring(UI.scanDataAt()),
-        tostring(math.floor(now / 86400)),
-        tostring(type(h) == "table" and type(h.scan) == "table" and h.scan.at),
-        tostring(type(h) == "table" and type(h.shared) == "table" and h.shared.at),
-    }, "|")
-    local c = UI.referenceCache[key]
-    if c and c.stamp == stamp and now - c.at < UI.REFERENCE_KEEP then
+    local c = referenceEntry(key)
+    local day = math.floor(now / 86400)
+    local scan = type(h) == "table" and type(h.scan) == "table" and h.scan.at
+    local shared = type(h) == "table" and type(h.shared) == "table" and h.shared.at
+    if
+        c.at
+        and now >= c.at
+        and now - c.at < UI.REFERENCE_KEEP
+        and c.day == day
+        and c.scan == scan
+        and c.shared == shared
+    then
         return c.ref
     end
     local ref = F.Market.marketReference(h, now)
-    UI.referenceCache[key] = { stamp = stamp, at = now, ref = ref }
+    c.at, c.day, c.scan, c.shared, c.ref = now, day, scan, shared, ref
     return ref
 end
 
@@ -752,9 +789,6 @@ local function recommendation(chain)
     return table.concat(names, " " .. L("or") .. " "), best.value, best.route, best, #names > 1
 end
 
--- How many items the tooltip is for: the game's own Sell Price line is for the whole stack
--- (tooltip data, read only); 1 when there is none.
-local SELL_PRICE_LINE = 11 -- Enum.TooltipDataLineType.SellPrice
 -- The newest sale of the item in the character's journal (its last 500 entries).
 local function lastSale(key)
     local journal = F.Engine.char().journal
@@ -766,13 +800,18 @@ local function lastSale(key)
     end
 end
 
+-- The client's Sell Price line is for the whole stack.
+local SELL_PRICE_LINE = 11 -- Enum.TooltipDataLineType.SellPrice
 local function stackOf(data, id)
     -- A row of My items shows the units it holds, as the bag's own tooltip of the stack does.
     if U.finite(UI.tooltipCount) and UI.tooltipCount > 1 then
         return math.floor(UI.tooltipCount)
     end
+    if type(data) ~= "table" or type(data.lines) ~= "table" then
+        return 1
+    end
     local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice or SELL_PRICE_LINE
-    for _, l in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+    for _, l in ipairs(data.lines) do
         -- In an instance the Sell Price line's price may be secret: the stack then counts as one item.
         if
             type(l) == "table"
@@ -793,26 +832,27 @@ end
 -- Bind types the auction house never takes: bind on pickup, quest, heirloom, warband.
 local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
 
--- True for an item that cannot be put on the auction house: its type binds it (a dungeon drop that
--- binds when picked up), or this copy says it is bound (the tooltip's own Soulbound or Warbound
--- line, as on a bind-on-equip piece once worn).
-function UI.neverAuctioned(data, id)
-    if NEVER_AUCTIONED[select(14, U.itemInfo(id))] then
-        return true
+-- A bind-on-equip piece can be traded until the player wears this copy.
+local function boundCopy(data)
+    if type(data) ~= "table" or type(data.lines) ~= "table" then
+        return false
     end
-    local bound = {}
-    for _, s in ipairs({ ITEM_SOULBOUND, ITEM_ACCOUNTBOUND, ITEM_BNETACCOUNTBOUND }) do
-        if type(s) == "string" and s ~= "" then
-            bound[s] = true
-        end
-    end
-    for _, l in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+    for _, l in ipairs(data.lines) do
         local text = type(l) == "table" and l.leftText
-        if type(text) == "string" and not F.Compat.secret(text) and bound[text] then
+        if
+            type(text) == "string"
+            and not F.Compat.secret(text)
+            and text ~= ""
+            and (text == ITEM_SOULBOUND or text == ITEM_ACCOUNTBOUND or text == ITEM_BNETACCOUNTBOUND)
+        then
             return true
         end
     end
     return false
+end
+
+function UI.neverAuctioned(data, id)
+    return NEVER_AUCTIONED[select(14, U.itemInfo(id))] or boundCopy(data)
 end
 
 -- Item tooltip, in this order (each part only when it has something to say):
@@ -826,6 +866,10 @@ end
 UI.TIP_KEEP = 2
 local function tooltipLines(tooltip, data)
     if not F.db or not F.db.settings.tooltipPrices or not tooltip.GetItem then
+        return
+    end
+    local prefs = F.db.settings
+    if prefs.tooltipShift and not (IsShiftKeyDown and IsShiftKeyDown()) then
         return
     end
     local _, link = tooltip:GetItem()
@@ -847,18 +891,32 @@ local function tooltipLines(tooltip, data)
     if not key then
         return
     end
-    -- The game draws an item's tooltip again several times a second while it is shown (three
-    -- times in one frame, then every 0.25 s, in the trace): the lines worked out for the same item
-    -- are written again until the data changes (F.Engine.version) or UI.TIP_KEEP passes.
-    local cacheKey = table.concat({ link, key, tostring(UI.tooltipCount), F.Engine.scope(), F.Engine.version }, "|")
+    -- Different bag slots can have the same item link but different counts or binding.
+    local stack = prefs.tooltipSelling ~= false and stackOf(data, id) or 1
+    local worn = boundCopy(data)
+    local scope, owner = F.Engine.scope(), F.Engine.owner()
+    local version = F.Engine.version
     local moment = GetTime and GetTime() or F.Engine.clock()
     local kept = UI.tipCache
-    if kept and kept.key == cacheKey and moment - kept.at < UI.TIP_KEEP and moment >= kept.at then
+    if
+        kept
+        and kept.link == link
+        and kept.key == key
+        and kept.stack == stack
+        and kept.worn == worn
+        and kept.scope == scope
+        and kept.owner == owner
+        and kept.version == version
+        and kept.language == F.Locale.current
+        and kept.accent == prefs.accent
+        and moment - kept.at < UI.TIP_KEEP
+        and moment >= kept.at
+    then
         UI.tipBlock(tooltip, kept.calls, kept.house, kept.colour)
         return
     end
     UI.tipCache = nil
-    local market = F.Data.market(F.db, F.Engine.scope())
+    local market = F.Data.market(F.db, scope)
     local h = market.history[key]
     if type(h) ~= "table" then
         h = nil
@@ -874,13 +932,12 @@ local function tooltipLines(tooltip, data)
         return
     end
     local now = F.Engine.clock()
-    -- No sales a day or Sure for an item nobody can buy at the auction house.
-    local bound = UI.neverAuctioned(data, id)
     local stale = UI.staleData(now)
     if stale ~= nil then
         staleWarning(tooltip, stale or nil)
         return
     end
+    local bound = worn or UI.neverAuctioned(nil, id)
     -- The lines are collected first and written by UI.tipBlock, between rules sized to them.
     local target = tooltip
     tooltip = UI.tipRecorder()
@@ -900,60 +957,64 @@ local function tooltipLines(tooltip, data)
     end
     local house, colour = UI.houseName()
 
-    section("Selling")
-    -- The units under the mouse: a bag stack, or 1.
-    local stack = stackOf(data, id)
-    local vendor, vendorHow = advice and advice.vendor, advice and advice.vendorHow
-    -- The item data prices some items no merchant buys (Retail's unread Fated Fortune Card, or one
-    -- a merchant was seen refusing): AH.vendorPrice says so, and the tooltip with it.
-    local noMerchant = false
-    if not vendor then
-        local how
-        vendor, how = F.AH.vendorPrice(id, true)
-        noMerchant = not vendor and how == "seen"
-        vendorHow = vendorHow or how
-    end
-    if noMerchant then
-        line("Vendor price", L("not bought by merchants"))
-    elseif vendor then
-        -- The client's item data is what merchants pay (AH.vendorPrice); a note only when a merchant
-        -- was seen paying another price for it.
-        local client = vendorHow == "seen" and F.AH.clientVendorPrice(id)
-        -- For the whole stack, as the game's Sell Price line.
-        local notes = {}
-        if stack > 1 then
-            notes[#notes + 1] = string.format("%d x %s", stack, U.money(vendor))
+    if prefs.tooltipSelling ~= false then
+        section("Selling")
+        local vendor, vendorHow = advice and advice.vendor, advice and advice.vendorHow
+        -- The item data prices some items no merchant buys (Retail's unread Fated Fortune Card, or one
+        -- a merchant was seen refusing): AH.vendorPrice says so, and the tooltip with it.
+        local noMerchant = false
+        if not vendor then
+            local how
+            vendor, how = F.AH.vendorPrice(id, true)
+            noMerchant = not vendor and how == "seen"
+            vendorHow = vendorHow or how
         end
-        if client and client ~= vendor then
-            notes[#notes + 1] = string.format(L("a merchant paid this; item data says %s"), U.money(client))
+        if noMerchant then
+            line("Vendor price", L("not bought by merchants"))
+        elseif vendor then
+            -- The client's item data is what merchants pay (AH.vendorPrice); a note only when a merchant
+            -- was seen paying another price for it.
+            local client = vendorHow == "seen" and F.AH.clientVendorPrice(id)
+            -- For the whole stack, as the game's Sell Price line.
+            local notes = {}
+            if stack > 1 then
+                notes[#notes + 1] = string.format("%d x %s", stack, U.money(vendor))
+            end
+            if client and client ~= vendor then
+                notes[#notes + 1] = string.format(L("a merchant paid this; item data says %s"), U.money(client))
+            end
+            line("Vendor price", U.money(vendor * stack), #notes > 0 and table.concat(notes, ", ") or nil)
         end
-        line("Vendor price", U.money(vendor * stack), #notes > 0 and table.concat(notes, ", ") or nil)
-    end
-    local low, lowAt, lowOwn = UI.lowestFor(market.history, key, id, now)
-    if low then
-        line("Lowest AH price", U.money(low), UI.age(lowAt) .. (lowOwn and (", " .. L("yours")) or ""))
-    end
-    if usual then
-        line(
-            "Median AH price",
-            U.money(usual),
-            UI.age(usualAt) .. (sharer and (", " .. L("shared by") .. " " .. sharer) or "")
-        )
-        if stack > 1 then
-            line("Whole stack", U.money(usual * stack), string.format("%d x %s", stack, U.money(usual)))
+        local low, lowAt, lowOwn = UI.lowestFor(market.history, key, id, now)
+        if low then
+            line("Lowest AH price", U.money(low), UI.age(lowAt) .. (lowOwn and (", " .. L("yours")) or ""))
         end
-        -- What buyers really paid, when it is well under the asking prices: a resale on Deals
-        -- counts on this one (Deals.resaleCap), not on the median.
-        local cap = F.Market.saleCap(h)
-        if cap and cap < usual * 0.9 then
-            line("Sales reach", U.money(cap), L("buyers paid less than asked"))
+        if usual then
+            -- Keep the price in the right column, even with a long source
+            -- name or localized timestamp. Never wrap both into the label.
+            line("Median AH price", U.money(usual), UI.age(usualAt))
+            if sharer then
+                local source = sharer == "community" and L("Community") or sharer
+                tooltip:AddLine("    " .. grey(L("shared by") .. " " .. source), 1, 1, 1, true)
+            end
+            if stack > 1 then
+                line("Whole stack", U.money(usual * stack), string.format("%d x %s", stack, U.money(usual)))
+            end
+            -- What buyers really paid, when it is well under the asking prices: a resale on Deals
+            -- counts on this one (Deals.resaleCap), not on the median.
+            local cap = F.Market.saleCap(h)
+            if cap and cap < usual * 0.9 then
+                line("Sales reach", U.money(cap), L("buyers paid less than asked"))
+            end
+        elseif advice and advice.why == "similar" and U.finite(advice.post) then
+            -- No price of its own: the one its other versions sell at, as the Sell page suggests.
+            line("Median AH price", U.money(advice.post), L("other versions"))
         end
-    elseif advice and advice.why == "similar" and U.finite(advice.post) then
-        -- No price of its own: the one its other versions sell at, as the Sell page suggests.
-        line("Median AH price", U.money(advice.post), L("other versions"))
     end
-    for _, warning in ipairs(UI.warningLines(h, now)) do
-        tipLine(tooltip, "  " .. warning, "", 1, 0.6, 0.25)
+    if prefs.tooltipWarnings ~= false then
+        for _, warning in ipairs(UI.warningLines(h, now)) do
+            tipLine(tooltip, "  " .. warning, "", 1, 0.6, 0.25)
+        end
     end
     local crafts = UI.craftRoutes(id, 3, now)
     if #crafts > 0 then
@@ -979,14 +1040,14 @@ local function tooltipLines(tooltip, data)
         end
     end
     local timing = h and F.Market.timing(h, now)
-    if timing and timing.ready and timing.spread >= 0.05 then
+    if prefs.tooltipTimes ~= false and timing and timing.ready and timing.spread >= 0.05 then
         tooltip:AddLine(" ")
         line("Best time for buy", slotName(timing.low))
         line("Worst time for buy", slotName(timing.high) .. string.format(" (+%d%%)", UI.pct(timing.spread)))
     end
     -- The deal list is the last open house's (as AuctionCodexAPI.GetDeal): once a neutral house
     -- closes, its deals are not on sale at the faction house the prices above come from.
-    local sameHouse = not F.Deals.scope or F.Deals.scope == F.Engine.scope()
+    local sameHouse = not F.Deals.scope or F.Deals.scope == scope
     local deal = sameHouse and F.Deals.get(key) or nil
     -- One recommendation, with its reason. A resale on Deals sets the auction price: once its lots
     -- are bought, its exit is what the Sell page will suggest (both Market.postPrice).
@@ -1013,7 +1074,7 @@ local function tooltipLines(tooltip, data)
         end
     end
     local sellQty = F.Deals.sellQty(flip, key)
-    local best, _, bestRoute, bestEntry, close = recommendation(UI.chainFor(key, id, chainAdvice, now, sellQty))
+    local best, _, bestRoute, bestEntry, close = recommendation(UI.chainFor(key, id, chainAdvice, now, sellQty, crafts))
     if deal and U.finite(deal.cost) and (deal.qty or 0) > 0 then
         -- The price of one unit of the lots the deal buys: its count and profit are on the row, and
         -- the one Sure is under Demand.
@@ -1028,13 +1089,13 @@ local function tooltipLines(tooltip, data)
             0.25
         )
     end
-    if best then
+    if prefs.tooltipRecommendation ~= false and best then
         -- "Auction at 5g"; the reason only when another route pays nearly as much.
         tipLine(tooltip, "  " .. L("Recommendation"), TIP_GOLD .. best .. "|r", 0.9, 0.72, 0.3)
         if close and bestRoute == "auction" and why then
             tooltip:AddLine("    " .. why, 1, 1, 1, true)
         end
-    elseif bestEntry and bestEntry.unlikely then
+    elseif prefs.tooltipRecommendation ~= false and bestEntry and bestEntry.unlikely then
         tipLine(tooltip, "  " .. L("Recommendation"), TIP_GOLD .. L("hold, nothing sells now") .. "|r", 0.9, 0.72, 0.3)
         tooltip:AddLine(
             "    "
@@ -1051,7 +1112,7 @@ local function tooltipLines(tooltip, data)
             true
         )
     end
-    if h and not bound then
+    if h and not bound and prefs.tooltipDemand ~= false then
         section("Demand")
         line("Your last scan", U.finite(market.scannedAt) and UI.age(market.scannedAt) or L("none yet"))
         local at = chainAdvice and chainAdvice.net and chainAdvice.post or usual
@@ -1085,9 +1146,10 @@ local function tooltipLines(tooltip, data)
             end
             line("Sure", string.format(L("Sells at %s - %s"), U.money(at), text))
         end
-
+    end
+    local ref = h and not bound and UI.referenceFor(key, h, now)
+    if ref and prefs.tooltipReferences ~= false then
         section("References")
-        local ref = UI.referenceFor(key, h, now)
         local c = ref.community
         line(
             "Community data",
@@ -1102,12 +1164,16 @@ local function tooltipLines(tooltip, data)
             parts[#parts + 1] = t.change and refPercent(t.change) or "-"
         end
         line("Trend 3d / 7d / 14d", table.concat(parts, " / "))
+    end
+    if h and not bound and prefs.tooltipChart ~= false then
         -- The model's sparkline under the trend: the last 14 days' prices as small bars, drawn with
         -- the game's plain white texture tinted the model's violet, bottom-aligned on the line.
         local spark = UI.tipSpark((F.Market.rangePrices(h, now, "month")))
         if spark then
             tipLine(tooltip, " ", spark, 1, 1, 1)
         end
+    end
+    if ref then
         -- The usual price against the long 30-day one (Market.longTrend), once it is a week old.
         local trend, ratio, long = F.Market.longTrend(h, now)
         if trend then
@@ -1165,7 +1231,7 @@ local function tooltipLines(tooltip, data)
             )
         end
     end
-    if not h and not bound then
+    if not h and not bound and prefs.tooltipDemand ~= false then
         -- Gear with no scan data of its own (one ending nobody sells now): Est./day and Sure of its
         -- other endings, else of gear of about the same price, as My items shows them (~).
         local item = U.parseKey(key)
@@ -1195,7 +1261,7 @@ local function tooltipLines(tooltip, data)
         end
     end
     local sale = lastSold
-    if (position and position.qty > 0) or onSale > 0 or sale then
+    if prefs.tooltipStock ~= false and ((position and position.qty > 0) or onSale > 0 or sale) then
         section("Yours")
         if sale then
             tipLine(
@@ -1239,7 +1305,21 @@ local function tooltipLines(tooltip, data)
             )
         end
     end
-    UI.tipCache = { key = cacheKey, at = moment, calls = tooltip.calls, house = house, colour = colour }
+    UI.tipCache = {
+        key = key,
+        link = link,
+        stack = stack,
+        worn = worn,
+        scope = scope,
+        owner = owner,
+        version = version,
+        language = F.Locale.current,
+        accent = prefs.accent,
+        at = moment,
+        calls = tooltip.calls,
+        house = house,
+        colour = colour,
+    }
     UI.tipBlock(target, tooltip.calls, house, colour)
 end
 

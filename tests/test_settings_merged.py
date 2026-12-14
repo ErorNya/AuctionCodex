@@ -16,6 +16,91 @@ end
 
 
 class MergedSettingsTests(unittest.TestCase):
+    def test_scale_buttons_resize_codex_and_leave_the_inner_content_setting_alone(self):
+        run(BASE + r'''UI.show('settings:display')
+        UI.uiScaleLimit = function() return 130 end
+        UI.syncUIScale()
+        local down, reset, up = UI.scaleDown, UI.scaleReset, UI.scaleUp
+        assert(not UI.gameOptions:IsShown() and reset:GetText() == '100%')
+        down:Click()
+        assert(UI.uiScalePercent() == 95 and reset:GetText() == '95%')
+        up:Click()
+        assert(UI.uiScalePercent() == 100 and reset:GetText() == '100%')
+        for i = 1, 7 do up:Click() end
+        assert(UI.uiScalePercent() == 130 and reset:GetText() == '130%' and not up:IsEnabled())
+        reset:Click()
+        assert(up:IsEnabled() and UI.uiScalePercent() == 100)
+        for i = 1, 7 do down:Click() end
+        assert(UI.uiScalePercent() == 70 and not down:IsEnabled() and reset:GetText() == '70%')
+        assert(UI.windowScale() == 1)
+        UI.moreDisplay:Click()
+        UI.scaleButtons[1]:Click()
+        assert(UI.windowScale() == .9 and UI.uiScalePercent() == 70)
+        reset:Click()
+        assert(down:IsEnabled() and UI.uiScalePercent() == 100 and UI.windowScale() == .9)''')
+
+    def test_scale_buttons_follow_available_room_without_overwriting_the_preference(self):
+        run(BASE + r'''UI.show('settings:display')
+        local limit = 107
+        UI.uiScaleLimit = function() return limit end
+        UI.syncUIScale()
+        UI.scaleUp:Click()
+        assert(UI.scaleReset:GetText() == '105%' and UI.scaleUp:IsEnabled())
+        UI.scaleUp:Click()
+        assert(UI.uiScalePercent() == 107 and UI.scaleReset:GetText() == '107%' and not UI.scaleUp:IsEnabled())
+        limit = 100
+        UI.syncUIScale()
+        UI.scaleUp:Click()
+        assert(UI.uiScalePercent() == 107 and UI.scaleReset:GetText() == '100%' and not UI.scaleUp:IsEnabled())
+        limit = 130
+        UI.syncUIScale()
+        assert(UI.scaleReset:GetText() == '107%' and UI.scaleUp:IsEnabled())
+        limit = 100
+        UI.syncUIScale()
+        UI.scaleDown:Click()
+        assert(UI.uiScalePercent() == 95 and UI.scaleReset:GetText() == '95%')
+        UI.scaleReset:Click()
+        assert(UI.uiScalePercent() == 100 and not UI.scaleUp:IsEnabled())''')
+
+    def test_display_scroll_range_tracks_the_extra_controls(self):
+        run(BASE + r'''UI.show('settings:display')
+        local scroll = UI.settingScrolls['settings:display']
+        local closed = scroll.codexRange
+        UI.moreDisplay:Click()
+        local expanded = scroll.codexRange
+        assert(expanded > closed and UI.gameOptions:IsShown())
+        scroll.to(expanded)
+        UI.moreDisplay:Click()
+        assert(scroll.codexRange == closed and scroll.codexOffset == closed)
+        scroll.to(0)
+        assert(not UI.gameOptions:IsShown() and scroll.codexOffset == 0)''')
+
+    def test_strategy_switches_and_profit_drafts_move_together(self):
+        run(BASE + r'''UI.show('settings')
+        local box, s = boxes(), F.db.settings
+        local before = s.vendorMinProfit
+        local function checkMode(advanced)
+            for _, key in ipairs({'allFlip', 'allMedian', 'allVendor', 'allDisenchant', 'allShop'}) do
+                assert(UI.strategySwitches[key]:IsVisible() == not advanced, key)
+            end
+            for _, key in ipairs({'minROI', 'vendorMinProfit', 'alertMinProfit'}) do
+                assert(box[key]:IsVisible() == not advanced, key)
+            end
+            assert(box.spendLimit:IsVisible() == advanced)
+            assert(box.minProfit:IsVisible())
+        end
+        checkMode(false)
+        box.vendorMinProfit:SetText('3s 1c')
+        UI.advancedSettings:Click()
+        checkMode(true)
+        assert(s.vendorMinProfit == before)
+        box.undercutPercent:SetText('2')
+        UI.advancedSettings:Click()
+        checkMode(false)
+        assert(box.vendorMinProfit:GetText() == '3s 1c' and UI.saveButton:IsEnabled())
+        UI.saveButton:Click()
+        assert(s.vendorMinProfit == 301 and math.abs(s.undercutPercent - .02) < 1e-9)''')
+
     def test_seven_pages_and_the_old_safety_page_opens_general(self):
         run(BASE + r'''local settings = UI.categories[#UI.categories]
         assert(#settings.subs == 3, 'Interface, Deals and scanning, Tooltip and data')
@@ -29,6 +114,31 @@ class MergedSettingsTests(unittest.TestCase):
         UI.show('settings:keys')
         UI.show('settings:safety')     -- a page saved by an older version, or an old message
         assert(UI.section == 'settings' and UI.settingsTab == 'general' and UI.settingFrames.general:IsShown())''')
+
+    def test_limits_link_and_drafts_across_pages(self):
+        run(BASE + r'''UI.show('settings:safety')
+        assert(UI.advancedSettings:GetText() == 'Strategies and profit')
+        local limits = boxes()
+        limits.spendLimit:SetText('0.25')
+        UI.advancedSettings:Click()
+        local sure, cost = UI.allFilters[1], UI.allFilters[2]
+        assert(sure:GetText() == '0%' and cost:GetText() == 'no limit')
+        sure:SetText('37%')
+        cost:SetText('1,5g')
+        UI.show('settings:data')
+        UI.show('settings:safety')
+        UI.refreshGeneralSettings()
+        assert(limits.spendLimit:GetText() == '0.25' and cost:GetText() == '1,5g')
+        UI.saveButton:Click()
+        local s = F.db.settings
+        assert(s.spendLimit == .25 and s.allMaxGold == 1.5 and s.allMinSure == .37)
+        assert(cost:GetText() == '1.5g' and sure:GetText() == '37%')
+        cost:SetText('bad')
+        UI.saveButton:Click()
+        assert(s.allMaxGold == 1.5)
+        cost:SetText('0')
+        UI.saveButton:Click()
+        assert(s.allMaxGold == 0 and cost:GetText() == 'no limit')''')
 
     def test_one_save_saves_every_box(self):
         run(BASE + r'''UI.show('settings')

@@ -179,14 +179,14 @@ with the auction house open).
 
 | Command | Action |
 |---|---|
-| `/ff` | Version and a short hint |
-| `/ff diag` | Statistics of the last full scan |
-| `/ff probe` | After a full scan: save item links for work on language-independent gear prices |
-| `/ff rescan` | Allow a full scan right away after the server did not answer |
-| `/ff export` | The journal as CSV, ready to copy |
-| `/ff trace` | Show the recent trace and slow-operation diagnostics |
-| `/ff dev` | Toggle developer trace mode (off by default) |
-| `/ff lang en` · `/ff lang uk` | Switch the language (after `/reload`) |
+| `/acx` (the old `/ff` too) | Version and a short hint |
+| `/acx diag` | Statistics of the last full scan |
+| `/acx probe` | After a full scan: save item links for work on language-independent gear prices |
+| `/acx rescan` | Allow a full scan right away after the server did not answer |
+| `/acx export` | The journal as CSV, ready to copy |
+| `/acx trace` | Show the recent trace and slow-operation diagnostics |
+| `/acx dev` | Toggle developer trace mode (off by default) |
+| `/acx lang en` · `/acx lang uk` | Switch the language (after `/reload`) |
 
 The Key Bindings window has five bindings (also set on **Settings → Key bindings**):
 
@@ -217,7 +217,7 @@ The Key Bindings window has five bindings (also set on **Settings → Key bindin
 - Vendor deals depend on the market at that moment; often there are none.
 - Resale needs sales data from two or three scans.
 - Check the minimums in **Settings**, or try the **Aggressive** preset.
-- `/ff diag` shows how many items are still collecting data.
+- `/acx diag` shows how many items are still collecting data.
 
 ### The Buy button stays grey
 
@@ -227,7 +227,7 @@ or purchase runs. Click the deal to check it again.
 ### The scan does not start
 
 The server allows one full scan per 15 minutes **per account**, and another addon may have used the
-window. Wait for the countdown on the button, or use `/ff rescan` if the server did not answer.
+window. Wait for the countdown on the button, or use `/acx rescan` if the server did not answer.
 
 ### Is the profit guaranteed?
 
@@ -262,7 +262,7 @@ See [Safeguards](docs/community.md#safeguards).
 
 1. Type `/reload`.
 2. Copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`, plus the
-   output of `/ff diag`.
+   output of `/acx diag`.
 3. Paste both into a [bug report](https://github.com/ErorNya/AuctionCodex/issues/new/choose).
 
 Questions go to [Discussions](https://github.com/ErorNya/AuctionCodex/discussions). A security

@@ -3,13 +3,33 @@ running past its frame (the Ukrainian "Sell gear I can't use" ran off the mercha
 
 import unittest
 
-from test_addon import run
+from test_addon import run, runtime
 
 BASE = "local F=AuctionCodex;local UI=F.UI\n"
 MERCHANT = "addItem(2589,'Linen Cloth',100000,'commodity')\nputBag(0,1,2589,20)\nMerchantFrame:Show()\nUI.merchant(true)\n"
 
 
 class FitButtonTests(unittest.TestCase):
+    def test_strategy_footer_fits_translated_actions(self):
+        for language in ("en", "uk"):
+            with self.subTest(language=language):
+                runtime(open_ah=False).execute(BASE + """
+                F.db.settings.language = "%s"
+                F.Locale.apply(F.db.settings.language)
+                fire("AUCTION_HOUSE_SHOW")
+                UI.show("bids")
+                for _, b in ipairs({UI.bidButton, UI.craftShop, UI.levelShop, UI.transferState.take}) do
+                    assert(b.labelHeight == UI.PAGE_ROW and b.width >= 156)
+                    assert(b.width >= UI.labelWidth(b) + 20, b:GetText())
+                end
+                for _, b in ipairs({UI.bidIgnore, UI.bidCheck}) do
+                    assert(b.height == UI.PAGE_ROW and b.width == math.max(88, UI.labelWidth(b) + 20), b:GetText())
+                end
+                if F.db.settings.language == "uk" then
+                    assert(UI.bidCheck:GetText() == "Перевірити ціну" and UI.bidCheck.width > 88)
+                end
+                """ % language)
+
     def test_a_button_grows_for_a_label_longer_than_its_width(self):
         run(BASE + """local b=UI.fitButton(CreateFrame('Button',nil,UIParent),100)
         b:SetText('short')

@@ -34,7 +34,7 @@ function Mail.isAuction(i)
     return false
 end
 
--- Accounting from auction mail --------------------------------------------------------------------
+-- Accounting from auction mail
 -- A seller invoice tells the real sale price, the cut and the deposit; expired and cancelled mails
 -- tell which posts failed. A mail is read when its money or items are taken: by the Take auction
 -- mail button or by the game's own mailbox (hooked), each mail once.

@@ -105,6 +105,8 @@ def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Pat
     # The pictures, the icon of the AddOns list (## IconTexture) and the Inter font with its licence.
     # Media's Carlito files are only the renderer's.
     entries += sorted((ADDON / "Media").glob("*.tga")) + sorted((ADDON / "Media").glob("Inter-*"))
+    entries += sorted((ADDON / "Media").glob("Codex-*.ttf"))
+    entries += sorted((ADDON / "Media").glob("Cascadia*"))
     entries += sorted(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in entries:

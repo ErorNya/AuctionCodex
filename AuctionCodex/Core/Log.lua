@@ -12,7 +12,7 @@
 --   logSound   a sound for an error (default: on), at most once in SOUND_GAP seconds
 --   soundSold  a coin sound when the game says one of the player's auctions sold (default: on)
 --   soundOutbid an alarm when the player is outbid (default: on)
---   logTabMade the tab was made once: a tab the player closed is not made again by itself (/ff log
+--   logTabMade the tab was made once: a tab the player closed is not made again by itself (/acx log
 --              or Settings, Messages makes it again)
 -- A line repeated within REPEAT_GAP seconds counts up (x2, x3) on its entry instead of adding one,
 -- and is neither printed nor sounded again.
@@ -126,7 +126,7 @@ function Log.add(category, text, opts)
         end
     end
     Log.append(entry)
-    -- A slash command's answer (raw) is not traced: /ff trace would copy the trace into itself.
+    -- A slash command's answer (raw) is not traced: /acx trace would copy the trace into itself.
     if not opts.raw then
         Log.trace("log." .. category, "%s", text)
     end
@@ -186,7 +186,7 @@ function Log.clear()
     end
 end
 
--- Chat tab ------------------------------------------------------------------------------------------
+-- Chat tab
 -- The chat window named Log.TAB (Auction Codex) that is open (shown, or docked behind another tab), or nil.
 function Log.chatFrame()
     if type(GetChatWindowInfo) ~= "function" then
@@ -236,7 +236,7 @@ function Log.makeTab(select)
     return tab
 end
 
--- /ff log: the tab, made again if it was closed, in front.
+-- /acx log: the tab, made again if it was closed, in front.
 function Log.show()
     if not Log.makeTab(true) then
         print(
@@ -268,7 +268,7 @@ function Log.entered()
     end
 end
 
--- Trace ---------------------------------------------------------------------------------------------
+-- Trace
 -- A saved timeline of what the addon does, read afterwards to find why something took long: game
 -- events, searches (sent, held back and by what, answered, timed out), Check all batches and their
 -- stalls, frame parts slower than Log.SLOW_MS, and the messages above. Saved in AuctionCodexData:
@@ -277,7 +277,7 @@ end
 --   traceStats  { [kind] = { n, total, max, maxAt } }: running times in milliseconds or seconds
 --               (the kind says which), e.g. search.ms, wait.throttle.ms, part.Scan.step.ms
 --   traceSlow   the Log.SLOW_KEEP slowest searches: { ms, key, name, why, at }
--- settings.trace = false turns it off (/ff trace off). Kinds are a fixed set; keys go only into
+-- settings.trace = false turns it off (/acx trace off). Kinds are a fixed set; keys go only into
 -- lines and traceSlow, so the saved file stays small.
 Log.TRACE_KEEP = 2000
 Log.SLOW_MS = 50
@@ -297,7 +297,7 @@ function Log.tracing()
     return type(F.db) == "table" and not (s and s.trace == false)
 end
 
--- DEV mode (Settings > Messages, /ff dev): every event, click, page and frame part is traced
+-- DEV mode (Settings > Messages, /acx dev): every event, click, page and frame part is traced
 -- with its time, not only searches, checks and slow frames.
 function Log.dev()
     local s = settings()
@@ -470,7 +470,7 @@ function Log.statLines()
     return out
 end
 
--- /ff trace [stats|slow|clear|on|off|<lines>]: the answer, as lines for the chat.
+-- /acx trace [stats|slow|clear|on|off|<lines>]: the answer, as lines for the chat.
 function Log.traceCommand(arg)
     local L = F.Locale.text
     local db = F.db

@@ -51,7 +51,7 @@ UIErrorsFrame = {
     end,
 }
 
--- Widgets -----------------------------------------------------------------------------------------
+-- Widgets
 local methods = {}
 local meta = {
     __index = function(_, k)
@@ -242,7 +242,7 @@ function enableHooks()
 end
 GameTooltip = CreateFrame("GameTooltip")
 
--- Items ------------------------------------------------------------------------------------------
+-- Items
 items = {} -- id -> { name, vendor, commodity, equipment, cached }
 function addItem(id, name, vendor, kind)
     items[id] = {
@@ -283,7 +283,7 @@ C_Item = {
     end,
 }
 
--- Auction house ------------------------------------------------------------------------------------
+-- Auction house
 -- auctions: { id, item, count, buyout, owner, name (full name for gear), incomplete }
 auctions = {}
 local nextAuction = 1
@@ -516,7 +516,7 @@ function itemRows(id)
     return out
 end
 
--- Bags ---------------------------------------------------------------------------------------------
+-- Bags
 bags = {} -- [bag] = { [slot] = { itemID, count, link } }
 function putBag(bag, slot, id, count, name)
     bags[bag] = bags[bag] or {}
@@ -614,7 +614,7 @@ function answer()
     end
 end
 
--- Mailbox -------------------------------------------------------------------------------------------
+-- Mailbox
 MailFrame = CreateFrame("Frame")
 InboxFrame = CreateFrame("Frame", nil, MailFrame)
 AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
@@ -685,7 +685,7 @@ ITEM_SOULBOUND = "Soulbound"
 ITEM_ACCOUNTBOUND = "Warbound"
 ITEM_BNETACCOUNTBOUND = "Warbound"
 
--- Tooltips ------------------------------------------------------------------------------------------
+-- Tooltips
 Enum.TooltipDataType = { Item = 0 }
 tooltipCalls = {}
 TooltipDataProcessor = {
@@ -704,7 +704,7 @@ function GameTooltip:GetItem()
     return self.itemName, self.itemLink
 end
 
--- Merchant -----------------------------------------------------------------------------------------
+-- Merchant
 merchantItems = {} -- { id, price, quantity, available, extended }
 merchantBought = {}
 -- Units of merchant purchases that reached the bags, by item; merchantRefuses: the merchant takes
@@ -749,7 +749,7 @@ function GetItemCount(id)
     return n
 end
 
--- Browse and key queries (fast sniper) --------------------------------------------------------------
+-- Browse and key queries (fast sniper)
 -- enableBrowse(pageSize) installs the browse API. Queries are answered by browseAnswer(), one page
 -- per call, like the server: the lowest price and total quantity of each item, cheapest first.
 browseShown = {}

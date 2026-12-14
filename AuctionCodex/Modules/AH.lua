@@ -602,7 +602,7 @@ function A.isPlayer(owner)
     return owner == "player" or owner == myName or owner == myFullName or owner == mySurnamed
 end
 
--- Full scan -------------------------------------------------------------------------------------
+-- Full scan
 function A.replicate()
     A.replicating = true -- our own call: the ReplicateItems hook ignores it
     F.Log.devTrace("ah.fullscan")
@@ -672,7 +672,7 @@ local function replicateRead(i, raw)
     fields.bid, fields.band, fields.own, fields.link = bidAmount, band, A.isPlayer(owner), link
     return row, fields
 end
--- The item and link of one auction of the full scan, for the gear key probe (/ff probe).
+-- The item and link of one auction of the full scan, for the gear key probe (/acx probe).
 function A.replicateLink(i)
     local id = select(17, AH.GetReplicateItemInfo(i))
     return id, id and AH.GetReplicateItemLink and AH.GetReplicateItemLink(i) or nil
@@ -695,7 +695,7 @@ function A.canTrackLots()
     return AH.GetReplicateItemTimeLeft ~= nil
 end
 
--- Exact search ----------------------------------------------------------------------------------
+-- Exact search
 local SORTS = nil
 local function sorts()
     SORTS = SORTS or { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } }
@@ -723,6 +723,7 @@ end
 -- Browse rows of the current answer whose item-key versions were learned (A.browseAnswer). Every
 -- browse sent, ours or another addon's (the hook), replaces the results: reading starts over.
 local learnedRows = 0
+A.browseSerial = 0 -- a new browse replaces the answer, requesting another page does not
 
 -- Sends a browse query of Auction Codex's own, marked for the hooks like ownSearch above.
 local function ownBrowse(fn, ...)
@@ -799,6 +800,7 @@ function A.hookBrowse()
     for _, name in ipairs({ "SendBrowseQuery", "SearchForItemKeys" }) do
         if AH[name] then
             hooksecurefunc(AH, name, function()
+                A.browseSerial = A.browseSerial + 1
                 learnedRows = 0
                 if not A.ownBrowse then
                     A.foreignAt = F.Engine.clock()
@@ -811,6 +813,7 @@ function A.hookBrowse()
     -- The Buy tab's favorites list: Auction Codex never asks for it.
     if AH.SearchForFavorites then
         hooksecurefunc(AH, "SearchForFavorites", function()
+            A.browseSerial = A.browseSerial + 1
             learnedRows = 0
             A.foreignAt = F.Engine.clock()
             F.Deals.onForeignBrowse()
@@ -988,7 +991,7 @@ end
 -- Every other player's lot of one item-key version, whatever its ending, and the ending's name
 -- (lower case; one version is one ending). The name is remembered for the version, so the next
 -- check of the item searches only the versions of its own ending.
-function A.versionRows(searchKey)
+function A.versionRows(searchKey, inspect)
     local rows, name, link, mixed = {}, nil, nil, false
     for i = 1, (AH.GetNumItemSearchResults(searchKey) or 0) do
         local r = AH.GetItemSearchResultInfo(searchKey, i)
@@ -1009,6 +1012,10 @@ function A.versionRows(searchKey)
         then
             rows[#rows + 1] = { unit = r.buyoutAmount, qty = r.quantity, auctionID = r.auctionID, link = r.itemLink }
         end
+    end
+    -- A level-limited sample cannot establish the only ending of a version.
+    if inspect and (inspect.minLevel > 0 or inspect.maxLevel > 0) then
+        return nil, rows, mixed
     end
     if link and name ~= "" and not mixed then
         if (searchKey.itemSuffix or 0) ~= 0 then
@@ -1134,8 +1141,12 @@ function A.gearKeys(id, name)
     return out, not skipped
 end
 -- Step 2: one exact version, and its next page.
-function A.searchKey(key)
+function A.searchKey(key, inspect)
     A.noteItemSearch(key)
+    if inspect and (inspect.minLevel > 0 or inspect.maxLevel > 0) then
+        ownSearch(AH.SendSearchQuery, key, sorts(), true, inspect.minLevel, inspect.maxLevel)
+        return
+    end
     ownSearch(AH.SendSearchQuery, key, sorts(), true)
 end
 function A.moreKey(key)
@@ -1209,7 +1220,7 @@ function A.rows(item, searchKey)
     return rows, complete, count
 end
 
--- Browse and key queries: the lowest price of many items at once (fast sniper) --------------------
+-- Browse and key queries: the lowest price of many items at once (fast sniper)
 function A.canBrowse()
     return AH.SendBrowseQuery ~= nil and AH.GetBrowseResults ~= nil and AH.HasFullBrowseResults ~= nil
 end
@@ -1220,11 +1231,372 @@ end
 function A.nameBrowse(text)
     ownBrowse(AH.SendBrowseQuery, { searchString = text, sorts = sorts(), filters = {}, itemClassFilters = {} })
 end
--- A search the player asked for by name: the game's Buy tab lists the answer itself. Not marked as
--- Auction Codex's own, so background work gives way to it as to a search typed there.
-function A.playerBrowse(text)
-    local ok = pcall(AH.SendBrowseQuery, { searchString = text, sorts = sorts(), filters = {}, itemClassFilters = {} })
-    return ok
+local browseQuality =
+    { [0] = "PoorQuality", "CommonQuality", "UncommonQuality", "RareQuality", "EpicQuality", "LegendaryQuality" }
+local function browseNumber(n)
+    return U.finite(n) and n >= 0 and n == math.floor(n)
+end
+
+-- A Buy bucket may contain different qualities. Only the lot's actual
+-- link can disqualify it, never the default version for the same item ID.
+function A.matchesVariant(link, spec)
+    if not (spec.rarities or spec.minLevel or spec.maxLevel) then
+        return true
+    end
+    local _, _, quality, _, required = U.itemInfo(link)
+    if spec.rarities and browseNumber(quality) and not spec.rarities[quality] then
+        return false
+    end
+    if browseNumber(required) and required > 0 then
+        return required >= (spec.minLevel or 0) and (not spec.maxLevel or required <= spec.maxLevel)
+    end
+    return true
+end
+
+-- Only player searches take the Buy tab's filters. Never retry a rejected query without them.
+local function sendPlayerBrowse(text, spec)
+    local filters, classes = {}, {}
+    local function add(name)
+        local value = Enum.AuctionHouseFilter and Enum.AuctionHouseFilter[name]
+        if not browseNumber(value) then
+            return false
+        end
+        filters[#filters + 1] = value
+        return true
+    end
+    if spec.usable and not add("UsableOnly") or spec.uncollected and not add("UncollectedOnly") then
+        return false
+    end
+    if spec.rarities then
+        local before = #filters
+        for quality = 0, 5 do
+            if spec.rarities[quality] and not add(browseQuality[quality]) then
+                return false
+            end
+        end
+        if #filters == before then
+            return false -- no quality selected: an empty filters array would match everything
+        end
+    end
+    local low, high = spec.minLevel or 0, spec.maxLevel or 0
+    if not browseNumber(low) or not browseNumber(high) or high > 0 and low > high then
+        return false
+    end
+    if spec.sub then
+        classes = spec.sub
+        if #classes == 0 then
+            return false
+        end
+    elseif spec.class ~= nil then
+        classes[1] = { classID = spec.class }
+    end
+    for _, c in ipairs(classes) do
+        if
+            not browseNumber(c.classID)
+            or c.subClassID ~= nil and not browseNumber(c.subClassID)
+            or c.inventoryType ~= nil and not browseNumber(c.inventoryType)
+        then
+            return false
+        end
+    end
+    return AH.SendBrowseQuery({
+        searchString = text,
+        sorts = sorts(),
+        filters = filters,
+        itemClassFilters = classes,
+        minLevel = spec.minLevel,
+        maxLevel = spec.maxLevel,
+    })
+end
+-- Leave ownBrowse unset so background work gives way as it does to the game's Buy tab. The
+-- documented API returns nothing on success. A synchronous refusal can also be explicit.
+function A.playerBrowse(text, spec)
+    local ok, result = pcall(sendPlayerBrowse, text, spec or {})
+    return ok and not U.secret(result) and result ~= false
+end
+
+-- A category can include multiple subclasses and slots. Any one complete match suffices.
+local function matchCategory(id, spec, class, sub)
+    if not U.finite(class) then
+        return nil
+    end
+    if not spec.sub then
+        return class == spec.class
+    end
+    local inventory, unknown
+    for _, c in ipairs(spec.sub) do
+        if class == c.classID then
+            if c.subClassID ~= nil and not U.finite(sub) then
+                unknown = true
+            elseif c.subClassID == nil or sub == c.subClassID then
+                if c.inventoryType == nil then
+                    return true
+                end
+                if inventory == nil then
+                    local ok, slot = pcall(C_Item and C_Item.GetItemInventoryTypeByID, id)
+                    inventory = ok and U.finite(slot) and slot or false
+                end
+                if not inventory then
+                    unknown = true
+                elseif inventory == c.inventoryType then
+                    return true
+                end
+            end
+        end
+    end
+    if unknown then
+        return nil
+    end
+    return false
+end
+
+-- The same immutable classification is used for sidebar counts and live rows.
+-- Do not trigger an item-data download just to draw a category count.
+function A.browseClass(id)
+    if C_Item and C_Item.GetItemInfoInstant then
+        local _, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id)
+        if U.finite(class) and U.finite(sub) then
+            return class, sub
+        end
+        if U.finite(class) then
+            return class
+        end
+    end
+    if not (C_Item and C_Item.IsItemDataCachedByID) or C_Item.IsItemDataCachedByID(id) then
+        local class, sub = select(12, U.itemInfo(id))
+        return class, sub
+    end
+end
+
+local function localBrowse(id, spec)
+    -- Check the inexpensive category first, before loading names and links for unrelated rows.
+    local checkClass = spec.class ~= nil or spec.sub
+    if checkClass and C_Item and C_Item.GetItemInfoInstant then
+        local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
+        if ok then
+            local match = matchCategory(id, spec, class, sub)
+            if match == false then
+                return false
+            end
+            checkClass = match == nil -- try the full item data if the instant lookup was incomplete
+        end
+    end
+    local low, high = spec.minLevel or 0, spec.maxLevel or 0
+    local level = low > 0 or high > 0
+    if level or spec.rarities or checkClass then
+        -- Avoid GetItemInfo's own server request for every uncached row in a full scan.
+        if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
+            A.requestItem(id)
+            return nil
+        end
+        local _, _, quality, _, required, _, _, _, _, _, _, class, sub = U.itemInfo(id)
+        if level and not U.finite(required) or spec.rarities and not U.finite(quality) then
+            A.requestItem(id)
+            return nil
+        end
+        if level and (required < low or high > 0 and required > high) then
+            return false
+        end
+        if spec.rarities and not spec.rarities[quality] then
+            return false
+        end
+        if checkClass then
+            local match = matchCategory(id, spec, class, sub)
+            if match == nil then
+                A.requestItem(id)
+            end
+            if not match then
+                return match
+            end
+        end
+    end
+    if spec.usable then
+        -- IsUsableItem checks activation, including mana, not eligibility for this character.
+        local usable = C_PlayerInfo and C_PlayerInfo.CanUseItem and C_PlayerInfo.CanUseItem(id)
+        if U.secret(usable) or type(usable) ~= "boolean" then
+            return nil
+        elseif not usable then
+            return false
+        end
+    end
+    -- Only the house can check collection status across every item type.
+    if spec.uncollected then
+        return nil
+    end
+    return true
+end
+
+-- Camelot filters on the required character level. itemLevel on the key is
+-- a version identifier, and different versions can share a name and item ID.
+local function browseRequiredLevel(id, key)
+    if not key or key.itemID ~= id or (key.battlePetSpeciesID or 0) ~= 0 then
+        return
+    end
+    if AH.GetItemKeyRequiredLevel then
+        local ok, level = pcall(AH.GetItemKeyRequiredLevel, key)
+        if ok and browseNumber(level) and level > 0 then
+            return level
+        end
+        return -- zero, hidden and unavailable levels do not contradict a server result
+    end
+    if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
+        return
+    end
+    local sample
+    if AH.GetItemKeySampleLink then
+        local ok, link = pcall(AH.GetItemKeySampleLink, key)
+        if not ok or U.secret(link) then
+            return
+        end
+        if link then
+            if type(link) ~= "string" or tonumber(link:match("|Hitem:(%d+)")) ~= id then
+                return
+            end
+            sample = link
+        end
+    end
+    -- Older clients may only resolve GetItemInfo by ID. Never substitute
+    -- the base record for a levelled or suffixed key without a matching link.
+    if not sample and ((key.itemSuffix or 0) ~= 0 or (key.itemLevel or 0) ~= 0) then
+        return
+    end
+    local _, base, _, itemLevel, required = U.itemInfo(id)
+    if U.secret(base) then
+        return
+    end
+    if sample and sample ~= base then
+        required = select(5, U.itemInfo(sample))
+    elseif
+        (key.itemSuffix or 0) ~= 0
+        or (key.itemLevel or 0) ~= 0 and (not browseNumber(itemLevel) or key.itemLevel ~= itemLevel)
+    then
+        return
+    end
+    if browseNumber(required) and required > 0 then
+        return required
+    end
+end
+
+-- A bucket of equipment or pets may span several qualities. Only a
+-- confirmed commodity has a single quality independent of the active filter.
+local function commodityQuality(id, key)
+    if not key or not U.finite(key.itemID) or key.itemID ~= id or not AH.GetItemKeyInfo then
+        return
+    end
+    if U.secret(key.battlePetSpeciesID) or (key.battlePetSpeciesID or 0) ~= 0 then
+        return
+    end
+    -- liveBrowse is protected by its callers. Never derive the quality
+    -- from the base ID or ask the client to restrict it to the new filter.
+    local info = AH.GetItemKeyInfo(key, false)
+    if type(info) ~= "table" or U.secret(info) or not U.finite(info.itemID) or info.itemID ~= id then
+        return
+    end
+    if
+        U.secret(info.isCommodity)
+        or info.isCommodity ~= true
+        or U.secret(info.isEquipment)
+        or info.isEquipment
+        or U.secret(info.isPet)
+        or info.isPet
+        or U.secret(info.battlePetSpeciesID)
+        or (info.battlePetSpeciesID or 0) ~= 0
+    then
+        return
+    end
+    if browseNumber(info.quality) and info.quality <= 5 then
+        return info.quality
+    end
+end
+
+local function liveBrowse(id, spec, key)
+    local category = true
+    if spec.sub or spec.class ~= nil then
+        local class, sub = A.browseClass(id)
+        category = matchCategory(id, spec, class, sub)
+        if category == false then
+            return false
+        end
+    end
+    local low, high = spec.minLevel or 0, spec.maxLevel or 0
+    if key and (low > 0 or high > 0) then
+        local required = browseRequiredLevel(id, key)
+        if not required then
+            category = nil
+        elseif required < low or high > 0 and required > high then
+            return false
+        end
+    end
+    if spec.rarities then
+        local quality = commodityQuality(id, key)
+        if not quality then
+            return nil
+        end
+        if not spec.rarities[quality] then
+            return false
+        end
+    end
+    return category
+end
+
+-- A category click reuses the spec table. Its subcategories and rarity choices are
+-- immutable, so keep just the fields which can identify an earlier answer.
+function A.browseSpec(spec)
+    return {
+        class = spec.class,
+        sub = spec.sub,
+        minLevel = spec.minLevel,
+        maxLevel = spec.maxLevel,
+        rarities = spec.rarities,
+    }
+end
+
+-- UPDATED carries no request ID. Keep the new request open only for an
+-- unambiguous old reply. A broad first page may still have matches to append.
+function A.displacedBrowse(rows, before, now)
+    if not before or #rows == 0 then
+        return false
+    end
+    if
+        before.class == now.class
+        and before.sub == now.sub
+        and before.minLevel == now.minLevel
+        and before.maxLevel == now.maxLevel
+        and before.rarities == now.rarities
+    then
+        return false
+    end
+    for _, row in ipairs(rows) do
+        local ok, current = pcall(liveBrowse, row.id, now, row.itemKey)
+        if not ok or current ~= false then
+            return false
+        end
+        local known, previous = pcall(liveBrowse, row.id, before, row.itemKey)
+        if not known or not previous then
+            return false
+        end
+    end
+    return A.browseFull()
+end
+
+-- Check versions before aggregation. Groups may contain several versions,
+-- so only immutable categories can be checked again without a key.
+function A.matchesBrowse(id, spec, live, key)
+    if not spec or not next(spec) then
+        return true
+    end
+    if spec.rarities and not next(spec.rarities) then
+        return false
+    end
+    if live then
+        local ok, matches = pcall(liveBrowse, id, spec, key)
+        return not ok or matches ~= false
+    end
+    local ok, matches = pcall(localBrowse, id, spec)
+    if ok then
+        return matches
+    end
+    return nil
 end
 -- The browse results as { id, name, kind }, and true while a row's name has not arrived yet.
 function A.browseNames()
@@ -1276,14 +1648,24 @@ function A.versionPrices(id)
     end
     return out
 end
--- Browse result rows as { id, minPrice, qty, containsOwnerItem }. The lowest price of an item may
+-- Keep the server key by reference. Only the player's Buy tab needs to resolve
+-- the individual gear versions. Quick scans still read each page just once.
+-- The lowest price of an item may
 -- be a bid, or the price of the player's own lot (containsOwnerItem: the item has one listed).
 function A.browseRows(results)
     local out = {}
     for _, r in ipairs(type(results) == "table" and results or {}) do
-        if type(r) == "table" and r.itemKey and (r.minPrice or 0) > 0 and (r.totalQuantity or 0) > 0 then
+        if
+            type(r) == "table"
+            and type(r.itemKey) == "table"
+            and U.finite(r.itemKey.itemID)
+            and r.itemKey.itemID > 0
+            and (r.minPrice or 0) > 0
+            and (r.totalQuantity or 0) > 0
+        then
             out[#out + 1] = {
                 id = r.itemKey.itemID,
+                itemKey = r.itemKey,
                 minPrice = r.minPrice,
                 qty = r.totalQuantity,
                 containsOwnerItem = r.containsOwnerItem,
@@ -1291,6 +1673,63 @@ function A.browseRows(results)
         end
     end
     return out
+end
+
+-- A sample link or an exact version name can identify gear. A plain name
+-- alone cannot identify a random ending. Keep such a row inspectable, with
+-- no order key, until the player asks for the lots of this exact version.
+function A.browseIdentity(row)
+    local id, key = row.id, row.itemKey
+    local kind = A.kindOf(id)
+    if not kind then
+        return
+    end
+    if kind ~= "gear" or not key then
+        return A.keyFor(id), nil
+    end
+    local base = U.itemInfo(id)
+    if not base or base == "" then
+        A.requestItem(id)
+        return
+    end
+    local level, suffix = key.itemLevel or 0, key.itemSuffix or 0
+    local lower = string.lower(base)
+    local sample
+    if AH.GetItemKeySampleLink then
+        local ok, link = pcall(AH.GetItemKeySampleLink, key)
+        if ok and not U.secret(link) and type(link) == "string" and tonumber(link:match("|Hitem:(%d+)")) == id then
+            sample = link
+        end
+    end
+    local title = U.linkName(sample)
+    if title and title ~= "" and string.lower(title) ~= lower then
+        return U.key(kind, id, title), sample, title
+    end
+    local known = F.db and type(F.db.itemKeys) == "table" and F.db.itemKeys[id]
+    for _, v in ipairs(type(known) == "table" and type(known.list) == "table" and known.list or {}) do
+        if v.l == level and v.s == suffix and type(v.e) == "string" and v.e ~= "" then
+            return U.key(kind, id, v.e), nil, v.e == lower and base or v.e
+        end
+    end
+    local ok, info = pcall(AH.GetItemKeyInfo, key)
+    local full = ok and type(info) == "table" and info.itemName
+    if not U.secret(full) and type(full) == "string" and full ~= "" and string.lower(full) ~= lower then
+        return U.key(kind, id, full), nil, full
+    end
+    local learned = suffix ~= 0 and U.endingName(id, suffix)
+    if learned and learned ~= "" then
+        return U.key(kind, id, learned), nil, learned
+    end
+    -- On a fresh login, zero can be the aggregate key of several endings.
+    -- A real link or a learned plain ending distinguishes plain equipment.
+    if
+        suffix == 0
+        and (title == base or endings[id] == false or U.endingName(id, 0) == lower)
+        and not hasEndings(id, base)
+    then
+        return U.key(kind, id, base), title == base and sample or nil, base
+    end
+    return nil, nil, base
 end
 
 -- Every result row so far (A.browseRows).
@@ -1397,7 +1836,7 @@ function A.bids()
     return out
 end
 
--- Buying (each call comes from a click) -------------------------------------------------------------
+-- Buying (each call comes from a click)
 function A.quote(id, qty)
     F.Log.devTrace("ah.quote", "item %s x%s", tostring(id), tostring(qty))
     AH.StartCommoditiesPurchase(id, qty)
@@ -1417,7 +1856,7 @@ function A.buyItem(auctionID, price)
     AH.PlaceBid(auctionID, price)
 end
 
--- Selling ----------------------------------------------------------------------------------------
+-- Selling
 -- The kind of a bag item when the auction house has not told it yet (A.kindOf asks for the item
 -- key's info, which the game only has for items it has seen on the auction house): the game's own
 -- Sell window asks the item location whether it is a commodity, and gear is a weapon or armour
@@ -1464,7 +1903,7 @@ function A.freeBagSlots()
     return free
 end
 
--- /ff bags: why bag items are not on the Sell page. { { link, reason } }, reason one of "bound",
+-- /acx bags: why bag items are not on the Sell page. { { link, reason } }, reason one of "bound",
 -- "not_sellable" (the auction house refuses it), "unknown_kind".
 function A.bagReport()
     local out = {}
@@ -1498,7 +1937,7 @@ end
 -- Items a merchant took back, as { id = true }. Selling is the only way to learn them: item data
 -- gives a sell price for consumables such as poisons that can be made but not sold, so a merchant
 -- deal on those looked as sure as any. Saved (db.refused): one sale is proof, and a reload must not
--- offer the item again. /ff refused clear forgets them.
+-- offer the item again. /acx refused clear forgets them.
 function A.refusedItems()
     return F.db and F.db.refused or {}
 end
@@ -1760,7 +2199,7 @@ function A.quoteRemaining()
     end
 end
 
--- Own auctions -------------------------------------------------------------------------------------
+-- Own auctions
 function A.queryOwned()
     if AH.QueryOwnedAuctions then
         AH.QueryOwnedAuctions({})
@@ -1798,6 +2237,7 @@ function A.owned()
                 qty = qty,
                 price = buyout and (sold and math.floor(buyout / math.max(qty, 1) + 0.5) or buyout),
                 total = total,
+                bid = a.bidAmount or a.minBid,
                 sold = sold,
                 timeLeft = a.timeLeftSeconds,
             }

@@ -39,8 +39,7 @@ The whole suite takes about a minute, so the hooks and a quick loop run `test` t
 process per module in parallel (ACX_JOBS, default: the processors, at most 8). A module that fails
 is then run again alone, so its output is readable and not mixed with the others.
 
-Settings (environment variables or `git config`; the FF_* and ff.* names from before the rename
-still count):
+Settings (environment variables or `git config`):
 
     ACX_GAME / acx.game       the WoW Forever folder (default: C:\\World of Warcraft\\_forever_ and
                               other usual places); install is skipped when none is found
@@ -99,27 +98,19 @@ def git(*args: str, check: bool = True, timeout: int = 120) -> str:
     return out.stdout.strip()
 
 
-def old_name(name: str) -> str:
-    """The setting's name from before the rename: ACX_GAME was FF_GAME, acx.game was ff.game."""
-    return re.sub(r"^ACX_", "FF_", re.sub(r"^acx\.", "ff.", name))
-
-
 def env(name: str) -> str:
-    return os.environ.get(name) or os.environ.get(old_name(name)) or ""
+    return os.environ.get(name) or ""
 
 
 def setting(name: str, key: str) -> str | None:
-    value = env(name)
-    if value:
-        return value
-    return git("config", "--get", key, check=False) or git("config", "--get", old_name(key), check=False) or None
+    return env(name) or git("config", "--get", key, check=False) or None
 
 
 def say(message: str) -> None:
     print(f"[devflow] {message}", flush=True)
 
 
-# --- check ---------------------------------------------------------------------------------------
+# check
 
 def staged_code() -> bool:
     names = git("diff", "--cached", "--name-only").splitlines()
@@ -134,7 +125,7 @@ def stylua() -> str | None:
     return shutil.which("stylua")
 
 
-# --- tests ---------------------------------------------------------------------------------------
+# tests
 
 # The modules the suite is split into. `unittest discover` would find them too, but one process per
 # module is what makes the run parallel and its failures readable.
@@ -276,7 +267,7 @@ def pyflakes() -> int:
     return out.returncode
 
 
-# --- install -------------------------------------------------------------------------------------
+# install
 
 def game_folder(name: str = "ACX_GAME", key: str = "acx.game",
                 paths: list[str] | None = None) -> pathlib.Path | None:
@@ -391,7 +382,7 @@ def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
         f"In game: /reload (a full restart when a file was added or removed)")
 
 
-# --- push ----------------------------------------------------------------------------------------
+# push
 
 def ahead() -> int:
     git("fetch", "--quiet", "origin", BRANCH, check=False, timeout=60)
@@ -428,7 +419,7 @@ def publish() -> int:
     return push()
 
 
-# --- commit --------------------------------------------------------------------------------------
+# commit
 
 def message(index: bool) -> str:
     """A message from what is staged (or working tree), the same shape the prepare-commit-msg hook
@@ -478,7 +469,7 @@ def commit(text: str = "") -> int:
     return 0
 
 
-# --- release -------------------------------------------------------------------------------------
+# release
 
 TOC = ADDON / "AuctionCodex.toc"
 UTIL = ADDON / "Core" / "Util.lua"
@@ -815,7 +806,7 @@ def release_sync(version: str) -> bool:
     return True
 
 
-# --- prepare-message -----------------------------------------------------------------------------
+# prepare-message
 
 TEMPLATE = ROOT / ".git" / "acx-commit-message.txt"
 
@@ -851,7 +842,7 @@ def clipboard(text: str) -> bool:
         return False
 
 
-# --- stop hook -----------------------------------------------------------------------------------
+# stop hook
 
 def stop() -> int:
     """Claude Code Stop hook: the turn may not end with uncommitted work."""
@@ -883,6 +874,10 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(2)
     args = sys.argv[2:]
+    if args[:1] in (["-h"], ["--help"]):
+        # `commit --help` once committed and pushed work with "--help" as its message.
+        print(__doc__)
+        sys.exit(0)
     if command == "test":
         word = next((a for a in args if not a.startswith("-")), "")
         sys.exit(run_tests(word, verbose="-v" in args))

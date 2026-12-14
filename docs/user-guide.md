@@ -176,7 +176,7 @@ The tabs of **Deals** that list deals ([Between houses](#between-houses) has its
   learned from your own right-click that the merchant
   answers with "doesn't want that item", or from a stack **Sell to vendor** cannot sell (three
   tries, with the merchant open). From then on the item has no vendor price anywhere and no scan puts
-  its deals back, also after a reload; a later sale to any merchant takes the refusal back. `/ff refused` lists what has been learned and `/ff refused clear` forgets it,
+  its deals back, also after a reload; a later sale to any merchant takes the refusal back. `/acx refused` lists what has been learned and `/acx refused clear` forgets it,
   for the rare case of a sale the server was too busy to take.
 - **Resale:** lots priced well below the next seller, for items that are measured to sell at the
   resale price. You buy them and post them again on the auction house.
@@ -621,7 +621,7 @@ merged into one purchase lot.
 - The latest entries of the journal: purchases, auction sales, vendor sales, posts that came back
   unsold and failed purchases.
 - **Export CSV** opens the whole journal as CSV text. Press Ctrl+A, then Ctrl+C, and paste it into a
-  spreadsheet. `/ff export` does the same.
+  spreadsheet. `/acx export` does the same.
 
 The journal keeps the latest 500 entries per character.
 
@@ -795,7 +795,7 @@ How a scan is sent and received:
 ### Buttons, options and bug reports
 
 The add-on compartment (or a minimap button) opens the Auction Codex tab at the auction house, else
-the options; the game's **Options → AddOns → Auction Codex** page has the common switches. `/ff bug` gives one block of text to copy into a bug report.
+the options; the game's **Options → AddOns → Auction Codex** page has the common switches. `/acx bug` gives one block of text to copy into a bug report.
 Reading the mailbox ends with one chat line of what it brought.
 
 ### Controller and other interfaces
@@ -939,22 +939,22 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 
 | Command | Action |
 |---|---|
-| `/ff`, `/auctioncodex` (the old `/foreverflip` too) | Version and a short hint. |
-| `/ff dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Auction Codex's look. Open it on the Buy tab. |
-| `/ff diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
-| `/ff rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
-| `/ff bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |
-| `/ff refused` | Lists the items a merchant refused (saved; left off **Sell to vendor** and **To vendor**). `/ff refused clear` forgets them, for a sale the server was too busy to take. |
-| `/ff export` | Opens the journal as CSV. |
-| `/ff log` | Opens Auction Codex's own message window. |
-| `/ff trace` | Prints timing statistics, ten slowest searches and the last 20 trace lines. |
-| `/ff trace stats` · `/ff trace slow` · `/ff trace N` | Prints timing totals, slow searches or the last `N` trace entries. |
-| `/ff trace on` · `/ff trace off` · `/ff trace clear` | Enables/disables diagnostics or erases the stored trace and measurements. |
-| `/ff dev` | Toggles detailed developer traces for actions and events; the basic trace remains separate. |
-| `/ff stats rollback` | Restores the prior derived sales statistics for the current house, if a rebuild backup exists and is not still rebuilding. |
-| `/ff reset` | Opens a confirmation to clear saved addon data while preserving settings. |
-| `/ff look` | Prints UI layer/anchor diagnostics for the auction house category button. |
-| `/ff lang en`, `/ff lang uk` | Sets the language. Type `/reload` afterwards. |
+| `/acx`, `/auctioncodex` (the old `/ff` and `/foreverflip` too) | Version and a short hint. |
+| `/acx dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Auction Codex's look. Open it on the Buy tab. |
+| `/acx diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
+| `/acx rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
+| `/acx bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |
+| `/acx refused` | Lists the items a merchant refused (saved; left off **Sell to vendor** and **To vendor**). `/acx refused clear` forgets them, for a sale the server was too busy to take. |
+| `/acx export` | Opens the journal as CSV. |
+| `/acx log` | Opens Auction Codex's own message window. |
+| `/acx trace` | Prints timing statistics, ten slowest searches and the last 20 trace lines. |
+| `/acx trace stats` · `/acx trace slow` · `/acx trace N` | Prints timing totals, slow searches or the last `N` trace entries. |
+| `/acx trace on` · `/acx trace off` · `/acx trace clear` | Enables/disables diagnostics or erases the stored trace and measurements. |
+| `/acx dev` | Toggles detailed developer traces for actions and events; the basic trace remains separate. |
+| `/acx stats rollback` | Restores the prior derived sales statistics for the current house, if a rebuild backup exists and is not still rebuilding. |
+| `/acx reset` | Opens a confirmation to clear saved addon data while preserving settings. |
+| `/acx look` | Prints UI layer/anchor diagnostics for the auction house category button. |
+| `/acx lang en`, `/acx lang uk` | Sets the language. Type `/reload` afterwards. |
 
 ## Messages
 
@@ -999,10 +999,10 @@ saved in the SavedVariables file (see [Troubleshooting](#troubleshooting)).
   before existing stock. Sales history can be present while no purchase fits those limits.
 - Money gains re-evaluate local scan rows while the five-minute cache is still available. Leads
   still need a fresh live check before buying; this does not launch another full scan.
-- `/ff diag` shows how many items are still collecting data.
+- `/acx diag` shows how many items are still collecting data.
 
 **The scan never starts, or waits forever.** Another addon may have used the account's
-15-minute window. Wait for the countdown, or use `/ff rescan` if the server did not answer.
+15-minute window. Wait for the countdown, or use `/acx rescan` if the server did not answer.
 
 **Buy stays disabled.** The deal must be **ready** (checked in the last 5 minutes) and no other
 search or purchase may be running. Click the deal to check it again.
@@ -1016,12 +1016,12 @@ Careful preset to be more careful.
 
 **Crafting page is empty.** Open your profession windows once; recipes are read from them.
 
-**Reporting a bug.** Type `/ff trace` for timing diagnostics and `/ff diag` for scan results.
-If you need an extended trace, reproduce the problem with `/ff dev` enabled, then turn it off
+**Reporting a bug.** Type `/acx trace` for timing diagnostics and `/acx diag` for scan results.
+If you need an extended trace, reproduce the problem with `/acx dev` enabled, then turn it off
 again. Diagnostic entries are saved in `AuctionCodexData` and may include item keys, search names
 and timestamps; review them before sharing publicly. Type `/reload`, then open
 `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua` and copy the `errors` section into an issue.
-The result of `/ff diag` helps too.
+The result of `/acx diag` helps too.
 
 ## A typical session
 

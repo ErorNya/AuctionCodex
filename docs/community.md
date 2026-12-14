@@ -269,7 +269,7 @@ this checkout):
 
 | File | Role |
 |---|---|
-| `ffscan.py` | Formats: SavedVariables reader, FFR1 full scans, the seal, the checks, FF1 summaries, `Data.lua` |
+| `acxscan.py` | Formats: SavedVariables reader, FFR1 full scans, the seal, the checks, FF1 summaries, `Data.lua` |
 | `auctioncodex_sync.py` | Transfer engine, retry state and command-line entry point |
 | `game_location.py` | Finding and checking the WoW Forever installation |
 | `sync_gui.py` | Desktop window and background worker |

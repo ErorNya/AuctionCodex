@@ -124,6 +124,34 @@ class NameFlickerTests(unittest.TestCase):
 
 
 class MenuSummaryTests(unittest.TestCase):
+    def test_scan_bar_keeps_the_live_cooldown_when_switching_accents(self):
+        run(BASE + r'''local bar, scan = UI.scanBar, F.Scan
+        UI.leftPanel.GetHeight = function() return 600 end
+        bar.track.GetWidth = function() return 190 end
+        enableBrowse()
+        fullScan()
+        UI.show('deals')
+        local function check(accent, layers, width)
+            F.db.settings.accent = accent
+            UI.theme.applyPreferences()
+            UI.paintScan()
+            local shown = 0
+            for _, w in ipairs(widgets) do
+                if w.parent == bar.fill and w.kind == 'Texture' and w:IsShown() then
+                    shown = shown + 1
+                end
+            end
+            assert(shown == layers, accent)
+            assert(bar.fill:IsShown() and bar.fill.width == width, bar.fill.width)
+        end
+        check('violet', 1, 190)
+        now = now + scan.COOLDOWN / 2
+        check('emerald', 2, 95)
+        check('violet', 1, 95)
+        now = now + scan.COOLDOWN / 2
+        UI.paintScan()
+        assert(not bar.fill:IsShown())''')
+
     def test_open_views_leave_the_summary_its_lines(self):
         run(BASE + r'''UI.leftPanel.GetHeight = function() return 417 end
         UI.show('deals')
@@ -155,6 +183,27 @@ class MenuSummaryTests(unittest.TestCase):
         assert(n == 7 and last:find('Sniper', 1, true), n .. ' ' .. tostring(last))
         local room = 417 + UI.summaryTop - UI.SUMMARY_BOTTOM
         assert((n - 1) * UI.SUMMARY_STEP + UI.SUMMARY_TEXT <= room)''')
+
+    def test_sniper_indicator_tracks_the_first_visible_status_line(self):
+        run(BASE + r'''enableBrowse(); fullScan(); UI.leftPanel.GetHeight = function() return 417 end
+        UI.show('deals')
+        local dot, summary = UI.sniperDot, UI.summary:GetText()
+        assert(dot:IsShown() and dot.width == dot.height)
+        local color
+        function dot:SetVertexColor(r,g,b) color = {r,g,b} end
+        for _, enabled in ipairs({true, false}) do
+            F.db.settings.sniper = enabled
+            UI.refreshSummary()
+            local c = enabled and UI.theme.rgb.green or UI.theme.rgb.dim
+            assert(dot:IsShown() and color[1]==c[1] and color[2]==c[2] and color[3]==c[3])
+        end
+        UI.summary:SetText("")
+        assert(not dot:IsShown())
+        UI.summary:SetText(summary)
+        assert(UI.sniperDot==dot and dot:IsShown())
+        UI.summaryRoom = 80
+        UI.paintSummary()
+        assert(not dot:IsShown())''')
 
     def test_the_summary_grows_back_when_the_panel_does_without_a_page_change(self):
         run(BASE + r'''UI.leftPanel.GetHeight = function() return 300 end

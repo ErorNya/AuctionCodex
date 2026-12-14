@@ -52,7 +52,7 @@ end
 
 -- Hardcore realms have their own economy: their prices are kept apart (TSM does the same, with
 -- the same game rule check).
--- T30: E.scope() is asked many times a frame (every deal's Sure, every refresh, every tooltip).
+-- E.scope() is asked many times a frame (every deal's Sure, every refresh, every tooltip).
 -- The realm's rules do not change while the game runs, so the answer of C_GameRules is kept for
 -- the same C_GameRules table, and the scope string is built again only when one of its parts
 -- (realm name, hardcore, open house, faction) differs. E.counts tells how often each was built.
@@ -358,7 +358,7 @@ local events = {
     "COMMODITY_PURCHASE_FAILED",
     "AUCTION_HOUSE_PURCHASE_COMPLETED",
     "AUCTION_HOUSE_SHOW_ERROR",
-    "ADDON_RESTRICTION_STATE_CHANGED",
+    "ADDON_RESTRICTION_STATE_CHANGED", -- refresh posting buttons when AH.restricted changes
     "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED",
     "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
     "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
@@ -413,13 +413,13 @@ for _, event in ipairs(playerEvents) do
 end
 
 -- The game blocked a protected action (a purchase, a post, a cancel...) and named this addon. What
--- it blocked and what Auction Codex was doing then are kept (the last 10, shown by /ff diag): the
+-- it blocked and what Auction Codex was doing then are kept (the last 10, shown by /acx diag): the
 -- game's own dialog says neither.
 E.BLOCKED_KEEP = 10
 -- A client that sends ADDON_ACTION_BLOCKED with the addon only: the function is unknown, and the
 -- record says so instead of "nil".
 local BLOCKED_UNKNOWN = "?"
--- What /ff diag calls the record ("forbidden" is what the game says for the first event).
+-- What /acx diag calls the record ("forbidden" is what the game says for the first event).
 function E.blockedKindText(kind)
     local L = F.Locale.text
     return L(kind == "forbidden" and "forbidden" or "blocked")
@@ -479,7 +479,7 @@ function E.onBlocked(event, addon, func)
         F.Log.add(
             "error",
             string.format(
-                F.Locale.text("the game blocked %s. Type /ff diag and send the lines to the developer."),
+                F.Locale.text("the game blocked %s. Type /acx diag and send the lines to the developer."),
                 func
             )
         )
@@ -664,8 +664,6 @@ function E.handle(event, ...)
     elseif event == "AUCTION_HOUSE_SHOW_ERROR" then
         F.Trade.onError(...)
         F.Scan.onError(...)
-    elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
-        E.changed() -- the posting buttons follow the game's restriction (AH.restricted)
     elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
         -- The sniper hears it first, while the purchase, scan or exact search that may own the
         -- dropped message is still marked as waiting for its answer.
@@ -684,10 +682,12 @@ function E.handle(event, ...)
         local updated = event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"
         local rows, whole = F.AH.browseAnswer(updated, ...)
         if not F.Shopping.onBrowse() and not F.Deals.onPreBrowse(rows, whole) and not F.Deals.onBrowse() then
+            E.emit("houseBrowse", rows, updated)
             F.Sniper.onResults(updated, rows, whole)
         end
     elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
         if not F.Shopping.onBrowseFailure() and not F.Deals.onBrowseFailure() then
+            E.emit("houseBrowseFailure")
             F.Sniper.onFailure()
         end
     elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
@@ -702,7 +702,7 @@ function E.handle(event, ...)
         F.Bids.liveDue = 0
     elseif event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
         -- The auction house now knows the item's kind: the Sell page and the deals may list it.
-        E.changed()
+        E.emit("houseItemReady", (...), true)
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         -- Other addons and the game's own windows load items all the time. Only an item a deal of
         -- the scan waits for (its vendor price) changes the window at once; the names of other
@@ -716,6 +716,7 @@ function E.handle(event, ...)
         else
             F.Scan.itemFailed(id) -- an item the server may not have: a scan stops waiting for it
         end
+        E.emit("houseItemReady", id, ok)
         if not waited then
             return
         end
@@ -823,6 +824,7 @@ function E.handle(event, ...)
     elseif event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED" then
         F.Advisor.bank(event == "BANKFRAME_OPENED")
     elseif event == "BAG_UPDATE_DELAYED" then
+        E.emit("inventoryChanged")
         F.Advisor.bagsChanged()
         F.Trade.onBags()
         F.Merchant.settle() -- merchant purchases are booked as their units arrive
@@ -916,7 +918,7 @@ local paint, marks, tick = 0, 0, 0
 -- Each part of the frame update runs on its own: an error in one (reported once) does not stop the
 -- others, nor the window from being redrawn.
 -- A part slower than F.Log.SLOW_MS is traced (a frame the game waited for): its name and time.
-local function part(name, fn, ...)
+local function part(dev, name, fn, ...)
     local t0 = F.Log.ms()
     local ok, err = pcall(fn, ...)
     if not ok then
@@ -926,7 +928,7 @@ local function part(name, fn, ...)
     if spent >= F.Log.SLOW_MS then
         F.Log.stat("slowframe." .. name .. ".ms", spent)
         F.Log.trace("slowframe", "%s %.0f ms", name, spent)
-    elseif F.Log.dev() then
+    elseif dev then
         F.Log.stat("part." .. name .. ".ms", spent)
     end
 end
@@ -937,6 +939,12 @@ end
 local function onScreen()
     local simple = F.UI and F.UI.simple
     if simple and simple:IsShown() then
+        return true
+    end
+    -- Buy hides the deals frame. Its queued searches and response deadlines
+    -- still need the same once-per-second refresh, even without an AH event.
+    local win = F.UI and F.UI.win
+    if win and win.view == "buy" and win.frame and win.frame:IsShown() then
         return true
     end
     local f = F.UI and F.UI.frame
@@ -955,30 +963,41 @@ function E.update(elapsed)
         return
     end
     local now = GetTime and GetTime() or E.clock()
+    local dev = F.Log.dev()
     if E.urgent and F.UI and F.UI.refresh then
         E.urgent, E.dirty, paint = false, false, 0
-        part("UI.refresh", F.UI.refresh)
+        part(dev, "UI.refresh", F.UI.refresh)
     end
-    part("AH.pump", F.AH.pump, now)
-    if F.AH.isOpen() then
+    part(dev, "AH.pump", F.AH.pump, now)
+    local open = F.AH.isOpen()
+    if open then
         F.AH.ready(true) -- watched every frame, so a stuck "not ready" is noticed
+        if not F.Deals.pending() then
+            part(dev, "Scan.auto", F.Scan.auto)
+        end
     end
-    if not F.Deals.pending() then
-        part("Scan.auto", F.Scan.auto)
+    -- Local jobs, pending trades and bag snapshots can outlive the auction window.
+    part(dev, "Scan.step", F.Scan.step)
+    if F.Shopping.importing or F.Shopping.lookup then
+        part(dev, "Shopping.step", F.Shopping.step)
     end
-    part("Scan.step", F.Scan.step)
-    part("Shopping.step", F.Shopping.step)
-    part("Deals.step", F.Deals.step)
-    part("Sniper.step", F.Sniper.step)
-    part("Trade.step", F.Trade.step)
-    part("Mail.step", F.Mail.step, now)
-    part("Share.step", F.Share.step, now)
-    part("Raw.step", F.Raw.step)
-    part("Analytics.step", F.Analytics.step)
-    part("Advisor.tick", F.Advisor.tick, elapsed)
+    part(dev, "Deals.step", F.Deals.step)
+    part(dev, "Sniper.step", F.Sniper.step)
+    part(dev, "Trade.step", F.Trade.step)
+    if F.Mail.job then
+        part(dev, "Mail.step", F.Mail.step, now)
+    end
+    part(dev, "Share.step", F.Share.step, now)
+    if F.Raw.job then
+        part(dev, "Raw.step", F.Raw.step)
+    end
+    part(dev, "Analytics.step", F.Analytics.step)
+    if open or F.Advisor.bagsDirty then
+        part(dev, "Advisor.tick", F.Advisor.tick, elapsed)
+    end
     if E.recipesDue and now >= E.recipesDue then
         E.recipesAt, E.recipesDue = now, nil
-        part("Crafting.learn", F.Crafting.learn)
+        part(dev, "Crafting.learn", F.Crafting.learn)
     end
     -- Timers on screen (the scan cooldown, a message running out) change without an event.
     tick = tick + (elapsed or 0)
@@ -992,7 +1011,7 @@ function E.update(elapsed)
     marks = marks + (elapsed or 0)
     if marks >= 0.5 and F.UI and F.UI.highlightBrowse and F.AH.isOpen() then
         marks = 0
-        part("UI.highlightBrowse", F.UI.highlightBrowse)
+        part(dev, "UI.highlightBrowse", F.UI.highlightBrowse)
     end
     paint = paint + (elapsed or 0)
     if E.dirty and paint >= 0.25 and F.UI and F.UI.refresh then
@@ -1199,9 +1218,11 @@ local function say(text)
     F.Log.add("info", text, { chat = true, raw = true })
 end
 
-SLASH_AUCTIONCODEX1 = "/ff"
+SLASH_AUCTIONCODEX1 = "/acx"
 SLASH_AUCTIONCODEX2 = "/auctioncodex"
-SLASH_AUCTIONCODEX3 = "/foreverflip" -- the old name, still typed by habit
+-- The commands of the old name ForeverFlip, still typed by habit.
+SLASH_AUCTIONCODEX3 = "/ff"
+SLASH_AUCTIONCODEX4 = "/foreverflip"
 SlashCmdList.AUCTIONCODEX = function(msg)
     msg = string.lower(msg or "")
     local L = F.Locale.text
@@ -1218,7 +1239,7 @@ SlashCmdList.AUCTIONCODEX = function(msg)
         return
     end
     if msg == "stats rollback" then
-        -- T32: the sales statistics of this house as they were before the last rebuild (kept a week).
+        -- Sales statistics from before the last rebuild are kept for a week.
         if F.Scan.rebuilding() then
             say("Auction Codex: " .. L("The sales statistics are being rebuilt: try again once it ends."))
         elseif F.db and F.Data.rollbackStats(F.Data.market(F.db, E.scope())) then
@@ -1269,7 +1290,7 @@ SlashCmdList.AUCTIONCODEX = function(msg)
         -- scan's auctions are saved for the developer (F.db.probe), with the time reading them took.
         local n = F.AH.replicateCount()
         if n <= 0 then
-            say("Auction Codex: " .. L("Run a full scan first, then /ff probe with the auction house still open."))
+            say("Auction Codex: " .. L("Run a full scan first, then /acx probe with the auction house still open."))
             return
         end
         local links, found, sampled = {}, 0, 0
@@ -1396,7 +1417,7 @@ SlashCmdList.AUCTIONCODEX = function(msg)
             say("  " .. (U.itemInfo(list[i]) or "item") .. " (" .. list[i] .. ")")
         end
         if #list > 0 then
-            say("Auction Codex: " .. L("/ff refused clear forgets them."))
+            say("Auction Codex: " .. L("/acx refused clear forgets them."))
         end
         return
     end
@@ -1411,7 +1432,7 @@ SlashCmdList.AUCTIONCODEX = function(msg)
             .. U.brand(F.version)
             .. ": "
             .. L("open the auction house and use the Auction Codex tab.")
-            .. " /ff log, /ff diag, /ff bug, /ff trace"
+            .. " /acx log, /acx diag, /acx bug, /acx trace"
     )
 end
 
@@ -1424,5 +1445,5 @@ for _, name in ipairs({ "keyBuy", "keyBuyNext", "keyPost", "keyCancel", "keyScan
 end
 local slash = SlashCmdList.AUCTIONCODEX
 SlashCmdList.AUCTIONCODEX = function(msg, ...)
-    return F.Log.action("slash /ff " .. tostring(msg), slash, msg, ...)
+    return F.Log.action("slash /acx " .. tostring(msg), slash, msg, ...)
 end

@@ -1,6 +1,3 @@
--- Auction Codex window: Statistics, Analytics and KPI pages.
--- Moved from UI.lua as it was and loaded after it (AuctionCodex.toc); locals of the
--- earlier UI files come through UI.shared.
 local UI = AuctionCodex.UI
 local S = UI.shared
 local F = S.F
@@ -12,13 +9,40 @@ local icon = S.icon
 local nameOf = S.nameOf
 local table_ = S.table_
 
--- Statistics page ----------------------------------------------------------------------------------
--- The market lists' card at the top of the By item page, the player's own items under it.
-UI.MARKET_CARD = 300
+local refreshMarket
+UI.MARKET_CARD = 298
 function UI.createStats(p)
-    -- The model's By item page: one table card down to the bottom; the week's summary is a single
-    -- small line under it.
-    local list = UI.pageList(p, UI.MARKET_CARD + 24, false, 14)
+    -- Both lists share the bottom of the card with the weekly summary and
+    -- controls. Reserve their height when the table fits its scrollable rows.
+    local list = UI.pageList(p, 0, false, 0)
+    UI.tradeList = list
+    UI.priceList = UI.pageList(p, 0, false, 0)
+    local footer = CreateFrame("Frame", nil, p)
+    footer:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", UI.PAGE_GAP, UI.PAGE_GAP + 6)
+    footer:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -UI.PAGE_GAP, UI.PAGE_GAP + 6)
+    footer:SetHeight(UI.PAGE_ROW)
+    list.footerHeight, UI.priceList.footerHeight = UI.PAGE_ROW + 12, UI.PAGE_ROW + 12
+    UI.priceTable = table_(UI.priceList, {
+        { "Name" },
+        { "Usual price", 177.6 },
+        { "Cheapest", 148.3 },
+        { "Change", 116.6 },
+        { "Sells/day", 144.32 },
+    }, 16, function() end, nil, UI.PAGE_SIZE)
+    local toggle = button(footer, "Market", 128, function()
+        local expanded = not UI.marketPanel:IsShown()
+        UI.marketPanel:SetShown(expanded)
+        for _, panel in ipairs({ list, UI.priceList }) do
+            panel:SetPoint("TOPLEFT", p, "TOPLEFT", 0, expanded and -UI.MARKET_CARD - 24 or 0)
+        end
+        UI.refresh()
+    end)
+    toggle:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
+    UI.statsToggle = button(footer, "My results", 126, function()
+        UI.showTrades = not UI.showTrades
+        UI.refresh()
+    end)
+    UI.statsToggle:SetPoint("RIGHT", toggle, "LEFT", -6, 0)
     -- Each header explains its column when hovered.
     UI.statsTable = table_(list, {
         { "Name", nil, nil, "The item. Click a header to sort by it, click again to reverse." },
@@ -49,18 +73,86 @@ function UI.createStats(p)
             "Of your posts of the item, the share that sold; the rest expired or were cancelled (lost deposit). Shown after 3 posts.",
         },
     }, 16, function() end, nil, UI.PAGE_SIZE)
-    UI.statsText = text(p, "GameFontHighlightSmall")
-    UI.statsText:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 4, 2)
-    UI.statsText:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 2)
+    UI.statsText = text(footer, "GameFontHighlightSmall")
+    UI.statsText:SetPoint("LEFT", footer, "LEFT", 0, 0)
+    UI.statsText:SetPoint("RIGHT", UI.statsToggle, "LEFT", -8, 0)
+    -- Localized labels and long prices can occupy a second line.
+    UI.statsText:SetHeight(UI.PAGE_ROW)
+    UI.statsText:SetWordWrap(true)
+    UI.statsText:SetJustifyV("MIDDLE")
     UI.statsText:SetJustifyH("LEFT")
 end
 
-function UI.refreshStats()
-    -- The market lists stand on this page (UI.createAnalytics): they are filled with the Overview.
-    if UI.marketTable then
-        UI.refreshAnalytics()
+-- Compare the items on Deals without iterating the entire auction history on each redraw.
+-- Keep personal results and their sorting independent of the market price list.
+local function refreshPrices()
+    local deals = F.Deals.list
+    local prices = #deals > 0 and not UI.showTrades
+    UI.tradeList:SetShown(not prices)
+    UI.priceList:SetShown(prices)
+    UI.statsToggle:SetShown(#deals > 0)
+    UI.statsToggle:SetText(prices and L("My results") or L("By item"))
+    if not prices then
+        return
     end
-    local all = F.Trade.itemStats()
+    local now = F.Engine.clock()
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local function price(d, column)
+        if column == 1 then
+            return nameOf(d.key, d.link)
+        end
+        local h = history[d.key]
+        local cheap = h and h.scan and h.scan.low
+        if column == 3 then
+            return cheap
+        end
+        local usual = F.Market.usual(h)
+        if column == 2 then
+            return usual
+        end
+        local change = usual and usual > 0 and cheap and cheap / usual - 1 or nil
+        if column == 4 then
+            return change
+        end
+        local rate = usual and F.Deals.rateOf(d.key, h, usual, now)
+        local perDay = rate and rate.known and rate.perDay or nil
+        if column == 5 then
+            return perDay
+        end
+        return usual, cheap, change, perDay
+    end
+    -- Sort a separate catalogue. Only visible rows need all four price fields.
+    if not UI.priceTable.sortIndex then
+        deals = F.Deals.visible("all")
+        table.sort(deals, function(a, b)
+            return a.key < b.key
+        end)
+    end
+    local shown = UI.priceTable.sort(deals, price)
+    for i, row in ipairs(UI.priceTable.rows) do
+        local e = shown[i]
+        row:SetShown(e ~= nil)
+        if e then
+            local item = U.parseKey(e.key)
+            local usual, cheap, change, perDay = price(e)
+            UI.bindRowItem(row, e.key, e.link)
+            row.icon:SetTexture(item and icon(item.id) or 134400)
+            row.name:SetText(nameOf(e.key, e.link))
+            row.cols[1]:SetText(usual and S.rowMoney(usual) or "-")
+            row.cols[2]:SetText(cheap and S.rowMoney(cheap) or "-")
+            row.cols[3]:SetText(
+                change and ((change >= 0 and UI.C.good or UI.C.bad) .. string.format("%+.1f%%", change * 100) .. "|r")
+                    or "-"
+            )
+            row.cols[4]:SetText(perDay and string.format("%.1f", perDay) or "-")
+            row.selected:Hide()
+        else
+            UI.bindRowItem(row)
+        end
+    end
+end
+
+local function refreshTrades(all)
     local stats = UI.statsTable.sort(all, function(s, column)
         local shown = column == 1 and nameOf(s.key, nil, s.name)
         return ({
@@ -73,12 +165,11 @@ function UI.refreshStats()
             s.rate,
         })[column]
     end)
-    local stale = 0
     for i, r in ipairs(UI.statsTable.rows) do
         local s = stats[i]
         if s then
             local item = U.parseKey(s.key)
-            r.key, r.link = s.key, nil
+            UI.bindRowItem(r, s.key)
             r.icon:SetTexture(item and icon(item.id) or 134400)
             -- The journal keeps the name the client gave at the time, maybe in another language.
             r.name:SetText(nameOf(s.key, nil, s.name))
@@ -96,14 +187,8 @@ function UI.refreshStats()
             r.selected:Hide()
             r:Show()
         else
-            r.key = nil
+            UI.bindRowItem(r)
             r:Hide()
-        end
-    end
-    -- Every item counts, not only the rows in view (sort returns the scrolled window).
-    for _, s in ipairs(all) do
-        if s.stale then
-            stale = stale + 1
         end
     end
     local empty = UI.statsTable.empty
@@ -113,6 +198,21 @@ function UI.refreshStats()
     else
         empty:Hide()
     end
+end
+
+function UI.refreshStats()
+    refreshPrices()
+    if UI.marketPanel and UI.marketPanel:IsShown() then
+        refreshMarket(UI.analyticsDays or 7)
+    end
+    -- Populate both tabs with client-localized names on first use. Later price
+    -- updates only need the stock count until the player opens My results.
+    local player = F.Engine.owner()
+    if UI.tradeList:IsShown() or UI.statsTable.player ~= player then
+        refreshTrades(F.Trade.itemStats())
+        UI.statsTable.player = player
+    end
+    local stale = F.Trade.staleCount()
     local sum = F.Trade.summary(7)
     UI.statsText:SetText(
         string.format(
@@ -124,7 +224,7 @@ function UI.refreshStats()
     )
 end
 
--- Analytics page -----------------------------------------------------------------------------------
+-- Analytics page
 -- The market lists, each with a name anyone understands and one line on what to do with it.
 local MARKET_VIEWS = {
     { "gaps", "Bargains", "Selling today far below their usual price: click one to check it and buy." },
@@ -189,10 +289,11 @@ function UI.createAnalytics(p)
         UI.analyticsKpis = UI.theme.kpis(p, {
             { "trending-up", L("Earned"), "green" },
             { "coins", L("On sale now"), "blue" },
-            { "tag", L("Undercut"), "red" },
+            { "tag", L("Undercut auctions"), "red" },
             { "target", L("Deals expected"), "amber" },
         }, UI.KPI_HEIGHT)
-        UI.analyticsKpis:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+        -- Span the inner 1110 px grid, including its fractional left edge.
+        UI.analyticsKpis:SetPoint("TOPLEFT", p, "TOPLEFT", 0.29, 0)
         UI.analyticsKpis:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
         head = UI.KPI_HEIGHT + UI.PAGE_GAP
     end
@@ -308,6 +409,8 @@ function UI.createAnalytics(p)
     market:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
     market:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
     market:SetHeight(UI.MARKET_CARD)
+    UI.marketPanel = market
+    market:Hide()
     UI.theme.panel(market, UI.theme.rgb.panel, UI.theme.rgb.hair)
     local views = CreateFrame("Frame", nil, market)
     views:SetPoint("TOPLEFT", market, "TOPLEFT", 0, -6)
@@ -350,21 +453,18 @@ function UI.createAnalytics(p)
         nil,
         UI.PAGE_SIZE
     )
-    UI.marketText = text(host, "GameFontHighlightSmall")
+    UI.marketText = text(market, "GameFontHighlightSmall")
     UI.marketText:SetPoint("TOPLEFT", market, "BOTTOMLEFT", 8, -4)
     UI.marketText:SetPoint("TOPRIGHT", market, "BOTTOMRIGHT", -8, -4)
     UI.marketText:SetWordWrap(false)
 end
 
--- The model's Overview -----------------------------------------------------------------------------
--- Under the four tiles: where the money is (one bar), what each item earned, when things sell (the
--- hours of the day), and the profit of each strategy.
 local function overviewCard(parent, caption)
     local card = CreateFrame("Frame", nil, parent)
     UI.theme.panel(card, UI.theme.rgb.panel, UI.theme.rgb.line)
     local lbl = card:CreateFontString(nil, "OVERLAY")
-    lbl:SetFontObject(UI.theme.mono("CodexOverviewLabel", 9, UI.theme.rgb.dim) or "GameFontHighlightSmall")
-    lbl:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+    lbl:SetFontObject(UI.theme.caption("CodexOverviewLabel", 9.1, UI.theme.rgb.dim) or "GameFontHighlightSmall")
+    lbl:SetPoint("TOPLEFT", card, "TOPLEFT", 15.75, -13.1)
     lbl:SetPoint("RIGHT", card, "RIGHT", -12, 0)
     lbl:SetJustifyH("LEFT")
     lbl:SetWordWrap(false)
@@ -375,9 +475,8 @@ end
 
 local function small(parent, size, colour, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY")
-    fs:SetFontObject(
-        UI.theme.face("CodexOverview" .. size .. (colour == UI.theme.rgb.dim and "Dim" or ""), size, colour)
-    )
+    local tone = colour == UI.theme.rgb.dim and "Dim" or colour == UI.theme.rgb.muted and "Muted" or ""
+    fs:SetFontObject(UI.theme.text("CodexOverview" .. size .. tone, size, colour))
     fs:SetJustifyH(justify or "LEFT")
     fs:SetWordWrap(false)
     return fs
@@ -395,38 +494,35 @@ function UI.buildOverview(p, head)
     local gold = overviewCard(p, L("Where your gold is"))
     gold:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -head)
     gold:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -head)
-    -- The model's cards at 0.903: this one 88 high, its bar 14 high at 36, the key at 60.
-    gold:SetHeight(88)
+    -- The allocation bar is 18 CSS pixels high, 45 below the card top.
+    gold:SetHeight(89)
     local track = UI.theme.rect(gold, "ARTWORK", 0, rgb.line, 0)
-    track:SetHeight(14)
-    track:SetPoint("TOPLEFT", gold, "TOPLEFT", 16, -36)
-    track:SetPoint("TOPRIGHT", gold, "TOPRIGHT", -16, -36)
+    track:SetHeight(14.75)
+    track:SetPoint("TOPLEFT", gold, "TOPLEFT", 16, -36.88)
+    track:SetPoint("TOPRIGHT", gold, "TOPRIGHT", -16, -36.88)
     o.goldTrack, o.goldParts, o.goldKeys = track, {}, {}
     local GOLD = {
         { "Gold", rgb.amber },
         { "On the auction house", rgb.blue },
-        { "Undercut", rgb.red },
+        { "Undercut auctions", rgb.red },
         { "In bags, for sale", rgb.green },
     }
-    local prev
     for i, part in ipairs(GOLD) do
-        local seg = UI.theme.rect(gold, "ARTWORK", 1, part[2])
-        seg:SetHeight(14)
+        -- The atlas includes the filtered edges above and below each fill.
+        local seg = gold:CreateTexture(nil, "ARTWORK", nil, 1)
+        seg:SetTexture(UI.theme.PATH .. "allocation")
+        local u = (i - 1) * 8
+        seg:SetTexCoord((u + 2) / 256, (u + 6) / 256, 2 / 256, 22 / 256)
+        seg:SetHeight(20)
         o.goldParts[i] = seg
         local sq = UI.theme.rect(gold, "ARTWORK", 1, part[2])
         sq:SetSize(8, 8)
-        if prev then
-            sq:SetPoint("LEFT", prev, "RIGHT", 16, 0)
-        else
-            sq:SetPoint("TOPLEFT", gold, "TOPLEFT", 16, -64)
-        end
-        local key = small(gold, 12, rgb.muted)
+        local key = small(gold, 11, rgb.muted)
         key:SetPoint("LEFT", sq, "RIGHT", 6, 0)
-        o.goldKeys[i] = { label = L(part[1]), text = key }
-        prev = key
+        o.goldKeys[i] = { label = L(part[1]), text = key, square = sq }
     end
     -- Earned by item and when things sell, side by side.
-    local midTop = head + 88 + gap
+    local midTop = head + 89 + gap
     local earned = overviewCard(p, L("Earned by item"))
     earned:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -midTop)
     earned:SetPoint("RIGHT", p, "CENTER", -gap / 2, 0)
@@ -435,21 +531,32 @@ function UI.buildOverview(p, head)
     for i = 1, 6 do
         -- .hrow: the name 115 wide, the bar 156 by 8 after 8, the money after 8, the return at the
         -- right; a row every 23 from 36.
-        local y = -36 - (i - 1) * 23
-        local name = small(earned, 12, rgb.white)
+        local y = -37.1 - (i - 1) * 23.13
+        local name = small(earned, 11, rgb.white)
         name:SetPoint("TOPLEFT", earned, "TOPLEFT", 16, y)
         name:SetWidth(115)
-        local bar = UI.theme.rect(earned, "ARTWORK", 0, rgb.line)
-        bar:SetSize(156, 8)
-        bar:SetPoint("LEFT", name, "RIGHT", 8, 0)
-        local fill = UI.theme.rect(earned, "ARTWORK", 1, rgb.blue)
-        fill:SetHeight(8)
+        -- Each 10 px track has a fractional vertical phase in the design
+        -- grid. Stretch the ramp only in the direction of the live value.
+        local u, v = 128 * ((i - 1) % 2), 24 + 16 * math.floor((i - 1) / 2)
+        local designTop = math.floor(442.40625 + 28.21875 * (i - 1) + 0.5)
+        local top = math.floor(designTop * 787 / 960 + 0.5) - 3
+        local cardTop = math.floor(394.109375 * 787 / 960 + 0.5)
+        local bar = earned:CreateTexture(nil, "ARTWORK")
+        bar:SetTexture(UI.theme.PATH .. "allocation")
+        bar:SetTexCoord((u + 122) / 256, (u + 126) / 256, v / 256, (v + 15) / 256)
+        bar:SetSize(156.52, 15)
+        bar:SetPoint("TOPLEFT", earned, "TOPLEFT", 138.8, cardTop - top)
+        local fill = earned:CreateTexture(nil, "ARTWORK", nil, 1)
+        fill:SetTexture(UI.theme.PATH .. "allocation")
+        fill:SetTexCoord((u + 2) / 256, (u + 118) / 256, v / 256, (v + 15) / 256)
+        fill:SetHeight(15)
         fill:SetPoint("LEFT", bar, "LEFT", 0, 0)
-        local value = small(earned, 12, rgb.white)
-        value:SetPoint("LEFT", bar, "RIGHT", 8, 0)
-        local roi = small(earned, 10, rgb.dim, "RIGHT")
-        roi:SetPoint("RIGHT", earned, "RIGHT", -16, 0)
-        roi:SetPoint("TOP", name, "TOP", 0, 0)
+        local value = small(earned, 11, rgb.white)
+        value:SetPoint("LEFT", name, "RIGHT", 172.52, 0)
+        value:SetWidth(79)
+        local roi = small(earned, 9, rgb.dim, "RIGHT")
+        roi:SetPoint("RIGHT", name, "RIGHT", 303.82, 0)
+        roi:SetWidth(44)
         o.items[i] = { name = name, bar = bar, fill = fill, value = value, roi = roi }
     end
     o.itemsEmpty = small(earned, 11, rgb.muted, "CENTER")
@@ -461,8 +568,8 @@ function UI.buildOverview(p, head)
     hours:SetHeight(139)
     o.hoursCard = hours
     local plot = CreateFrame("Frame", nil, hours)
-    plot:SetPoint("TOPLEFT", hours, "TOPLEFT", 12, -30)
-    plot:SetPoint("BOTTOMRIGHT", hours, "BOTTOMRIGHT", -12, 24)
+    plot:SetPoint("TOPLEFT", hours, "TOPLEFT", 16, -36.21)
+    plot:SetPoint("BOTTOMRIGHT", hours, "BOTTOMRIGHT", -16, 29)
     o.plot, o.hourBars = plot, {}
     for h = 0, 23 do
         o.hourBars[h] = UI.theme.rect(plot, "ARTWORK", 0, rgb.word, 0.6)
@@ -478,21 +585,27 @@ function UI.buildOverview(p, head)
     o.hoursEmpty:SetText(L("No sales in this period yet."))
     -- Profit of each strategy, down to the bottom of the page.
     local strat = overviewCard(p, L("Profit by strategy"))
-    strat:SetPoint("TOPLEFT", earned, "BOTTOMLEFT", 0, -gap)
-    strat:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    strat:SetPoint("TOPLEFT", earned, "BOTTOMLEFT", 0.29, -gap)
+    strat:SetPoint("RIGHT", p, "RIGHT", 0.16, 0)
     strat:SetHeight(186)
+    strat:EnableMouse(true)
+    UI.tip(
+        strat,
+        "Profit by strategy",
+        "Projected profit if the current deals sell. For completed sales, see By item, Market, By strategy."
+    )
     o.strategyCard, o.strategies = strat, {}
     for i, st in ipairs(F.STRATEGIES or {}) do
-        local bar = UI.theme.rect(strat, "ARTWORK", 0, rgb.word, 0.85)
-        local base = UI.theme.rect(strat, "ARTWORK", 0, rgb.line)
-        base:SetHeight(2)
-        local value = small(strat, 10, rgb.white, "CENTER")
-        local label = small(strat, 10, rgb.muted, "CENTER")
+        local bar = strat:CreateTexture(nil, "ARTWORK")
+        bar:SetTexture(UI.theme.PATH .. "allocation")
+        local value = small(strat, 11, rgb.white, "CENTER")
+        local label = small(strat, 11, rgb.muted, "CENTER")
         label:SetText(L(st.label))
-        o.strategies[i] = { id = st.id, bar = bar, base = base, value = value, label = label }
+        o.strategies[i] = { id = st.id, bar = bar, value = value, label = label }
     end
     -- The bars are measured from the cards' widths: drawn again once the cards have their size.
-    for _, card in ipairs({ gold, earned, hours, strat }) do
+    o.cards = { gold, earned, hours, strat }
+    for _, card in ipairs(o.cards) do
         card:SetScript("OnSizeChanged", function()
             if o.last then
                 UI.refreshOverview(o.last[1], o.last[2])
@@ -504,12 +617,38 @@ function UI.buildOverview(p, head)
     o.calibration:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 4)
 end
 
+-- Value only sellable units actually in the bags. The journal's held cost
+-- also covers posted units, which the allocation bar counts separately.
+local function bagValue()
+    local positions = F.Engine.char().positions
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local vendor, sum = F.db.toVendor or {}, 0
+    for _, item in ipairs(F.AH.bagItems()) do
+        local key = item.key
+        if not F.Trade.hidden(key) then
+            local pos, h = positions[key], history[key]
+            local price = pos and pos.exit
+            if not price and vendor[key] then
+                price = F.AH.vendorPrice(item.id, true)
+            end
+            price = price or F.Trade.freshCheapest(key) or h and h.scan and h.scan.low
+            if U.finite(price) and price > 0 then
+                sum = sum + price * (item.count or 1)
+            end
+        end
+    end
+    return sum
+end
+
 function UI.refreshOverview(r, days)
     local o = UI.overview
     if not o then
         return
     end
     o.last = { r, days }
+    for _, card in ipairs(o.cards) do
+        UI.theme.cardRules(card, card)
+    end
     local rgb = UI.theme.rgb
     -- Where the money is: in the purse, on sale (not undercut), undercut, in the bags for sale.
     local purse = GetMoney and GetMoney() or 0
@@ -528,24 +667,34 @@ function UI.refreshOverview(r, days)
             end
         end
     end
-    local values = { purse, onSale, undercut, math.max(0, r.held or 0) }
+    local values = { purse, onSale, undercut, bagValue() }
     local total = values[1] + values[2] + values[3] + values[4]
     -- The parts 2 px apart, as the model's .stackbar.
     local parts = 0
     for i = 1, 4 do
         parts = parts + (values[i] > 0 and 1 or 0)
     end
-    local width = math.max(0, (o.goldTrack:GetWidth() or 0) - 2 * math.max(0, parts - 1))
-    local x = 0
+    local gap = 2 * 1180 / 1440
+    local width = math.max(0, (o.goldTrack:GetWidth() or 0) - gap * math.max(0, parts - 1))
+    local x, legend = 0, 0
     for i, seg in ipairs(o.goldParts) do
         local w = total > 0 and width * values[i] / total or 0
         seg:ClearAllPoints()
-        seg:SetPoint("LEFT", o.goldTrack, "LEFT", x, 0)
+        seg:SetPoint("TOPLEFT", o.goldTrack, "TOPLEFT", x, 2.88)
         seg:SetWidth(math.max(1, w))
         seg:SetShown(w >= 1)
-        x = x + w + (values[i] > 0 and 2 or 0)
+        x = x + w + (values[i] > 0 and gap or 0)
         local key = o.goldKeys[i]
-        key.text:SetText(key.label .. " " .. UI.C.white .. U.money(values[i]) .. "|r")
+        local amount = U.noteMoney(values[i])
+        -- Measure the text and the coin advances separately so the next
+        -- square follows the last coin, including in letter and short modes.
+        local plain, icons = amount:gsub("|T.-|t", "")
+        key.text:SetText(key.label .. " " .. plain)
+        local advance = (tonumber((key.text:GetStringWidth())) or 0) + icons * 9
+        key.text:SetText(key.label .. " " .. UI.C.white .. amount .. "|r")
+        key.square:ClearAllPoints()
+        key.square:SetPoint("TOPLEFT", o.goldTrack, "TOPLEFT", legend, -27.1)
+        legend = legend + 14 + advance + 16.4
     end
     -- Earned by item: the six that brought most, a bar each against the best.
     local items = {}
@@ -566,7 +715,7 @@ function UI.refreshOverview(r, days)
             row.name:SetText(U.linkName(name) or name or item.key)
             local w = (row.bar:GetWidth() or 0) * item.profit / top
             row.fill:SetWidth(math.max(1, w))
-            row.value:SetText(U.money(item.profit))
+            row.value:SetText(U.noteMoney(item.profit))
             row.roi:SetText(item.roi and string.format("%+d%%", math.floor(item.roi * 100 + 0.5)) or "")
         end
     end
@@ -585,63 +734,78 @@ function UI.refreshOverview(r, days)
         )
     )
     local pw, ph = o.plot:GetWidth() or 0, o.plot:GetHeight() or 0
-    local slot = pw / 24
+    local hourGap = 3 * 1180 / 1440
+    local slot = (pw + hourGap) / 24
     for h = 0, 23 do
         local bar = o.hourBars[h]
         local n = counts[h] or 0
         bar:ClearAllPoints()
-        bar:SetSize(math.max(1, slot - 3), math.max(2, most > 0 and ph * n / most or 2))
-        bar:SetPoint("BOTTOMLEFT", o.plot, "BOTTOMLEFT", h * slot + 1, 0)
+        local share = most > 0 and n / most or 0
+        bar:SetSize(math.max(1, slot - hourGap), math.max(2, ph * share))
+        bar:SetPoint("BOTTOMLEFT", o.plot, "BOTTOMLEFT", h * slot, 0)
         local c = h == best and rgb.green or rgb.word
-        bar:SetColorTexture(c[1], c[2], c[3], h == best and 0.9 or 0.6)
+        bar:SetColorTexture(c[1], c[2], c[3], h == best and 1 or 0.35 + share * 0.6)
         bar:SetShown(most > 0)
     end
     for _, tick in ipairs(o.hourTicks) do
         tick.text:ClearAllPoints()
-        tick.text:SetPoint("TOP", o.plot, "BOTTOMLEFT", tick.hour * slot + slot / 2, -5)
+        tick.text:SetPoint("TOP", o.plot, "BOTTOMLEFT", tick.hour * slot + (slot - hourGap) / 2, -4.1)
     end
     o.hoursEmpty:SetShown(most == 0)
-    -- Profit of strategy: a column each, as high as its profit against the best one.
+    -- Project the active deals once each, at the engine's net profit.
+    -- Historical profit by strategy stays in UI.refreshStrategies.
     local byId = {}
-    for _, st in ipairs(F.Analytics.strategies and F.Analytics.strategies(days) or {}) do
-        byId[st.id] = st
+    for _, deal in ipairs(F.Deals.list or {}) do
+        local id = deal.strategy == "median" and "median" or deal.mode
+        if id and U.finite(deal.profit) and deal.profit > 0 then
+            byId[id] = (byId[id] or 0) + deal.profit
+        end
     end
     local card = o.strategyCard
-    local cw, ch = card:GetWidth() or 0, card:GetHeight() or 0
+    local left, right = card:GetLeft(), card:GetRight()
+    local cw = left and right and right - left or card:GetWidth() or 0
+    local ch = card:GetHeight() or 0
     local n = #o.strategies
-    local each = n > 0 and cw / n or 0
-    local room = math.max(10, ch - 70)
+    -- 19 px card inset, 24 px plot padding and a 22 px inter-column gap.
+    local inset = (19 + 24 - 11) * 1180 / 1440
+    local each = n > 0 and math.max(0, cw - 2 * inset) / n or 0
+    local room = math.max(10, ch - 100)
     local high = 1
     for _, col in ipairs(o.strategies) do
-        local st = byId[col.id]
-        high = math.max(high, st and math.abs(st.profit or 0) or 0)
+        high = math.max(high, byId[col.id] or 0)
     end
     for i, col in ipairs(o.strategies) do
-        local st = byId[col.id]
-        local profit = st and st.profit or 0
-        local cx = (i - 0.5) * each
-        local bw = math.max(8, math.min(48, each * 0.45))
-        local bh = math.max(0, room * math.abs(profit) / high)
-        col.base:ClearAllPoints()
-        col.base:SetWidth(bw)
-        col.base:SetPoint("BOTTOM", card, "BOTTOMLEFT", cx, 30)
+        local profit = byId[col.id] or 0
+        local cx = inset + (i - 0.5) * each
+        local fullWidth = 70 * 1180 / 1440
+        local bw = math.max(8, math.min(fullWidth, each - 18))
+        local bh = math.max(2, room * profit / high)
+        -- The atlas includes three units of feathering at each end. Keep
+        -- the bottom of the colour ramp fixed while scaling its height.
+        local u, v, height, fringe
+        if bh == 2 then
+            u, v = 64 * (1 + (i - 1) % 3), 8 * math.floor((i - 1) / 3)
+            height, fringe = 8, 3
+        else
+            u, v = 64 * ((i - 1) % 4), 72 + 92 * math.floor((i - 1) / 4)
+            height, fringe = 92, 3 * bh / 86
+        end
         col.bar:ClearAllPoints()
-        col.bar:SetSize(bw, math.max(1, bh))
-        col.bar:SetPoint("BOTTOM", col.base, "TOP", 0, 0)
-        local c = profit < 0 and rgb.red or rgb.word
-        col.bar:SetColorTexture(c[1], c[2], c[3], 0.85)
-        col.bar:SetShown(bh >= 1)
+        col.bar:SetTexCoord(u / 256, (u + 64) / 256, v / 256, (v + height) / 256)
+        col.bar:SetSize(64 * bw / fullWidth, bh + 2 * fringe)
+        col.bar:SetPoint("BOTTOM", card, "BOTTOMLEFT", cx, 35 - fringe)
         col.value:ClearAllPoints()
-        col.value:SetPoint("BOTTOM", col.bar, "TOP", 0, 3)
-        col.value:SetText(st and (profit < 0 and "-" or "") .. U.money(math.abs(profit)) or "-")
+        col.value:SetPoint("BOTTOM", card, "BOTTOMLEFT", cx, 35 + bh + 6.56)
+        col.value:SetWidth(math.max(1, each - 4))
+        col.value:SetText(U.noteMoney(profit))
         col.label:ClearAllPoints()
-        col.label:SetPoint("TOP", col.base, "BOTTOM", 0, -6)
-        col.label:SetWidth(each - 4)
+        col.label:SetPoint("TOP", card, "BOTTOMLEFT", cx, 35 - 6.56)
+        col.label:SetWidth(math.max(1, each - 4))
     end
     o.calibration:SetText(UI.calibrationText and UI.calibrationText:GetText() or "")
 end
 
--- KPI text that fits its block -------------------------------------------------------------------
+-- KPI text that fits its block
 -- `shown` gold in U.money's own look (its colour and letter, or the coin picture), no silver.
 local function goldOnly(shown)
     local token = U.money(10000):match("^(%S+)") or "1g"
@@ -774,7 +938,7 @@ local function percent(x)
 end
 
 -- The four tiles over the page: what the period earned, what is listed now, how many of those
--- are undercut, and what the deals found are expected to bring (weighed by Sure).
+-- are undercut, and what the deals found are expected to bring (weighted by Sure).
 function UI.analyticsTiles(r)
     local row = UI.analyticsKpis
     if not row then
@@ -798,24 +962,24 @@ function UI.analyticsTiles(r)
     for _, d in ipairs(F.Deals.list or {}) do
         expected = expected + (U.finite(d.ev) and d.ev or tonumber(d.profit) or 0)
     end
-    -- As the model's tiles: the figures white (a loss red), a line under each.
     tiles[1]:set(
-        (r.profit < 0 and "-" or "") .. U.money(math.abs(r.profit)),
+        U.tileMoney(r.profit),
         r.profit < 0 and rgb.red or nil,
         string.format(
             L("after the %d%% cut, on %s spent"),
             math.floor((F.Market.CUT or 0.05) * 100 + 0.5),
-            U.money(r.spent or 0)
+            U.noteMoney(r.spent or 0)
         )
     )
-    tiles[2]:set(listed > 0 and U.money(onSale) or "-", nil, string.format(L("%d auctions"), listed))
+    tiles[2]:set(listed > 0 and U.tileMoney(onSale) or "-", nil, string.format(L("%d auctions"), listed))
     tiles[3]:set(
         tostring(under),
         nil,
-        under == 0 and L("you are the cheapest") or string.format(L("%s waits on them"), U.money(waiting))
+        under == 0 and (listed == 0 and L("No active auctions") or L("No cheaper listings"))
+            or string.format(L("Listed for %s"), U.noteMoney(waiting))
     )
     local ev = math.floor(expected + 0.5)
-    tiles[4]:set(ev > 0 and U.money(ev) or "-", nil, L("weighed by Sure"))
+    tiles[4]:set(ev > 0 and U.tileMoney(ev) or "-", nil, L("weighted by Sure"))
 end
 
 function UI.refreshAnalytics()
@@ -984,12 +1148,15 @@ function UI.refreshAnalytics()
     for i = #series + 1, #UI.bars do
         UI.bars[i]:Hide()
     end
-    -- Market lists.
+    refreshMarket(days, r)
+end
+
+refreshMarket = function(days, results)
     for id, b in pairs(UI.viewButtons) do
         b:SetEnabled(id ~= UI.marketView)
     end
     if UI.marketView == "results" then
-        UI.refreshResults(r)
+        UI.refreshResults(results or F.Analytics.results(days))
         return
     elseif UI.marketView == "strategies" then
         UI.refreshStrategies(days)
@@ -1019,17 +1186,17 @@ function UI.refreshAnalytics()
         local e = list[i]
         if e then
             local item = U.parseKey(e.key)
-            row.key, row.link = e.key, nil
+            UI.bindRowItem(row, e.key)
             row.icon:SetTexture(item and icon(item.id) or 134400)
             row.name:SetText(nameOf(e.key))
-            row.cols[1]:SetText(U.money(e.market))
-            if (UI.marketView == "cheapNow" or UI.marketView == "sellNow") and e.timing then
+            row.cols[1]:SetText(S.rowMoney(e.market))
+            if timingView and e.timing then
                 -- Timing views: when it is cheapest/dearest and how now compares.
                 local s = UI.marketView == "cheapNow" and e.timing.high or e.timing.low
                 row.cols[2]:SetText((UI.marketView == "cheapNow" and L("sell: ") or L("buy: ")) .. slotName(s))
                 row.cols[3]:SetText(percent(e.timing.now - 1))
             else
-                row.cols[2]:SetText(e.cheap and U.money(e.cheap) or "-")
+                row.cols[2]:SetText(e.cheap and S.rowMoney(e.cheap) or "-")
                 row.cols[3]:SetText(percent(e.change))
             end
             -- The list is ranked by the item's own sales; the figure shown is every page's.
@@ -1040,7 +1207,7 @@ function UI.refreshAnalytics()
             row.selected:Hide()
             row:Show()
         else
-            row.key = nil
+            UI.bindRowItem(row)
             row:Hide()
         end
     end
@@ -1088,7 +1255,7 @@ function UI.refreshResults(r)
         local e = list[i]
         if e then
             local item = U.parseKey(e.key)
-            row.key, row.link = e.key, nil
+            UI.bindRowItem(row, e.key)
             row.icon:SetTexture(item and icon(item.id) or 134400)
             row.name:SetText(nameOf(e.key))
             row.cols[1]:SetText((e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit))
@@ -1098,7 +1265,7 @@ function UI.refreshResults(r)
             row.selected:Hide()
             row:Show()
         else
-            row.key = nil
+            UI.bindRowItem(row)
             row:Hide()
         end
     end
@@ -1140,7 +1307,7 @@ function UI.refreshStrategies(days)
     for i, row in ipairs(UI.marketTable.rows) do
         local e = list[i]
         if e then
-            row.key, row.link = nil, nil
+            UI.bindRowItem(row)
             row.icon:SetTexture(134400)
             row.name:SetText(L(e.label) .. " " .. UI.C.dim .. string.format(L("(%d lots)"), e.lots) .. "|r")
             row.cols[1]:SetText((e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit))
@@ -1150,7 +1317,7 @@ function UI.refreshStrategies(days)
             row.selected:Hide()
             row:Show()
         else
-            row.key = nil
+            UI.bindRowItem(row)
             row:Hide()
         end
     end

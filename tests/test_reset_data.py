@@ -1,4 +1,4 @@
-"""The clean start the player asks for (Settings > Messages, /ff reset), and Resale on fresh data."""
+"""The clean start the player asks for (Settings > Messages, /acx reset), and Resale on fresh data."""
 
 import unittest
 

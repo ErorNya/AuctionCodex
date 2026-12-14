@@ -364,13 +364,12 @@ function U.below(price, kind)
 end
 
 -- Money as shown: digits with gold, silver and copper coins (as the game shows money). Without
--- the coin textures (U.coins = false) the letters g, s and c in their colours. The coins are a little
--- larger than the text, as in the concept.
+-- the coin textures (U.coins = false) the letters g, s and c in their colours. Keep the coin below cap height so the amount stays prominent.
 U.coins = true
 local COIN = {
-    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:15:15:2:0|t",
-    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:15:15:2:0|t",
-    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:15:15:2:0|t",
+    g = "|TInterface\\MoneyFrame\\UI-GoldIcon:9:9:1:0|t",
+    s = "|TInterface\\MoneyFrame\\UI-SilverIcon:9:9:1:0|t",
+    c = "|TInterface\\MoneyFrame\\UI-CopperIcon:9:9:1:0|t",
 }
 local LETTER = { g = "|cffffd100%dg|r", s = "|cffc7c7cf%ds|r", c = "|cffeda55f%dc|r" }
 
@@ -388,12 +387,21 @@ local function parts(copper)
     return out
 end
 
-function U.money(copper)
+local function moneyStyle()
+    return F.db and F.db.settings and F.db.settings.moneyStyle
+end
+
+local function formatMoney(copper, icons, secondary)
     if not U.finite(copper) then
         return "?"
     end
     local shown = {}
     local all = parts(copper)
+    if moneyStyle() == "short" then
+        local unit = all[1][1]
+        local scale = unit == "g" and 10000 or unit == "s" and 100 or 1
+        return string.format("%.2f", copper / scale):gsub("%.?0+$", "") .. unit
+    end
     if #all > 2 then
         all[3] = nil -- gold and silver: the copper is left out
     end
@@ -401,20 +409,60 @@ function U.money(copper)
         -- A smaller coin after a larger one keeps two digits (1g 05s, 26s 00c), so the columns of
         -- a table line up and 26s 0c is not read as 26s 0 gold.
         local n = i > 1 and string.format("%02d", p[2]) or tostring(p[2])
-        shown[i] = U.coins and (n .. COIN[p[1]]) or string.format(LETTER[p[1]]:gsub("%%d", "%%s"), n)
+        if U.coins and (moneyStyle() or "coins") == "coins" then
+            if secondary and i > 1 then
+                n = secondary .. n .. "|r"
+            end
+            shown[i] = n .. icons[p[1]]
+        else
+            shown[i] = string.format(LETTER[p[1]]:gsub("%%d", "%%s"), n)
+        end
     end
     return (copper < 0 and "-" or "") .. table.concat(shown, " ")
 end
 
+function U.money(copper)
+    return formatMoney(copper, U.moneyIcons or COIN)
+end
+
+-- Neutral table cells use a softer figure for the smaller denomination.
+-- Keep prices embedded in coloured text and editable values separate.
+function U.tableMoney(copper, inline)
+    -- The Merchant lists prices beside the item name on the text baseline.
+    local icons = not inline and U.rowMoneyIcons or U.moneyIcons
+    return formatMoney(copper, icons or COIN, "|cffb2b2b2")
+end
+
+-- A summary value uses the same units and rounding as the table. The
+-- larger type needs its own 0.86-em coin rather than the 11px row coin.
+function U.tileMoney(copper)
+    return formatMoney(copper, U.tileMoneyIcons or COIN, U.finite(copper) and copper >= 0 and "|cffb2b2b2" or nil)
+end
+
+-- Keep the same denomination, signs and money preferences at every size.
+function U.noteMoney(copper)
+    return formatMoney(copper, U.noteMoneyIcons or COIN)
+end
+
+function U.insightMoney(copper)
+    return formatMoney(copper, U.insightMoneyIcons or COIN, "|cffb2b2b2")
+end
+
+function U.largeMoney(copper)
+    return formatMoney(copper, U.largeMoneyIcons or COIN)
+end
+
 -- The whole wallet, copper included, as the concept's balance shows it (10g 82s 90c).
 function U.wallet(copper)
+    local icons = U.largeMoneyIcons or COIN
     if not U.finite(copper) then
         return "?"
     end
     local shown = {}
     for i, p in ipairs(parts(copper)) do
         local n = i > 1 and string.format("%02d", p[2]) or tostring(p[2])
-        shown[i] = U.coins and (n .. COIN[p[1]]) or string.format(LETTER[p[1]]:gsub("%%d", "%%s"), n)
+        shown[i] = U.coins and (moneyStyle() or "coins") == "coins" and (n .. icons[p[1]])
+            or string.format(LETTER[p[1]]:gsub("%%d", "%%s"), n)
     end
     return table.concat(shown, " ")
 end

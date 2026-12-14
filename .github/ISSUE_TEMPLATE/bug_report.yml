@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Auction Codex version
-      description: Type `/ff` in game.
+      description: Type `/acx` in game.
       placeholder: 0x35b (3.5.0-beta.1)
     validations:
       required: true
@@ -54,8 +54,8 @@ body:
   - type: textarea
     id: errors
     attributes:
-      label: Error log and /ff diag
-      description: Type `/reload`, then copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`, and the output of `/ff diag`.
+      label: Error log and /acx diag
+      description: Type `/reload`, then copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`, and the output of `/acx diag`.
       render: text
   - type: input
     id: addons

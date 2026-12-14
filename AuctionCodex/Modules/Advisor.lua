@@ -74,7 +74,7 @@ function A.estimate(key, history)
     return usual, perDay, h
 end
 
--- Money ---------------------------------------------------------------------------------------------
+-- Money
 -- Gold on hand and the cost of the stock held. A small purse grows by turning its money over, a
 -- large one runs out of resale before it runs out of gold (one scan held 31.7 gold of resale), so
 -- the mode says which work pays: start (under 50 gold), grow (under 250), scale.
@@ -179,7 +179,7 @@ function A.basket()
     return out
 end
 
--- The stock held, against the market -----------------------------------------------------------------
+-- The stock held, against the market
 -- Each position: what it cost, where it sells now (the price My items would post, Trade.quote; the
 -- market's own price when the player's minimum is above it), the money it brings or loses there, the days the market needs to take it, and a
 -- verdict: sell_now (sells below its cost and slowly, or nothing of it sold for days), vendor (a
@@ -257,7 +257,7 @@ function A.positions(now)
     return out
 end
 
--- The sniper's catch -------------------------------------------------------------------------------
+-- The sniper's catch
 -- F.db.sniperStats = { since, seconds (sniper running), found, foundProfit, bought, boughtProfit }:
 -- what became buyable, what of it the player bought, while the sniper ran. Its gold an hour is the
 -- money this house offers to a fast buyer; the share bought tells how much of it the player takes.
@@ -378,7 +378,7 @@ function A.goldPerHour(days)
     return profit / (seconds / 3600), seconds, profit
 end
 
--- Selling prices that learn ----------------------------------------------------------------------------
+-- Selling prices that learn
 -- Posts of an item that nearly all sold (90% of at least 5) were priced lower than buyers would
 -- pay: the next goes up to 10% above the cheapest other seller, never above the usual price.
 A.ADAPT_RATE, A.ADAPT_POSTS, A.ADAPT_UP = 0.9, 5, 0.1
@@ -402,7 +402,7 @@ function A.adaptivePrice(item, price, cheapest, usual)
     return up
 end
 
--- What to gather ---------------------------------------------------------------------------------------
+-- What to gather
 -- The common materials of each gathering profession. The market takes some in thousands a day and
 -- others in a few dozen: in one save iron ore sold 149 a day, the heavy stone of the same veins
 -- 3,872. Rows: price, Est./day, the gold a day the market takes, what the bags hold.
@@ -537,7 +537,7 @@ function A.processing(group)
     return out
 end
 
--- Other auction houses ----------------------------------------------------------------------------
+-- Other auction houses
 -- The houses of the realm the player has scanned (a faction house and the neutral one can be
 -- reached by one character): an item cheap in one and selling in the other, after the cut of the
 -- house it is sold in (5%, a neutral one 15%). Nothing is moved by itself: the player buys, carries
@@ -675,7 +675,7 @@ function A.compareHouses()
     return out, #scopes
 end
 
--- Who undercuts the player ---------------------------------------------------------------------------
+-- Who undercuts the player
 -- Full scans name no seller on WoW Forever; an exact search names the seller of each lot. Every
 -- price check of an item the player sells (Trade.checkPrice) tells who is the cheapest now and
 -- whether that is under the player's last price: F.db.rivals[scope][name] = { cheapest,
@@ -802,7 +802,7 @@ function A.rivalOn(key)
     end
 end
 
--- Stock of every character -------------------------------------------------------------------------
+-- Stock of every character
 -- What is not bound in the bags (and the bank while it is open) of each character, and what waited in
 -- its mailbox when last open, by item ID: char().stock = { bags, bank, mail, at }.
 local function readBags(list)
@@ -935,7 +935,7 @@ function A.limited()
     return out
 end
 
--- Crafts queued ----------------------------------------------------------------------------------------
+-- Crafts queued
 -- char().craftQueue[recipeID] = crafts still to make; a cast of the recipe takes one off.
 function A.queueCraft(recipeID, n)
     local c = char()
@@ -1027,7 +1027,7 @@ end
 
 A.GOOD_DAY = 1.07 -- as Analytics' "Sell now"
 
--- The plan: what to do now, best gold a minute first ---------------------------------------------------
+-- The plan: what to do now, best gold a minute first
 -- { id, gold (copper, nil when not known), minutes, count, items = { { name, gold, count } } }.
 -- Gold is what doing it gains: the profit of a purchase; for posting and losing stock, what the
 -- auction house pays above a merchant; for junk, what the merchant pays less what it cost.
@@ -1200,7 +1200,7 @@ function A.holidays()
     end)
 end
 
--- Since the last logout ----------------------------------------------------------------------------
+-- Since the last logout
 -- What sold and came back while the character was away, in the chat tab. The journal learns of it
 -- only from the mail, so the report waits for the mailbox to close (A.report).
 function A.login()

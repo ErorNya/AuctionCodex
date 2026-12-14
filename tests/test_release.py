@@ -59,8 +59,7 @@ class ReleaseCommandTests(unittest.TestCase):
         variables = patch.dict(os.environ)
         variables.start()
         self.addCleanup(variables.stop)
-        for name in ('ACX_NO_PUSH', 'FF_NO_PUSH'):
-            os.environ.pop(name, None)
+        os.environ.pop('ACX_NO_PUSH', None)
 
     def test_the_unreleased_notes_become_the_version_and_the_links_follow(self):
         flow = tool('devflow')

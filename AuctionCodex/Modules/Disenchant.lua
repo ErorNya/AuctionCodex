@@ -423,7 +423,7 @@ function DE.queue()
     return out
 end
 
--- Learning from your own disenchants ------------------------------------------------------------------
+-- Learning from your own disenchants
 -- When the Disenchant cast starts, the item it is aimed at is locked in the bags: it is noted. The
 -- loot window that opens right after holds its result, added to the item's band (F.db.deSeen).
 -- Other items can be locked at that moment too (attached to an unsent mail, in the trade window or

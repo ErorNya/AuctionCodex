@@ -359,6 +359,12 @@ class PageTests(unittest.TestCase):
         run(ADVISOR + '''fullScan()
         local UI, D = F.UI, F.Deals
         UI.show('advisor:plan'); UI.refresh()
+        local t=UI.advisorTables.plan
+        if UI.advisorButtons.details:IsShown() then
+            assert(t.brief and not UI.advisorNote:IsShown() and not t.headers[2]:IsShown())
+            UI.advisorButtons.details:Click()
+            assert(not t.brief and UI.advisorNote:IsShown() and t.headers[2]:IsShown())
+        end
         local row
         for _, r in ipairs(UI.advisorTables.plan.rows) do
             if r:IsShown() and r.action == 'fast' then row = r; break end
@@ -372,6 +378,28 @@ class PageTests(unittest.TestCase):
             if r:IsShown() and r.key == key then seen = true end
         end
         assert(seen, 'its row is in view')''')
+
+    def test_gathering_and_warehouse_filters_keep_the_active_choice_visible(self):
+        run(ADVISOR + """
+        local UI = F.UI
+        local function check(active, inactive)
+            local a, b = UI.advisorButtons[active], UI.advisorButtons[inactive]
+            assert(a:IsVisible() and not a:IsEnabled() and a.codexSlice.name == 'tab-active', active)
+            assert(b:IsVisible() and b:IsEnabled() and b.codexSlice.name == 'chip', inactive)
+            b:Click()
+            assert(b:IsVisible() and not b:IsEnabled() and b.codexSlice.name == 'tab-active')
+            assert(a:IsEnabled() and a.codexSlice.name == 'chip')
+        end
+        UI.show('advisor:gather')
+        check('gather_mining', 'gather_skinning')
+        assert(UI.advisorGather == 'skinning')
+        UI.show('advisor:stock')
+        check('stock_chars', 'stock_merchants')
+        assert(UI.advisorStock == 'merchants')
+        UI.show('advisor:gather')
+        check('gather_skinning', 'gather_cloth')
+        assert(UI.advisorGather == 'cloth')
+        """)
 
     def test_every_advisor_view_draws(self):
         run(ADVISOR + '''fullScan()
@@ -531,7 +559,7 @@ class DevTraceTests(unittest.TestCase):
         F.AH.cancel(5)
         assert(table.concat(F.db.trace, ' '):find('ah.cancel auction 5'))
         SlashCmdList.AUCTIONCODEX('log')
-        assert(table.concat(F.db.trace, ' '):find('slash /ff log'), 'the slash command')''')
+        assert(table.concat(F.db.trace, ' '):find('slash /acx log'), 'the slash command')''')
 
     def test_an_item_not_loaded_is_never_shown_as_its_key(self):
         run(ADVISOR + '''
