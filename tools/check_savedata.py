@@ -1,6 +1,6 @@
 """Checks the real saved data against rules the made-up data of the tests cannot break.
 
-Reads Auction Codex's saved data (and AuctionCodex_Shared) into the simulated client and writes nothing.
+Reads saved data and the installed community and official price packs in the simulator without writing.
 A language of gear names that matched no lot filled the Deals page with finds that vanished at their
 check; no test could see it, because no test holds your data.
 
@@ -44,6 +44,18 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     broken: list[str] = []
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute((HERE.parent / "tests" / "mock.lua").read_text(encoding="utf-8"))
+    # The official pack extends the community table. Keep the packs in their own Lua
+    # environment with just the helpers the generated data uses.
+    load_pack = lua.eval("""function(text, name)
+        local env = { AuctionCodexShared = AuctionCodexShared, type = type, ipairs = ipairs, tonumber = tonumber }
+        setfenv(assert(loadstring(text, name)), env)()
+        AuctionCodexShared = env.AuctionCodexShared
+    end""")
+    for name in ("AuctionCodex_Shared", "AuctionCodex_Official"):
+        pack = game / "Interface" / "AddOns" / name / "Data.lua"
+        if pack.is_file():
+            load_pack(pack.read_text(encoding="utf-8-sig"), name)
+            notes.append(f"loaded {name}")
     for path in toc_files():
         lua.execute(path.read_text(encoding="utf-8"))
 
@@ -60,13 +72,11 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     if not lua.eval("AuctionCodexData ~= nil"):
         broken.append("the file holds no AuctionCodexData")
         return notes, broken
-    shared = game / "Interface" / "AddOns" / "AuctionCodex_Shared" / "Data.lua"
-    if shared.is_file():
-        lua.execute(shared.read_text(encoding="utf-8"))
     locale = client_locale(game)
+    lua.globals().CLIENT_LOCALE = locale
     lua.globals().debugprofilestop = lambda: time.perf_counter() * 1000
     lua.execute("""
-        GetLocale = function() return '%s' end
+        GetLocale = function() return CLIENT_LOCALE end
         local newest = 0
         for scope, market in pairs(AuctionCodexData.markets or {}) do
             local last = market.last
@@ -74,9 +84,22 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
                 newest, HOUSE = last.at, scope
             end
         end
-        if AuctionCodexShared then newest = math.max(newest, AuctionCodexShared.generated or 0) end
+        -- Import checks use the realm as well as the house. The mock realm would
+        -- reject otherwise valid prices for the player's own auction houses.
+        local realm = HOUSE and HOUSE:match("^(.+)%-[^%-]+$")
+        if realm then
+            local name, hc = realm:gsub(" %(HC%)$", "")
+            GetRealmName = function() return name end
+            AuctionCodex.Engine.hardcore = function() return hc > 0 end
+        end
+        if AuctionCodexShared then
+            newest = math.max(newest, AuctionCodexShared.generated or 0)
+            for _, at in pairs(AuctionCodexShared.official or {}) do
+                newest = math.max(newest, at)
+            end
+        end
         if newest > 0 then now = newest end
-    """ % locale)
+    """)
     timed("login", "fire('ADDON_LOADED', 'AuctionCodex'); if HOUSE then AuctionCodex.Engine.scope = function() return HOUSE end end")
 
     worst = 0.0
@@ -86,6 +109,8 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
         start = time.perf_counter()
         lua.execute("AuctionCodex.Raw.step()")
         worst = max(worst, 1000 * (time.perf_counter() - start))
+    if lua.eval("AuctionCodex.Raw.job ~= nil"):
+        broken.append("shared import did not finish in 20000 frames")
     notes.append(f"shared import, slowest frame: {worst:.0f} ms")
     if worst > BUDGET["import frame"]:
         broken.append(f"a frame of the shared import took {worst:.0f} ms, over {BUDGET['import frame']} ms")

@@ -37,6 +37,8 @@ then start the game again. Use `/acx diag` to check the loaded version.
 
 ### Changed
 
+- When both price packs are enabled, the community pack loads first, then the official prices
+  for your auction houses. Both are available when Auction Codex starts its login import.
 - **A price shared by one player no longer counts for an item you have never scanned.** With nothing
   of yours to compare it with, one player could set any price for it on the whole realm. Such a price
   now waits until a second player shares one within 10 times of it, and is dropped after a week.

@@ -18,7 +18,7 @@
 ## AddonCompartmentFunc: AuctionCodex_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: AuctionCodex_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: AuctionCodex_OnCompartmentLeave
-## OptionalDeps: ForeverFlip, auxForever, AuctionCodex_Shared, ElvUI, EllesmereUI
+## OptionalDeps: ForeverFlip, auxForever, AuctionCodex_Shared, AuctionCodex_Official, ElvUI, EllesmereUI
 ## SavedVariables: AuctionCodexData, AuctionCodexRaw
 
 Libs\Libs.xml
