@@ -154,7 +154,10 @@ class ReceivingInFramesTests(unittest.TestCase):
         run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
         F.db.settings.shareReceive=true
         local items={}
-        for i=1,3000 do items[i]={key='i:'..(5000+i),m=1000+i,min=900+i,n=5} end
+        local held={}
+        for i=1,3000 do items[i]={key='i:'..(5000+i),m=1000+i,min=900+i,n=5}
+            held['i:'..(5000+i)]={m=1000+i,from='Peer-Realm',at=now-120} end
+        F.db.sharedHeld={[F.Engine.scope()]=held}
         local text=Sh.encode({scope=F.Engine.scope(),at=now-60,items=items})
         Sh.onMessage('ForeverFlip','abc:1:1:'..text,'GUILD','Friend-Realm')
         assert(#Sh.received==0,'nothing is merged in the event itself')
@@ -162,6 +165,33 @@ class ReceivingInFramesTests(unittest.TestCase):
         while #Sh.received==0 do run(0.05);frames=frames+1;assert(frames<500) end
         assert(frames>2,'spread over several frames: '..frames)
         assert(Sh.received[1].items==3000,Sh.received[1].items)''')
+
+
+
+class HeldPriceTests(unittest.TestCase):
+    def test_a_strangers_price_for_an_unscanned_item_waits_for_a_second_player(self):
+        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        local scope=F.Engine.scope();local history=F.Data.market(F.db,scope).history
+        local function offer(from,at,m) return Sh.merge({scope=scope,at=at,items={{key='i:777',m=m,min=m,n=3}}},from,'CHANNEL') end
+        assert(offer('Evil-Realm',now-900,1)==0 and history['i:777']==nil,'one sender sets nothing')
+        assert(offer('Evil-Realm',now-800,1)==0 and history['i:777']==nil,'the same sender again sets nothing')
+        assert(offer('Other-Realm',now-700,5000)==0 and history['i:777']==nil,'a price 5000 times off does not vouch')
+        assert(offer('Other-Realm',now-600,3)==1 and history['i:777'].shared.m==3,'a second, close price is taken')
+        assert(F.db.sharedHeld[scope]['i:777']==nil,'the held price is dropped once vouched')''')
+
+    def test_community_data_and_pasted_text_are_not_held(self):
+        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        local scope=F.Engine.scope()
+        local items={{key='i:778',m=40,min=40,n=3}}
+        assert(Sh.merge({scope=scope,at=now-900,items=items},'community','community')==1)
+        assert(Sh.merge({scope=scope,at=now-800,items={{key='i:779',m=40,min=40,n=3}}},'text','import')==1)''')
+
+    def test_held_prices_are_forgotten_after_a_week(self):
+        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        local scope=F.Engine.scope()
+        F.db.sharedHeld={[scope]={['i:780']={m=5,from='Old-Realm',at=now-Sh.MAX_AGE-10}}}
+        Sh.forgetHeld(now)
+        assert(F.db.sharedHeld[scope]==nil)''')
 
 
 if __name__ == '__main__':

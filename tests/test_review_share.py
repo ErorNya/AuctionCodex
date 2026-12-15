@@ -154,6 +154,8 @@ class ReceivingTests(unittest.TestCase):
         local items = { { key = 'i:999', m = 5, min = 5, n = 1 } }
         local n, why = Sh.merge({ scope = 'Realm-Anything', at = now - 7200, items = items }, 'Evil', 'GUILD')
         assert(not n and why == 'share_invalid' and F.db.markets['Realm-Anything'] == nil, tostring(why))
+        -- An item nobody here scanned needs a second player's price (Sh.vouched).
+        assert(Sh.merge({ scope = 'Realm-Horde', at = now - 7300, items = items }, 'Peer', 'GUILD') == 0)
         assert(Sh.merge({ scope = 'Realm-Horde', at = now - 7200, items = items }, 'Friend', 'GUILD') == 1)
         -- Control characters never go out raw (an addon message cannot carry a NUL).
         local nul = 'g:20:a' .. string.char(0) .. 'b'

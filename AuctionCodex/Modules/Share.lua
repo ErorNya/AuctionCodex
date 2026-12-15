@@ -342,6 +342,7 @@ function S.mergeBegin(snap, from, how)
             F.db.sharedSeen[k] = nil
         end
     end
+    S.forgetHeld(now)
     return {
         snap = snap,
         from = from,
@@ -367,15 +368,69 @@ local function sold(d)
     return math.min(d.s, d.n * SCANS_A_DAY)
 end
 
+-- A price from another player for an item the player has no usual price of has nothing to be checked
+-- against, so one sender could set it for everyone who never scanned the item. It waits in
+-- db.sharedHeld until a second player's scan brings a price within S.TRUST of it. Prices the player
+-- pasted, the helper's community data (already checked against other uploads) and own scans are not held.
+local function stranger(ctx)
+    return not ctx.own and ctx.from ~= "community" and ctx.how ~= "import"
+end
+
+function S.vouched(ctx, key, price)
+    F.db.sharedHeld = type(F.db.sharedHeld) == "table" and F.db.sharedHeld or {}
+    local scope = ctx.snap.scope
+    local held = type(F.db.sharedHeld[scope]) == "table" and F.db.sharedHeld[scope] or {}
+    F.db.sharedHeld[scope] = held
+    local h = held[key]
+    if type(h) == "table" and (not U.finite(h.at) or ctx.now - h.at > S.MAX_AGE) then
+        h = nil
+    end
+    if type(h) == "table" and h.from ~= ctx.from and U.finite(h.m) and h.m > 0 then
+        if U.finite(price) and price <= h.m * S.TRUST and price * S.TRUST >= h.m then
+            held[key] = nil
+        end
+        return h.m
+    end
+    if U.finite(price) and price > 0 and not h then
+        held[key] = { m = price, from = ctx.from, at = ctx.snap.at }
+    end
+    return nil
+end
+
+-- Drops held prices past S.MAX_AGE, so the saved data does not grow with every item ever offered.
+function S.forgetHeld(now)
+    if type(F.db.sharedHeld) ~= "table" then
+        return
+    end
+    for scope, held in pairs(F.db.sharedHeld) do
+        local left = false
+        for key, h in pairs(type(held) == "table" and held or {}) do
+            if type(h) ~= "table" or not U.finite(h.at) or now - h.at > S.MAX_AGE then
+                held[key] = nil
+            else
+                left = true
+            end
+        end
+        if not left then
+            F.db.sharedHeld[scope] = nil
+        end
+    end
+end
+
 function S.mergeSome(ctx, done)
     local snap, history, day, from = ctx.snap, ctx.history, ctx.day, ctx.from
     while ctx.i <= #snap.items do
         local it = snap.items[ctx.i]
         ctx.i = ctx.i + 1
         local known = history[it.key] and F.Market.usual(history[it.key])
+        if stranger(ctx) and not (U.finite(known) and known > 0) then
+            -- nil leaves every price of the item out (see S.vouched); a vouched price checks them.
+            known = S.vouched(ctx, it.key, it.m) or -1
+        end
         local function trusted(price)
             return U.finite(price)
                 and price > 0
+                and known ~= -1
                 and (not U.finite(known) or known <= 0 or (price <= known * S.TRUST and price * S.TRUST >= known))
         end
         -- The cheapest price is checked on its own and the units sold are bounded: a trusted usual

@@ -681,6 +681,13 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
             problems.append("the Sync repository has no GitHub remote (origin): the release builds Sync from its tag")
         if sync_git("rev-parse", "--abbrev-ref", "HEAD") != BRANCH:
             problems.append(f"the Sync repository is not on {BRANCH}: the release pushes its HEAD as {BRANCH}")
+    # The UI Studio's sync lists addon files that came from the VPS (studio/addon/sync.py FROM_VPS), because
+    # the VPS and its MCP token can write them and a release sends them to every player.
+    from_vps = ROOT.parent / "backups" / "studio-sync" / "from-vps.tsv"
+    came = from_vps.read_text(encoding="utf-8").splitlines() if from_vps.is_file() else []
+    if any(line.strip() for line in came):
+        problems.append(f"{len(came)} addon file change(s) came from the VPS studio: read them in git diff, "
+                        f"then delete {from_vps}")
     changelog = CHANGELOG.read_text(encoding="utf-8")
     if not unreleased(changelog):
         problems.append("CHANGELOG.md has nothing under ## [Unreleased]: write the notes first")

@@ -21,6 +21,12 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- **A price shared by one player no longer counts for an item you have never scanned.** With nothing
+  of yours to compare it with, one player could set any price for it on the whole realm. Such a price
+  now waits until a second player shares one within 10 times of it, and is dropped after a week.
+  Prices you paste, the community data from Sync and your own scans count as before.
+- **Sync installs an addon update only when GitHub publishes its SHA-256,** as it already did for
+  its own update, because the file size alone cannot tell a changed file.
 - **Auction Codex has a new look and a window of its own.** It opens in its own window, which you
   drag by its header and which stays where you leave it. Buy, Sell and Auctions in its header are now
   Auction Codex pages too, with the same purchase confirmation and posting rules as the rest of the
