@@ -90,6 +90,22 @@ then start the game again. Use `/acx diag` to check the loaded version.
 
 ### Fixed
 
+- Toolbar and navigation icons now use artwork sized for the display scale. Small coins
+  keep their edges and align with the prices in lists and text.
+- Crafting shows the selected product as soon as the list opens and clears the preview
+  and queue action when the recipe disappears.
+- Sell keeps your quantity and price when the auction house asks for confirmation. Changing the
+  order or leaving the page clears that confirmation. A changed or locked bag slot blocks the post.
+- The Bids tab stays empty when no bids are available. Auctions without a buyout show a dash.
+  On Retail, Sell offers the correct durations and accepts prices in whole silver.
+- Community scans keep Cyrillic gear names on Windows. The addon matches the same ending by
+  name or number even when Sync writes the name in lower case.
+- Sync's `--download-only` leaves your journal, listings and scans on this computer. Signing out
+  clears site plans from your configured game folders. A community outage no longer prevents
+  Sync from checking the site for prices and plans.
+- Sync ignores duplicate scans and prices for another auction house. A late scan outside the
+  published window no longer makes old prices look recent.
+
 - **Errors in the addon's own code are no longer swallowed.** A failure while booking taken mail,
   after a scan, in the Buy tab marks, in a price check or in the saved-data size check at logout was
   ignored, so sales could go missing with nothing to report. Each is now logged once.

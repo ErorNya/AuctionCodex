@@ -1015,7 +1015,7 @@ local glyphs = {
 }
 local function icon(id)
     local file = F.Compat.itemIcon(id)
-    if not id or file and file ~= 134400 then
+    if not id or file and file ~= 0 and file ~= "" and file ~= 134400 then
         return file
     end
     local name = string.lower(U.itemInfo(id) or "")

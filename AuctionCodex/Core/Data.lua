@@ -888,6 +888,15 @@ function D.adoptEndings(db)
     if count == 0 then
         return 0
     end
+    -- A shared scan may have saved the same ending with Unicode capitals lowered.
+    for id, numbers in pairs(pending) do
+        for number, name in pairs(numbers) do
+            local folded = U.fold(name)
+            if folded ~= name and U.endingNumber(id, folded) == number then
+                renames["g:" .. id .. ":" .. folded] = "g:" .. id .. ":#" .. number
+            end
+        end
+    end
     for name, t in pairs(db) do
         if type(t) == "table" and not NO_KEYS[name] then
             rekey(t, renames)

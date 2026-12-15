@@ -74,7 +74,7 @@ end
 -- Item keys may hold any character of an item name; the separators are escaped, and so are control
 -- characters: an addon message cannot carry a NUL.
 local function esc(s)
-    return (s:gsub("[%%,;|%c]", function(c)
+    return (s:gsub("[%%,;|%z\1-\31\127]", function(c)
         return string.format("%%%02X", c:byte())
     end))
 end
@@ -89,14 +89,14 @@ end
 -- more history entry, kept and shared on.
 local function canonical(key)
     local k = U.parseKey(key)
-    if k == nil or key:find("%c") then
+    if k == nil or key:find("[%z\1-\31\127]") then
         return false
     end
     -- A numbered gear key is as written; a name key is canonical in lower case.
     if k.suffix then
         return U.numbered(key)
     end
-    return key == (k.kind == "gear" and "g:" .. k.id .. ":" .. string.lower(k.name) or U.key(k.kind, k.id))
+    return key == (k.kind == "gear" and "g:" .. k.id .. ":" .. U.keyName(k.name) or U.key(k.kind, k.id))
 end
 
 -- The item's entry in the snapshot of the scan `last` (`day`: the scan's day), or nil when the scan

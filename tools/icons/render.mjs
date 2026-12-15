@@ -4,9 +4,9 @@
 //
 //     cd tools/icons && npm install && node render.mjs
 //
-// Each icon is drawn white on transparent, 56 px inside a 64 x 64 cell of an 8 x 8 sheet (4 px clear
-// round it, so the game's smaller copies of the sheet do not blur one icon into the next); the game tints it with
-// SetVertexColor and cuts its cell with SetTexCoord. Writes AuctionCodex/Media/Codex-icons.tga (32-bit,
+// Each cell contains prefiltered variants for several physical sizes. The game
+// tints the white masks and cuts a single variant with SetTexCoord. Writes
+// AuctionCodex/Media/Codex-icons.tga (32-bit,
 // alpha, origin top left), AuctionCodex/UI/UIIcons.lua (which cell holds which icon) and
 // tools/mockup/png/icon-<name>.png (each icon alone, to look at).
 import { Resvg } from "@resvg/resvg-js";
@@ -25,9 +25,15 @@ const atlasOnly = process.argv.includes("--atlas-only");
 // The last seven cells hold a second set of 18 px masks. Keep a transparent
 // gutter around each, and keep the three colour coin slots empty here.
 const small = { x: 66, y: 450, columns: 21, stride: 21, size: 18 };
+// Pack the most common physical control sizes in each 64 px cell. The
+// previous 18 px row fits below the grid. All slots include clear gutters.
+const sizes = [[12,29,46], [14,46,46], [16,44,26], [18], [20,42,2], [22,2,40], [36,2,2]];
+// Price strings cannot request a filtering mode. Draw each inline size with
+// its exact baseline baked in. The 32 px variant remains for edit boxes.
+const price = [[9,39,2,0], [11,50,2,3], [11,42,37,7], [12,39,16,4], [14,2,39,5], [16,20,39,5]];
+// Keep the large coin separate from the inline slots.
+const largeCoin = [32,2,2];
 const samples = 8;
-// The model draws Lucide's own 2 px stroke; at 32 px cells 1.75 came out thin and grey at 13 px.
-const STROKE = "2";
 
 function tga(width, height, rgba) {
     const header = Buffer.alloc(18);
@@ -65,25 +71,74 @@ names.push(...coins, ...Object.keys(terminal).filter(name => !names.includes(nam
 if (names.length > 57) throw new Error("The compact masks reserve cells 57-63");
 const side = CELL * GRID;
 const sheet = new Uint8Array(side * side * 4);
+const occupied = new Uint8Array(side * side);
 
-function smallMask(svg, n) {
-    const width = small.size * samples;
+function rect(n, [size, x, y]) {
+    if (size === small.size) {
+        return [small.x + n % small.columns * small.stride, small.y + Math.floor(n / small.columns) * small.stride];
+    }
+    return [(n % GRID) * CELL + x, Math.floor(n / GRID) * CELL + y];
+}
+
+function raster(svg, n, slot, color) {
+    const [size, , , drop] = slot;
+    const [left, top] = rect(n, slot);
+    const width = size * samples;
+    if (left < 1 || top < 1 || left + size >= side || top + size >= side) throw new Error("Missing atlas gutter");
+    if (color) {
+        // Shift the art inside the viewBox, keeping the escape's original advance.
+        if (drop) svg = svg.replace('viewBox="0 0 64 64"', 'viewBox="0 -' + (64 * drop / 56) + ' 64 64"');
+    } else {
+        // Optical weight for thin strokes. Do not thicken every detail in a
+        // small outline. The dotted slot and filled symbols have their own ink.
+        // An odd-width horizontal stroke belongs on a pixel centre.
+        if (names[n] === "minus" && size <= 16) svg = svg.replace("M5 12h14", "M5 " + (12 + 12 / size) + "h14");
+        const weight = size <= 14 ? 2.25 : size <= 18 ? 2.05 : 1.9;
+        svg = svg.replace(/stroke-width="(?:1\.7|2)"/, 'stroke-width="' + weight + '"');
+    }
     const pixels = new Resvg(svg, {fitTo: {mode: "width", value: width}}).render().pixels;
-    const left = small.x + n % small.columns * small.stride;
-    const top = small.y + Math.floor(n / small.columns) * small.stride;
-    // Resvg returns premultiplied RGBA. WoW tints a straight-alpha texture:
-    // store white even under fully transparent pixels so filtering keeps the tint.
-    for (let y = -1; y <= small.size; y++) {
-        for (let x = -1; x <= small.size; x++) {
+    // Resvg outputs premultiplied RGBA. Average coverage before unpremultiplying
+    // once for WoW's straight-alpha sampler. White masks stay white at zero alpha.
+    for (let y = -1; y <= size; y++) {
+        for (let x = -1; x <= size; x++) {
             const to = ((top + y) * side + left + x) * 4;
-            sheet[to] = sheet[to + 1] = sheet[to + 2] = 255;
-            if (x < 0 || y < 0 || x >= small.size || y >= small.size) continue;
-            let coverage = 0;
+            if (occupied[to / 4]) throw new Error("Overlapping slots for " + names[n]);
+            occupied[to / 4] = 1;
+            if (!color) sheet.fill(255, to, to + 3);
+            if (x < 0 || y < 0 || x >= size || y >= size) continue;
+            let a = 0, r = 0, g = 0, b = 0;
             for (let j = 0; j < samples; j++) {
                 const start = ((y * samples + j) * width + x * samples) * 4;
-                for (let i = 0; i < samples; i++) coverage += pixels[start + i * 4 + 3];
+                for (let k = start; k < start + samples * 4; k += 4) {
+                    a += pixels[k + 3];
+                    if (color) {
+                        r += pixels[k];
+                        g += pixels[k + 1];
+                        b += pixels[k + 2];
+                    }
+                }
             }
-            sheet[to + 3] = Math.round(coverage / (samples * samples));
+            if (color && a) {
+                sheet[to] = Math.min(255, Math.round(255 * r / a));
+                sheet[to + 1] = Math.min(255, Math.round(255 * g / a));
+                sheet[to + 2] = Math.min(255, Math.round(255 * b / a));
+            }
+            sheet[to + 3] = Math.round(a / (samples * samples));
+        }
+    }
+    if (color) {
+        // Bleed the edge colour one texel into transparent space, otherwise
+        // fractional UI scaling multiplies a dark fringe into the coin.
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const at = ((top + y) * side + left + x) * 4;
+                if (sheet[at + 3]) continue;
+                let best = at;
+                for (const delta of [4, -4, side * 4, -side * 4]) {
+                    if (sheet[at + delta + 3] > sheet[best + 3]) best = at + delta;
+                }
+                sheet.copyWithin(at, best, best + 3);
+            }
         }
     }
 }
@@ -93,22 +148,13 @@ names.forEach((name, n) => {
     const source = terminal[name]
         ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${["split","expert","search","crosshair","check"].includes(name) ? 2 : 1.7}">${terminal[name]}</svg>`
         : readFileSync(join(HERE, coins.includes(name) ? "money" : "svg", `${name}.svg`), "utf8");
-    const svg = source
-        .replaceAll("currentColor", "#ffffff")
-        .replace(/stroke-width="2"/, `stroke-width="${STROKE}"`);
-    const image = new Resvg(svg, { fitTo: { mode: "width", value: CELL - 2 * PAD }, background: "rgba(0,0,0,0)" }).render();
-    const pixels = image.pixels;
-    const cx = (n % GRID) * CELL + PAD;
-    const cy = Math.floor(n / GRID) * CELL + PAD;
-    for (let y = 0; y < image.height; y++) {
-        for (let x = 0; x < image.width; x++) {
-            const from = (y * image.width + x) * 4;
-            const to = ((cy + y) * side + cx + x) * 4;
-            for (let k = 0; k < 4; k++) sheet[to + k] = pixels[from + k];
-        }
+    const svg = source.replaceAll("currentColor", "#ffffff");
+    const color = coins.includes(name);
+    for (const slot of color ? [largeCoin, ...price] : sizes) raster(svg, n, slot, color);
+    if (!atlasOnly) {
+        const image = new Resvg(svg, {fitTo: {mode: "width", value: CELL - 2 * PAD}}).render();
+        writeFileSync(join(PNG, `icon-${name}.png`), image.asPng());
     }
-    if (!coins.includes(name)) smallMask(svg, n);
-    if (!atlasOnly) writeFileSync(join(PNG, `icon-${name}.png`), image.asPng());
     index.push(`    ["${name}"] = ${n},`);
 });
 writeFileSync(join(MEDIA, "Codex-icons.tga"), tga(side, side, sheet));
@@ -121,12 +167,30 @@ writeFileSync(
         ...index,
         "}",
         "",
-        "-- The small white masks use their original indices. Coins only have full-colour art.",
-        "function AuctionCodex.UI.smallIconCoord(n)",
-        `    if n >= ${names.indexOf(coins[0])} and n <= ${names.indexOf(coins.at(-1))} then return end`,
-        `    local x = ${small.x} + n % ${small.columns} * ${small.stride}`,
-        `    local y = ${small.y} + math.floor(n / ${small.columns}) * ${small.stride}`,
-        `    return x / ${side}, (x + ${small.size}) / ${side}, y / ${side}, (y + ${small.size}) / ${side}`,
+        // Keep all crop coordinates derived from the same layout as the pixels.
+        "-- Pick the nearest prefiltered mask for the physical width of a control.",
+        "local masks = {",
+        ...sizes.filter(([size]) => size !== small.size).map(([size,x,y]) => '    ['+size+'] = { '+x+', '+y+' },'),
+        "}",
+        "local coins = {",
+        ...price.map(([size,x,y,drop]) => '    ['+(size*10+drop)+'] = { '+x+', '+y+' },'),
+        "}",
+        "",
+        "function AuctionCodex.UI.iconPixels(n, width, drop)",
+        "    local x, y = n % 8 * 64, math.floor(n / 8) * 64",
+        "    if n >= " + names.indexOf(coins[0]) + " and n <= " + names.indexOf(coins.at(-1)) + " then",
+        "        local slot = drop and coins[width * 10 + drop]",
+        "        if slot then",
+        "            return x + slot[1], y + slot[2], width",
+        "        end",
+        "        return x + " + largeCoin[1] + ", y + " + largeCoin[2] + ", " + largeCoin[0],
+        "    end",
+        "    local size = width > 25 and 36 or math.max(12, math.min(22, math.floor(width / 2 + 0.5) * 2))",
+        "    if size == 18 then",
+        `        return ${small.x} + n % ${small.columns} * ${small.stride}, ${small.y} + math.floor(n / ${small.columns}) * ${small.stride}, ${small.size}`,
+        "    end",
+        "    local slot = masks[size]",
+        "    return x + slot[1], y + slot[2], size",
         "end",
         "",
     ].join("\n"),

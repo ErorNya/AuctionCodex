@@ -103,6 +103,8 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
 ## Releasing
 
+Configure [Windows signing](#windows-signing) before pushing any release tag.
+
 1. Write the notes under `## [Unreleased]` in `CHANGELOG.md`, and add to the
    [in-game checks](docs/testing.md#in-game-checklist) what is new.
 2. Go through those checks in the game.
@@ -151,3 +153,38 @@ and the TOC keep the numbers.
 
 Versions follow [Semantic Versioning](https://semver.org/): a patch release for fixes, a minor
 release for new features, a major release for changes that break saved data or remove features.
+
+### Windows signing
+
+The addon repository publishes both Windows filenames. The default `Release` workflow requires
+[a public trust Artifact Signing profile](https://learn.microsoft.com/en-us/azure/artifact-signing/)
+with a validated publisher. Leave the repository variable `SYNC_SIGNING` unset or set it to `azure`.
+
+1. Protect release tags in both repositories. Create the `sync-signing` GitHub environment in the
+   addon repository. Restrict its deployment policy to protected release tags and require a reviewer.
+2. Configure [Azure federation for GitHub Actions](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect).
+   Use the environment subject `repo:ErorNya/AuctionCodex:environment:sync-signing` for this repository,
+   the issuer `https://token.actions.githubusercontent.com` and audience `api://AzureADTokenExchange`.
+   Confirm the subject against GitHub's OIDC settings if the repository uses a custom subject.
+   Assign **Artifact Signing Certificate Profile Signer** only on the intended certificate profile.
+3. Set these GitHub environment variables. Keep private keys and client secrets out of GitHub.
+
+   | Variable | Value |
+   | --- | --- |
+   | `AZURE_CLIENT_ID` | Federated application client ID |
+   | `AZURE_TENANT_ID` | Directory ID |
+   | `AZURE_SUBSCRIPTION_ID` | Subscription containing the signing account |
+   | `SYNC_SIGNING_ENDPOINT` | Account region endpoint such as `https://eus.codesigning.azure.net/` |
+   | `SYNC_SIGNING_ACCOUNT` | Signing account name |
+   | `SYNC_SIGNING_PROFILE` | Public trust certificate profile name |
+
+Only the signing job can request an OIDC token. It receives the built executable and signs it with
+SHA-256 and a SHA-256 RFC 3161 timestamp. A separate Windows job checks Authenticode, the timestamp
+and the packaged runtime using the same Sync commit as the build. The Linux publisher checks the
+verified SHA-256 and makes an identical copy for older clients. Any failed signing or verification
+step stops publication. For a local certificate or manual verification, see the
+[Sync signing guide](https://github.com/ErorNya/AuctionCodexSync#Windows-signing).
+
+For an explicitly approved unsigned test beta only, the repository variable `SYNC_SIGNING=unsigned-beta`
+skips signing on tags matching `vX.Y.Z-beta.N`. The workflow discloses this in the release notes.
+Remove the override after the test. Stable tags reject it. A signing failure never selects this mode.

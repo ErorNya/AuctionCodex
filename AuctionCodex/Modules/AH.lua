@@ -52,7 +52,7 @@ local function hasEndings(id, base)
     if endings[id] then
         return true
     end
-    base = string.lower(base)
+    base = U.keyName(base)
     local e = F.db and type(F.db.itemKeys) == "table" and F.db.itemKeys[id]
     for _, v in ipairs(type(e) == "table" and type(e.list) == "table" and e.list or {}) do
         if otherName(v.e, base) or otherName(v.n, base) then
@@ -65,7 +65,7 @@ end
 -- Whether a result lot is the item asked for: gear by its ending. A key whose name is not known
 -- here ("") matches no lot.
 local function sameEnding(item, link)
-    return item.kind ~= "gear" or item.name ~= "" and string.lower(U.linkName(link) or "") == item.name
+    return item.kind ~= "gear" or item.name ~= "" and U.keyName(U.linkName(link) or "") == item.name
 end
 
 -- "id:name" of the links already read for their ending's number: a full scan has some 120,000 gear
@@ -83,10 +83,10 @@ function A.keyFor(id, link)
             if endings[id] == nil then
                 local base = U.itemInfo(id)
                 if base then
-                    endings[id] = string.lower(name) ~= string.lower(base)
+                    endings[id] = U.keyName(name) ~= U.keyName(base)
                 end
             end
-            local lower = string.lower(name)
+            local lower = U.keyName(name)
             local read = id .. ":" .. lower
             if not readEndings[read] and not U.endingNumber(id, lower) then
                 U.learnEnding(id, U.endingFromLink(id, link), name)
@@ -942,7 +942,7 @@ function A.rememberKey(key, link, owned)
     end
     e.at = F.Engine.clock()
     local name = U.linkName(link) or (type(info) == "table" and info.itemName)
-    name = type(name) == "string" and string.lower(name) or nil
+    name = type(name) == "string" and U.keyName(name) or nil
     local level, suffix = key.itemLevel or 0, key.itemSuffix or 0
     for _, v in ipairs(e.list) do
         if v.l == level and v.s == suffix then
@@ -1002,7 +1002,7 @@ function A.versionRows(searchKey, inspect)
     for i = 1, (AH.GetNumItemSearchResults(searchKey) or 0) do
         local r = AH.GetItemSearchResultInfo(searchKey, i)
         if r and r.itemLink then
-            local this = string.lower(U.linkName(r.itemLink) or "")
+            local this = U.keyName(U.linkName(r.itemLink) or "")
             if not link then
                 link, name = r.itemLink, this
             elseif this ~= name then
@@ -1734,7 +1734,7 @@ function A.browseIdentity(row)
         return
     end
     local level, suffix = key.itemLevel or 0, key.itemSuffix or 0
-    local lower = string.lower(base)
+    local lower = U.keyName(base)
     local sample
     if AH.GetItemKeySampleLink then
         local ok, link = pcall(AH.GetItemKeySampleLink, key)
@@ -1743,7 +1743,7 @@ function A.browseIdentity(row)
         end
     end
     local title = U.linkName(sample)
-    if title and title ~= "" and string.lower(title) ~= lower then
+    if title and title ~= "" and U.keyName(title) ~= lower then
         return U.key(kind, id, title), sample, title
     end
     local known = F.db and type(F.db.itemKeys) == "table" and F.db.itemKeys[id]
@@ -1754,7 +1754,7 @@ function A.browseIdentity(row)
     end
     local ok, info = pcall(AH.GetItemKeyInfo, key)
     local full = ok and type(info) == "table" and info.itemName
-    if not U.secret(full) and type(full) == "string" and full ~= "" and string.lower(full) ~= lower then
+    if not U.secret(full) and type(full) == "string" and full ~= "" and U.keyName(full) ~= lower then
         return U.key(kind, id, full), nil, full
     end
     local learned = suffix ~= 0 and U.endingName(id, suffix)

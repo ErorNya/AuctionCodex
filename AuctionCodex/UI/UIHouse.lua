@@ -1365,9 +1365,8 @@ local function sell()
     local inputs = { qty, gold, silver, copper }
     label(form, 15, 240, 110, L("Duration"))
     -- Store the original duration index. The trade API expects 1/2/3.
-    local hours = { 2, 8, 24 }
     local function period(i)
-        return string.format(L("%d Hours"), hours[i])
+        return string.format(L("%d Hours"), T.DURATION_HOURS[i])
     end
     local menu = panel(form, 189, 269, 123, 99)
     menu:SetFrameStrata("DIALOG")
@@ -1389,7 +1388,7 @@ local function sell()
         toggle:SetText(period(index))
         menu:Hide()
     end
-    for i = 1, #hours do
+    for i = 1, #T.DURATION_HOURS do
         button(menu, 3, (i - 1) * 31 + 3, 117, period(i), function()
             selectPeriod(i)
             p.refresh()
@@ -1425,11 +1424,23 @@ local function sell()
         return tonumber(qty:GetText()) or 0, g * 10000 + s * 100 + c
     end
     local function setPrice(n)
+        n = U.stepDown(n)
         gold:SetText(tostring(math.floor(n / 10000)))
         silver:SetText(tostring(math.floor(n / 100) % 100))
         copper:SetText(tostring(n % 100))
     end
+    -- Keep the exact request until the server either creates the auction or asks
+    -- for a second click. Editing or leaving the form abandons its confirmation.
+    local request
+    local function abandon()
+        if request then
+            T.dismissPostWarning(request)
+            request = nil
+            note:SetText("")
+        end
+    end
     local function choose(v)
+        abandon()
         selected = v
         itemName:SetText(name(v))
         local _, _, quality = U.itemInfo(v.id)
@@ -1472,27 +1483,31 @@ local function sell()
             end
         end)
     end
-    local create = button(form, 15, 619, 297, "Create Auction", function()
-        if not selected then
+    local function selectedItem(items)
+        for _, v in ipairs(items) do
+            if v.key == selected.key and v.slot == selected.slot and v.bag == selected.bag and not v.locked then
+                return v
+            end
+        end
+    end
+    local create
+    create = button(form, 15, 619, 297, "Create Auction", function()
+        -- A lock or bag change may have happened since the last frame's redraw.
+        local item = selected and selectedItem(A.readBags())
+        if not item then
+            create:SetEnabled(false)
             return
         end
         local n, price = values()
-        for _, v in ipairs(A.bagItems()) do
-            if v.key == selected.key and v.slot == selected.slot and v.bag == selected.bag then
-                local ok, why = T.post(v, n, price, duration)
-                if not ok then
-                    F.Engine.notify(why)
-                    note:SetText(L(why or "Error"))
-                elseif why == "confirm" then
-                    note:SetText(L("Confirm"))
-                else
-                    p.reset()
-                    note:SetText(L("Posting..."))
-                end
-                p.refresh()
-                return
-            end
+        local ok, why = T.post(item, n, price, duration)
+        if not ok then
+            F.Engine.notify(why)
+            note:SetText(L(why or "Error"))
+        else
+            request = T.lastItem
+            note:SetText(L(why == "confirm" and "Confirm" or "Posting..."))
         end
+        p.refresh()
     end)
     create:SetHeight(38)
     theme.variant(create, "primary", true)
@@ -1529,12 +1544,23 @@ local function sell()
     empty:SetJustifyH("CENTER")
     function p.refresh()
         local n, price = values()
+        if request then
+            if request.qty ~= n or request.price ~= price or request.duration ~= duration then
+                abandon()
+            elseif T.pendingPost == request then
+                note:SetText(L("Confirm"))
+            elseif not T.postingNow() then
+                p.reset()
+                n, price = 0, 0
+            end
+        end
         local active = selected ~= nil
         if p.inputsActive ~= active then
             p.inputsActive = active
             for _, entry in ipairs(inputs) do
-                entry:SetEnabled(active)
-                entry:SetAlpha(active and 1 or theme.fieldDisabledAlpha)
+                local enabled = active and (entry ~= copper or U.priceGrid == 1)
+                entry:SetEnabled(enabled)
+                entry:SetAlpha(enabled and 1 or theme.fieldDisabledAlpha)
             end
             toggle:SetEnabled(active)
             max:SetEnabled(active)
@@ -1552,19 +1578,12 @@ local function sell()
         total(n * price)
         -- Show the same live limit used by the posting check, even
         -- when the player is still editing the quantity or price.
-        local available = selected and A.postCount(selected) or 0
+        local item = selected and selectedItem(A.bagItems())
+        local available = item and A.postCount(item) or 0
         if selected then
             inBags:SetText(string.format(L("In your bags · %d"), available))
         end
-        create:SetEnabled(
-            selected ~= nil
-                and not selected.locked
-                and T.wayReady()
-                and price > 0
-                and n % 1 == 0
-                and n > 0
-                and n <= available
-        )
+        create:SetEnabled(item ~= nil and T.wayReady() and price > 0 and n % 1 == 0 and n > 0 and n <= available)
         if not T.postingNow() and not selected then
             note:SetText("")
         end
@@ -1599,6 +1618,7 @@ local function sell()
         end)
     end
     function p.reset()
+        abandon()
         selected = nil
         menu:Hide()
         for _, fieldBox in ipairs(inputs) do
@@ -1667,14 +1687,14 @@ local function mine()
     function p.refresh()
         local data = {}
         local canCancel = false
-        local auctions = (bids and A.bids() or A.owned()) or {}
+        local auctions = bids and (A.bids() or {}) or A.owned()
         p.updateCounts(auctions)
         for _, a in ipairs(auctions) do
             if not p.class or select(12, U.itemInfo(a.id)) == p.class then
                 local title = name(a)
                 local left = a.timeLeft and math.ceil(a.timeLeft / 3600) .. " h"
                     or L(({ "Short", "Medium", "Long", "Very long" })[a.band] or "-")
-                local price = a.price or a.buyout
+                local price = a.hasBuyout and a.price or a.buyout
                 data[#data + 1] = {
                     title .. "  " .. UI.C.dim .. "×" .. (a.qty or 1) .. "|r",
                     a.bid and U.tableMoney(a.bid) or "-",
@@ -1701,6 +1721,9 @@ local function mine()
         cancel:SetShown(not bids)
         cancel:SetEnabled(canCancel)
         draw(data)
+    end
+    function p.reset()
+        chosen = nil
     end
     return p
 end

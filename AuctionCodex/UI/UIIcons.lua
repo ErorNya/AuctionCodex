@@ -60,12 +60,37 @@ AuctionCodex.UI.ICONS = {
     ["slot"] = 56,
 }
 
--- The small white masks use their original indices. Coins only have full-colour art.
-function AuctionCodex.UI.smallIconCoord(n)
+-- Pick the nearest prefiltered mask for the physical width of a control.
+local masks = {
+    [12] = { 29, 46 },
+    [14] = { 46, 46 },
+    [16] = { 44, 26 },
+    [20] = { 42, 2 },
+    [22] = { 2, 40 },
+    [36] = { 2, 2 },
+}
+local coins = {
+    [90] = { 39, 2 },
+    [113] = { 50, 2 },
+    [117] = { 42, 37 },
+    [124] = { 39, 16 },
+    [145] = { 2, 39 },
+    [165] = { 20, 39 },
+}
+
+function AuctionCodex.UI.iconPixels(n, width, drop)
+    local x, y = n % 8 * 64, math.floor(n / 8) * 64
     if n >= 37 and n <= 39 then
-        return
+        local slot = drop and coins[width * 10 + drop]
+        if slot then
+            return x + slot[1], y + slot[2], width
+        end
+        return x + 2, y + 2, 32
     end
-    local x = 66 + n % 21 * 21
-    local y = 450 + math.floor(n / 21) * 21
-    return x / 512, (x + 18) / 512, y / 512, (y + 18) / 512
+    local size = width > 25 and 36 or math.max(12, math.min(22, math.floor(width / 2 + 0.5) * 2))
+    if size == 18 then
+        return 66 + n % 21 * 21, 450 + math.floor(n / 21) * 21, 18
+    end
+    local slot = masks[size]
+    return x + slot[1], y + slot[2], size
 end

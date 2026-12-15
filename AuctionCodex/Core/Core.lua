@@ -631,6 +631,7 @@ function E.handle(event, ...)
         F.AH.throttleReset()
         F.Scan.stop()
         F.Trade.checkQueue = nil
+        F.Trade.dismissPostWarning()
         F.Trade.checkingOwned = nil
         F.Trade.held = {}
         F.Deals.clear()

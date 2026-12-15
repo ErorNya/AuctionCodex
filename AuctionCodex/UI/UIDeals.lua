@@ -2264,8 +2264,9 @@ function UI.fillInsight(view, o, h, now)
         return
     end
     local item = U.parseKey(o.key)
-    view.icon:SetTexture(icon(o.id or item and item.id))
-    view.icon:SetAlpha(o.preview and 0 or 1)
+    local id = o.id or item and item.id
+    view.icon:SetTexture(id and icon(id))
+    view.icon:SetAlpha(id and 1 or 0)
     local rawName = nameOf(o.key, o.link, o.name)
     view.name:SetText(U.linkName(rawName) or rawName or o.key)
     view.source:ClearAllPoints()
@@ -2315,15 +2316,18 @@ function UI.fillInsight(view, o, h, now)
 end
 
 -- Strategy pages share Deals' chart controls, including when a scan has no history.
-function UI.previewMarket(view, key, price, preview)
+function UI.previewMarket(view, key, price, preview, id)
     local now = F.Engine.clock()
-    if not key then
+    if not key and not id then
         UI.fillInsight(view, nil, nil, now)
         return
     end
-    local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    -- The recipe can identify the product before the auction house resolves its market key.
+    local h = key and F.Data.market(F.db, F.Engine.scope()).history[key]
     UI.fillInsight(view, {
         key = key,
+        id = id,
+        name = not key and (U.itemInfo(id) or "item:" .. id) or nil,
         price = price,
         preview = preview,
         source = preview and L("Preview · market") or L("Market reference"),

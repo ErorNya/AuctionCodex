@@ -602,9 +602,7 @@ end
 local PATH = "Interface\\AddOns\\AuctionCodex\\Media\\Codex-"
 T.PATH = PATH
 local ICONS = UI.ICONS or {}
--- The sheet is 512 px: 8 x 8 cells of 64, each icon 56 px in its cell with 4 px clear round it
--- (tools/icons/render.mjs); the coordinates cut the icon itself, not its margin.
-local ICON_GRID, ICON_CELL, ICON_PAD, ICON_SHEET = 8, 1 / 8, 4 / 512, 512
+local ICON_SHEET = 512
 
 -- Round 45% opacity to the nearest byte for both edit boxes and selectors.
 T.fieldDisabledAlpha = 115 / 255
@@ -698,32 +696,30 @@ local ICON_ALIAS = {
     ["chart-dot"] = "dot",
 }
 
--- The texture coordinates of an icon's cell in Codex-icons, or nil for a name the sheet has not.
-function T.iconCoord(name, texture)
+-- Pick a mask close to the rendered pixel size. A widget may be created
+-- before it has a width. refreshIcons repeats the choice after layout.
+function T.iconCoord(name, texture, size, drop)
     name = ICON_ALIAS[name] or (type(name) == "string" and name:gsub("^icon%-", "")) or name
     local n = ICONS[name]
     if not n then
         return nil
     end
-    -- Keep native artwork and inline escapes unchanged. Above 1.4x the
-    -- ordinary 13-16 unit controls need more detail than an 18 px mask.
-    local ratio = texture and T.pixelRatio(texture)
-    if ratio and ratio < 1.4 and math.abs(ratio - 1) >= 0.001 and UI.smallIconCoord then
-        local l, r, t, b = UI.smallIconCoord(n)
-        if l then
-            return l, r, t, b
+    if texture then
+        local width = texture.GetWidth and texture:GetWidth()
+        local ratio = T.pixelRatio(texture) or 1
+        if type(width) == "number" and width > 0 then
+            size = width * ratio
+        else
+            size = 16 * ratio
         end
     end
-    local col, row = n % ICON_GRID, math.floor(n / ICON_GRID)
-    return col * ICON_CELL + ICON_PAD,
-        (col + 1) * ICON_CELL - ICON_PAD,
-        row * ICON_CELL + ICON_PAD,
-        (row + 1) * ICON_CELL - ICON_PAD
+    local x, y, side = UI.iconPixels(n, size or 16, drop)
+    return x / ICON_SHEET, (x + side) / ICON_SHEET, y / ICON_SHEET, (y + side) / ICON_SHEET
 end
 
 -- An icon inline in a text, as the game's |T escape: `size` pixels, tinted `color` (0-1 each).
 function T.iconText(name, size, color, drop)
-    local l, r, t, b = T.iconCoord(name)
+    local l, r, t, b = T.iconCoord(name, nil, size, drop or 0)
     if not l then
         return ""
     end
@@ -734,8 +730,8 @@ function T.iconText(name, size, color, drop)
         size,
         l * ICON_SHEET,
         r * ICON_SHEET,
-        t * ICON_SHEET - (drop or 0),
-        b * ICON_SHEET - (drop or 0),
+        t * ICON_SHEET,
+        b * ICON_SHEET,
         math.floor(c[1] * 255 + 0.5),
         math.floor(c[2] * 255 + 0.5),
         math.floor(c[3] * 255 + 0.5)
@@ -746,9 +742,8 @@ end
 -- Keep the game textures in Util as a fallback when the UI is not loaded.
 local denominations = { "coin-gold", "coin-silver", "coin-copper" }
 local untinted = { 1, 1, 1 }
--- The coins sit just below the middle of the digits. Move the sampling
--- rectangle up within the clear gutter to lower the artwork by a fraction
--- of an em without changing the inline width or the editable price icons.
+-- Inline sizes have their own baseline in the sheet so the game need not
+-- shrink a detailed coin to a few pixels in a text string.
 local function moneyIcons(size, drop)
     return {
         g = T.iconText(denominations[1], size, untinted, drop),
@@ -851,7 +846,8 @@ function T.asset(texture, name)
     local l, r, t, b = T.iconCoord(name, texture)
     if l then
         T.scaledIcons[texture] = name
-        texture:SetTexture(PATH .. "icons", nil, nil, "TRILINEAR")
+        snapContour(texture)
+        texture:SetTexture(PATH .. "icons", nil, nil, "LINEAR")
         texture:SetTexCoord(l, r, t, b)
         return
     end
@@ -2612,10 +2608,10 @@ local function navInk(row, icon, on)
         return
     end
     if rawget(row, "codexNavProjected") then
-        T.asset(icon, "icon-" .. name)
         icon:ClearAllPoints()
         local m = chip and T.metrics.chip or T.metrics.nav
         icon:SetSize(m.icon, m.icon)
+        T.asset(icon, "icon-" .. name)
         icon:SetPoint("LEFT", row, "LEFT", m.inset + (chip and 0.5 or 0), -1)
         row.codexNavProjected = nil
     end
@@ -2702,8 +2698,10 @@ function T.navIcon(row, name)
     if rawget(row, "codexNavIcon") then
         return row.codexNavIcon
     end
-    local icon = picture(row, "ARTWORK", 2, "icon-" .. name)
+    local icon = row:CreateTexture(nil, "ARTWORK", nil, 2)
+    icon.codex = true
     icon:SetSize(T.metrics.nav.icon, T.metrics.nav.icon)
+    T.asset(icon, "icon-" .. name)
     icon:SetPoint("LEFT", row, "LEFT", T.metrics.nav.inset, -1)
     local selected = row.selected
     local on = selected and selected.IsShown and selected:IsShown()
@@ -2746,6 +2744,10 @@ function T.chip(row)
         icon:ClearAllPoints()
         local m = T.metrics.chip
         icon:SetSize(m.icon, m.icon)
+        local name = T.scaledIcons[icon]
+        if name then
+            icon:SetTexCoord(T.iconCoord(name, icon))
+        end
         icon:SetPoint("LEFT", row, "LEFT", m.inset + 0.5, -1)
         -- The transparent fringe of a projected icon is outside the
         -- design box and must not affect the caption's layout.
@@ -3158,9 +3160,9 @@ local function toolbarIcon(button, fs, icon, name)
             icon:SetSize(22, 22)
             icon:SetPoint("RIGHT", fs, "LEFT", -cell.gap, 0)
         else
+            icon:SetSize(16, 16)
             T.asset(icon, "icon-" .. name)
             icon:SetVertexColor(C.white[1], C.white[2], C.white[3])
-            icon:SetSize(16, 16)
             icon:SetPoint("RIGHT", fs, "LEFT", -8, 0)
         end
     end
@@ -3344,6 +3346,7 @@ function T.positionItemRim(rim, icon, center, projected, side)
 end
 
 function T.itemRim(owner, icon, preview, projected)
+    snapContour(icon)
     local rim
     if projected then
         rim = owner:CreateTexture(nil, "OVERLAY", nil, 1)

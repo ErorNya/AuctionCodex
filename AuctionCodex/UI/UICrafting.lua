@@ -99,8 +99,20 @@ function UI.createCrafting(p)
 end
 
 function UI.refreshCrafting()
+    local recipes = F.Crafting.profits()
+    -- Keep a selected recipe across pages, but never show an old product after it disappears.
+    if UI.craftSelected then
+        local id = UI.craftSelected.id
+        UI.craftSelected = nil
+        for _, recipe in ipairs(recipes) do
+            if recipe.id == id then
+                UI.craftSelected = recipe
+                break
+            end
+        end
+    end
     UI.craftLayout(UI.craftSelected or UI.craftProfOpen)
-    local rows = UI.craftTable.sort(F.Crafting.profits(), function(e, column)
+    local rows = UI.craftTable.sort(recipes, function(e, column)
         return ({ recipeName(e), e.cost, e.value, e.profit, e.perDay, e.route ~= "vendor" and e.sure or -1, e.route })[column]
     end)
     for i, r in ipairs(UI.craftTable.rows) do
@@ -124,12 +136,7 @@ function UI.refreshCrafting()
             r.cols[4]:SetText(e.perDay and string.format("~%.1f", e.perDay) or "-")
             r.cols[5]:SetText(e.route and e.route ~= "vendor" and UI.sureText(e.sure) or "-")
             r.cols[6]:SetText(UI.routeLabel(e.route) or "")
-            if UI.craftSelected and UI.craftSelected.id == e.id then
-                r.selected:Show()
-                UI.craftSelected = e
-            else
-                r.selected:Hide()
-            end
+            r.selected:SetShown(UI.craftSelected == e)
             r:Show()
         else
             r.recipe = nil
@@ -151,8 +158,8 @@ function UI.refreshCrafting()
     end
     UI.craftTotals(#UI.craftTable.sorted, cost, profit, expected)
     local shown = UI.craftSelected or rows[1]
-    local kind = shown and shown.out and F.AH.kindOf(shown.out)
-    UI.previewMarket(UI.craftInsight, kind and U.key(kind, shown.out), shown and shown.value, not UI.craftSelected)
+    local id = shown and shown.out
+    UI.previewMarket(UI.craftInsight, id and F.AH.keyFor(id), shown and shown.value, not UI.craftSelected, id)
     local empty = UI.craftTable.empty
     if #rows == 0 then
         -- Every recipe is unlearned (not merely "some recipes exist"): a learned recipe with no
@@ -215,6 +222,7 @@ function UI.refreshCrafting()
         UI.craftText:SetText(L("Material prices: the cheapest of the auction house, a merchant and your own recipes."))
     end
     UI.craftText:SetShown(s ~= nil and not UI.craftProfOpen)
+    UI.craftQueue:SetEnabled(s ~= nil)
     UI.craftShop:SetEnabled(s ~= nil and not s.missing)
 end
 

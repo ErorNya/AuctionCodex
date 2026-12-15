@@ -47,6 +47,30 @@ class ShareTests(unittest.TestCase):
         run(SHARE + '''local snap={scope='Realm-Alliance',at=now,items={{key='g:20:odd, name;x|y%',m=1000,min=900,n=2}}}
         local back=Sh.decode(Sh.encode(snap));assert(back.items[1].key=='g:20:odd, name;x|y%')''')
 
+    def test_non_ascii_names_survive_without_admitting_control_bytes(self):
+        run(SHARE + r"""local U = F.Util
+        GetLocale = function() return 'ruRU' end
+        local key = 'g:10001:черное одеяние из магической ткани'
+        local text = 'FF1|Realm-Alliance|100|' .. key .. ',42e,42e,1b;g:2:bad%00name,1,1,1;g:3:bad%7Fname,1,1,1'
+        local back = Sh.decode(text)
+        assert(#back.items == 1 and back.items[1].key == key)
+        assert(Sh.decode(Sh.encode(back)).items[1].key == key)
+        assert(U.key('gear', 10001, 'черное одеяние из магической ткани') == key)
+        assert(U.key('gear', 527, 'Épée DE glace') == 'g:527:Épée de glace')
+        assert(not U.otherLanguage(key))
+        GetLocale = function() return 'enUS' end
+        assert(U.otherLanguage(key))""")
+
+    def test_sync_name_matches_the_learned_local_gear_ending(self):
+        run(SHARE + """local U = F.Util
+        GetLocale = function() return 'ruRU' end
+        F.Data.adoptEndings(F.db)
+        U.learnEnding(10001, 0, 'Черное одеяние из магической ткани')
+        F.Data.adoptEndings(F.db)
+        local text = 'FF1|Realm-Alliance|100|g:10001:черное одеяние из магической ткани,42e,42e,1b'
+        assert(Sh.decode(text).items[1].key == 'g:10001:#0')
+        assert(U.key('gear', 10001, 'Черное одеяние из магической ткани') == 'g:10001:#0')""")
+
     def test_sending_paces_messages_and_receiving_merges(self):
         run(SHARE + '''assert(Sh.send('GUILD'));local n=#Sh.outbox;assert(n>=1)
         run(0.1);assert(#sentMessages==1);run(n*0.35+0.5);assert(#sentMessages==n and #Sh.outbox==0)

@@ -157,12 +157,25 @@ function U.globalPattern(template)
     return "^" .. s .. "$"
 end
 
--- Lower case for comparing names: string.lower leaves accented and Cyrillic capitals (UTF-8) alone.
+-- Gear keys keep the client's spelling outside ASCII. A locale-dependent string.lower
+-- can change individual bytes of UTF-8 names in the Windows simulator.
+function U.keyName(text)
+    if not text:find("[\128-\255]") then
+        return string.lower(text)
+    end
+    return (text:gsub("[A-Z]", string.lower))
+end
+
+-- Lower case for comparing names, including accented and Cyrillic capitals.
 function U.fold(text)
-    text = (text or ""):gsub("[A-Z]", string.lower) -- string.lower may mangle UTF-8 bytes
-    text = text:gsub("\195([\128-\158])", function(c)
+    text = U.keyName(text or "")
+    text = text:gsub("\195([\128-\150\152-\158])", function(c)
         return "\195" .. string.char(c:byte() + 32)
     end)
+    text = text:gsub("\208([\128-\143])", function(c)
+        return "\209" .. string.char(c:byte() + 16)
+    end)
+    text = text:gsub("\210\144", "\210\145")
     text = text:gsub("\208([\144-\175])", function(c)
         local b = c:byte()
         return b < 160 and "\208" .. string.char(b + 32) or "\209" .. string.char(b - 32)
@@ -185,8 +198,24 @@ local function numbersOf(id)
     local r = reverse[id]
     if r == nil then
         r = {}
-        for n, name in pairs(type(all[id]) == "table" and all[id] or {}) do
+        local endings = type(all[id]) == "table" and all[id] or {}
+        for n, name in pairs(endings) do
             r[name] = n
+        end
+        -- Sync lowercases Unicode. Keep exact names and skip ambiguous aliases.
+        local aliases = {}
+        for n, name in pairs(endings) do
+            if name:find("[\128-\255]") then
+                local folded = U.fold(name)
+                if not r[folded] then
+                    aliases[folded] = aliases[folded] == nil and n or false
+                end
+            end
+        end
+        for name, n in pairs(aliases) do
+            if n then
+                r[name] = n
+            end
         end
         reverse[id] = r
     end
@@ -229,7 +258,7 @@ function U.endingFromLink(id, link)
         end
     end
     local name, base = U.linkName(link), U.itemInfo(id)
-    if name and base and string.lower(name) == string.lower(base) then
+    if name and base and U.keyName(name) == U.keyName(base) then
         return 0
     end
     return nil
@@ -239,7 +268,7 @@ function U.learnEnding(id, number, name)
     if not F.db or not number or type(name) ~= "string" or name == "" then
         return
     end
-    name = string.lower(name)
+    name = U.keyName(name)
     if U.endingNumber(id, name) then
         return
     end
@@ -260,7 +289,7 @@ function U.key(kind, id, name)
     if kind == "commodity" then
         return "c:" .. id
     elseif kind == "gear" then
-        name = string.lower(name or "")
+        name = U.keyName(name or "")
         local number = U.endingNumber(id, name)
         return "g:" .. id .. ":" .. (number and "#" .. number or name)
     end

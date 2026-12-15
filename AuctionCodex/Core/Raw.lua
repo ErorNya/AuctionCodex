@@ -556,7 +556,7 @@ local function eachLot(text, id, name, fn)
             and not r.own
             and r.count > 0
             and r.buyout > 0
-            and (not name or not r.name or string.lower(r.name) == name)
+            and (not name or not r.name or U.keyName(r.name) == name)
         then
             fn(math.floor(r.buyout / r.count + 0.5), r.count)
         end

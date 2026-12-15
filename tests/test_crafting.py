@@ -57,6 +57,64 @@ class CraftingTests(unittest.TestCase):
         assert(UI.craftTable.rows[1].recipe and UI.craftTable.rows[1].name:GetText()=='Bolt of Linen Cloth')
         UI.craftTable.rows[1]:Click();assert(UI.craftShop:IsEnabled())''')
 
+    def test_preview_uses_the_crafted_item_before_and_after_selection(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        local view, row=UI.craftInsight, UI.craftTable.rows[1]
+        local asset, opacity, listed
+        function view.icon:SetTexture(file) asset=file end
+        function view.icon:SetAlpha(alpha) opacity=alpha end
+        function row.icon:SetTexture(file) listed=file end
+        C_Item.GetItemIconByID=function(id) return id==50 and 123456 or 134400 end
+        UI.refreshCrafting()
+        assert(asset==123456 and asset==listed and not UI.craftSelected,'use the product, not the spell')
+        assert(opacity==1,'the first row preview must show its icon before selection')
+        row:Click()
+        assert(UI.craftSelected and asset==123456 and opacity==1)
+        C_Item.GetItemIconByID=function() return 134400 end
+        UI.refreshCrafting()
+        assert(type(asset)=='string' and asset==listed and opacity==1,'same fallback while loading')
+        C_Item.GetItemIconByID=function() return 789123 end
+        UI.refreshCrafting()
+        assert(asset==789123 and listed==asset and opacity==1,'replace the fallback when the item arrives')''')
+
+    def test_preview_uses_the_sale_key_or_only_the_output_while_loading(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        local view=UI.craftInsight
+        local asset, key
+        function view.icon:SetTexture(file) asset=file end
+        C_Item.GetItemIconByID=function(id) return id==50 and 123456 or 134400 end
+        local fill=UI.fillInsight
+        UI.fillInsight=function(v,o,...)
+            if v==view then key=o and o.key end
+            return fill(v,o,...)
+        end
+        F.AH.keyFor=function(id) if id==50 then return 'g:50:#0','gear' end end
+        UI.refreshCrafting()
+        assert(key=='g:50:#0','use the same market key as the craft price')
+        F.AH.keyFor=function() return nil end
+        UI.refreshCrafting()
+        assert(key==nil and asset==123456,'an unknown market key must not hide a known item')
+        assert(view.name:GetText()=='Bolt of Linen Cloth' and view.h==nil)''')
+
+    def test_removed_recipe_clears_the_selected_product(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        local view=UI.craftInsight
+        local asset, opacity
+        function view.icon:SetTexture(file) asset=file end
+        function view.icon:SetAlpha(alpha) opacity=alpha end
+        UI.craftTable.rows[1]:Click()
+        assert(UI.craftSelected and asset and opacity==1)
+        F.Crafting.profits=function() return {} end
+        UI.refreshCrafting()
+        assert(not UI.craftSelected and not asset and opacity==0,'old product stayed on an empty page')
+        assert(view.name:GetText()=='' and not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())''')
+
     def test_learned_professions_button_shows_known_ranks(self):
         run(CRAFT + '''GetProfessions=function() return 171,164 end
         GetProfessionInfo=function(id) if id==171 then return 'Alchemy',nil,225,300 end return 'Tailoring',nil,150,225 end

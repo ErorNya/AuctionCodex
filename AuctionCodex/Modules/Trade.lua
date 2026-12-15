@@ -1826,13 +1826,25 @@ function T.onDropped()
     end
 end
 
+-- A warning belongs to one posting request. Keep lastPost intact in case a creation
+-- event arrives after the player left the form or closed the auction house.
+function T.dismissPostWarning(request)
+    if not request or T.lastItem == request then
+        T.pendingPost, T.lastItem = nil, nil
+    end
+end
+
 -- The game asks to confirm a post (price far from the market, etc.): the next Post click confirms.
 function T.onPostWarning()
     local l = T.lastPost
     if l and clock() - l.at < 10 and #l.ids == 0 then
         T.lastPost = nil
         T.pendingPost = T.lastItem
-        F.Engine.notify("confirm")
+        if T.pendingPost then
+            F.Engine.notify("confirm")
+        else
+            F.Engine.changed()
+        end
     end
 end
 

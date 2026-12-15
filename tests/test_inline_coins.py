@@ -6,7 +6,7 @@ from test_addon import ADDON, runtime
 
 
 class InlineCoinTests(unittest.TestCase):
-    def test_inline_sizes_share_full_art_with_the_edit_boxes(self):
+    def test_inline_sizes_are_rasterized_at_native_resolution_and_preserve_baselines(self):
         lua = runtime()
         coords = lua.eval("""
             function(index)
@@ -30,10 +30,10 @@ class InlineCoinTests(unittest.TestCase):
                     for x in range(left, right) if alpha[y * 512 + x]}
 
         util = lua.globals().AuctionCodex.Util
+        used = set()
         for index, key in enumerate("gsc", 1):
             original = tuple(map(int, coords(index)))
-            glyph = art(original)
-            self.assertTrue(glyph)
+            self.assertTrue(art(original))
             for name, size, drop in (
                 ("noteMoneyIcons", 9, 0), ("moneyIcons", 11, 3),
                 ("rowMoneyIcons", 11, 7),
@@ -45,9 +45,19 @@ class InlineCoinTests(unittest.TestCase):
                     self.assertTrue(tag.endswith(":255:255:255|t"))
                     self.assertIn(f"Codex-icons:{size}:{size}:0:0:512:512:", tag)
                     box = tuple(map(int, tag.split(":")[7:11]))
-                    left, right, top, bottom = original
-                    self.assertEqual(box, (left, right, top - drop, bottom - drop))
-                    self.assertEqual(art(box), glyph)
+                    l, r, t, b = box
+                    self.assertEqual((r-l, b-t), (size, size))
+                    self.assertNotIn(box, used)
+                    used.add(box)
+                    glyph = art(box)
+                    self.assertGreater(sum(glyph.values()), 0.3 * 255 * size ** 2)
+                    self.assertEqual(art((l-1, r+1, t-1, b+1)), glyph)
+                    self.assertGreater(sum(0 < v < 255 for v in glyph.values()), size)
+                    # Preserve the old baseline, including the lower table-row variant.
+                    middle = sum((y-t+.5)*a for (x,y),a in glyph.items()) / sum(glyph.values())
+                    self.assertAlmostEqual(middle / size, .5 + drop / 56, delta=.04)
+                    colors = {data[18+(x+y*512)*4:21+(x+y*512)*4] for (x,y),a in glyph.items() if a > 160}
+                    self.assertGreater(len(colors), 12)
 
 
 if __name__ == "__main__":
