@@ -36,7 +36,7 @@ function UI.createCrafting(p)
             { "Profit", 86 },
             { "Est./day", 66 },
             { "Sure", 60 },
-            { "Best", 70, "LEFT" },
+            { "Best", 94, "LEFT" },
         },
         CRAFT_ROWS,
         function(row)
