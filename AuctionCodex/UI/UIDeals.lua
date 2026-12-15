@@ -768,7 +768,9 @@ function UI.buildInsight(p, bottom)
                 best, gap = i, d
             end
         end
-        return xy[best].x, when(points[best].d) .. " · " .. U.money(points[best].v)
+        local external = view.h and view.h.externalDays and view.unit == 86400 and view.h.externalDays[points[best].d]
+        return xy[best].x,
+            (external and "Auctionator · " or "") .. when(points[best].d) .. " · " .. U.money(points[best].v)
     end
     local lastX, lastDetail, lastWidth
     local function hideTip()
@@ -1313,11 +1315,21 @@ function UI.createDeals(p)
         end
     end)
     UI.ignoreButton:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 7)
+    UI.ignoreSeller = button(bar, "Ignore seller", 154, function()
+        local d = UI.selected and F.Deals.get(UI.selected)
+        if d then
+            UI.showSellers(F.Sellers.details(d))
+        end
+    end)
+    UI.ignoreSeller:SetHeight(33)
+    UI.ignoreSeller:SetPoint("LEFT", UI.ignoreButton, "RIGHT", 8, 0)
     for _, b in ipairs({ UI.ignoreButton, UI.checkButton, UI.cancelButton, UI.buyButton }) do
         b:SetHeight(33)
     end
     UI.ignoreButton:SetWidth(88)
-    UI.checkButton:SetWidth(88)
+    -- Translated labels can be wider than the fixed footer art.
+    UI.checkButton:SetWidth(math.max(88, math.ceil(UI.labelWidth(UI.checkButton)) + 20))
+    UI.ignoreSeller:SetWidth(math.max(154, math.ceil(UI.labelWidth(UI.ignoreSeller)) + 20))
     UI.buyButton:SetWidth(156)
     -- To vendor: every deal bought click after click (F.Trade.runClick). Each click buys one lot
     -- (a commodity: one click asks the price, the next confirms); the next is checked meanwhile.
@@ -2259,11 +2271,21 @@ function UI.fillInsight(view, o, h, now)
     view.source:ClearAllPoints()
     view.source:SetPoint("TOPLEFT", view.name, "BOTTOMLEFT", 0, o.preview and -3 or -4.5)
     view.source:SetPoint("RIGHT", view.name, "RIGHT", o.preview and 6 or 14, 0)
-    view.source:SetText(o.source or L("Market reference"))
+    local imported = UI.localHistory(o.key, h, now)
+    local display = imported or h and UI.chartHistory(o.key, h, now)
+    view.source:SetText(
+        imported and L("Auctionator median low")
+            or display and display.externalDays and next(display.externalDays) and L("ACX with Auctionator lows")
+            or o.source
+            or L("Market reference")
+    )
     local reference = F.Market.marketReference(h, now)
     local current = reference.current and reference.current.price
     local median = reference.combined and reference.combined.median
-    local marketPrice = U.finite(current) and current or U.finite(median) and median or o.price
+    local marketPrice = imported and imported.reference
+        or U.finite(current) and current
+        or U.finite(median) and median
+        or o.price
     view.price:SetText(U.finite(marketPrice) and U.insightMoney(marketPrice) or "")
     local change = reference.current and reference.current.vsMedian
     if not U.finite(change) then
@@ -2286,7 +2308,7 @@ function UI.fillInsight(view, o, h, now)
         end
     end
     local points = F.Market.dayPrices(h and h.days, now, 14, "m")
-    view.points, view.h, view.now = points, h, now
+    view.points, view.h, view.now = points, display, now
     view.emptyText = nil
     view.paintView()
     UI.insightFacts(view, h, now, o.qty, o.perDay, o.vendor, points)
@@ -2784,8 +2806,21 @@ function UI.refreshDeals(scrolled)
             end
             lines = first
         end
+        local sellers, uncertain = F.Sellers.details(d)
+        if uncertain then
+            table.insert(
+                lines,
+                1,
+                UI.C.warn .. L("Seller uncertain. The auction house may choose the supplier.") .. "|r"
+            )
+        end
+        if #sellers > 0 then
+            lines[#lines + 1] = table.concat(sellers, ", ")
+        end
+        UI.ignoreSeller:SetEnabled(#sellers > 0)
         UI.dealBox.set(lines, d.key)
     else
+        UI.ignoreSeller:SetEnabled(false)
         UI.dealBox.set({ L("Select a deal. Its price is checked on the auction house before you can buy.") }, "")
     end
     UI.checkButton:SetEnabled(d ~= nil and not F.Deals.pending(d.key) and not F.Trade.busy() and not F.Scan.blocking())
@@ -2882,7 +2917,7 @@ function UI.createShop(p)
         {
             { "Name" },
             -- The model's columns at 0.903: 166, 101, 173 and 270 px, the status at the right.
-            { "Up to", 150 },
+            { "Price range", 150 },
             { "Qty", 92 },
             { "Cheapest", 155, nil, "The cheapest lot seen today; - when the item was not scanned today." },
             { "Status", 236 },
@@ -2951,7 +2986,10 @@ function UI.createShop(p)
                 F.Engine.notify(message)
                 return
             end
-            F.Shopping.add(key, max, qty, name, nil, percent)
+            if not F.Shopping.add(key, max, qty, name, nil, percent) then
+                F.Engine.notify(L("Invalid price range. Check the minimum and maximum."))
+                return
+            end
             UI.shopItem:SetText("")
             F.Engine.notify("saved")
         end)
@@ -2994,10 +3032,15 @@ function UI.createShop(p)
     end)
     UI.shopImport = button(p, "Import", 90, function()
         UI.showText(L("Paste a shopping list (Ctrl+V), then press Import."), "", function(value)
-            local taken, skipped = F.Shopping.import(value)
-            F.Engine.notify(string.format(L("%d items added, %d left out (no item ID or price)."), taken, skipped))
-            return taken > 0
+            UI.previewShopping(F.Shopping.preview(value))
+            return true
         end)
+    end)
+    UI.shopAuctionator = button(p, "From Auctionator", 144, UI.auctionatorShopping)
+    UI.shopDrafts = button(p, "Drafts", 90, function()
+        if UI.lastShoppingPreview then
+            UI.previewShopping(UI.lastShoppingPreview)
+        end
     end)
     UI.hiddenRefresh = button(p, "Refresh", 90, function()
         UI.refreshShop()
@@ -3019,7 +3062,14 @@ function UI.createShop(p)
             UI.theme.footerButton(UI.hiddenRefresh, "first")
             UI.theme.footerButton(UI.hiddenRemove, "secondLast")
         else
-            UI.buttonRow(p, { UI.shopExport, UI.shopImport }, { UI.shopIgnore, UI.shopRemove, UI.shopAdd })
+            local left = { UI.shopExport, UI.shopImport }
+            if UI.shopAuctionator:IsShown() then
+                left[#left + 1] = UI.shopAuctionator
+            end
+            if UI.shopDrafts:IsShown() then
+                left[#left + 1] = UI.shopDrafts
+            end
+            UI.buttonRow(p, left, { UI.shopIgnore, UI.shopRemove, UI.shopAdd })
             UI.theme.footerButton(UI.shopExport, "first")
             UI.theme.footerButton(UI.shopImport, "second")
             UI.theme.footerButton(UI.shopIgnore, "thirdLast")
@@ -3040,20 +3090,24 @@ function UI.createShop(p)
     end)
 end
 
--- Match the sidebar count to the rows currently at or below their target.
-local function shoppingQuote(key, history, day, maximum)
+-- The sidebar, row status and login notice use the same inclusive limits.
+local function shoppingQuote(key, history, day, maximum, minimum)
     local h = history[key]
     local last = h and h.days and h.days[#h.days]
     local cheap = last and last.d == day and last.min or nil
     local deal = F.Deals.get(key)
-    return cheap, (deal and deal.mode == "shop") or (cheap and maximum and cheap <= maximum)
+    local live = deal
+        and deal.mode == "shop"
+        and F.Shopping.rangeAllows(deal)
+        and (not minimum or F.Shopping.inRange(deal.maxUnit, minimum, maximum))
+    return cheap, live or F.Shopping.inRange(cheap, minimum, maximum), live
 end
 
 function UI.shoppingMatches()
     local history = F.Data.market(F.db, F.Engine.scope()).history
     local day, count = math.floor(F.Engine.clock() / 86400), 0
     for _, key in ipairs(F.Shopping.keys()) do
-        local _, match = shoppingQuote(key, history, day, F.Shopping.maxPrice(key))
+        local _, match = shoppingQuote(key, history, day, F.Shopping.maxPrice(key), F.Shopping.saved(key).min)
         if match then
             count = count + 1
         end
@@ -3075,7 +3129,7 @@ function UI.refreshShop()
     for _, key in ipairs(not UI.shopHidden and F.Shopping.keys() or {}) do
         local e = F.Shopping.saved(key)
         local max = F.Shopping.maxOf(e, key)
-        rows[#rows + 1] = { key = key, name = e.name, max = max, qty = e.qty, percent = e.percent }
+        rows[#rows + 1] = { key = key, name = e.name, min = e.min, max = max, qty = e.qty, percent = e.percent }
     end
     for _, b in ipairs(UI.shopHidden and F.Shopping.blockedKeys() or {}) do
         local origin = type(b.origin) == "table" and "Shopping list" or b.origin == "here" and "Added here" or "Deals"
@@ -3089,7 +3143,8 @@ function UI.refreshShop()
     end
     local day = math.floor(F.Engine.clock() / 86400)
     for _, e in ipairs(rows) do
-        local cheap, match = shoppingQuote(e.key, history, day, e.max)
+        local cheap, match, live = shoppingQuote(e.key, history, day, e.max, e.min)
+        e.live = live
         e.cheap = cheap
         e.state = e.blocked and 4 or match and 1 or not cheap and 3 or 2
     end
@@ -3108,7 +3163,6 @@ function UI.refreshShop()
         local e = rows[i]
         if e then
             local item = U.parseKey(e.key)
-            local d = F.Deals.get(e.key)
             UI.bindRowItem(r, e.key)
             r.icon:SetTexture(icon(item and item.id))
             r.name:SetText(nameOf(e.key, nil, e.name))
@@ -3119,12 +3173,22 @@ function UI.refreshShop()
                 r.cols[3]:SetText(e.usual and rowMoney(e.usual) or "-")
             else
                 local max = e.max and e.max > 0 and rowMoney(e.max) or "-"
-                r.cols[1]:SetText(e.percent and e.percent .. "% " .. max or max)
+                if e.max and e.max >= 10000 and e.max % 100 ~= 0 then
+                    max = U.plainMoney(e.max):gsub(" ", "")
+                end
+                local limit = e.percent and e.percent .. "% " .. max or max
+                if e.min then
+                    limit = U.plainMoney(e.min):gsub(" ", "")
+                        .. "–"
+                        .. (e.percent and e.percent .. "%" or U.plainMoney(e.max):gsub(" ", ""))
+                end
+                r.cols[1]:SetText(limit)
                 r.cols[2]:SetText(e.qty or L("any"))
                 r.cols[3]:SetText(cheap)
                 r.cols[4]:SetText(
-                    d and d.mode == "shop" and UI.C.good .. L("for sale now") .. "|r"
+                    e.live and UI.C.good .. L("for sale now") .. "|r"
                         or not e.cheap and UI.C.dim .. L("not on sale") .. "|r"
+                        or e.min and e.cheap < e.min and L("below your minimum")
                         or e.max and e.max > 0 and (e.state == 1 and UI.C.good .. L("at your price") .. "|r" or L(
                             "above your price"
                         ))
@@ -3161,6 +3225,9 @@ function UI.refreshShop()
     for _, w in ipairs({ UI.shopItem, UI.shopIgnore, UI.shopImport, UI.shopExport }) do
         w:SetShown(not UI.shopHidden)
     end
+    UI.shopAuctionator:SetShown(not UI.shopHidden and #F.Compat.auctionatorLists() > 0)
+    UI.shopDrafts:SetShown(not UI.shopHidden and UI.lastShoppingPreview ~= nil)
+    UI.layoutShopButtons()
     UI.layoutShopEntry()
     UI.hiddenItem:SetShown(UI.shopHidden)
     UI.hiddenRefresh:SetShown(UI.shopHidden)
@@ -3201,6 +3268,9 @@ function UI.refreshShop()
         )
         if #limit > 6 or #qty > 4 then
             source = string.format(L("%s up to %s"), qty, limit)
+        end
+        if e.min then
+            source = qty .. " × " .. U.plainMoney(e.min):gsub(" ", "") .. "–" .. limit
         end
         UI.fillInsight(
             UI.shopInsight,
@@ -3425,7 +3495,8 @@ function UI.refreshBids()
             local o = F.Bids.offer(c.key)
             UI.bindRowItem(r, c.key)
             r.icon:SetTexture(icon(c.id))
-            r.name:SetText(nameOf(c.key))
+            local uncertain = F.Sellers.status(o or c) ~= "known"
+            r.name:SetText((uncertain and UI.C.warn .. L("Seller?") .. "|r  " or "") .. nameOf(c.key))
             r.cols[1]:SetText(count(c))
             r.cols[2]:SetText(U.money(math.floor(bidOf_(c) / count(c) + 0.5)))
             r.cols[3]:SetText(U.money(math.floor((c.value or 0) / count(c) + 0.5)))
@@ -3695,7 +3766,12 @@ function UI.refreshMyBids()
                 UI.pct(F.Market.thresholds(s).minROI)
             )
         end
-        if selected.advice == "rebid" then
+        if selected.seller == "unknown" or selected.seller == "mixed" then
+            lines[#lines + 1] = L("Seller uncertain. The auction house may choose the supplier.")
+        end
+        if selected.advice == "ignored" then
+            lines[#lines + 1] = L("Seller excluded from purchases.")
+        elseif selected.advice == "rebid" then
             lines[#lines + 1] = string.format(
                 L("Outbid. Bidding %s again brings %s if you win; if you are outbid again the money comes back."),
                 U.money(selected.price),
@@ -3725,7 +3801,9 @@ function UI.refreshMyBids()
     UI.myBidText:SetText(table.concat(lines, "\n"))
     -- Only a bid still on the house can be answered: an ended one (gone from the list, its mail not
     -- read yet) has no auction left to bid on or buy out.
-    local open = selected ~= nil and (selected.status == "leading" or selected.status == "outbid")
+    local open = selected ~= nil
+        and selected.seller ~= "blocked"
+        and (selected.status == "leading" or selected.status == "outbid")
     UI.myBidAgain:SetEnabled(open and selected.status == "outbid" and selected.next ~= nil and F.AH.isOpen())
     UI.myBidBuyout:SetEnabled(open and selected.buyout ~= nil and F.AH.isOpen())
     UI.myBidRefresh:SetEnabled(F.AH.isOpen())

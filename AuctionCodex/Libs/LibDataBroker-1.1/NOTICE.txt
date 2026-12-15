@@ -1,0 +1,11 @@
+LibDataBroker-1.1, minor 4, by tekkub. All rights reserved.
+https://github.com/tekkub/libdatabroker-1-1
+Unmodified upstream Git blob f47c0cd73ee4811d4b3664b482e39e7c58f1c0ef.
+
+The author's "Note to addon authors" explicitly directs authors to embed
+the library in their addon. No broader license is assumed.
+https://www.wowace.com/projects/libdatabroker-1-1
+
+The required CallbackHandler-1.0, minor 8, is from the Ace3 project.
+https://github.com/WoWUIDev/Ace3/tree/master/CallbackHandler-1.0
+See ../CallbackHandler-1.0/LICENSE.txt for its BSD license.

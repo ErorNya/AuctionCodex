@@ -327,6 +327,13 @@ function UI.createAdvisor(p)
         UI.advisorTables.plan.offset = 0
         UI.refresh()
     end)
+    add("sellers", "Ignore seller", 154, function()
+        local names = {}
+        for _, rival in ipairs(F.Advisor.rivals()) do
+            names[#names + 1] = rival.name
+        end
+        UI.showSellers(names)
+    end)
     UI.advisorReset = button(p, "Reset figures", 100, function()
         F.Advisor.resetSniper()
         UI.refresh()
@@ -771,7 +778,8 @@ function refresh.rivals(t)
             .. L("5 undercuts in 7 days: reposting only lowers the price. Hold the item or sell another.")
             .. "|r"
     )
-    showButtons({})
+    UI.advisorButtons.sellers:SetEnabled(#all > 0)
+    showButtons({ "sellers" })
 end
 
 function refresh.chars(t)

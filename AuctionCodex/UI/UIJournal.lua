@@ -17,7 +17,11 @@ local JOURNAL_TOP, JOURNAL_ASK = 38, 70
 local JOURNAL_DETAIL = 66
 -- The six numeric/text columns after Name in the sketch. Reserve the Loss
 -- column whenever fees are present, including lots outside the visible page.
-local NO_FEES = { 0, 126.5, 72.5, 116.7, 116.7, 0, 116.7, 107.92 }
+local NO_FEES = { 0, 126.5, 72.5, 116.7, 116.7, 0, 116.7, 107.92, 0 }
+local WITH_FEES = { 0, 92, 70, 110, 88, 64, 90, 108, 0 }
+local REALM = { 0, 88, 68, 96, 93, 0, 96, 102, 102 }
+local REALM_FEES = { 0, 82, 64, 88, 84, 64, 85, 95, 98 }
+local HOUSES = { "Alliance", "Horde", "Neutral", "Server", "Unknown" }
 function UI.createJournal(p)
     UI.journalPage = p
     UI.unknownText = text(p, "GameFontHighlightSmall")
@@ -26,11 +30,15 @@ function UI.createJournal(p)
     UI.unknownText:SetJustifyH("LEFT")
     UI.unknownText:SetSpacing(2)
     UI.unknownNo = button(p, "Not bought", 130, function()
-        F.Trade.settle(1, false)
+        if not UI.characterScope then
+            F.Trade.settle(1, false)
+        end
     end)
     UI.unknownNo:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -JOURNAL_TOP)
     UI.unknownYes = button(p, "It was bought", 130, function()
-        F.Trade.settle(1, true)
+        if not UI.characterScope then
+            F.Trade.settle(1, true)
+        end
     end)
     UI.unknownYes:SetPoint("RIGHT", UI.unknownNo, "LEFT", -UI.PAGE_GAP, 0)
     -- Every purchase and what became of it: what it cost, what its posts lost, what it sold for.
@@ -58,11 +66,12 @@ function UI.createJournal(p)
                 nil,
                 "Unconfirmed: some vendor stock is absent from bags, but no sale was recorded. It may be elsewhere; no revenue is invented.",
             },
+            { "Character", 102 },
         },
         12,
         function(r)
             if r.lotID and r.key then
-                UI.journalSelected = { id = r.lotID, key = r.key }
+                UI.journalSelected = { id = r.lotID, key = r.key, owner = rawget(r, "lotOwner") }
                 UI.refreshJournal()
             end
         end,
@@ -100,7 +109,7 @@ function UI.createJournal(p)
     UI.journalResolve = {}
     local function resolve(state)
         local pick = UI.journalSelected
-        if not pick then
+        if UI.characterScope or not pick or pick.owner then
             return
         end
         local c = F.Engine.char()
@@ -150,7 +159,22 @@ function UI.createJournal(p)
         UI.journalResolve[spec[2]] = b
         left[#left + 1] = b
     end
-    UI.buttonRow(actions, left, { UI.exportButton })
+    UI.journalScope = UI.characterButton(actions)
+    UI.journalCharacter = button(actions, "Next character", 150, UI.nextCharacter)
+    UI.journalCharacter:SetPoint("BOTTOMLEFT", actions, "BOTTOMLEFT")
+    UI.journalHouseButton = button(actions, "All houses", 105, function()
+        local index = 0
+        for i, house in ipairs(HOUSES) do
+            if UI.journalHouse == house then
+                index = i
+            end
+        end
+        UI.journalHouse = HOUSES[index + 1]
+        UI.journalSelected = nil
+        UI.lotTable.offset = 0
+        UI.refresh()
+    end)
+    UI.buttonRow(actions, left, { UI.journalHouseButton, UI.journalScope, UI.exportButton })
     UI.placeJournalLines(false)
 end
 
@@ -164,6 +188,9 @@ end
 -- Old aggregate totals are never presented as invented historical transactions.
 function UI.lotHistory(lot)
     local lines = { nameOf(lot.key or "", nil, lot.name) }
+    if lot.character then
+        lines[1] = lot.character .. " • " .. lines[1]
+    end
     if lot.historyIncomplete then
         lines[#lines + 1] = L("History incomplete: older movements were not retained; totals may include them.")
     end
@@ -223,17 +250,17 @@ function UI.lotHistory(lot)
             or "Sold outside addon"
         lines[#lines + 1] = L(label)
     end
-    local c = F.Engine.char()
+    local c = lot.characterData or F.Engine.char()
     for _, id in ipairs(chains) do
-        lines[#lines + 1] = UI.chainSummary(c, id)
+        lines[#lines + 1] = UI.chainSummary(c, id, lot.characterLots)
     end
     return lines
 end
 
 -- T21: one line on a chain purchase -> craft or disenchant -> sale: what the materials cost, what
 -- the products brought so far and the profit (final once every product is sold).
-function UI.chainSummary(char, id)
-    local p = F.Data.chainProfit(char, id)
+function UI.chainSummary(char, id, lots)
+    local p = F.Data.chainProfit(char, id, lots)
     if not p then
         return L("Chain no longer kept.")
     end
@@ -272,26 +299,64 @@ end
 
 UI.lotKind = F.Analytics.lotKind
 
+-- A purchase may combine fills. Do not assign a mixed lot to a single house.
+local function purchaseHouse(lot, houses)
+    local side = houses[lot.id]
+    for _, event in ipairs(lot.events or {}) do
+        if event.kind == "buy" and event.scope then
+            local house = F.Analytics.house(event)
+            side = side and side ~= house and "Unknown" or house
+        end
+    end
+    return side or "Unknown"
+end
+
 -- Check all uses the same filter. Only the page needs counts and bag reconciliation.
 function UI.journalLots(counts, pending)
     local view = UI.journalFilter or "all"
     local out = {}
-    local c = F.Engine.char()
-    local lots = F.Data.lots(c)
-    for _, lot in ipairs(lots) do
-        local kind = (counts or view ~= "all") and UI.lotKind(lot)
-        if counts then
-            counts[kind] = (counts[kind] or 0) + 1
-        end
-        if pending and lot.mode == "vendor" and not lot.reconciled then
-            pending[lot.key] = (pending[lot.key] or 0) + lot.left
-        end
-        if view == "all" or kind == view then
-            out[#out + 1] = lot
-        end
-    end
+    local scope = UI.characterScope
     if counts then
-        counts.all = #lots
+        counts.all = 0
+    end
+    for _, who in ipairs(F.Analytics.characters(scope)) do
+        local c, houses = who.data, {}
+        local lots = F.Analytics.lots(c, scope)
+        if UI.journalHouse then
+            for _, e in ipairs(c.journal or {}) do
+                if e.kind == "buy" and e.scope then
+                    local side = F.Analytics.house(e)
+                    for _, ref in ipairs(e.lots or {}) do
+                        local known = houses[ref.id]
+                        houses[ref.id] = known and known ~= side and "Unknown" or side
+                    end
+                end
+            end
+        end
+        for _, lot in ipairs(lots) do
+            if not UI.journalHouse or purchaseHouse(lot, houses) == UI.journalHouse then
+                local kind = (counts or view ~= "all") and UI.lotKind(lot)
+                if counts then
+                    counts.all = counts.all + 1
+                    counts[kind] = (counts[kind] or 0) + 1
+                end
+                if not scope and pending and lot.mode == "vendor" and not lot.reconciled then
+                    pending[lot.key] = (pending[lot.key] or 0) + lot.left
+                end
+                if view == "all" or kind == view then
+                    if scope then
+                        out[#out + 1] = setmetatable({
+                            owner = who.owner,
+                            character = who.name,
+                            characterData = c,
+                            characterLots = lots,
+                        }, { __index = lot })
+                    else
+                        out[#out + 1] = lot
+                    end
+                end
+            end
+        end
     end
     return out
 end
@@ -347,10 +412,17 @@ local function sortValue(lot, column)
     if column == 8 then
         return lotProfit(lot)
     end
+    if column == 9 then
+        return lot.character
+    end
 end
 
 function UI.refreshJournal()
-    local s = F.Trade.summary(7)
+    local scope = UI.characterScope
+    UI.journalScope:SetText(UI.scopeLabel())
+    UI.journalCharacter:SetShown(not not scope)
+    UI.journalHouseButton:SetText(L(UI.journalHouse or "All houses"))
+    local s = F.Analytics.summary(7, scope)
     local summary = string.format(
         L("Last 7 days: spent %s • received %s • profit of closed sales %s\nIn stock (bought, not sold yet): %s"),
         U.noteMoney(s.spent),
@@ -359,7 +431,7 @@ function UI.refreshJournal()
         U.noteMoney(s.held)
     )
     local c = F.Engine.char()
-    local u = c.unknown and c.unknown[1]
+    local u = not scope and c.unknown and c.unknown[1] or nil
     if u then
         UI.unknownText:SetText(
             string.format(
@@ -380,8 +452,10 @@ function UI.refreshJournal()
     local counts, held, pending = {}, {}, {}
     local lots = UI.journalLots(counts, pending)
     UI.journalCounts(counts)
-    for _, item in ipairs(F.AH.merchantItems()) do
-        held[item.key] = (held[item.key] or 0) + item.count
+    if not scope then
+        for _, item in ipairs(F.AH.merchantItems()) do
+            held[item.key] = (held[item.key] or 0) + item.count
+        end
     end
     local selected, fees
     for _, lot in ipairs(lots) do
@@ -389,14 +463,15 @@ function UI.refreshJournal()
             fees = true
         end
         local pick = UI.journalSelected
-        if pick and lot.id == pick.id and lot.key == pick.key then
+        if pick and lot.id == pick.id and lot.key == pick.key and pick.owner == lot.owner then
             selected = lot
         end
     end
-    local widths = NO_FEES
-    if fees or UI.lotTable.sortIndex == 6 then
-        widths = nil
+    if not scope and UI.lotTable.sortIndex == 9 then
+        UI.lotTable.sortIndex = nil
     end
+    local loss = fees or UI.lotTable.sortIndex == 6
+    local widths = scope and (loss and REALM_FEES or REALM) or (loss and WITH_FEES or NO_FEES)
     UI.lotTable.columnWidths(widths)
     if not selected then
         UI.journalSelected = nil
@@ -406,29 +481,60 @@ function UI.refreshJournal()
         week[#week + 1] = line
     end
     week[#week + 1] = UI.C.dim .. L("Click a purchase for its history.") .. "|r"
-    UI.journalHistory.set(
-        selected and UI.lotHistory(selected) or week,
-        selected and (selected.key .. ":" .. selected.id) or "week"
-    )
+    week[#week + 1] = L("Daily totals in UTC • events in local time • CSV up to 500 events per character")
     -- Keep secondary actions on the card's surface. Give a reconciliation
     -- its normal button face only while a purchase can be resolved.
-    local enabled = selected ~= nil and not selected.reconciled
+    local enabled = not scope and selected ~= nil and not selected.reconciled
     for _, b in pairs(UI.journalResolve or {}) do
+        b:SetShown(not scope)
         b:SetEnabled(enabled)
         b.codexSlice:set(enabled and "btn-gray" or "chip")
     end
     UI.exportButton.codexSlice:set("tab-active")
     table.sort(lots, function(a, b)
-        return (a.at or 0) > (b.at or 0)
+        if (a.at or 0) ~= (b.at or 0) then
+            return (a.at or 0) > (b.at or 0)
+        end
+        if a.owner ~= b.owner then
+            return a.owner < b.owner
+        end
+        return a.id > b.id
     end)
+    if UI.journalHouse then
+        week[1] = L("Filtered by purchase house. CSV uses the house recorded on each event.")
+        week[2] = #lots > 0 and date("%Y-%m-%d", lots[#lots].at or 0) .. " – " .. date("%Y-%m-%d", lots[1].at or 0)
+            or "-"
+    end
     lots = UI.lotTable.sort(lots, sortValue)
+    local measured = UI.measure(
+        UI.lotTable,
+        (UI.journalFilter or "all") .. (UI.journalHouse or ""),
+        "Cost",
+        function(lot)
+            return lot.qty, lot.cost, lot.received
+        end,
+        "Received"
+    )
+    local lines = selected and UI.lotHistory(selected) or week
+    if measured then
+        table.insert(lines, 1, measured)
+    end
+    UI.journalHistory.set(
+        lines,
+        measured or selected and ((selected.owner or "") .. ":" .. selected.key .. ":" .. selected.id) or "week"
+    )
     local keys = {}
     for _, lot in ipairs(lots) do
         if (lot.lost or 0) > 0 then
-            keys[#keys + 1] = lot.key
+            local owner = lot.characterData or c
+            keys[owner] = keys[owner] or {}
+            table.insert(keys[owner], lot.key)
         end
     end
-    local losses = #keys > 0 and F.Data.lossEvidenceFor(c, keys)
+    local losses = {}
+    for owner, items in pairs(keys) do
+        losses[owner] = F.Data.lossEvidenceFor(owner, items)
+    end
     for i, r in ipairs(UI.lotTable.rows) do
         local lot = lots[i]
         if lot then
@@ -436,6 +542,8 @@ function UI.refreshJournal()
             local item = U.parseKey(lot.key or "")
             UI.bindRowItem(r, lot.key)
             r.lotID = lot.id
+            r.lotOwner = lot.owner
+            r.cols[8]:SetText(lot.character or "")
             r.icon:SetTexture(icon(item and item.id))
             r.name:SetText(nameOf(lot.key or "", nil, lot.name))
             local st = F.STRATEGY[UI.lotKind(lot)]
@@ -443,7 +551,8 @@ function UI.refreshJournal()
             r.cols[2]:SetText(lot.sold == lot.qty and tostring(lot.sold) or row.sold)
             r.cols[3]:SetText(rowMoney(row.each))
             r.cols[4]:SetText(rowMoney(lot.cost))
-            local evidence = losses and losses[lot.key]
+            local personal = losses[lot.characterData or c]
+            local evidence = personal and personal[lot.key]
             local approximate = evidence and (evidence.estimated > 0 or evidence.unattributed > 0)
             r.cols[5]:SetText(
                 (lot.lost or 0) > 0
@@ -467,7 +576,7 @@ function UI.refreshJournal()
             r:Show()
         else
             UI.bindRowItem(r)
-            r.lotID = nil
+            r.lotID, r.lotOwner = nil, nil
             r:Hide()
         end
     end
@@ -620,7 +729,10 @@ end
 
 -- CSV export: the journal of the character in a text box to copy (Ctrl+A, Ctrl+C).
 function UI.showExport()
-    UI.showText(L("Journal as CSV: press Ctrl+A, then Ctrl+C to copy."), F.Analytics.csv())
+    UI.showText(
+        L("Journal as CSV: press Ctrl+A, then Ctrl+C to copy."),
+        F.Analytics.csv(UI.characterScope, UI.journalHouse)
+    )
 end
 
 -- A window with a text to copy, or (with onImport) a box to paste into and an Import button.

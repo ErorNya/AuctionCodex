@@ -1312,6 +1312,10 @@ SlashCmdList.AUCTIONCODEX = function(msg)
         return
     end
     if msg == "diag" then
+        local restriction = F.Report.postRestriction(L)
+        if restriction then
+            say("Auction Codex: " .. restriction)
+        end
         local blocked = F.db and type(F.db.blockedActions) == "table" and F.db.blockedActions or {}
         if #blocked == 0 then
             say("Auction Codex: " .. L("No blocked action recorded."))
@@ -1332,7 +1336,7 @@ SlashCmdList.AUCTIONCODEX = function(msg)
         end
         local last = F.Scan.last
         if not last then
-            say("Auction Codex: " .. L("No full scan yet."))
+            say("Auction Codex " .. U.brand(F.version) .. ": " .. L("No full scan yet."))
             return
         end
         local s = last.stats

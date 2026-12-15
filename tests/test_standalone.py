@@ -1,5 +1,4 @@
-"""Auction Codex needs no other addon: players install it alone. Other addons (TSM, Auctionator, ...)
-may help development (tools/calibrate.py), never the addon at run time."""
+"""Auction Codex runs alone. Only Compat reads the optional Auctionator integration."""
 
 import pathlib
 import re
@@ -7,8 +6,10 @@ import unittest
 
 from test_addon import ADDON, runtime, toc_files
 
-# Public entry points of other auction addons; the addon must not call them.
+# Keep optional reads inside the compatibility adapter and reject other dependencies.
 FOREIGN = re.compile(r'\b(TSM_API|TradeSkillMaster|Auctionator|AUCTIONATOR_\w+|AuctionDB|LibTSM\w*)\b')
+OPTIONAL = {'Auctionator', 'AUCTIONATOR_PRICE_DATABASE', 'AUCTIONATOR_SHOPPING_LISTS'}
+STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 
 def code_lines(path: pathlib.Path):
@@ -23,14 +24,19 @@ class StandaloneTests(unittest.TestCase):
         toc = (ADDON / 'AuctionCodex.toc').read_text(encoding='utf-8')
         self.assertNotRegex(toc, r'(?im)^##\s*(RequiredDeps|Dependencies|Dep\w*)\s*:')
 
-    def test_no_code_calls_another_auction_addon(self):
-        found = [f'{p.name}:{n}: {c.strip()}' for p in toc_files() for n, c in code_lines(p) if FOREIGN.search(c)]
+    def test_only_compat_reads_optional_auctionator_data(self):
+        found = [f'{p.name}:{n}: {c.strip()}' for p in toc_files() for n, c in code_lines(p)
+                 for name in FOREIGN.findall(STRING.sub('', c))
+                 if p.name != 'Compat.lua' or name not in OPTIONAL]
         self.assertEqual(found, [])
 
     def test_the_addon_loads_and_opens_without_any_library(self):
         lua = runtime()
         G = lua.globals()
         self.assertIsNone(G.LibStub)
+        self.assertIsNone(G.Auctionator)
+        self.assertIsNone(G.AuctionCodex.Compat.auctionatorList('missing'))
+        self.assertEqual(len(G.AuctionCodex.Compat.auctionatorLists()), 0)
         lua.execute("fire('AUCTION_HOUSE_SHOW')")
         self.assertTrue(G.AuctionCodex.UI.frame)
 

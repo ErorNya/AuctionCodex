@@ -2024,8 +2024,14 @@ function M.priceSeries(days, scans, now, span)
         if type(d) == "table" and U.finite(d.d) then
             -- A day's point at its middle, or now for today.
             local t = math.min(now, d.d * 86400 + 43200)
-            keep(out.usual, t, d.m)
-            keep(out.cheap, t, d.min)
+            if d.auctionator then
+                -- A separate display series, excluded from the normal range.
+                out.auctionator = out.auctionator or {}
+                keep(out.auctionator, t, d.min)
+            else
+                keep(out.usual, t, d.m)
+                keep(out.cheap, t, d.min)
+            end
         end
     end
     for _, s in ipairs(type(scans) == "table" and scans or {}) do
@@ -2427,11 +2433,14 @@ function M.evaluateMedian(rows, ctx)
     end
     -- The gap rule: lots far dearer than the cheap ones are asking prices nobody pays, and a usual
     -- price drawn up by them is no price to relist at. Sales seen above the jump prove it wrong.
-    local gap = M.gapPrice(rows)
+    local gap = M.gapPrice(ctx.allListings or rows)
     if U.finite(gap) and gap > 0 and gap < target and not (U.finite(paid) and paid > gap) then
         target = gap
     end
     local exit = U.stepDown(target, kind)
+    if ctx.excludedUnit and exit and ctx.excludedUnit < exit then
+        return nil, "blocked"
+    end
     if not U.finite(exit) or exit <= 0 then
         return nil, "no_median"
     end
@@ -2957,6 +2966,9 @@ function M.evaluate(rows, ctx)
         qty, cost = qty + take, cost + take * r.unit
         used[#used + 1] = { unit = r.unit, qty = take, auctionID = r.auctionID }
         local nextUnit = take < r.qty and r.unit or (rows[i + 1] and rows[i + 1].unit)
+        if ctx.excludedUnit then
+            nextUnit = math.min(nextUnit or ctx.excludedUnit, ctx.excludedUnit)
+        end
         -- The prices this prefix may sell at: one step under the next lot left (the highest; within
         -- the player's maximum share of the usual price), and below it what buyers really paid
         -- (M.saleCap). The median is Market reset's price, not Resale's. Each is judged by the sales seen at it (Est./day caps

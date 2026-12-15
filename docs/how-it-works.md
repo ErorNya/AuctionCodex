@@ -172,6 +172,74 @@ hours decay with a **2-day half-life**, so recent behaviour counts most.
 scan pairs. With 0 pairs there is no estimate yet: the item is still *collecting*. When lot-by-lot
 data exists (below), it is used instead of the level method.
 
+### Sales calibration on 14 December 2026
+
+Use a trusted local SavedVariables file, the matching `AuctionCodex_Official/Data.lua` and a copy of
+the collector's price database. The tool reads the pack as text, opens SQLite read-only and runs
+the addon's own Lua in the test client. Keep these inputs and the CSV on this machine.
+
+```sh
+python tools/calibrate.py --save AuctionCodex.lua --scope "EU Normal-Alliance" --official Data.lua --prices prices.db --csv same-day.csv
+python tools/calibrate.py --save AuctionCodex.lua --scope "EU Normal-Alliance" --prices prices.db --forward --csv following-day.csv
+```
+
+With no file arguments the tool looks for the first installed save and the official pack. If the
+installation moved, set `ACX_GAME` to the current `_forever_` folder for the terminal session before
+running either `tools/calibrate.py` or `tools/check_savedata.py`. This overrides any old `acx.game` path.
+The optional `--tsm AppData.lua` accepts only a matching UTC download date and region. The tool
+infers the region from the auction house prefix and rejects a conflicting `--region`. The available
+November download was excluded. TSM's regional averages do not identify a sale on this auction house.
+
+**EU Normal, Alliance.** The 12 December archive had 2,052 dated plain items and commodities at
+13:32 UTC. Of these, 879 had no estimate and one was stale. The same-day comparison uses only complete
+intervals inside 12 December. The forward comparison uses observations after the forecast, from
+13 December 00:37 through 14 December 00:04 UTC. Each series needs at least 23 hours, scaled to 24.
+Hourly rows merge gear variants, so the comparison excludes gear and item IDs with bonus variants.
+A missing estimate or missing reference is excluded. Zero observations stay in the sample.
+
+The table reports **pairs / median absolute difference in units per day**. Each column groups by its
+own reference volume. Net drops reconstruct the pack's sum of decreases in listed supply. The site's
+`proven` column counts shrinking stacks and cheaper stacks that disappeared with them. Combined adds
+inferred purchases. All three cover every price. Est./day at the usual price counts sales from 85%
+of that price upwards. These different thresholds matter when interpreting the differences.
+
+| Reference units/day | 12 Dec net drops | Following net drops | Following proven | Following combined |
+|---|---:|---:|---:|---:|
+| 0 to <0.5 | — | — | 630 / 0.095 | 56 / 0.095 |
+| 0.5 to <2 | 2 / 1.014 | — | 5 / 0.575 | 12 / 0.976 |
+| 2 to <10 | 35 / 6.165 | 18 / 7.102 | 24 / 5.259 | 128 / 5.922 |
+| 10 to <50 | 264 / 27.45 | 279 / 27.57 | 44 / 16.25 | 333 / 24.31 |
+| 50+ | 821 / 440.4 | 811 / 478.3 | 432 / 963.8 | 606 / 751.3 |
+
+For the 1,135 fresh comparisons against the following combined series, median time watched was
+1.794 hours and the decayed exposure was 1.720 hours. Decay affects earlier sales too. In 585 cases
+no units qualified locally, and 126 had only whole-lot disappearances. Peer estimates contributed to
+1,099 forecasts and community estimates to 22. Five displayed zero. The median absolute difference
+was 57.25 units/day as displayed, 58.34 with local observations alone, 58.34 counting whole lots
+in full instead of half and 55.27 without the four smoothing hours. Against the narrower proven
+series the last three differences were 2.14, 3.64 and 3.15 respectively. This evidence does not
+support changing both Est./day and Sure by a fixed factor.
+
+**Direct pack check.** The installed 14 December pack at 20:04 UTC had 8,411 matching positive
+records with enough hours. Only 2,067 had numeric estimates, all stale from 12 December. For reference,
+the stale pairs and median absolute gaps were 48 / 0.618, 926 / 3.252, 680 / 12.56 and 413 / 266.46
+in the four nonempty bands starting at 0.5. The pack omits zero movements. Its data can also
+contribute to a forecast, so these rows are descriptive only.
+
+**Seller invoices.** The tool checks all houses and dates for each character before assigning an
+invoice to a post. Repeated observations of the same sale count once. Ambiguous matches are excluded.
+The comparison uses a post's original forecast only if that post accounts for all confirmed units
+of the item that day. One 11 December post had a unique same-character journal sale and invoice.
+It sold eight units between 20:39 and 20:40 UTC. The invoice read at 23:04 confirmed 5,054 copper
+net plus 266 cut. The two-hour post recorded 250.63/day. In the 2 to <10 band the gap to the personal
+lower bound was 242.63 units/day (one observation, no other populated bands). For that day and item
+the site had 23 hours of data with 307 proven and 1,112 inferred units. The corresponding daily
+gaps were 69.72 against proven, 1,230.07 against combined and 2,078.41 against net drops.
+The recorded one-unit Sure was zero and the post sold. One more post was unresolved. A player's
+sales give a lower bound on market demand and a single short listing cannot validate a 48-hour
+probability. Keep the existing formulas pending more resolved posts, including expiries.
+
+
 ### Sales tracked lot by lot
 
 `Market.trackSales`, `Market.recordSales`, `Scan.trackLots`. A full scan lists an item's auctions in
@@ -330,10 +398,40 @@ red below.
 for items it has seen, so an unknown name is searched on the auction house: the item of exactly that
 name, or the only one containing it.
 
-If the item has no vendor deal or resale and is on the shopping list: take every unit
-at or below the wanted price, up to the wanted quantity and the budget (one auction for items and
-gear). Its "profit" is the saving against the wanted price. Bought units are booked with mode
+If the item has no vendor deal or resale, Shopping takes units within the saved
+price range, including both endpoints, up to the requested quantity and budget.
+For items and gear it selects one eligible auction by ID. For commodities the
+server fills orders from the cheapest stack, so a stack below the minimum stops
+the order. A changed multi-unit quote requires a fresh check when a minimum applies.
+Its "profit" is the saving against the maximum. Bought units are booked with mode
 `shop` and are kept out of Post next bought.
+
+**Import.** Review pasted Auction Codex, Goldwright and Auctionator lists or select a
+list in **From Auctionator**. Text fields 9 and 10 hold the minimum and maximum in
+gold. The API returns both prices in copper. Auction Codex exports a floor as
+`min=5000` for 50 silver and a cap as `max=12500` for 1 gold 25 silver.
+The review keeps exact variants, quantities and percentage rules.
+Resolve unknown names with **Search**, choose a variant, or enter a missing maximum.
+Invalid ranges are skipped. Unsupported filters stay in the review. **Drafts** reopens the
+last review this session. Import leaves existing rules and ignored items alone.
+The limits are 500 entries and 100,000 bytes of text.
+
+**Ignored sellers.** In Deals or Rivals, choose **Ignore seller** and select a
+name. **Settings → Ignored sellers** lists and restores names for this auction
+house. Ignoring every known owner excludes the lot when the list is complete.
+With mixed or unknown owners the auction house may choose the seller. The list
+includes sellers at the same price beyond the scan's 40 retained lots. Commodity
+orders stop before the first excluded price. For five minutes Quick Scan hides
+an anonymous low known to come only from ignored sellers, even when the browse
+groups several gear variants. Exact searches still check for new sellers.
+If My Bids identifies an anonymous auction, that owner applies only to the same
+active auction ID in this house. Your own units do not count as another seller.
+The original prices still count for market history, resale, posting and competition.
+
+**Price context.** While local or shared history is sparse the chart may show up to
+14 daily lows from the active Auctionator 359 database. Its labelled median
+is a local display value. It never feeds sales estimates, purchase rules or
+shared snapshots. Unknown gear variants and neutral houses skip this fallback.
 
 ### Disenchant deal
 

@@ -1,6 +1,6 @@
 AuctionCodex = AuctionCodex or {}
 local F = AuctionCodex
-F.version = "3.5.0-beta.1"
+F.version = "3.6.0-beta.1"
 
 -- The ways stock is bought and sold, in the one order every page lists them (Deals, Journal and
 -- profit, the Selling note). `id` is the saved name (positions, lots, the log: old names kept, so

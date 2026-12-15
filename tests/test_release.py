@@ -30,6 +30,11 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertNotIn('future', result)
         self.assertIn('/blob/v1.2.0-beta.4/docs/testing.md', result)
 
+    def test_guide_links_point_at_the_same_tag_from_the_release_page(self):
+        body = tool('release_notes').render(
+            '## [3.6.0-beta.1]\n[Calibration](docs/how-it-works.md#sales)\n', '3.6.0-beta.1', 'owner/repo')
+        self.assertIn('[Calibration](https://github.com/owner/repo/blob/v3.6.0-beta.1/docs/how-it-works.md#sales)', body)
+
     def test_legacy_beta_can_fall_back_to_base_section(self):
         notes = tool('release_notes')
         result = notes.render('## [1.2.0]\n\n- Base notes.\n', '1.2.0-beta.2', 'owner/repo')
@@ -94,6 +99,23 @@ class ReleaseCommandTests(unittest.TestCase):
         self.assertEqual(lines[0], 'FAIL: test_added_installs (test_sync_profiles.ProfileTests.test_added_installs)')
         self.assertEqual(len(lines), 4, lines)
         self.assertIn('AssertionError: a != b', lines)
+
+    def test_sync_can_tag_a_prepared_version_and_stops_on_a_failed_diff(self):
+        flow = tool('devflow')
+        for status, expected in [(0, ['add', 'diff', 'tag', 'push']),
+                                 (1, ['add', 'diff', 'commit', 'tag', 'push']),
+                                 (128, ['add', 'diff'])]:
+            steps = []
+
+            def git(args, **kwargs):
+                steps.append(args[1])
+                code = status if args[1] == 'diff' else 0
+                return flow.subprocess.CompletedProcess(args, code, '', '')
+
+            with self.subTest(status=status), patch.object(flow.subprocess, 'run', git), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(flow.release_sync('3.6.0-beta.1'), status in (0, 1))
+                self.assertEqual(steps, expected)
 
     def test_a_red_ci_stops_the_release_before_the_version_is_written(self):
         # 3.0.0 and 3.1.0 were tagged on commits whose Linux CI had failed, so GitHub published nothing.

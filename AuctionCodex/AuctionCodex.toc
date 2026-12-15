@@ -14,7 +14,7 @@
 ## Category-zhCN: 拍卖
 ## Category-zhTW: 拍賣
 ## IconTexture: Interface\AddOns\AuctionCodex\Media\Logo
-## Version: 3.5.0-beta.1
+## Version: 3.6.0-beta.1
 ## AddonCompartmentFunc: AuctionCodex_OnCompartmentClick
 ## AddonCompartmentFuncOnEnter: AuctionCodex_OnCompartmentEnter
 ## AddonCompartmentFuncOnLeave: AuctionCodex_OnCompartmentLeave
@@ -33,6 +33,8 @@ Core\Log.lua
 Modules\Market.lua
 Core\Data.lua
 Modules\Shopping.lua
+Modules\ShoppingImport.lua
+Modules\Sellers.lua
 Modules\Plans.lua
 Modules\AH.lua
 Modules\Scan.lua
@@ -53,11 +55,13 @@ Core\Raw.lua
 Core\Report.lua
 Core\Core.lua
 UI\UI.lua
+UI\UISelection.lua
 UI\UIIcons.lua
 UI\UITheme.lua
 UI\UISkin.lua
 UI\UIGamepad.lua
 UI\UIDeals.lua
+UI\UIShopping.lua
 UI\UISelling.lua
 UI\UIAnalytics.lua
 UI\UICrafting.lua

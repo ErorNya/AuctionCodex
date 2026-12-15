@@ -19,6 +19,8 @@ def render(changelog: str, version: str, repository: str) -> str:
     body = '\n'.join(sections.get(selected, [])).strip()
     if not body:
         raise ValueError(f'No changelog notes for {version}')
+    # A GitHub release page resolves relative paths outside the source tree.
+    body = body.replace('](docs/', f'](https://github.com/{repository}/blob/v{version}/docs/')
     warning = ''
     if '-' in version:
         warning = (

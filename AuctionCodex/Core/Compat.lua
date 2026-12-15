@@ -89,6 +89,144 @@ function C.secret(v)
     return not ok or s == true
 end
 
+-- A diagnostic reading only. A missing or unreadable flag is unknown.
+function C.combatLockdown()
+    if type(InCombatLockdown) == "function" then
+        local ok, active = pcall(InCombatLockdown)
+        if ok and not C.secret(active) and type(active) == "boolean" then
+            return active
+        end
+    end
+end
+
+-- Auctionator
+local function auctionatorLoaded()
+    if type(Auctionator) ~= "table" then
+        return false
+    end
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    if not loaded then
+        return true
+    end
+    local ok, ready = pcall(loaded, "Auctionator")
+    return ok and ready
+end
+
+-- Auctionator 359 unpacks only the active realm into Database.db. Avoid other
+-- realms, disabled databases and the neutral house, which has no distinct key.
+local function auctionatorPrices(item, side, hardcore)
+    local a = Auctionator
+    if not a.Constants.IsForever or (side ~= "Alliance" and side ~= "Horde") then
+        return
+    end
+    if
+        a.Config
+        and a.Config.Options
+        and a.Config.Options.NO_PRICE_DATABASE
+        and a.Config.Get(a.Config.Options.NO_PRICE_DATABASE)
+    then
+        return
+    end
+    local realm = a.Variables.GetConnectedRealmRoot()
+    local root = realm:match("^(.+) " .. side .. "$")
+    if not root or root == "?" or (root == "HC") ~= hardcore then
+        return
+    end
+    if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
+        -- Auctionator 359 names regional houses by ruleset, without the region.
+        -- Do not let an active table for another ruleset cross into this house.
+        local rules, active = Enum.GameRule, C_GameRules.IsGameRuleActive
+        local pvp, rp = active(rules.PvPRuleset), active(rules.RPRuleset)
+        if type(pvp) ~= "boolean" or type(rp) ~= "boolean" or active(rules.HardcoreRuleset) ~= hardcore then
+            return
+        end
+        local expected = pvp and rp and "RPPvP" or pvp and "PvP" or rp and "RP" or hardcore and "HC" or "PvE"
+        if root ~= expected or F.Engine.realmName() == "?" then
+            return
+        end
+    elseif not C.connectedRealms()[C.realmKey(root)] then
+        return
+    end
+    local db = AUCTIONATOR_PRICE_DATABASE[realm]
+    if type(db) ~= "table" or db.version ~= 2 or db.serialized or a.Database.db ~= db then
+        return
+    end
+    local key = tostring(item.id)
+    if item.kind == "gear" then
+        -- Our numbers are itemSuffix IDs. Auctionator uses its own indexes.
+        -- The base ID pools all endings and is unsafe even for plain gear.
+        if not item.suffix or item.suffix == 0 then
+            return
+        end
+        local label
+        for bonus, index in pairs(a.Utilities.SuffixBonusIDs) do
+            if F.Static.suffixOf[bonus] == item.suffix then
+                if label and label ~= index then
+                    return
+                end
+                label = index
+            end
+        end
+        if not label then
+            return
+        end
+        key = "gr:" .. key .. ":" .. label
+    end
+    return db[key], a.Constants.SCAN_DAY_0
+end
+
+function C.auctionatorPrices(item, side, hardcore)
+    if item and auctionatorLoaded() then
+        local ok, entry, epoch = pcall(auctionatorPrices, item, side, hardcore)
+        if ok and type(entry) == "table" and U.finite(epoch) then
+            return entry, epoch
+        end
+    end
+end
+
+local function shoppingAPI()
+    local api = auctionatorLoaded() and type(Auctionator.API) == "table" and Auctionator.API.v1
+    if
+        type(api) == "table"
+        and type(api.GetShoppingListItems) == "function"
+        and type(api.ConvertFromSearchString) == "function"
+    then
+        return api
+    end
+end
+
+function C.auctionatorLists()
+    local names = {}
+    if shoppingAPI() and type(AUCTIONATOR_SHOPPING_LISTS) == "table" then
+        for _, list in ipairs(AUCTIONATOR_SHOPPING_LISTS) do
+            if type(list) == "table" and type(list.name) == "string" and not list.isTemporary then
+                names[#names + 1] = list.name
+            end
+        end
+    end
+    return names
+end
+
+function C.auctionatorList(name)
+    local api = shoppingAPI()
+    if api then
+        local ok, items = pcall(api.GetShoppingListItems, "AuctionCodex", name)
+        if ok and type(items) == "table" then
+            return items
+        end
+    end
+end
+
+function C.auctionatorTerm(query)
+    local api = shoppingAPI()
+    if api then
+        local ok, term = pcall(api.ConvertFromSearchString, "AuctionCodex", query)
+        if ok and type(term) == "table" then
+            return term
+        end
+    end
+end
+
 -- Realms
 -- A realm name as the game compares them: no spaces or hyphens, case ignored ("Argent Dawn" and
 -- "ArgentDawn" are one realm).

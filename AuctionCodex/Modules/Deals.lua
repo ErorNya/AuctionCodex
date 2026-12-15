@@ -220,7 +220,13 @@ function D.evaluateMedian(g, history, now, ctx, slice)
     -- ordinary price cap. The median route uses Market.paidTop instead.
     ctx.market = nil
     ctx.budget = math.min(ctx.itemBudget, D.medianRoom(g.key, now, slice))
-    return F.Market.evaluateMedian(g.rows, ctx)
+    if not ctx.buyRows then
+        ctx.buyRows, ctx.excludedUnit = F.Sellers.buyRows(g.rows, g.kind, g.scope)
+        ctx.allListings = g.rows
+    end
+    local median, why = F.Market.evaluateMedian(ctx.buyRows, ctx)
+    F.Sellers.attach(median, ctx.buyRows, g.kind)
+    return median, why
 end
 
 -- Evaluates a scan group or live listings. `g` has key, kind, id, rows, market, link.
@@ -234,16 +240,21 @@ function D.evaluate(g, vendor, history, now, slice)
     -- Use the same price and posting limit as Sell.
     ctx.usual = F.Market.usual(history) or g.market
     ctx.limit, ctx.undercut = F.Trade.postLimit(ctx.usual), F.Trade.undercut
-    local deal, reason = F.Market.evaluate(g.rows, ctx)
+    local rows, excludedUnit = F.Sellers.buyRows(g.rows, g.kind, g.scope)
+    if #rows == 0 and excludedUnit then
+        return nil, "blocked", "blocked"
+    end
+    ctx.buyRows, ctx.allListings, ctx.excludedUnit = rows, g.rows, excludedUnit
+    local deal, reason = F.Market.evaluate(rows, ctx)
     local ordered = F.Shopping.orderEntry and F.Shopping.orderEntry(g.key)
     if ordered then
-        deal, reason = F.Shopping.evaluate(g.rows, g.key, ctx.budget), nil
+        deal, reason = F.Shopping.evaluate(rows, g.key, ctx.budget), nil
     elseif not deal then
-        deal = F.Shopping.evaluate(g.rows, g.key, ctx.budget)
+        deal = F.Shopping.evaluate(rows, g.key, ctx.budget)
     end
     if not ordered and g.kind == "gear" and F.Disenchant.active() then
         local keep = F.Disenchant.sellValue(g.id, g.kind, g.key, vendor, ctx.usual)
-        local de = F.Disenchant.evaluate(g.rows, g.id, ctx.budget, keep)
+        local de = F.Disenchant.evaluate(rows, g.id, ctx.budget, keep)
         -- A shopping deal counts one auction (the player wants the item), a disenchant deal every
         -- lot: their profits do not compare, and the shopping list wins as an order does.
         if de and (not deal or deal.mode ~= "shop" and de.profit > deal.profit) then
@@ -270,6 +281,7 @@ function D.evaluate(g, vendor, history, now, slice)
                 end
             end
             d.found = now or clock()
+            F.Sellers.attach(d, rows, g.kind)
             return d
         end
         -- Only a resale and a vendor deal pair up; a shopping or disenchant deal stands alone.
@@ -787,14 +799,14 @@ function D.replace(deals, scope)
     D.scope = scope
     local keep = {}
     for _, d in ipairs(D.list) do
-        if sameHouse and d.verified and clock() - d.verified < D.FRESH then
+        if sameHouse and d.verified and clock() - d.verified < D.FRESH and F.Sellers.allRoutesAllowed(d, scope) then
             keep[d.key] = d
         end
     end
     D.list = {}
     D.listAt, D.quickDone = clock(), nil
     for _, d in ipairs(deals) do
-        if not U.otherLanguage(d.key) then
+        if not U.otherLanguage(d.key) and F.Sellers.allRoutesAllowed(d, scope) then
             D.list[#D.list + 1] = keep[d.key] or d
         end
         keep[d.key] = nil
@@ -807,7 +819,7 @@ function D.replace(deals, scope)
 end
 
 function D.add(deal, scope)
-    if scope ~= D.scope or U.otherLanguage(deal.key) then
+    if scope ~= D.scope or U.otherLanguage(deal.key) or not F.Sellers.allRoutesAllowed(deal, scope) then
         return
     end
     -- Wallet changes and failed checks can change the rank of an existing row in place.
@@ -900,12 +912,22 @@ function D.addFound(keys, price, now, anyEnding)
     if type(keys) ~= "table" then
         keys = { keys }
     end
-    local best
+    local best, observed, excluded
     for _, key in ipairs(keys) do
-        local deal = foundDeal(key, price, now, anyEnding)
+        local blocked = F.Sellers.blockedPrice(key, price, D.scope)
+        local deal = not blocked and foundDeal(key, price, now, anyEnding)
+        excluded = excluded or blocked
         if deal and (not best or (deal.profit or 0) < (best.profit or 0)) then
             best = deal
         end
+        if deal and blocked == false and (not observed or (deal.profit or 0) < (observed.profit or 0)) then
+            observed = deal
+        end
+    end
+    -- One browse price covers every ending. An unrelated ending with no
+    -- observation at this price cannot reinstate the excluded one.
+    if anyEnding and best and (excluded or F.Sellers.excludedEnding(best.id, price, D.scope)) then
+        best = observed
     end
     if not best then
         return nil
@@ -2863,6 +2885,7 @@ end
 function D.verifyCallback(k, rows, complete, callback)
     local d = D.get(k)
     if rows and complete then
+        F.Sellers.observeLow(k, rows, F.Engine.scope(), clock())
         local item = U.parseKey(k)
         local history = F.Data.market(F.db, F.Engine.scope()).history[k]
         local g = {
@@ -2877,23 +2900,32 @@ function D.verifyCallback(k, rows, complete, callback)
         if last and last.groups and last.groups[k] and last.scope == F.Engine.scope() then
             -- A negative check supersedes the old scan too. Keep only the prefix evaluation
             -- uses (40 lots and the following price), so a wallet gain can reuse the newest rows.
-            local checked = { key = g.key, kind = g.kind, id = g.id, market = g.market, link = g.link, rows = {} }
-            for i = 1, math.min(41, #rows) do
-                checked.rows[i] = rows[i]
-            end
+            local checked = {
+                key = g.key,
+                kind = g.kind,
+                id = g.id,
+                market = g.market,
+                link = g.link,
+                rows = F.Sellers.prefix(rows, g.kind, 41),
+            }
             last.checkedGroups = last.checkedGroups or {}
             last.checkedGroups[k] = checked
         end
         local live, reason = D.evaluate(g, F.AH.vendorPrice(item.id), history, clock())
         if live then
-            live.verified = clock()
-            live.rows = rows
-            if live.alt then
-                live.alt.verified, live.alt.rows = live.verified, rows
+            local scope, verified = F.Engine.scope(), clock()
+            local function mark(route)
+                if route then
+                    route.verified, route.rows = verified, rows
+                    -- A commodity quote keeps sellerLots until confirmation.
+                    if route.sellerLots then
+                        route.sellerLots.scope = scope
+                    end
+                end
             end
-            if D.medianOf(live) then
-                live.median.verified, live.median.rows = live.verified, rows
-            end
+            mark(live)
+            mark(live.alt)
+            mark(D.medianOf(live))
             D.add(live, D.scope)
             D.alert(live)
         else

@@ -1,24 +1,39 @@
 # Current development status
 
-Updated 14 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
+Updated 15 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
 
 ## Releases
 
 The latest stable release is [Auction Codex 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)
 (3.4.0, Sync 0xAB), on GitHub, CurseForge, Wago and WoWInterface.
 
-The TOC and `Core/Util.lua` both declare `3.5.0-beta.1`, and so does Sync's `VERSION` (a release writes
-all three; players see 0x35b, see its [changelog section](../CHANGELOG.md)). Work after it is under
-Unreleased there.
+The TOC and `Core/Util.lua` both declare `3.6.0-beta.1`, as does Sync's `VERSION`.
+This is the local candidate for **0x36b with Sync 0xADb**. It ships the rename to Auction Codex
+and `AuctionCodexSync.exe`. Its [release notes](../CHANGELOG.md#unreleased) stay under Unreleased
+until publication. Both repositories use the same version tag when the maintainer approves release.
 
-The next release is 0x36b (3.6.0-beta.1) with Sync 0xADb. It ships the rename to Auction Codex and
-`AuctionCodexSync.exe`. Not released yet: wait for the maintainer to say so.
+## December plan and integration checks
 
-## The UI after the web model (not committed, not checked in game)
+The working copies implement A1–A7 and C1–C4. The live client checks in item 0 are still open.
+Use the [in-game checklist](testing.md) with a fresh start of the updated Forever client.
+
+| Area | Evidence and remaining checks |
+|---|---|
+| A1 | [Sales calibration](how-it-works.md#sales-calibration-on-14-december-2026) compares historical hourly data, the official pack and confirmed invoices. One resolved post is insufficient to change Est./day or Sure. |
+| A2–A4 | `test_auctionator.py` and `test_bid_seller_identity.py` cover local prices, seller exclusions and reviewed imports. Check faction keys, mixed sellers and neutral houses in game. |
+| A5–A7 | `test_realm_tools.py` checks both character scopes, row totals and the broker. Confirm the display in Titan Panel or ElvUI. |
+| C1–C2 | In the site checkout, `test_reports.py` exercises the private Sync path and deliveries to a local outbox. Upgrade the account service and worker before Sync, following `site/DEPLOYMENT.md`. |
+| C3–C4 | The site tests Discord sign-in with a simulated provider. Public guides cover six professions on three houses. Missing fees or prices leave a labelled subtotal. |
+
+Community price summaries still flow through the data repository. The account service receives
+private journal entries and opted-in listings directly from Sync. Auctionator and TSM stay local.
+
+## UI verification
 
 The maintainer asked for the whole UI to look and work like `studio/addon/sketches/auction_codex_web.html`.
-It is built and installed, and the Studio renders every page against the model, but none of it has been
-tried in the game.
+Studio renders the pages against the model. Start the game from a full shutdown after upgrading
+so it loads all new files. The [in-game checklist and simulation results](testing.md) identify
+the checks still open on the current client.
 
 - Our own window (`UI/UIWindow.lua`, `UI.win`), dragged by its header, the spot kept in
   `settings.windowPos`. The header holds Buy, Sell, Auctions, Auction Codex and More (other addons'
@@ -75,7 +90,10 @@ Check in game after a full restart (new pictures and fonts):
 - Official prices (`AuctionCodex_Official`, written on the maintainer's PC by `..\site`): the prices, the
   "Blizzard" labels and Between houses, which needs 12 hours of sales.
 - Retail 12.x features, before calling Retail supported.
-- `That action is currently restricted` while posting outside combat: reported once, not reproduced.
+- `That action is currently restricted` while posting outside combat was reported once. If it recurs,
+  run `/acx diag` or copy `/acx bug` before reloading. The session records combat lockdown and
+  client restriction flags at send and reply separately from blocked addon actions. A question mark
+  means the client did not supply a readable value.
 
 ## Facts to keep in mind
 

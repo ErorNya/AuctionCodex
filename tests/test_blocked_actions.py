@@ -52,6 +52,12 @@ class BlockedActionTests(unittest.TestCase):
         local said = printed[#printed]
         assert(said:find('?', 1, true) and not said:find('nil', 1, true), said)''')
 
+    def test_diag_reports_the_loaded_version_before_the_first_scan(self):
+        run(SETUP + '''local F = AuctionCodex
+        assert(not F.Scan.last)
+        SlashCmdList.AUCTIONCODEX('diag')
+        assert(printed[#printed]:find(F.Util.brand(F.version), 1, true), printed[#printed])''')
+
     def test_diag_says_when_nothing_was_blocked(self):
         run(SETUP + '''local F = AuctionCodex
         fullScan()

@@ -43,6 +43,28 @@ local function changedSettings()
     return table.concat(out, ", ")
 end
 
+-- The error event carries no auction ID. Report observations, never a presumed cause.
+function R.postRestriction(L)
+    local r = F.Trade.lastPostRestriction
+    if not r then
+        return
+    end
+    L = L or function(s)
+        return s
+    end
+    local function flag(value)
+        return value == nil and "?" or value and L("On") or L("Off")
+    end
+    return string.format(
+        L("HasRestriction %s while posting. Combat lockdown (send/reply) %s/%s, client restriction %s/%s."),
+        U.stamp(r.at),
+        flag(r.sendLockdown),
+        flag(r.replyLockdown),
+        r.sendChecked and L("none") or "?",
+        r.restriction or r.replyChecked and L("none") or "?"
+    )
+end
+
 -- The sections in the order they matter: what does not fit is cut from the end.
 function R.text()
     local lines = {}
@@ -64,6 +86,10 @@ function R.text()
         )
     )
     add("Auction house: " .. F.Engine.scope())
+    local restriction = R.postRestriction()
+    if restriction then
+        add(restriction)
+    end
     local last = F.Scan.last
     add(
         last and string.format("Last full scan: %s, %d auctions", U.stamp(last.at), last.total or 0)

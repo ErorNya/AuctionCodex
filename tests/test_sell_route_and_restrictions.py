@@ -111,13 +111,59 @@ class RestrictionTests(unittest.TestCase):
 
     def test_a_post_the_server_restricts_frees_the_buttons_at_once(self):
         run(READY + """ready()
+        InCombatLockdown = function() return false end
         local ok, why = T.postAll()
         assert(ok and why == 'post_sent', tostring(why))
         assert(T.postingNow(), 'waiting for the auction house')
         fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.HasRestriction)
         assert(not T.postingNow(), 'no ten-second wait')
         assert(F.Engine.message == 'post_restricted', tostring(F.Engine.message))
-        assert(not next(T.held), 'a restriction holds no item')""")
+        assert(not next(T.held), 'a restriction holds no item')
+        assert(not next(F.db.blockedActions or {}), 'a server response is not a blocked addon action')
+        local report = F.Report.text()
+        assert(report:find('Combat lockdown (send/reply) Off/Off, client restriction none/none', 1, true), report)
+        assert(not F.db.lastPostRestriction, 'session only')""")
+
+    def test_restriction_seen_only_after_sending_is_in_diag_and_bug(self):
+        run(READY + """ready()
+        InCombatLockdown = function() return active[0] == true end
+        assert(T.postAll())
+        T.lastPost.name = 'PrivateItem'
+        active[0] = true
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.HasRestriction)
+        active[0] = nil
+        F.Locale.apply('uk')
+        F.Scan.last = nil
+        local n = #printed
+        SlashCmdList.AUCTIONCODEX('diag')
+        local output = table.concat(printed, ' ', n+1)
+        assert(output:find('Під час виставлення', 1, true) and output:find('немає/Combat', 1, true), output)
+        local report = F.Report.text()
+        assert(report:find('Off/On, client restriction none/Combat', 1, true), report)
+        assert(not report:find('PrivateItem', 1, true) and not output:find('PrivateItem', 1, true))
+        assert(count() == 1, 'diagnostics do not retry the post')""")
+
+    def test_missing_and_failed_restriction_checks_stay_unknown(self):
+        run(READY + """ready()
+        C_RestrictedActions, InCombatLockdown = nil, nil
+        assert(T.postAll())
+        C_RestrictedActions = { IsAddOnRestrictionActive = function(t)
+            if t == 0 then error('unavailable') end
+            return false
+        end }
+        InCombatLockdown = function() error('unavailable') end
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.HasRestriction)
+        local report = F.Report.text()
+        assert(report:find('Combat lockdown (send/reply) ?/?, client restriction ?/?', 1, true), report)
+        assert(not T.postingNow())""")
+
+    def test_unrelated_or_late_error_is_not_a_post_restriction(self):
+        run(READY + """ready()
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.HasRestriction)
+        assert(T.postAll())
+        now = now + 11
+        fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.HasRestriction)
+        assert(not F.Report.text():find('HasRestriction', 1, true))""")
 
     def test_an_item_the_server_refuses_is_skipped_for_the_visit(self):
         run(READY + """ready()
@@ -126,6 +172,7 @@ class RestrictionTests(unittest.TestCase):
         fire('AUCTION_HOUSE_SHOW_ERROR', Enum.AuctionHouseError.BoundItem)
         assert(not T.postingNow() and T.held[key], 'held: Post all goes on to the next item')
         assert(F.Engine.message == 'post_refused', tostring(F.Engine.message))
+        assert(not F.Report.text():find('HasRestriction', 1, true))
         T.postAll()
         assert(T.lastPost and T.lastPost.key ~= key, 'the next item is posted')""")
 

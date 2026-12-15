@@ -1360,9 +1360,21 @@ local function refreshSell()
     for _, b in ipairs(UI.saleModes or {}) do
         UI.theme.variant(b, UI.saleMode() == b.mode and "cell-on" or "cell", true)
     end
+    local measured = UI.measure(UI.sellTable, UI.sellView, "Estimated gross", function(entry)
+        if entry.away then
+            return 0
+        end
+        local w = way(entry)
+        local unit = routePrice(w, w.name)
+        if w.name == "auction" and UI.saleMode() == "patient" then
+            unit = UI.patientPrice(entry, w) or unit
+        end
+        return entry.count, unit and unit * entry.count
+    end)
     if hiddenView then
         UI.sellBox.set({
-            UI.sellSelected and L("Return to sale puts the item back in the list and in Post all.")
+            measured
+                or UI.sellSelected and L("Return to sale puts the item back in the list and in Post all.")
                 or L(
                     "Hidden items are not shown for sale and Post all and Post next bought skip them. Select one to return it."
                 ),
@@ -1381,7 +1393,7 @@ local function refreshSell()
     UI.ruleSave:SetEnabled(UI.sellSelected ~= nil)
     local item = UI.sellSelected
     if not item then
-        UI.sellBox.set({ L("Select an item. Its current listings are read to suggest a price.") }, "empty")
+        UI.sellBox.set({ measured or L("Select an item. Its current listings are read to suggest a price.") }, "empty")
         UI.postButton:Disable()
         UI.sellCheck:Disable()
         UI.sellSureButton:Disable()
@@ -1556,7 +1568,10 @@ local function refreshSell()
                 .. "|r"
         end
     end
-    UI.sellBox.set(lines, item.key)
+    if measured then
+        table.insert(lines, 1, measured)
+    end
+    UI.sellBox.set(lines, measured or item.key)
     UI.sellSureButton:SetEnabled(U.parseMoney(UI.sellCheckPrice:GetText() or "") ~= nil)
     UI.postButton:SetEnabled(UI.sellPrice:GetText() ~= "" and F.Trade.wayReady())
     UI.postButton:SetText(F.Trade.pendingPost and L("Confirm post") or L("Post"))
@@ -2228,9 +2243,19 @@ function UI.refreshUndercuts()
         lines[2] = L("from the measured sales (wait, undercut, buy out, raise, a merchant), and you choose.")
     end
     local preview = not selected and shown[1]
+    local measured = UI.measure(UI.undercutTable, F.Engine.scope(), "Listed value", function(plan)
+        local a = plan.auction
+        return a.qty, a.total or a.price and a.price * a.qty
+    end)
+    if measured then
+        table.insert(lines, 1, measured)
+    end
     UI.fightBox.set(
         lines,
-        selected and selected.auction.auctionID or preview and ("preview:" .. preview.auction.auctionID) or #plans
+        measured
+            or selected and selected.auction.auctionID
+            or preview and ("preview:" .. preview.auction.auctionID)
+            or #plans
     )
     -- The war bar: the items whose rivals answer within hours, in red; else how many are undercut.
     local wars = {}
@@ -2396,9 +2421,16 @@ local function refreshAuctions()
             undercut = undercut + 1
         end
     end
+    local measured = UI.measure(UI.auctionTable, F.Engine.scope(), "Listed value", function(a)
+        return a.qty, a.total or a.price and a.price * a.qty
+    end)
     UI.auctionTotal:SetText(
-        #(F.Trade.owned or {}) > 0
-                and string.format(L("Total on sale: %s (%s pending)"), U.money(onSale), U.money(pending))
+        measured
+            or #(F.Trade.owned or {}) > 0 and string.format(
+                L("Total on sale: %s (%s pending)"),
+                U.money(onSale),
+                U.money(pending)
+            )
             or ""
     )
     local lines = {}

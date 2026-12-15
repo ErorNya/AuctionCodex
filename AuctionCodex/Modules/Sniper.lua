@@ -127,7 +127,7 @@ end
 
 -- Gear keys by item ID: one item ID covers several endings, told apart only by the exact search.
 local gearKeys, gearStamp
-local function gearFor(id)
+function S.gearFor(id)
     local last = F.Scan.last
     local stamp = F.Engine.scope() .. ":" .. tostring(last and last.at)
     if gearStamp ~= stamp then
@@ -354,7 +354,7 @@ local function shoppingGear()
     end
     for _, key in ipairs(keys) do
         local item = U.parseKey(key)
-        if item and item.kind == "gear" and not listed(gearFor(item.id), key) and not listed(out[item.id], key) then
+        if item and item.kind == "gear" and not listed(S.gearFor(item.id), key) and not listed(out[item.id], key) then
             out[item.id] = out[item.id] or {}
             table.insert(out[item.id], key)
         end
@@ -380,7 +380,7 @@ local function readRow(r, ctx)
     if kind == "gear" then
         ctx.shopping = ctx.shopping or shoppingGear()
         local keys = {}
-        for _, key in ipairs(gearFor(r.id) or {}) do
+        for _, key in ipairs(S.gearFor(r.id) or {}) do
             keys[#keys + 1] = key
         end
         for _, key in ipairs(ctx.shopping[r.id] or {}) do
@@ -563,12 +563,14 @@ function S.quickPaused()
 end
 
 -- A gear search needs the browse: the round in flight gives way and starts again after a pause.
-function S.yield()
+local function pauseQuery()
     if S.query then
         S.query = nil
         S.nextRound = now() + S.PAUSE
     end
 end
+S.yield = pauseQuery
+S.onFailure = pauseQuery
 
 -- The rows of the backlog that S.BUDGET milliseconds allow (S.PER_FRAME without the profiler).
 local function readBacklog()
@@ -731,13 +733,6 @@ function S.onResults(first, rows, whole)
     end
     S.query = nil
     F.Engine.changed()
-end
-
-function S.onFailure()
-    if S.query then
-        S.query = nil
-        S.nextRound = now() + S.PAUSE
-    end
 end
 
 -- AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED, heard before the other handlers (Core): a query of the

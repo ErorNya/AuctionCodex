@@ -16,6 +16,56 @@ local function char()
     return F.Engine.char()
 end
 
+-- nil means the player, true every character here, a full owner key one character.
+-- Split at the final dash: a different realm may start with this realm's name.
+local function onRealm(owner, realm)
+    return type(owner) == "string" and owner:match("^(.*)%-[^%-]+$") == realm
+end
+
+function A.characters(scope)
+    if not scope then
+        local owner = F.Engine.owner()
+        return { { owner = owner, name = owner:match("[^%-]+$"), data = char() } }
+    end
+    local realm, out = F.Engine.realmName(), {}
+    for owner, c in pairs(F.db.chars or {}) do
+        if (scope == true or scope == owner) and onRealm(owner, realm) and type(c) == "table" then
+            out[#out + 1] = { owner = owner, name = owner:match("[^%-]+$"), data = c }
+        end
+    end
+    table.sort(out, function(a, b)
+        return a.owner < b.owner
+    end)
+    return out
+end
+
+-- Never run repairs or build missing caches on another character's saved tables.
+function A.lots(c, scope)
+    if not scope then
+        return F.Data.lots(c)
+    end
+    if type(c.lots) == "table" and c.lotsJoined == 1 then
+        return c.lots
+    end
+    return F.Data.lots({ journal = c.journal, lots = U.copy(c.lots), lotSeq = c.lotSeq })
+end
+
+-- Footers use the same stock valuation as the player's trade summary. They do
+-- not need to rebuild and sort item charts on every scroll of the Journal.
+function A.summary(days, scope)
+    if not scope then
+        return F.Trade.summary(days)
+    end
+    local total = { spent = 0, earned = 0, profit = 0, sales = 0, buys = 0, held = 0 }
+    for _, who in ipairs(A.characters(scope)) do
+        local row = F.Trade.summary(days, who.data)
+        for field in pairs(total) do
+            total[field] = total[field] + row[field]
+        end
+    end
+    return total
+end
+
 -- Journal kinds of a post that came back: `amount` is the deposit (and cancel fee) lost.
 local LOSS = { expired = true, cancel = true, ["return"] = true }
 
@@ -59,10 +109,10 @@ end
 -- `days` 1 is Today: the local calendar day so far (from local midnight), worked out from the
 -- journal. The daily records are kept by UTC day, which for a player away from UTC starts hours
 -- off; 7 and 30 days still use them (they outlive the 500-entry journal).
-function A.results(days, now)
+function A.results(days, now, scope)
     days = days or 7
     now = now or F.Engine.clock()
-    local c = char()
+    local characters = A.characters(scope)
     local today = math.floor(now / DAY)
     local r = {
         days = {},
@@ -107,61 +157,67 @@ function A.results(days, now)
                 auction = 0,
             }
         end
-        for _, e in ipairs(c.journal) do
-            if dayIndex(e) then
-                addEntry(r, e)
-                local h = math.min(24, math.max(1, math.floor(((e.at or 0) - start) / 3600) + 1))
-                addEntry(r.hours[h], e)
+        for _, who in ipairs(characters) do
+            for _, e in ipairs(who.data.journal or {}) do
+                if dayIndex(e) then
+                    addEntry(r, e)
+                    local h = math.min(24, math.max(1, math.floor(((e.at or 0) - start) / 3600) + 1))
+                    addEntry(r.hours[h], e)
+                end
             end
         end
         r.days[1].profit, r.days[1].earned, r.days[1].spent = r.profit, r.earned, r.spent
     end
     -- Totals from the daily records (they outlive the 500-entry journal); the best and worst items
     -- from the journal, which is all that names them.
-    local daily = days == 1 and {} or F.Data.daily(c)
-    for _, d in ipairs(r.days) do
-        local t = daily[d.day]
-        if t then
-            r.spent, r.buys = r.spent + t.spent, r.buys + t.buys
-            r.earned, r.profit, r.sales = r.earned + t.earned, r.profit + t.profit, r.sales + t.sales
-            r.cost, r.wins = r.cost + t.cost, r.wins + t.wins
-            r.vendor, r.auction = r.vendor + t.vendor, r.auction + t.auction
-            d.profit, d.earned, d.spent = t.profit, t.earned, t.spent
-        end
-    end
     local byItem = {}
-    -- Units sold on the auction house per hour of the local day (0-23), for the chart of when
-    -- things sell.
     r.saleHours = {}
     for hour = 0, 23 do
         r.saleHours[hour] = 0
     end
-    for _, e in ipairs(c.journal) do
-        local index = dayIndex(e)
-        local d = index and r.days[index]
-        if d then
-            local sale = e.kind == "sell" or e.kind == "vendor"
-            if e.kind == "sell" and e.at and date then
-                local hour = tonumber(date("%H", e.at))
-                if hour and r.saleHours[hour] then
-                    r.saleHours[hour] = r.saleHours[hour] + (e.qty or 1)
-                end
+    for _, who in ipairs(characters) do
+        local c = who.data
+        local daily = days == 1 and {} or scope and F.Data.readDaily(c) or F.Data.daily(c)
+        for _, d in ipairs(r.days) do
+            local t = daily[d.day]
+            if t then
+                local spent, earned, profit = t.spent or 0, t.earned or 0, t.profit or 0
+                r.spent, r.buys = r.spent + spent, r.buys + (t.buys or 0)
+                r.earned, r.profit, r.sales = r.earned + earned, r.profit + profit, r.sales + (t.sales or 0)
+                r.cost, r.wins = r.cost + (t.cost or 0), r.wins + (t.wins or 0)
+                r.vendor, r.auction = r.vendor + (t.vendor or 0), r.auction + (t.auction or 0)
+                d.profit, d.earned, d.spent = d.profit + profit, d.earned + earned, d.spent + spent
             end
-            local profit = sale and (e.profit or 0) or nil
-            if LOSS[e.kind] and e.key and U.finite(e.profit) then
-                -- A deposit or fee lost while none of the item was held left its profit at once
-                -- (Data.addCost) and the entry carries that as its profit; one lost on stock joined
-                -- the stock's cost and counts with the sale.
-                profit = e.profit
-            end
-            if profit then
-                local item = byItem[e.key]
-                if not item then
-                    item = { key = e.key, name = e.name, profit = 0, sales = 0, earned = 0 }
-                    byItem[e.key] = item
+        end
+        -- Units sold on the auction house per hour of the local day (0-23), for the chart of when
+        -- things sell.
+        for _, e in ipairs(c.journal or {}) do
+            local index = dayIndex(e)
+            local d = index and r.days[index]
+            if d then
+                local sale = e.kind == "sell" or e.kind == "vendor"
+                if e.kind == "sell" and e.at and date then
+                    local hour = tonumber(date("%H", e.at))
+                    if hour and r.saleHours[hour] then
+                        r.saleHours[hour] = r.saleHours[hour] + (e.qty or 1)
+                    end
                 end
-                item.profit, item.sales = item.profit + profit, item.sales + (sale and (e.qty or 1) or 0)
-                item.earned = item.earned + (sale and (e.amount or 0) or 0)
+                local profit = sale and (e.profit or 0) or nil
+                if LOSS[e.kind] and e.key and U.finite(e.profit) then
+                    -- A deposit or fee lost while none of the item was held left its profit at once
+                    -- (Data.addCost) and the entry carries that as its profit; one lost on stock joined
+                    -- the stock's cost and counts with the sale.
+                    profit = e.profit
+                end
+                if profit and e.key then
+                    local item = byItem[e.key]
+                    if not item then
+                        item = { key = e.key, name = e.name, profit = 0, sales = 0, earned = 0 }
+                        byItem[e.key] = item
+                    end
+                    item.profit, item.sales = item.profit + profit, item.sales + (sale and (e.qty or 1) or 0)
+                    item.earned = item.earned + (sale and (e.amount or 0) or 0)
+                end
             end
         end
     end
@@ -198,17 +254,20 @@ function A.results(days, now)
     end
     -- Money in stock and how long sold items took to sell (from the item statistics).
     local held, stale, daysSum, sold = 0, 0, 0, 0
-    for key, p in pairs(c.positions) do
-        if not OWN_USE[p.mode] then
-            held = held + p.cost
-            local s = c.stats[key]
-            if p.since and now - p.since > 3 * DAY and not (s and s.lastSale and s.lastSale >= p.since) then
-                stale = stale + p.cost
+    for _, who in ipairs(characters) do
+        local c = who.data
+        for key, p in pairs(c.positions or {}) do
+            if not OWN_USE[p.mode] then
+                held = held + (p.cost or 0)
+                local s = c.stats and c.stats[key]
+                if p.since and now - p.since > 3 * DAY and not (s and s.lastSale and s.lastSale >= p.since) then
+                    stale = stale + (p.cost or 0)
+                end
             end
         end
-    end
-    for _, s in pairs(c.stats) do
-        daysSum, sold = daysSum + (s.days or 0), sold + (s.sold or 0)
+        for _, s in pairs(c.stats or {}) do
+            daysSum, sold = daysSum + (s.days or 0), sold + (s.sold or 0)
+        end
     end
     r.held, r.stale = held, stale
     r.avgDays = sold > 0 and daysSum / sold or nil
@@ -246,31 +305,42 @@ end
 -- Shopping-list purchases (own use) are left out. A list in F.STRATEGIES order, strategies with a
 -- purchase only: { id, label, lots, qty, sold, spent, received, lost, profit, held, roi, days,
 -- perDay (return a day on the money of the units gone) }.
-function A.strategies(days, now)
+function A.strategies(days, now, scope)
     days = days or 7
     now = now or F.Engine.clock()
-    local since = days == 1 and A.dayStart(now) or now - days * DAY
+    -- Match the overview's calendar buckets, including the local midnight for Today.
+    local stop = (math.floor(now / DAY) + 1) * DAY
+    local since = stop - days * DAY
+    if days == 1 then
+        since, stop = A.dayStart(now)
+    end
     local by = {}
-    for _, lot in ipairs(F.Data.lots(char())) do
-        if (lot.at or 0) >= since and lot.mode ~= "shop" and (lot.qty or 0) > 0 then
-            local id = A.lotKind(lot)
-            local s = by[id]
-            if not s then
-                s = { id = id, lots = 0, qty = 0, sold = 0, spent = 0, received = 0, lost = 0, used = 0, held = 0 }
-                s.closedDays, s.closed = 0, 0
-                by[id] = s
-            end
-            local qty, left = lot.qty, math.max(0, lot.left or 0)
-            -- Units made into other items (T21) took their share of the cost along.
-            local gone = qty - left
-            s.lots, s.qty, s.sold = s.lots + 1, s.qty + qty, s.sold + (lot.sold or 0)
-            s.spent = s.spent + (lot.cost or 0)
-            s.received = s.received + (lot.received or 0) + (lot.convertedCost or 0)
-            s.lost = s.lost + (lot.lost or 0)
-            s.used = s.used + (lot.cost or 0) * gone / qty
-            s.held = s.held + (lot.cost or 0) * left / qty
-            if left <= 0 and lot.soldAt and lot.at then
-                s.closedDays, s.closed = s.closedDays + math.max(0, lot.soldAt - lot.at) / DAY, s.closed + 1
+    for _, who in ipairs(A.characters(scope)) do
+        for _, lot in ipairs(A.lots(who.data, scope)) do
+            local at = lot.at or 0
+            if at >= since and at < stop and lot.mode ~= "shop" and (lot.qty or 0) > 0 then
+                local id = A.lotKind(lot)
+                local s = by[id]
+                if not s then
+                    s = { id = id, lots = 0, qty = 0, sold = 0, spent = 0, received = 0, lost = 0, used = 0, held = 0 }
+                    s.closedDays, s.closed = 0, 0
+                    by[id] = s
+                end
+                local qty, left = lot.qty, math.max(0, lot.left or 0)
+                -- Round the removed share once per lot as in Data.takePosition. Keep the
+                -- remaining copper with the stock before combining different owners.
+                local cost = lot.cost or 0
+                local used = math.floor(cost * (qty - left) / qty + 0.5)
+                s.lots, s.qty, s.sold = s.lots + 1, s.qty + qty, s.sold + (lot.sold or 0)
+                s.spent = s.spent + cost
+                -- Units made into other items took their share of the cost along.
+                s.received = s.received + (lot.received or 0) + (lot.convertedCost or 0)
+                s.lost = s.lost + (lot.lost or 0)
+                s.used = s.used + used
+                s.held = s.held + (cost - used)
+                if left <= 0 and lot.soldAt and lot.at then
+                    s.closedDays, s.closed = s.closedDays + math.max(0, lot.soldAt - lot.at) / DAY, s.closed + 1
+                end
             end
         end
     end
@@ -279,8 +349,7 @@ function A.strategies(days, now)
         local s = by[st.id]
         if s then
             s.label = st.label
-            s.held = math.floor(s.held + 0.5)
-            s.profit = math.floor(s.received - s.used - s.lost + 0.5)
+            s.profit = s.received - s.used - s.lost
             s.roi = s.used > 0 and s.profit / s.used or nil
             s.days = s.closed > 0 and s.closedDays / s.closed or nil
             -- The return on the money a day it was tied up (at least a day: a lot sold in an hour
@@ -477,19 +546,108 @@ function A.market(now)
     return old, true
 end
 
--- Journal of the character as CSV (date, kind, item, quantity, amount, profit in copper).
-function A.csv()
-    local lines = { "date,kind,item,quantity,amount_copper,profit_copper" }
-    for _, e in ipairs(char().journal) do
-        local name = tostring(e.name or e.key or ""):gsub('"', '""')
+-- Lifetime rows. Weight time by units and sale rate by posts, never by character.
+function A.itemStats(scope)
+    if not scope then
+        return F.Trade.itemStats()
+    end
+    local byItem, rows = {}, {}
+    for _, who in ipairs(A.characters(scope)) do
+        local c = who.data
+        for _, s in ipairs(F.Trade.itemStats(c)) do
+            local row = byItem[s.key]
+            if not row then
+                row = {
+                    key = s.key,
+                    name = s.name,
+                    bought = 0,
+                    stock = 0,
+                    sold = 0,
+                    profit = 0,
+                    time = 0,
+                    posts = 0,
+                    wins = 0,
+                }
+                byItem[s.key] = row
+                rows[#rows + 1] = row
+            end
+            row.bought, row.stock = row.bought + s.bought, row.stock + s.stock
+            row.sold, row.profit = row.sold + s.sold, row.profit + s.profit
+            row.stale = row.stale or s.stale
+            row.time = row.time + (s.avgDays or 0) * s.sold
+            local rate = c.rates and c.rates[string.lower(s.name)]
+            if rate then
+                row.posts = row.posts + (rate.sold or 0) + (rate.failed or 0)
+                row.wins = row.wins + (rate.sold or 0)
+            end
+        end
+    end
+    for _, row in ipairs(rows) do
+        row.days = row.sold > 0 and row.bought > 0 and row.time > 0 and row.time / row.sold or nil
+        row.rate = row.posts >= 3 and row.wins / row.posts or nil
+    end
+    table.sort(rows, function(a, b)
+        if a.stale ~= b.stale then
+            return a.stale
+        end
+        if a.profit ~= b.profit then
+            return a.profit > b.profit
+        end
+        return a.key < b.key
+    end)
+    return rows
+end
+
+local function quote(value)
+    return '"' .. tostring(value or ""):gsub('"', '""') .. '"'
+end
+
+function A.house(e)
+    return e.scope and e.scope:match("%-([^%-]+)$") or "Unknown"
+end
+
+-- A sale invoice may have no known house. Do not assign it to the house open now.
+function A.csv(scope, house)
+    local lines = {
+        "date,kind,item,quantity,amount_copper,profit_copper,character,house,first_local,last_local,coverage,timezone",
+    }
+    local events = {}
+    for _, who in ipairs(A.characters(scope)) do
+        local journal = who.data.journal or {}
+        who.coverage = #journal >= 500 and "last_500" or "retained"
+        for i, e in ipairs(journal) do
+            if not house or A.house(e) == house then
+                local at = e.at or 0
+                who.first = math.min(who.first or at, at)
+                who.last = math.max(who.last or at, at)
+                events[#events + 1] = { e = e, at = at, who = who, i = i }
+            end
+        end
+    end
+    table.sort(events, function(a, b)
+        if a.at ~= b.at then
+            return a.at < b.at
+        end
+        if a.who.owner ~= b.who.owner then
+            return a.who.owner < b.who.owner
+        end
+        return a.i < b.i
+    end)
+    for _, event in ipairs(events) do
+        local e, who = event.e, event.who
         lines[#lines + 1] = string.format(
-            '%s,%s,"%s",%d,%d,%s',
+            "%s,%s,%s,%d,%d,%s,%s,%s,%s,%s,%s,local",
             date("%Y-%m-%d %H:%M", e.at or 0),
             tostring(e.kind),
-            name,
+            quote(e.name or e.key),
             e.qty or 0,
             math.floor(e.amount or 0),
-            e.profit and tostring(math.floor(e.profit)) or ""
+            e.profit and tostring(math.floor(e.profit)) or "",
+            quote(who.owner),
+            quote(A.house(e)),
+            date("%Y-%m-%d %H:%M", who.first),
+            date("%Y-%m-%d %H:%M", who.last),
+            who.coverage
         )
     end
     return table.concat(lines, "\n")
@@ -521,7 +679,7 @@ function A.realm(back, now)
     local today = math.floor(now / DAY)
     local out = { gold = 0, before = 0, stock = 0, chars = 0 }
     for owner, days in pairs(F.db.gold or {}) do
-        if owner:sub(1, #realm + 1) == realm .. "-" then
+        if onRealm(owner, realm) and type(days) == "table" then
             local latest, latestDay, past, pastDay
             for d, v in pairs(days) do
                 if not latestDay or d > latestDay then
@@ -537,8 +695,11 @@ function A.realm(back, now)
         end
     end
     for owner, c in pairs(F.db.chars or {}) do
-        if owner:sub(1, #realm + 1) == realm .. "-" and type(c.positions) == "table" then
-            for _, p in pairs(c.positions) do
+        if onRealm(owner, realm) and type(c) == "table" then
+            if not (F.db.gold and F.db.gold[owner]) then
+                out.chars = out.chars + 1
+            end
+            for _, p in pairs(c.positions or {}) do
                 if not OWN_USE[p.mode] then
                     out.stock = out.stock + (p.cost or 0)
                 end
@@ -554,24 +715,26 @@ end
 -- one item close together share them. Returns M.calibration's result plus `predicted` and
 -- `observed` (means over the records), or nil with fewer than A.CALIBRATION_MIN records.
 A.CALIBRATION_MIN = 10
-function A.calibration(now)
+function A.calibration(now, scope)
     now = now or F.Engine.clock()
     local horizon = F.Market.SURE_HOURS * 3600
-    local journal = char().journal or {}
     local records = {}
-    for i, e in ipairs(journal) do
-        if e.kind == "post" and U.finite(e.sure) and U.finite(e.at) and now - e.at >= horizon then
-            local sold = 0
-            for j = i + 1, #journal do
-                local s = journal[j]
-                if U.finite(s.at) and s.at > e.at + horizon then
-                    break
+    for _, who in ipairs(A.characters(scope)) do
+        local journal = who.data.journal or {}
+        for i, e in ipairs(journal) do
+            if e.kind == "post" and U.finite(e.sure) and U.finite(e.at) and now - e.at >= horizon then
+                local sold = 0
+                for j = i + 1, #journal do
+                    local s = journal[j]
+                    if U.finite(s.at) and s.at > e.at + horizon then
+                        break
+                    end
+                    if s.kind == "sell" and s.key == e.key then
+                        sold = sold + (s.qty or 0)
+                    end
                 end
-                if s.kind == "sell" and s.key == e.key then
-                    sold = sold + (s.qty or 0)
-                end
+                records[#records + 1] = { p = e.sure, ok = sold >= (e.sureOne and 1 or e.qty or 1) }
             end
-            records[#records + 1] = { p = e.sure, ok = sold >= (e.sureOne and 1 or e.qty or 1) }
         end
     end
     if #records < A.CALIBRATION_MIN then

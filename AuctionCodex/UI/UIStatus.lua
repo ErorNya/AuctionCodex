@@ -753,8 +753,129 @@ function UI.fillBook(w, key)
     )
 end
 
+-- Resolve only items the player looks at. A full catalogue import at login
+-- would cost frames and would duplicate another addon's saved variables.
+local imported = {}
+local function auctionatorSeries(key, now)
+    local entry, epoch = F.Compat.auctionatorPrices(U.parseKey(key), F.Engine.side(), F.Engine.hardcore())
+    if not entry then
+        return
+    end
+    local cached = imported[key]
+    local today = math.floor((now - epoch) / 86400)
+    local utc = math.floor(now / 86400)
+    local lows = rawget(entry, "l")
+    local low = type(lows) == "table" and rawget(lows, tostring(today))
+    if cached and cached.entry == entry and cached.day == today and cached.utc == utc and cached.low == low then
+        return cached.history
+    end
+    local ok, history = pcall(F.Data.auctionatorDays, entry, epoch, now, F.Scan.DAYS)
+    if ok and history and history.reference then
+        imported[key] = { entry = entry, day = today, utc = utc, low = low, history = history }
+        return history
+    end
+end
+
+local function inHistory(day, today)
+    return U.finite(day) and day > today - HISTORY_DAYS and day <= today
+end
+
+local function recentQuote(q, today)
+    return type(q) == "table" and (not U.finite(q.at) or inHistory(math.floor(q.at / 86400), today))
+end
+
+function UI.localHistory(key, h, now)
+    if not key then
+        return
+    end
+    -- Saved day records and rings can outlive every price in the displayed window.
+    if h then
+        local today = math.floor(now / 86400)
+        if recentQuote(h.scan, today) or recentQuote(h.shared, today) then
+            return
+        end
+        for _, day in ipairs(h.days or {}) do
+            if inHistory(day.d, today) and (day.min or day.m) then
+                return
+            end
+        end
+        if
+            h.mo and #F.Market.ringPoints(h.mo, today, HISTORY_DAYS) > 0
+            or h.hr and #F.Market.ringPoints(h.hr, math.floor(now / 3600), F.Market.HOURS_KEPT) > 0
+        then
+            return
+        end
+    end
+    local source = auctionatorSeries(key, now)
+    if source and h and (h.mo or h.t) then
+        -- The month chart can still show earlier ACX prices. Keep rings and
+        -- time-of-day observations off the cached Auctionator series.
+        return {
+            days = source.days,
+            reference = source.reference,
+            source = source.source,
+            hr = h.hr,
+            mo = h.mo,
+            t = h.t,
+        }
+    end
+    return source
+end
+
+-- A first scan may create a quote with no daily records at all (rare items),
+-- or just one day. Keep that quote and fill missing dates on the chart only
+-- until ACX can draw its own trend. Never mutate the saved or imported tables.
+function UI.chartHistory(key, h, now)
+    if not h then
+        return UI.localHistory(key, h, now)
+    end
+    local today, byDay, count = math.floor(now / 86400), {}, 0
+    local function remember(day)
+        if inHistory(day.d, today) and not byDay[day.d] then
+            byDay[day.d], count = day, count + 1
+        end
+    end
+    for _, day in ipairs(h.days or {}) do
+        if day.min or day.m then
+            remember(day)
+        end
+    end
+    if count > 1 then
+        return h
+    end
+    local recorded = count
+    for _, q in ipairs({ h.scan or false, h.shared or false }) do
+        if q and U.finite(q.at) and (q.market or q.m or q.low or q.min) then
+            remember({ d = math.floor(q.at / 86400), m = q.market or q.m or q.low or q.min, min = q.low or q.min })
+        end
+    end
+    for _, point in ipairs(F.Market.ringPoints(h.mo, today, HISTORY_DAYS)) do
+        remember({ d = point.d, m = point.v })
+    end
+    -- Two ACX dates need no external lows. A scan or ring point that supplied
+    -- the second date still has to reach the chart, even without Auctionator.
+    local source = count < 2 and auctionatorSeries(key, now)
+    if not source and count == recorded then
+        return h
+    end
+    local display = { days = {}, hr = h.hr, mo = h.mo, t = h.t, externalDays = {} }
+    for _, day in ipairs(source and source.days or {}) do
+        if not byDay[day.d] then
+            display.externalDays[day.d] = true
+            byDay[day.d] = day
+        end
+    end
+    for d = today - HISTORY_DAYS + 1, today do
+        if byDay[d] then
+            display.days[#display.days + 1] = byDay[d]
+        end
+    end
+    return display
+end
+
 function UI.showHistory(key, link)
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    local importedHistory = UI.localHistory(key, h, F.Engine.clock())
     local w = UI.historyFrame
     if not w then
         w = CreateFrame("Frame", "AuctionCodexHistory", UIParent)
@@ -809,7 +930,8 @@ function UI.showHistory(key, link)
     end
     w.key = key
     w.title:SetText(nameOf(key, link))
-    local days = h and h.days or {}
+    local display = importedHistory or h and UI.chartHistory(key, h, F.Engine.clock())
+    local days = display and display.days or {}
     local top, most = 1, 0
     for _, d in ipairs(days) do
         top = math.max(top, d.m or 0, d.min or 0)
@@ -825,9 +947,10 @@ function UI.showHistory(key, link)
             -- d.d counts UTC days (floor(time / 86400)): its UTC date, not the local one, which
             -- west of UTC is the day before.
             bar.label:SetText(date and date("!%d.%m", d.d * 86400) or tostring(d.d))
-            bar.price:Show()
-            bar.cheap:Show()
-            bar.sold:Show()
+            bar.price:SetShown(not d.auctionator and d.m ~= nil)
+            bar.cheap:SetShown(d.min ~= nil)
+            bar.cheap:SetVertexColor(d.auctionator and 0.8 or 0.25, d.auctionator and 0.55 or 0.75, 1, 0.8)
+            bar.sold:SetShown(not d.auctionator and d.s ~= nil)
         else
             bar.price:Hide()
             bar.cheap:Hide()
@@ -839,7 +962,8 @@ function UI.showHistory(key, link)
     local sale = h and F.Market.saleCap(h) and F.Deals.sellPriceOf(key)
     local s = h and h.scan and F.Deals.rateOf(key, h, h.scan.market, F.Engine.clock()) or {}
     w.summary:SetText(
-        #days == 0 and L("No history yet: the item has not been seen in a full scan.")
+        importedHistory and L("Auctionator daily lows. Sales and demand are unknown.")
+            or #days == 0 and L("No history yet: the item has not been seen in a full scan.")
             or string.format(
                 L(
                     "Yellow: usual price • blue: cheapest • green: units sold per day.\nUsual %s • sells at %s • ~%s a day • top of the chart %s"
@@ -850,7 +974,10 @@ function UI.showHistory(key, link)
                 U.money(top)
             )
     )
-    w.reference:SetText(UI.referenceText(key, h, F.Engine.clock()) .. "\n" .. UI.postTimeText(h, F.Engine.clock()))
+    w.reference:SetText(
+        importedHistory and L("Auctionator median low") .. "  " .. U.money(importedHistory.reference)
+            or UI.referenceText(key, h, F.Engine.clock()) .. "\n" .. UI.postTimeText(h, F.Engine.clock())
+    )
     UI.fillBook(w, key)
     local item = U.parseKey(key)
     UI.drawPriceChart(
@@ -918,7 +1045,7 @@ function UI.hoverChart(frame, x)
     local span = math.max(1, series.to - series.from)
     local t = series.from + math.max(0, math.min(1, x / (c.width - c.dot))) * span
     local best
-    for _, list in ipairs({ series.scans, series.usual }) do
+    for _, list in ipairs({ series.scans, series.usual, series.auctionator }) do
         for _, p in ipairs(list) do
             if not best or math.abs(p.t - t) < math.abs(best.t - t) then
                 best = p
@@ -933,7 +1060,7 @@ function UI.hoverChart(frame, x)
     frame.cross:Show()
     local when = U.stamp(best.t)
     local units = best.n and ", " .. string.format(L("%d listed"), best.n) or ""
-    frame.read:SetText(when .. "  " .. U.money(best.v) .. units)
+    frame.read:SetText((best.auctionator and "Auctionator  " or "") .. when .. "  " .. U.money(best.v) .. units)
 end
 
 -- A texture of the chart's pool at (x, y) from its bottom left, `width` by `height`.
@@ -965,7 +1092,10 @@ function UI.drawPriceChart(w, series)
     end
     frame.used = 0
     frame.series = nil
-    frame.legend:SetText(L("14 days: yellow usual price, blue each scan's cheapest, green normal range, grey no data"))
+    frame.legend:SetText(
+        series.auctionator and L("Purple dots show Auctionator daily lows. Yellow and blue show ACX prices.")
+            or L("14 days: yellow usual price, blue each scan's cheapest, green normal range, grey no data")
+    )
     if series.empty then
         frame.empty:SetText(L("No prices in the last 14 days."))
         frame.empty:Show()
@@ -1011,6 +1141,10 @@ function UI.drawPriceChart(w, series)
         end
         chartTexture(frame, x - 1, y - 1, c.dot + 1, c.dot + 1, 1, 0.82, 0, 1, true)
         prev = p
+    end
+    for _, p in ipairs(series.auctionator or {}) do
+        p.auctionator = true
+        chartTexture(frame, px(p.t), py(p.v), c.dot + 1, c.dot + 1, 0.8, 0.55, 1, 1, true)
     end
     -- One dot per scan; at most 300, evenly picked.
     local scans = series.scans

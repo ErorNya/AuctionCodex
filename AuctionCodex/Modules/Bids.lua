@@ -20,11 +20,45 @@ end
 
 -- A bid the game's Bids list no longer shows: its auction is over (the mail tells whether it was
 -- won), or, never listed since it was placed (b.missed, B.onLive), the server did not take it.
+local liveByScope = {}
 local function gone(b)
     if b.seen then
-        return B.liveAt ~= nil and b.seen < B.liveAt
+        local at = b.scope and liveByScope[b.scope] or not b.scope and B.liveAt
+        return U.finite(at) and b.seen < at
     end
     return b.missed ~= nil
+end
+
+local function named(row)
+    local names = row.owners
+    if type(names) == "table" then
+        -- Even a partially named bucket is evidence of multiple owners.
+        for i in pairs(names) do
+            if i ~= 1 then
+                return true
+            end
+        end
+    end
+    local name = type(names) == "table" and names[1] or row.owner
+    return type(name) == "string"
+        and name ~= ""
+        and name ~= "?"
+        and name ~= "Unknown"
+        and name ~= UNKNOWN
+        and name ~= UNKNOWNOBJECT
+end
+
+-- Exact searches may omit a seller already named in My Bids. The auction ID,
+-- house and active lifetime must all match. Never infer ownership from a price.
+function B.sellerFor(auctionID, row)
+    if auctionID and not named(row) then
+        local bids = char().bids
+        local b = bids and bids[auctionID]
+        if b and b.scope == F.Engine.scope() and not gone(b) and (not b.ends or b.ends > F.Engine.clock()) then
+            return b
+        end
+    end
+    return row
 end
 
 -- What one unit is worth: the vendor price, or the usual price after the cut when it sells.
@@ -70,6 +104,8 @@ function B.consider(j, key, kind, r)
         id = r.id,
         kind = kind,
         bid = r.minBid,
+        owner = r.owner,
+        owners = r.owners,
         count = math.max(1, r.count or 1),
         band = r.band,
         ends = F.Engine.clock() + left,
@@ -91,7 +127,7 @@ function B.current()
     local now = F.Engine.clock()
     for i = #B.candidates, 1, -1 do
         local ends = B.candidates[i].ends
-        if ends and ends <= now then
+        if ends and ends <= now or F.Sellers.status(B.candidates[i], scope) == "blocked" then
             table.remove(B.candidates, i)
         end
     end
@@ -131,7 +167,7 @@ function B.finish(j, history)
         end
         local profit = value and value * c.count - c.bid
         local most = value and B.maxBid(value * c.count)
-        if profit and profit >= minProfit and most and c.bid <= most then
+        if profit and profit >= minProfit and most and c.bid <= most and F.Sellers.status(c, j.scope) ~= "blocked" then
             c.value, c.profit = value * c.count, profit
             local n = #out
             if n < B.MAX or ahead(c, out[n]) then
@@ -156,8 +192,11 @@ function B.finish(j, history)
 end
 
 function B.get(key)
+    if B.scope and B.scope ~= F.Engine.scope() then
+        B.current()
+    end
     for _, c in ipairs(B.candidates) do
-        if c.key == key then
+        if c.key == key and F.Sellers.status(c) ~= "blocked" then
             return c
         end
     end
@@ -207,14 +246,25 @@ function B.read(k)
         -- An auction the player leads is no offer: its next bid would only raise the player's
         -- own bid. Outbid there, or with a bid the server did not take, the player can bid again.
         local own = mine[r.auctionID]
+        local seller = B.sellerFor(r.auctionID, r)
         if
             (not own or own.outbid or gone(own))
+            and F.Sellers.status(seller) ~= "blocked"
             and profit >= F.Market.thresholds(F.db.settings).minProfit
             and most
             and r.bid <= most
             and (not best or profit > best.profit)
         then
-            best = { auctionID = r.auctionID, bid = r.bid, qty = r.qty, profit = profit, at = F.Engine.clock() }
+            best = {
+                auctionID = r.auctionID,
+                bid = r.bid,
+                qty = r.qty,
+                profit = profit,
+                at = F.Engine.clock(),
+                owner = seller.owner,
+                owners = seller.owners,
+                scope = F.Engine.scope(),
+            }
         end
     end
     B.offers[k] = best
@@ -231,7 +281,12 @@ end
 
 function B.offer(key)
     local o = B.offers[key]
-    if o and F.Engine.clock() - o.at <= B.FRESH then
+    if
+        o
+        and (not o.scope or o.scope == F.Engine.scope())
+        and F.Sellers.status(B.sellerFor(o.auctionID, o)) ~= "blocked"
+        and F.Engine.clock() - o.at <= B.FRESH
+    then
         return o
     end
 end
@@ -271,8 +326,12 @@ function B.place(key)
     local name = (item and item.name) or (c and U.itemInfo(c.id)) or key
     local bids = char()
     bids.bids = bids.bids or {}
+    local seller = B.sellerFor(o.auctionID, o)
     bids.bids[o.auctionID] = {
         key = key,
+        scope = F.Engine.scope(),
+        owner = seller.owner,
+        owners = seller.owners,
         name = name,
         qty = o.qty,
         amount = o.bid,
@@ -427,6 +486,7 @@ function B.onLive()
     local c = char()
     c.bids = c.bids or {}
     local now = F.Engine.clock()
+    local scope = F.Engine.scope()
     local seen = {}
     for _, r in ipairs(list) do
         seen[r.auctionID] = true
@@ -436,7 +496,11 @@ function B.onLive()
             b = { qty = 1, amount = r.bid, at = now, native = true }
             c.bids[r.auctionID] = b
         end
-        if b then
+        if b and (not b.scope or b.scope == scope) then
+            b.scope = scope
+            if named(r) then
+                b.owner, b.owners = r.owner, r.owners
+            end
             -- Read before its item is loaded, a bid has no key or name yet: a later read fills them
             -- in, and the item is kept for its "won" line (B.won).
             if not b.key and r.id then
@@ -465,7 +529,7 @@ function B.onLive()
     -- end; one first missed later (the house was closed meanwhile) waits for its mail like the
     -- others (B.prune).
     for id, b in pairs(c.bids) do
-        if not seen[id] and now - (b.at or 0) > 10 then
+        if (not b.scope or b.scope == scope) and not seen[id] and now - (b.at or 0) > 10 then
             if b.outbid then
                 finishBid(id, b, "lost")
             elseif not b.seen then
@@ -476,7 +540,8 @@ function B.onLive()
             end
         end
     end
-    B.liveAt = now
+    B.liveAt, liveByScope[scope] = now, now
+    F.Sellers.onBids(scope, seen)
     F.Engine.changed()
 end
 
@@ -497,7 +562,8 @@ end
 --            no_money the next bid is more than you have
 function B.mine()
     local c = char()
-    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local scope = F.Engine.scope()
+    local history = F.Data.market(F.db, scope).history
     local wallet = F.Engine.wallet()
     local minProfit = F.Market.thresholds(F.db.settings).minProfit
     local out = {}
@@ -507,6 +573,7 @@ function B.mine()
         local value = unit and unit * (b.qty or 1) or b.value
         local row = {
             auctionID = id,
+            seller = F.Sellers.status(b, b.scope),
             key = b.key,
             id = item and item.id,
             name = b.name,
@@ -528,7 +595,9 @@ function B.mine()
             row.status = "leading"
         end
         local buyoutPays = b.buyout and row.maxBid and b.buyout <= row.maxBid
-        if row.status == "outbid" then
+        if row.seller == "blocked" then
+            row.advice = "ignored"
+        elseif row.status == "outbid" then
             if buyoutPays and (b.band or 3) >= 2 then
                 row.advice, row.price = "buyout", b.buyout
             elseif b.next and row.maxBid and b.next <= row.maxBid then
@@ -549,7 +618,9 @@ function B.mine()
         if row.profit and row.profit < minProfit and row.advice == "hold" then
             row.thin = true
         end
-        out[#out + 1] = row
+        if not b.scope or b.scope == scope then
+            out[#out + 1] = row
+        end
     end
     for i = #(c.bidLog or {}), 1, -1 do
         local l = c.bidLog[i]
@@ -578,7 +649,7 @@ function B.answer(auctionID, how)
     local b = c.bids and c.bids[auctionID]
     -- An auction gone from the game's Bids list is over: a bid would fail, and its amount would
     -- replace the one the "won" mail is booked with.
-    if not b or gone(b) then
+    if not b or b.scope and b.scope ~= F.Engine.scope() or gone(b) or F.Sellers.status(b) == "blocked" then
         return false, "nothing_to_bid"
     end
     local amount = how == "buyout" and b.buyout or b.next

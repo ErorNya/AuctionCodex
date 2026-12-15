@@ -7,7 +7,23 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+**Auction Codex 0x36b and Sync 0xADb** (3.6.0-beta.1). Close the game and Sync first.
+Back up the addon folders and SavedVariables. Update Sync before installing the addon,
+then start the game again. Use `/acx diag` to check the loaded version.
+
 ### Added
+
+- View up to 14 days of local Auctionator 359 prices while Auction Codex builds its history.
+  Review an Auctionator shopping list from the addon, pasted text or item IDs.
+- Ignore sellers from Deals and Rivals. The selling price still accounts for their listings.
+- Switch Journal and Analytics between this character and all characters on the realm. Export
+  the owner in CSV and total selected rows in Journal, Selling and Analytics with Ctrl and Shift.
+- Show gold, deals and scan age on a LibDataBroker display.
+- Store private active buyouts by auction house for opt-in undercut alerts through Sync.
+- See the last posting restriction of the session in `/acx diag` and `/acx bug`, including
+  combat lockdown and client restrictions when sending the request and receiving the reply.
+- Compare Est./day and posted Sure offline with the official pack, hourly snapshots and
+  invoice-backed sales. See [the measured differences](docs/how-it-works.md#sales-calibration-on-14-december-2026).
 
 - **Plans you make on aucodex.duckdns.org come into the game.** Sign in to the site from Sync's
   sharing panel once; after that every Sync pass brings your active plans for this realm and sends

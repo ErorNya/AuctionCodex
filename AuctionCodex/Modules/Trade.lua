@@ -41,8 +41,27 @@ end
 -- queues a message behind an unanswered one, and on WoW Forever some are never answered, so a
 -- purchase sent then never left (no money spent, no answer). Background searches rest while a
 -- checked deal is selected (Deals.holding), so the way is free within a second or two.
+local function sellerAllowed(deal)
+    if not F.Sellers.allowed(deal) then
+        return false
+    end
+    -- My Bids may have supplied the owner since this item's last check.
+    local lot = deal.kind ~= "commodity" and deal.lots and deal.lots[1]
+    if lot and lot.auctionID then
+        local row = deal.sellerLots and deal.sellerLots[1] or lot
+        return F.Sellers.status(F.Bids.sellerFor(lot.auctionID, row)) ~= "blocked"
+    end
+    return true
+end
+
 function T.canBuy(deal)
-    return deal and deal.verified and clock() - deal.verified <= F.Deals.FRESH and not T.busy() and F.AH.isOpen()
+    return deal
+        and deal.verified
+        and clock() - deal.verified <= F.Deals.FRESH
+        and not T.busy()
+        and F.AH.isOpen()
+        and sellerAllowed(deal)
+        and F.Shopping.rangeAllows(deal)
 end
 
 -- The deal's lot can be bought from its check: a commodity always, an item only while its search
@@ -161,6 +180,8 @@ function T.buy(key, mode)
         at = clock(),
     }
     if deal.kind == "commodity" then
+        op.shopMin = deal.shopMin
+        op.sellerLots = deal.sellerLots
         op.state, op.qty, op.cost = "quote", deal.qty, deal.cost
         if not pcall(F.AH.quote, deal.id, deal.qty) then
             return false, "error"
@@ -185,13 +206,13 @@ function T.buy(key, mode)
 end
 
 -- COMMODITY_PRICE_UPDATED (unit price, total price).
-function T.onQuote(_, total)
+function T.onQuote(unit, total)
     local op = T.op
     if not op or op.state ~= "quote" then
         return
     end
     F.Log.trace("buy.quote", "%s x%s: asked %s, deal %s", op.key, tostring(op.qty), tostring(total), tostring(op.cost))
-    if U.finite(total) and total <= op.cost then
+    if U.finite(total) and total <= op.cost and F.Shopping.rangeAllows(op, unit, total) then
         op.state, op.cost, op.at = "quoted", total, clock()
         op.quotedAt = GetTime and GetTime() or nil
         F.Engine.notify("quote_ready")
@@ -220,6 +241,10 @@ function T.confirm()
     local op = T.op
     if not op or op.state ~= "quoted" then
         return false
+    end
+    if not F.Sellers.allowed(op) or not F.Shopping.rangeAllows(op) then
+        T.cancel()
+        return false, "verify_first"
     end
     -- A purchase on a stale quote ends in "Internal auction error" on WoW Forever: ask for a new
     -- quote in the same click instead; the next click confirms it.
@@ -688,6 +713,9 @@ function T.onItemBought(auctionID)
     end
 end
 
+-- Never attach diagnostics to T.lastPost. It becomes a saved listing on success.
+local postLockdown, postChecked
+
 function T.onError(err)
     -- A post the server refused gets no AUCTION_HOUSE_AUCTION_CREATED: the wait for it ends now
     -- rather than keeping every posting button off for ten seconds. An item the server will not
@@ -697,6 +725,15 @@ function T.onError(err)
         T.lastPost = nil
         local codes = Enum and Enum.AuctionHouseError
         if codes and err ~= nil and err == codes.HasRestriction then
+            local restriction, checked = F.AH.restricted()
+            T.lastPostRestriction = {
+                at = clock(),
+                sendLockdown = postLockdown,
+                replyLockdown = F.Compat.combatLockdown(),
+                sendChecked = postChecked,
+                replyChecked = checked,
+                restriction = restriction,
+            }
             F.Engine.notify("post_restricted")
         else
             T.held[l.key] = true
@@ -1679,7 +1716,8 @@ function T.post(item, qty, price, duration)
     end
     -- In combat (and the game's other addon restrictions) the server refuses the post and no
     -- answer comes: said at once instead of waiting for it.
-    if F.AH.restricted() then
+    local restriction, checked = F.AH.restricted()
+    if restriction then
         return false, "restricted"
     end
     -- Like a purchase, a post waits for a search in flight and for the server (T.wayFree).
@@ -1705,6 +1743,7 @@ function T.post(item, qty, price, duration)
     F.db.lastPosted = F.db.lastPosted or {}
     F.db.lastPosted[item.key] = price
     F.AH.learnDeposit(item, duration)
+    local lockdown = F.Compat.combatLockdown()
     local ok, needs = pcall(F.AH.post, item, qty, price, duration, confirm)
     if not ok then
         T.pendingPost = nil
@@ -1717,6 +1756,7 @@ function T.post(item, qty, price, duration)
     T.pendingPost = nil
     T.late = nil -- its deposit leaves the wallet: no longer told from a late purchase (T.onMoney)
     -- Booked when the game reports the created auction (AUCTION_HOUSE_AUCTION_CREATED).
+    postLockdown, postChecked = lockdown, checked
     T.lastPost = {
         key = item.key,
         name = displayName(item.key, item.link),
@@ -1796,6 +1836,51 @@ function T.onPostWarning()
     end
 end
 
+-- Sync reads this private per-house copy only for accounts that enabled listing alerts.
+-- An owned-auctions response replaces a whole house. A post or cancel updates one ID.
+local function listingSnapshot(c, scope, replace)
+    if not scope then
+        return
+    end
+    c.ownedSnapshots = c.ownedSnapshots or {}
+    local prior = c.ownedSnapshots[scope]
+    local snap = (not replace and prior) or { rows = {}, complete = replace }
+    snap.at = clock()
+    if not replace and (not snap.pruned or snap.at - snap.pruned >= 3600) then
+        snap.pruned = snap.at
+        for id, row in pairs(snap.rows) do
+            if row.expires <= snap.at then
+                snap.rows[id] = nil
+            end
+        end
+        for id, at in pairs(snap.removed or {}) do
+            if at <= snap.at - 172800 then
+                snap.removed[id] = nil
+            end
+        end
+    end
+    snap.revision = (prior and prior.revision or 0) + 1
+    c.ownedSnapshots[scope] = snap
+    return snap
+end
+
+-- Missing rows in a partial response are unknown. Only an explicit confirmation
+-- can retire their IDs on the site before the next complete refresh.
+local function closeListing(snap, id)
+    local key = tostring(id)
+    snap.rows[key] = nil
+    snap.removed = snap.removed or {}
+    snap.removed[key] = snap.at
+end
+
+local function trackListing(snap, id, key, price, qty, expires)
+    local index = tostring(id)
+    if snap.removed then
+        snap.removed[index] = nil
+    end
+    snap.rows[index] = { key = key, price = price, qty = qty, expires = expires }
+end
+
 function T.onAuctionCreated(auctionID)
     local l = T.lastPost
     if not l or clock() - l.at > 30 then
@@ -1808,6 +1893,7 @@ function T.onAuctionCreated(auctionID)
             at = l.at,
             kind = "post",
             key = l.key,
+            scope = l.scope,
             name = l.name,
             qty = l.qty,
             amount = l.price * l.qty,
@@ -1824,6 +1910,10 @@ function T.onAuctionCreated(auctionID)
         end
     end
     l.ids[#l.ids + 1] = auctionID
+    if auctionID and l.scope and l.hours then
+        local snap = listingSnapshot(char(), l.scope, false)
+        trackListing(snap, auctionID, l.key, l.price, l.auctions == 1 and l.qty or 1, l.at + l.hours * 3600)
+    end
     if #l.ids >= l.auctions then
         T.lastPost = nil
     end
@@ -1963,6 +2053,9 @@ local function bookCancel(c, id)
     local rec = cancelsOf(c)[id]
     if rec and not rec.booked then
         rec.booked = clock()
+        if rec.scope then
+            closeListing(listingSnapshot(c, rec.scope, false), id)
+        end
         if rec.key then
             F.Data.addCost(c, rec.key, rec.lost or 0, rec.at, rec.qty)
             -- Logged, so a recount of the journal (F.Data.recount) keeps it.
@@ -1970,6 +2063,7 @@ local function bookCancel(c, id)
                 at = rec.at,
                 kind = "cancel",
                 key = rec.key,
+                scope = rec.scope,
                 name = rec.name,
                 qty = rec.qty,
                 amount = rec.lost or 0,
@@ -1985,19 +2079,24 @@ end
 -- Own auctions refreshed: auctions marked sold are booked once, with their real quantity and price.
 T.owned = {}
 function T.onOwned()
-    local ok, owned = pcall(F.AH.owned)
+    local ok, owned, complete = pcall(F.AH.owned)
     if not ok then
         return
     end
-    local unnamed = false
+    local incomplete = complete == false
     for _, a in ipairs(owned) do
         a.key = F.AH.keyFor(a.id, a.link)
-        unnamed = unnamed or a.key == nil
+        if
+            not a.key
+            or (not a.sold and a.hasBuyout and (not a.timeLeft or a.timeLeft <= 0 or not a.price or a.price <= 0))
+        then
+            incomplete = true
+        end
     end
     T.owned = owned
     -- Read again a few times while the items load (each try asks for their data).
-    T.unnamedTries = unnamed and (T.unnamedTries or 0) + 1 or 0
-    if unnamed and T.unnamedTries <= 5 then
+    T.unnamedTries = incomplete and (T.unnamedTries or 0) + 1 or 0
+    if incomplete and T.unnamedTries <= 5 then
         T.ownedDue = math.min(T.ownedDue or math.huge, clock() + 3)
     end
     local c = char()
@@ -2007,8 +2106,28 @@ function T.onOwned()
     -- (T.onAuctionCreated): the list tells each auction's item. An ID of another item leaves the
     -- listing, and a listing of this house short of IDs takes an auction of its item no listing names.
     local byId, named, scope = {}, {}, F.Engine.scope()
+    local snapshot = listingSnapshot(c, scope, not incomplete)
+    if snapshot then
+        snapshot.complete = not incomplete
+    end
     for _, a in ipairs(owned) do
         byId[a.auctionID] = a
+        if snapshot then
+            if a.sold and incomplete then
+                closeListing(snapshot, a.auctionID)
+            elseif
+                not a.sold
+                and a.key
+                and a.price
+                and a.price > 0
+                and a.timeLeft
+                and a.timeLeft > 0
+                and a.hasBuyout
+            then
+                local expires = snapshot.at + math.min(172800, math.floor(a.timeLeft))
+                trackListing(snapshot, a.auctionID, a.key, a.price, a.qty, expires)
+            end
+        end
     end
     for _, l in ipairs(c.listings) do
         local item = (l.scope == nil or l.scope == scope) and U.parseKey(l.key)
@@ -2037,7 +2156,7 @@ function T.onOwned()
         if not rec.booked and T.ownedAsked and rec.at < T.ownedAsked and rec.scope == scope then
             if byId[id] then
                 undoCancel(c, id)
-            else
+            elseif complete ~= false then
                 bookCancel(c, id)
             end
         end
@@ -2059,6 +2178,8 @@ function T.onOwned()
                         at = clock(),
                         kind = "sell",
                         key = l.key,
+                        scope = l.scope or scope,
+                        postedAt = l.at,
                         name = l.name,
                         qty = qty,
                         amount = net,
@@ -2200,6 +2321,16 @@ function bookInvoice(c, item, count, net, at)
         return
     end
     local allocations, order = {}, {}
+    local listing, ambiguous
+    for _, l in ipairs(c.listings) do
+        if string.lower(l.name or "") == name and l.open > 0 then
+            ambiguous = ambiguous or listing ~= nil
+            listing = l
+        end
+    end
+    if ambiguous or not listing or listing.open < count then
+        listing = nil
+    end
     local function allocate(key, qty)
         if not allocations[key] then
             allocations[key] = 0
@@ -2236,6 +2367,9 @@ function bookInvoice(c, item, count, net, at)
             at = at,
             kind = "sell",
             key = key,
+            scope = listing and listing.scope,
+            postedAt = listing and listing.at,
+            source = "seller_invoice",
             name = inv.item,
             qty = qty,
             amount = amount,
@@ -3657,21 +3791,22 @@ function T.staleCount()
 end
 
 -- Statistics per item: totals, stock and how long it has been held.
-function T.itemStats()
-    local c = char()
+function T.itemStats(character)
+    local c = character or char()
     local out, now = {}, clock()
-    for key, s in pairs(c.stats) do
-        local p = c.positions[key]
+    for key, s in pairs(c.stats or {}) do
+        local p = c.positions and c.positions[key]
+        local bought, sold, days = s.bought or 0, s.sold or 0, s.days or 0
         out[#out + 1] = {
             key = key,
             name = s.name or key,
-            bought = s.bought,
-            sold = s.sold,
-            profit = s.profit,
-            rate = (T.rate(s.name)),
-            avgDays = s.sold > 0 and s.days / s.sold or nil,
+            bought = bought,
+            sold = sold,
+            profit = s.profit or 0,
+            rate = not character and T.rate(s.name) or nil,
+            avgDays = sold > 0 and days / sold or nil,
             -- Days to sell only for units bought through Auction Codex (their purchase time is known).
-            days = s.sold > 0 and s.bought > 0 and s.days > 0 and s.days / s.sold or nil,
+            days = sold > 0 and bought > 0 and days > 0 and days / sold or nil,
             stock = p and p.qty or 0,
             stockCost = p and p.cost or 0,
             held = p and p.since and (now - p.since) / 86400 or nil,
@@ -3679,8 +3814,8 @@ function T.itemStats()
             stale = staleStock(p, s.lastSale, now),
         }
     end
-    for key, p in pairs(c.positions) do
-        if not c.stats[key] then
+    for key, p in pairs(c.positions or {}) do
+        if not (c.stats and c.stats[key]) then
             out[#out + 1] = {
                 key = key,
                 name = p.name or key,
@@ -4065,11 +4200,11 @@ end
 
 -- Summary for the journal: the last `days` days, today included. From the daily totals, as
 -- Analytics: the journal keeps its last 500 entries only, and posts alone fill it in a busy day.
-function T.summary(days)
-    local c = char()
+function T.summary(days, character)
+    local c = character or char()
     local today = math.floor(clock() / 86400)
     local s = { spent = 0, earned = 0, profit = 0, sales = 0, buys = 0 }
-    local daily = F.Data.daily(c)
+    local daily = character and F.Data.readDaily(c) or F.Data.daily(c)
     for day = today - (days or 7) + 1, today do
         local d = daily[day]
         if d then
@@ -4079,8 +4214,8 @@ function T.summary(days)
         end
     end
     local held = 0
-    for _, p in pairs(c.positions) do
-        held = held + p.cost
+    for _, p in pairs(c.positions or {}) do
+        held = held + (p.cost or 0)
     end
     s.held = held
     return s

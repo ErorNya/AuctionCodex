@@ -216,8 +216,54 @@ function UI.registerOptions()
     end
 end
 
+-- Data displays subscribe to the broker; the addon never requires a display.
+function UI.updateBroker()
+    local broker = UI.broker
+    if not broker then
+        return
+    end
+    local last = F.Scan.last
+    local age = last and last.at and UI.age(last.at, true) or "-"
+    broker.gold, broker.deals, broker.scanAge = F.Engine.wallet(), #F.Deals.list, age
+    broker.text = string.format(L("%s • %d deals • scan %s"), U.noteMoney(broker.gold), broker.deals, age)
+end
+
+function UI.initBroker()
+    local lib = LibStub and LibStub("LibDataBroker-1.1", true)
+    if not lib or UI.broker then
+        return
+    end
+    UI.broker = lib:NewDataObject("Auction Codex", {
+        type = "data source",
+        label = "Auction Codex",
+        icon = LOGO,
+        text = "Auction Codex",
+        OnClick = function(_, mouse)
+            UI.openFromButton(mouse)
+        end,
+        OnTooltipShow = function(tip)
+            tip:AddLine("Auction Codex", 1, 0.82, 0)
+            tip:AddLine(UI.broker and UI.broker.text or L("No full scan yet."))
+            tip:AddLine(L("Click: the Auction Codex tab at the auction house, else the options."))
+            tip:AddLine(L("Right-click: the options."))
+        end,
+    })
+    if UI.broker then
+        UI.updateBroker()
+        local ticker, elapsed = CreateFrame("Frame"), 0
+        ticker:SetScript("OnUpdate", function(_, dt)
+            elapsed = elapsed + dt
+            if elapsed >= 5 then
+                elapsed = 0
+                UI.updateBroker()
+            end
+        end)
+    end
+end
+
 -- PLAYER_ENTERING_WORLD (Core).
 function UI.enteredWorld()
     UI.registerOptions()
     UI.updateMinimap()
+    UI.initBroker()
 end

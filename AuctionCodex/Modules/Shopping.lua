@@ -77,6 +77,20 @@ end
 local function read(p)
     local wanted = U.fold(p.text)
     local rows, unnamed = F.AH.browseNames()
+    if p.importChoices then
+        if unnamed then
+            return
+        end
+        if not F.AH.browseFull() then
+            if p.pages >= S.LOOKUP_PAGES then
+                return finish(nil, nil, "incomplete")
+            end
+            p.pages, p.answered, p.at = p.pages + 1, false, F.Engine.clock()
+            pcall(F.AH.browseMore)
+            return
+        end
+        return finish(rows)
+    end
     local names, first, count = {}, nil, 0
     for _, r in ipairs(rows) do
         local name = U.fold(r.name)
@@ -161,6 +175,7 @@ end
 
 -- entry = { max = copper per unit, or percent = of the item's normal price, qty = units wanted
 -- (nil: any), name }
+-- Optional min is an inclusive price per unit in copper. Older entries have no lower bound.
 -- `resell` (optional): the price the units are resold at (a buy out against an undercut, from
 -- Selling -> Undercuts). Such an entry counts down as units are bought and goes when done.
 S.PERCENT_MAX = 1000
@@ -194,15 +209,37 @@ local function resolved(key, e)
     if not e or not e.percent then
         return e
     end
-    return { max = S.maxOf(e, key), percent = e.percent, qty = e.qty, name = e.name }
+    return { min = e.min, max = S.maxOf(e, key), percent = e.percent, qty = e.qty, name = e.name }
 end
 
-function S.add(key, max, qty, name, resell, percent)
+function S.validRange(min, max)
+    return min == nil
+        or U.finite(min)
+            and min >= 1
+            and min <= 99999999999
+            and min == math.floor(min)
+            and (max == nil or U.finite(max) and min <= max)
+end
+
+function S.inRange(unit, min, max)
+    return U.finite(unit) and U.finite(max) and unit <= max and (min == nil or U.finite(min) and unit >= min)
+end
+
+function S.add(key, max, qty, name, resell, percent, min)
     percent = U.finite(percent) and percent >= 1 and math.min(math.floor(percent), S.PERCENT_MAX) or nil
     if not U.parseKey(key) or not percent and (not U.finite(max) or max <= 0) then
         return false
     end
+    -- Editing the maximum alone (including from the price book) keeps a saved floor.
+    local old = list()[key]
+    if min == nil and type(old) == "table" then
+        min = old.min
+    end
+    if not S.validRange(min, max) then
+        return false
+    end
     list()[key] = {
+        min = min,
         max = not percent and math.floor(max) or nil,
         percent = percent,
         qty = U.finite(qty) and qty > 0 and math.floor(qty) or nil,
@@ -302,7 +339,7 @@ end
 function S.unblock(key, restore)
     local rule = origins()[key]
     if restore and S.blocked(key) and type(rule) == "table" and not S.saved(key) then
-        S.add(key, rule.max, rule.qty, rule.name, rule.resell, rule.percent)
+        S.add(key, rule.max, rule.qty, rule.name, rule.resell, rule.percent, rule.min)
     end
     origins()[key] = nil
     blockedList()[key] = nil
@@ -348,6 +385,9 @@ function S.export()
             if item.suffix then
                 fields[#fields + 1] = "s=" .. item.suffix
             end
+            if e.min then
+                fields[#fields + 1] = "min=" .. e.min
+            end
             fields[#fields + 1] = "max=" .. (e.percent and e.percent .. "%" or e.max)
             if e.qty then
                 fields[#fields + 1] = "qty=" .. e.qty
@@ -363,7 +403,7 @@ local function whole(v)
     return n and n >= 1 and n or nil
 end
 
-local function parseEntry(piece)
+function S.parseEntry(piece)
     local e, first = {}, true
     for field in (piece .. ";"):gmatch("([^;]*);") do
         if first then
@@ -378,14 +418,29 @@ local function parseEntry(piece)
                 e.suffix = tonumber(v:match("^%d+$"))
             elseif k == "qty" then
                 e.qty = whole(v)
+            elseif k == "min" then
+                local min = whole(v)
+                if e.min or not min then
+                    e.problem = "range"
+                end
+                e.min = min
             elseif k == "max" then
+                if e.max or e.percent then
+                    e.problem = "range"
+                end
                 if v:match("^%d+$") then
                     e.max = whole(v)
                 else
                     e.max, e.percent = S.parseMax(v)
                 end
+                if v ~= "" and not e.max and not e.percent then
+                    e.problem = "range"
+                end
             end
         end
+    end
+    if not S.validRange(e.min, e.max) then
+        e.problem = "range"
     end
     return e
 end
@@ -407,7 +462,7 @@ end
 -- Entries whose item's kind the game has not told yet wait here (S.stepImport).
 S.importing = nil
 
-local function addImported(e)
+function S.importKey(e)
     local kind = F.AH.kindOf(e.id)
     if not kind then
         return false
@@ -419,7 +474,12 @@ local function addImported(e)
             key = "g:" .. e.id .. ":#" .. e.suffix
             name = U.endingName(e.id, e.suffix) or e.name
         else
-            name = e.name ~= "" and e.name or name
+            if not e.idOnly then
+                name = e.name ~= "" and e.name or name
+            end
+            if not name or name == "" then
+                return false
+            end
             key = U.key(kind, e.id, name)
         end
     else
@@ -428,13 +488,34 @@ local function addImported(e)
             return false
         end
     end
-    S.add(key, e.max, e.qty, name, nil, e.percent)
+    return key, name
+end
+
+local function addImported(e)
+    local key, name = S.importKey(e)
+    if not key then
+        return false
+    end
+    local old = S.saved(key)
+    if
+        S.blocked(key)
+        or old
+            and (old.percent ~= e.percent or old.max and (not e.max or e.max > old.max) or old.min and (not e.min or e.min < old.min) or old.resell)
+    then
+        return true
+    end
+    if old and old.qty then
+        e.qty = math.min(old.qty, e.qty or old.qty)
+    end
+    S.add(key, e.max, e.qty, name, nil, e.percent, e.min)
     return true
 end
 
 -- Returns how many entries were taken and how many lines had no item ID or price.
 function S.import(text)
-    text = type(text) == "string" and text:sub(1, S.IMPORT_CHARS) or ""
+    if type(text) ~= "string" or #text > S.IMPORT_CHARS then
+        return 0, 1
+    end
     local taken, skipped, waiting = 0, 0, {}
     for line in text:gmatch("[^\r\n]+") do
         local first = true
@@ -442,8 +523,8 @@ function S.import(text)
             if first then
                 first = false -- the list's name
             elseif taken < S.IMPORT_MAX then
-                local e = parseEntry(piece)
-                if e.id and (e.max or e.percent) then
+                local e = S.parseEntry(piece)
+                if e.id and not e.problem and (e.max or e.percent) then
                     taken = taken + 1
                     if not addImported(e) then
                         waiting[#waiting + 1] = e
@@ -494,7 +575,7 @@ function S.loginCheck()
         local h = history[key]
         local last = h and h.days and h.days[#h.days]
         local max = S.maxOf(list()[key], key)
-        if last and last.min and today - (last.d or 0) <= 1 and max and last.min <= max then
+        if last and today - (last.d or 0) <= 1 and S.inRange(last.min, list()[key].min, max) then
             hits[#hits + 1] = list()[key].name or U.itemInfo((U.parseKey(key) or {}).id or 0) or key
         end
     end
@@ -509,16 +590,28 @@ function S.loginCheck()
     return string.format(text, #hits, table.concat(named, ", ") .. (#hits > #named and ", …" or ""))
 end
 
--- A shopping deal from listings sorted cheapest first: every unit at or below the wanted price,
+-- A shopping deal from listings sorted cheapest first: every unit in the wanted price range,
 -- up to the wanted quantity and the budget. "Profit" is the saving against the wanted price.
 function S.evaluate(rows, key, budget)
     local e = S.entry(key)
-    if not e then
+    if not e or not S.validRange(e.min, e.max) then
         return nil
     end
     local item = U.parseKey(key)
+    local first = 1
+    if e.min then
+        -- Only an item auction has a selectable ID. The server always fills a
+        -- commodity order with the cheapest units, even below a wanted floor.
+        while rows[first] and rows[first].unit < e.min do
+            if item and item.kind == "commodity" then
+                return nil
+            end
+            first = first + 1
+        end
+    end
     local qty, cost, saving, used = 0, 0, 0, {}
-    for _, r in ipairs(rows) do
+    for i = first, #rows do
+        local r = rows[i]
         if r.unit > e.max then
             break
         end
@@ -549,6 +642,8 @@ function S.evaluate(rows, key, budget)
     end
     return {
         mode = "shop",
+        shopMin = e.min,
+        firstRow = first > 1 and first or nil,
         qty = qty,
         cost = cost,
         exit = e.resell or e.max,
@@ -560,4 +655,43 @@ function S.evaluate(rows, key, budget)
         transfer = e.transfer,
         wanted = e.qty,
     }
+end
+
+-- Recheck saved ranges at the click, at the server quote and again before
+-- confirmation. Session orders and independent resale routes have their own limits.
+function S.rangeAllows(d, unit, total)
+    if d.mode ~= "shop" or d.resell or d.transfer or d.strategy == "transfer" then
+        return true
+    end
+    local e = S.entry(d.key)
+    if not d.shopMin and not (e and e.min) then
+        return true
+    end
+    if
+        not e
+        or not d.shopMin
+        or e.min ~= d.shopMin
+        or e.max ~= d.exit
+        or S.blocked(d.key)
+        or not S.validRange(e.min, e.max)
+        or not U.finite(d.qty)
+        or d.qty < 1
+        or e.qty and d.qty > e.qty
+    then
+        return false
+    end
+    for _, lot in ipairs(d.lots or {}) do
+        if not S.inRange(lot.unit, e.min, e.max) then
+            return false
+        end
+    end
+    if total ~= nil then
+        -- A changed multi-unit total can hide a new cheap stack behind an
+        -- in-range average. A fresh exact search must establish every price.
+        if not S.inRange(unit, e.min, e.max) or d.qty > 1 and total ~= d.cost then
+            return false
+        end
+    end
+    local cost = total or d.cost
+    return U.finite(cost) and S.inRange(cost / d.qty, e.min, e.max)
 end

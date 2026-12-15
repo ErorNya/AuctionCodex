@@ -988,6 +988,12 @@ function A.cachedKeys(item)
     return every, true
 end
 
+local function itemSellers(row)
+    local seller = F.Bids.sellerFor(row.auctionID, row)
+    local names = type(seller.owners) == "table" and seller.owners or nil
+    return seller.owner or names and names[1] or nil, names
+end
+
 -- Every other player's lot of one item-key version, whatever its ending, and the ending's name
 -- (lower case; one version is one ending). The name is remembered for the version, so the next
 -- check of the item searches only the versions of its own ending.
@@ -1010,7 +1016,15 @@ function A.versionRows(searchKey, inspect)
             and not r.containsOwnerItem
             and not r.containsAccountItem
         then
-            rows[#rows + 1] = { unit = r.buyoutAmount, qty = r.quantity, auctionID = r.auctionID, link = r.itemLink }
+            local owner, names = itemSellers(r)
+            rows[#rows + 1] = {
+                unit = r.buyoutAmount,
+                qty = r.quantity,
+                auctionID = r.auctionID,
+                link = r.itemLink,
+                owner = owner,
+                owners = names,
+            }
         end
     end
     -- A level-limited sample cannot establish the only ending of a version.
@@ -1166,6 +1180,30 @@ local function bandOf(seconds)
     end
     return seconds >= 43200 and 3 or seconds >= 7200 and 2 or seconds >= 1800 and 1 or 0
 end
+
+-- Quantity below excludes the player's units. If the bucket also names the
+-- player, those units cannot make a blocked seller eligible. Never change
+-- the client's list or guess the other owners of an incomplete bucket.
+local function commodityOwners(row)
+    local names = type(row.owners) == "table" and row.owners or nil
+    if not names or (row.numOwnerItems or 0) <= 0 then
+        return names
+    end
+    local count, others = 0, {}
+    for _ in pairs(names) do
+        count = count + 1
+    end
+    if count ~= #names then
+        return names
+    end
+    for i = 1, count do
+        if not A.isPlayer(names[i]) then
+            others[#others + 1] = names[i] or false
+        end
+    end
+    return others
+end
+
 -- Listings of other players, cheapest first: {unit, qty, auctionID, band}. Returns rows, complete, and
 -- the number of results the answer holds so far, those left out included (the player's own lots,
 -- bids, other endings): a next page of only those adds no row, yet it is the page asked for.
@@ -1179,12 +1217,13 @@ function A.rows(item, searchKey)
             local qty = r and (r.quantity - (r.numOwnerItems or 0)) or 0
             if r and qty > 0 and (r.unitPrice or 0) > 0 then
                 -- The seller's name (the first of the lot's owners), for the Advisor's rivals.
-                local owner = type(r.owners) == "table" and r.owners[1] or nil
+                local names = commodityOwners(r)
                 rows[#rows + 1] = {
                     unit = r.unitPrice,
                     qty = qty,
                     auctionID = r.auctionID,
-                    owner = owner,
+                    owner = names and names[1] or nil,
+                    owners = names,
                     band = bandOf(r.timeLeftSeconds),
                 }
             end
@@ -1203,12 +1242,14 @@ function A.rows(item, searchKey)
                 and not r.containsAccountItem
                 and sameEnding(item, r.itemLink)
             then
+                local owner, names = itemSellers(r)
                 rows[#rows + 1] = {
                     unit = r.buyoutAmount,
                     qty = r.quantity,
                     auctionID = r.auctionID,
                     link = r.itemLink,
-                    owner = type(r.owners) == "table" and r.owners[1] or nil,
+                    owner = owner,
+                    owners = names,
                     band = r.timeLeft,
                 }
             end
@@ -1598,7 +1639,7 @@ function A.matchesBrowse(id, spec, live, key)
     end
     return nil
 end
--- The browse results as { id, name, kind }, and true while a row's name has not arrived yet.
+-- The browse results as { id, name, kind, suffix }, and true while a row's name has not arrived yet.
 function A.browseNames()
     local out, unnamed = {}, false
     local ok, results = pcall(AH.GetBrowseResults)
@@ -1608,7 +1649,7 @@ function A.browseNames()
             local got, info = pcall(AH.GetItemKeyInfo, key)
             if got and type(info) == "table" and info.itemName and info.itemName ~= "" then
                 local kind = info.isCommodity and "commodity" or info.isEquipment and "gear" or "item"
-                out[#out + 1] = { id = key.itemID, name = info.itemName, kind = kind }
+                out[#out + 1] = { id = key.itemID, name = info.itemName, kind = kind, suffix = key.itemSuffix }
             else
                 unnamed = true
             end
@@ -1785,7 +1826,13 @@ function A.bidRows(item, searchKey)
             and not r.containsAccountItem
             and sameEnding(item, r.itemLink)
         then
-            out[#out + 1] = { auctionID = r.auctionID, bid = r.minBid, qty = 1 }
+            out[#out + 1] = {
+                auctionID = r.auctionID,
+                bid = r.minBid,
+                qty = 1,
+                owners = type(r.owners) == "table" and r.owners or nil,
+                owner = r.owner or type(r.owners) == "table" and r.owners[1] or nil,
+            }
         end
     end
     return out
@@ -1829,6 +1876,8 @@ function A.bids()
                 bid = b.bidAmount,
                 buyout = (b.buyoutAmount or 0) > 0 and b.buyoutAmount or nil,
                 band = b.timeLeft,
+                owner = b.owner,
+                owners = type(b.owners) == "table" and b.owners or nil,
                 leading = leading,
             }
         end
@@ -2072,8 +2121,8 @@ end
 -- The game refuses some auction house calls from addons while one of its restrictions is on:
 -- PostItem, PostCommodity, CancelAuction, PlaceBid and StartCommoditiesPurchase are marked
 -- HasRestrictions, and the server answers "That action is currently restricted". Returns the
--- active restriction (Combat, Encounter, ChallengeMode, PvPMatch or Map), or nil. A client without
--- C_RestrictedActions has none.
+-- active restriction (Combat, Encounter, ChallengeMode, PvPMatch or Map), or nil. The second
+-- result distinguishes a successful check from an unknown state in post diagnostics.
 local RESTRICTIONS = { "Combat", "Encounter", "ChallengeMode", "PvPMatch", "Map" }
 function A.restricted()
     local R = C_RestrictedActions
@@ -2081,16 +2130,23 @@ function A.restricted()
     if not (R and R.IsAddOnRestrictionActive and types) then
         return nil
     end
+    local checked = true
     for _, name in ipairs(RESTRICTIONS) do
         local t = types[name]
         if t ~= nil then
             local ok, active = pcall(R.IsAddOnRestrictionActive, t)
-            if ok and active then
-                return name
+            if not ok or F.Compat.secret(active) then
+                checked = false
+            elseif active then
+                return name, true
+            elseif active == nil then
+                checked = false
             end
+        else
+            checked = false
         end
     end
-    return nil
+    return nil, checked
 end
 
 -- Returns true when the game asks for a confirmation (call again with confirm = true).
@@ -2218,10 +2274,11 @@ function A.cancelCost(auctionID)
     end
 end
 function A.owned()
-    local out = {}
-    for i = 1, (AH.GetNumOwnedAuctions and AH.GetNumOwnedAuctions() or 0) do
+    local count = AH.GetNumOwnedAuctions and AH.GetNumOwnedAuctions()
+    local out, complete = {}, type(count) == "number"
+    for i = 1, count or 0 do
         local a = AH.GetOwnedAuctionInfo(i)
-        if a and a.itemKey then
+        if a and a.itemKey and a.auctionID then
             A.rememberKey(a.itemKey, a.itemLink, true)
             -- A listed auction reports the price of one unit; a sold one reports the whole sale
             -- (as Auctionator reads it). Kept apart: price is always one unit, total the lot.
@@ -2238,10 +2295,13 @@ function A.owned()
                 price = buyout and (sold and math.floor(buyout / math.max(qty, 1) + 0.5) or buyout),
                 total = total,
                 bid = a.bidAmount or a.minBid,
+                hasBuyout = (a.buyoutAmount or 0) > 0,
                 sold = sold,
                 timeLeft = a.timeLeftSeconds,
             }
+        else
+            complete = false
         end
     end
-    return out
+    return out, complete
 end

@@ -27,6 +27,9 @@ class FitButtonTests(unittest.TestCase):
                 end
                 if F.db.settings.language == "uk" then
                     assert(UI.bidCheck:GetText() == "Перевірити ціну" and UI.bidCheck.width > 88)
+                    for _, b in ipairs({UI.checkButton, UI.ignoreSeller}) do
+                        assert(b.width >= UI.labelWidth(b) + 20, b:GetText())
+                    end
                 end
                 """ % language)
 

@@ -78,10 +78,26 @@
   </tr>
 </table>
 
+### Beta preview
+
+The following views use the 0x36b simulator with sample items and trades.
+Open the [shopping list in Ukrainian](.github/assets/screenshots/shopping-uk.png)
+or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
+
+| Shopping list | Journal and profit |
+|---|---|
+| ![Shopping list with quantity and maximum unit price](.github/assets/screenshots/shopping-en.png) | ![Journal with three sales and profit after costs](.github/assets/screenshots/journal-en.png) |
+
 ## Feature highlights
 
 **Finding deals**
 
+- **Auctionator 359:** see local price history while building your own, or review shopping
+  lists from **From Auctionator**, pasted exports and `i:ID` rows. Shopping imports keep
+  minimum and maximum unit prices. The chart skips the neutral
+  house and ambiguous gear. Imported price history stays local and leaves Est./day and Sure unchanged.
+- **Ignore seller:** hide offers in Deals, Sniper and Bids when every owner is ignored.
+  Restore sellers in Settings. Their prices still count when listing your own goods.
 - **Full scans:** every auction of the house, often more than 200 000, read in small portions so
   the game never freezes. One per 15 minutes, optionally automatic while the auction house is open, and scans
   of other addons are read too.
@@ -110,6 +126,10 @@
 - **Post next bought / Post all:** all available units across bag stacks, one click per item, at the right price and the selected duration
   (24 hours by default, or **Auto**).
 - **Cancel undercut:** cancels undercut auctions one by one, only when the repost still pays.
+- **Offline alerts:** link Sync to your site account and enable private listing tracking in
+  **Profile → Alert channels**. After logout or `/reload`, Sync sends active buyouts to your
+  account. The site checks fresh Blizzard snapshots and can notify you by verified email or
+  Discord webhook. You can also request a separate weekly market and journal email.
 - **One-click chores:** take all auction mail, sell all vendor deals at a merchant.
 
 **Accounting and analytics**
@@ -124,7 +144,15 @@
 - **Shared scans:** pool full scans with every Auction Codex user of your realm over a hidden channel,
   with your guild, group or friends, or with the whole community through GitHub ([Auction Codex Sync](docs/community.md)); full scans are archived unchanged
   in [AuctionCodex-Data](https://github.com/ErorNya/AuctionCodex-Data).
-- **Export:** the journal as CSV.
+- Use **This character / All characters** in Analytics or the Journal to see one character or
+  everyone on this realm. The combined Journal is read-only. **Next character** filters it further.
+  Today uses local time. Seven and thirty days use UTC daily totals. The CSV includes the owner,
+  house and retained interval for each character, up to 500 events each. A purchase can be filtered
+  by its house. An invoice without a recorded house stays under **Unknown**.
+- Ctrl-click rows to toggle them and Shift-click to select a range in the Journal, Selling or
+  Analytics. The footer totals the selected rows without placing orders or changing stock.
+- A LibDataBroker display can show wallet gold, deal count and scan age. Click the entry to open
+  Auction Codex at the auction house or its options elsewhere.
 - **Safety:** a spending limit per visit, cheap lots left for others, and tooltip advice: vendor,
   disenchant or auction house.
 - **Comfort:** key bindings (including "buy the next best deal"), Careful / Balanced / Aggressive
@@ -158,7 +186,7 @@
 | Requirement | |
 |---|---|
 | Game | WoW Forever 1.60.1 (Interface `16001`); Retail 12.0.5 (Interface `120105`) is capability-adapted, with in-game verification still recommended |
-| Dependencies | None to install: LibStub and [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) (MIT, for the tab) are inside the addon. The optional Auction Codex Sync desktop helper is Windows-oriented and has its own release/build version |
+| Dependencies | LibStub, [LibAHTab](https://www.curseforge.com/wow/addons/libahtab), CallbackHandler and LibDataBroker are bundled. The optional Auction Codex Sync desktop helper is Windows-oriented and has its own release/build version |
 | Optional | [auxForever](https://github.com/TylerHampton/aux-forever) prices fill in materials Auction Codex has not seen yet |
 | Works next to | Auctionator, TradeSkillMaster and other auction addons |
 
@@ -309,7 +337,10 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 ## License
 
 Auction Codex is released under the [MIT license](LICENSE). It embeds LibStub (public domain) and LibAHTab
-(MIT, [its licence](AuctionCodex/Libs/LibAHTab/LICENSE)) in `AuctionCodex/Libs/`, unchanged.
+(MIT, [its licence](AuctionCodex/Libs/LibAHTab/LICENSE)), plus unchanged copies of
+[CallbackHandler-1.0](AuctionCodex/Libs/CallbackHandler-1.0/LICENSE.txt) (BSD) and
+[LibDataBroker-1.1](AuctionCodex/Libs/LibDataBroker-1.1/NOTICE.txt) (all rights reserved,
+embedded per the [author's instructions](https://www.wowace.com/projects/libdatabroker-1-1)).
 
 <sub>World of Warcraft is a trademark of Blizzard Entertainment. Auction Codex is a fan-made addon and
 is not affiliated with or endorsed by Blizzard Entertainment.</sub>

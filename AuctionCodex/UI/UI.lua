@@ -260,7 +260,7 @@ local MESSAGES = {
     post_dropped = "The auction house threw the post away (too many messages): press again.",
     post_unconfirmed = "The auction house did not confirm the post: check My auctions, then press again.",
     restricted = "The game does not let addons post, buy or cancel right now (combat, a boss, a keystone or a PvP match). Try again once it ends.",
-    post_restricted = 'The auction house answered "That action is currently restricted" and did not post. The game reports no combat or other addon restriction: try the same item from the game\'s Sell tab.',
+    post_restricted = 'The auction house reported "That action is currently restricted" while posting. Check your auctions before retrying. Type /acx diag for details.',
     craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
     craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
     open_merchant = "Open a merchant: Auction Codex's button there sells the junk.",
@@ -2099,6 +2099,9 @@ local function table_(parent, columns, rows, onClick, onSort, size)
                     return -- Shift-click: the item's link into the chat line
                 end
             end
+            if t.measure and mouse ~= "RightButton" and UI.rangeClick(t, i) then
+                return
+            end
             if
                 mouse == "RightButton"
                 and self.key
@@ -3318,6 +3321,10 @@ function UI.show(id)
             UI.shopTable.offset = 0
         end
         UI.shopHidden = hidden
+    end
+    if UI.measurePage ~= id then
+        UI.clearMeasures()
+        UI.measurePage = id
     end
     UI.section = page
     if page ~= "deals" then

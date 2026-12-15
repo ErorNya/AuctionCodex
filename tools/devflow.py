@@ -799,17 +799,26 @@ def sync_behind() -> int:
 
 
 def release_sync(version: str) -> bool:
-    """Commit the version written into Sync, tag it v<version> and push main and the tag."""
+    """Commit any version bump still needed, tag Sync and push main and the tag."""
     steps = (("add", HELPER), ("commit", "--quiet", "-m", f"Release {version}"),
              ("tag", "-a", f"v{version}", "-m", f"Auction Codex Sync {version}"),
              ("push", "--quiet", "origin", f"HEAD:{BRANCH}", f"v{version}"))
     for step in steps:
+        if step[0] == "commit":
+            # A tested candidate can already have the requested version committed.
+            diff = subprocess.run(["git", "diff", "--cached", "--quiet", "--", HELPER],
+                                  cwd=SYNC.parent, timeout=180)
+            if diff.returncode == 0:
+                continue
+            if diff.returncode != 1:
+                say(f"Sync: could not check the staged version in {SYNC.parent}")
+                return False
         out = subprocess.run(["git", *step], cwd=SYNC.parent, capture_output=True, text=True, timeout=180)
         if out.returncode != 0:
             sys.stdout.write(out.stdout[-1000:] + out.stderr[-1000:])
             say(f"Sync: git {' '.join(step)} failed in {SYNC.parent}")
             return False
-    say(f"Sync: committed, tagged and pushed v{version}")
+    say(f"Sync: tagged and pushed v{version}")
     return True
 
 

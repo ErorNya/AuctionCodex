@@ -245,8 +245,51 @@ D.MIGRATIONS = {
         end
         db.blocked = nil
     end,
+    -- 6: local purchase exclusions, kept apart from market and shared data.
+    function(db)
+        db.ignoredSellers = type(db.ignoredSellers) == "table" and db.ignoredSellers or {}
+    end,
+    -- 7: a private list of observed auction IDs per character and house. Historical
+    -- posts cannot establish which individual auctions are still active.
+    function(db)
+        for _, c in pairs(type(db.chars) == "table" and db.chars or {}) do
+            if type(c) == "table" and type(c.ownedSnapshots) ~= "table" then
+                c.ownedSnapshots = {}
+            end
+        end
+    end,
 }
 D.SCHEMA_VERSION = #D.MIGRATIONS
+
+-- A separate display series. Writing these minima into market.history would
+-- make them eligible for sharing, market estimates and percentage orders.
+function D.auctionatorDays(entry, epoch, now, keep)
+    if type(entry) ~= "table" or type(entry.l) ~= "table" or not U.finite(epoch) then
+        return
+    end
+    local days, today = {}, math.floor((now - epoch) / 86400)
+    for day = today - keep + 1, today do
+        local index = tostring(day)
+        local low = entry.l[index]
+        if U.finite(low) and low > 0 then
+            local qty = type(entry.a) == "table" and entry.a[index]
+            days[#days + 1] = {
+                d = math.floor(now / 86400) - (today - day),
+                min = low,
+                m = low,
+                auctionator = true,
+                n = U.finite(qty) and qty >= 0 and qty or nil,
+            }
+        end
+    end
+    if #days > 0 then
+        return {
+            days = days,
+            source = "Auctionator",
+            reference = F.Market.priceStats(F.Market.dayPrices(days, now, keep, "m")).median,
+        }
+    end
+end
 
 function D.migrate(db)
     local version = tonumber(db.schemaVersion) or 0
@@ -617,6 +660,7 @@ function D.char(db, owner)
     c.positions = type(c.positions) == "table" and c.positions or {}
     c.journal = type(c.journal) == "table" and c.journal or {}
     c.listings = type(c.listings) == "table" and c.listings or {}
+    c.ownedSnapshots = type(c.ownedSnapshots) == "table" and c.ownedSnapshots or {}
     c.stats = type(c.stats) == "table" and c.stats or {}
     return c
 end
@@ -919,11 +963,19 @@ function D.daily(char)
     return char.daily
 end
 
+-- A report can read an unvisited profile without creating saved fields on it.
+function D.readDaily(char)
+    if type(char.daily) == "table" then
+        return char.daily
+    end
+    return D.daily({ journal = char.journal })
+end
+
 function D.log(char, entry)
     -- A purchase names the auction house it was made at: a full scan of one house counts only the
     -- player's purchases there as its own (F.Scan.ownBought).
-    -- Posts and cancels happen at the house the player stands at too; sales and expiries come by mail
-    -- from any house, so they stay without one.
+    -- Posts and cancels happen at the current house too. Only use a sale's original house
+    -- when the caller can identify it. Mail may arrive at a different house.
     local here = entry.kind == "buy" or entry.kind == "post" or entry.kind == "cancel"
     if here and entry.scope == nil and F.Engine and F.Engine.scope then
         entry.scope = F.Engine.scope()
@@ -1002,6 +1054,7 @@ local function movement(lot, e, qty, amount)
         mode = e.mode,
         bid = e.bid,
         source = e.source,
+        scope = e.scope,
         estimated = e.estimated,
         deposit = e.deposit,
         accounted = e.accounted,
@@ -1032,6 +1085,7 @@ function D.logLotEvent(char, e)
             local event = ref.event
             event.kind, event.estimated, event.accounted = e.kind, e.estimated, e.accounted
             event.source = e.source or event.source
+            event.scope = e.scope or event.scope
             e.lots[#e.lots + 1] = { id = ref.lot.id, qty = event.qty, amount = event.amount }
         end
         if (p.written or 0) > 0 then
@@ -1766,13 +1820,13 @@ end
 
 -- What a chain brought so far: { cost, received, lost, left (output units unsold), profit, done }.
 -- nil when the chain is not kept.
-function D.chainProfit(char, id)
+function D.chainProfit(char, id, lots)
     local chain = id and type(char.chains) == "table" and char.chains[id]
     if not chain then
         return nil
     end
     local out = { cost = chain.cost or 0, received = 0, lost = 0, left = 0, op = chain.op }
-    for _, lot in ipairs(D.lots(char)) do
+    for _, lot in ipairs(lots or D.lots(char)) do
         if lot.chain == id then
             out.received = out.received + (lot.received or 0)
             out.lost = out.lost + (lot.lost or 0)

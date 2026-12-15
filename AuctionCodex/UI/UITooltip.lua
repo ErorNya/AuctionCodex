@@ -126,6 +126,7 @@ function UI.scanDataAt()
 end
 
 -- nil while the data are fresh; otherwise their time (false when there are none).
+-- The second result limits cached tooltip lines to the remaining fresh time.
 function UI.staleData(now)
     local at = UI.scanDataAt()
     if not at then
@@ -134,7 +135,7 @@ function UI.staleData(now)
     if now - at >= UI.STALE_AFTER then
         return at
     end
-    return nil
+    return nil, at + UI.STALE_AFTER
 end
 
 -- The model's 440px tooltip has 420px for text. Let the client lay out the
@@ -453,7 +454,7 @@ function UI.tipBlock(tooltip, calls, house, colour)
     UI.tipShow(tooltip, true)
 end
 
-local function staleWarning(tooltip, at)
+local function staleWarning(tooltip, at, imported)
     local orange = function(text)
         tooltip:AddLine("  " .. text, 1, 0.6, 0.3, true)
     end
@@ -463,6 +464,11 @@ local function staleWarning(tooltip, at)
             or L("No auction scan data of this house yet.")
     )
     orange(L("Run a Full scan, or Auction Codex Sync and then /reload."))
+    -- This local price is independent of scan freshness. No ACX advice or
+    -- sales estimates should accompany it while the house has no fresh scan.
+    if imported then
+        tipLine(tooltip, "  " .. L("Auctionator median low"), U.money(imported.reference), 0.85, 0.85, 0.85)
+    end
     if UI.theme then
         pcall(UI.theme.tooltip, tooltip, true)
     end
@@ -911,6 +917,7 @@ local function tooltipLines(tooltip, data)
         and kept.accent == prefs.accent
         and moment - kept.at < UI.TIP_KEEP
         and moment >= kept.at
+        and F.Engine.clock() < kept.expires
     then
         UI.tipBlock(tooltip, kept.calls, kept.house, kept.colour)
         return
@@ -928,13 +935,14 @@ local function tooltipLines(tooltip, data)
     local quote = F.Trade.quote(key, id)
     local advice = quote and quote.best and quote or nil
     local lastSold = lastSale(key)
-    if not usual and not position and onSale == 0 and not advice and not lastSold then
+    local now = F.Engine.clock()
+    local stale, expires = UI.staleData(now)
+    local imported = prefs.tooltipSelling ~= false and (not usual or stale ~= nil) and UI.localHistory(key, h, now)
+    if not imported and not usual and not position and onSale == 0 and not advice and not lastSold then
         return
     end
-    local now = F.Engine.clock()
-    local stale = UI.staleData(now)
     if stale ~= nil then
-        staleWarning(tooltip, stale or nil)
+        staleWarning(tooltip, stale or nil, imported)
         return
     end
     local bound = worn or UI.neverAuctioned(nil, id)
@@ -984,6 +992,9 @@ local function tooltipLines(tooltip, data)
                 notes[#notes + 1] = string.format(L("a merchant paid this; item data says %s"), U.money(client))
             end
             line("Vendor price", U.money(vendor * stack), #notes > 0 and table.concat(notes, ", ") or nil)
+        end
+        if imported then
+            line("Auctionator median low", U.money(imported.reference))
         end
         local low, lowAt, lowOwn = UI.lowestFor(market.history, key, id, now)
         if low then
@@ -1316,6 +1327,7 @@ local function tooltipLines(tooltip, data)
         language = F.Locale.current,
         accent = prefs.accent,
         at = moment,
+        expires = expires,
         calls = tooltip.calls,
         house = house,
         colour = colour,

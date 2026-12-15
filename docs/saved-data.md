@@ -13,7 +13,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`5`). A file from a newer Auction Codex is left as it is. |
+| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`7`). Migration 6 adds ignored sellers and migration 7 adds each character's owned auction snapshots. A file from a newer Auction Codex is left as it is. |
 | `salesModel` | number | Sales-estimation model (`4`). Older derived sales/flow/pending values and daily sold counts are reset once; prices, positions and journals are retained. |
 | `vendorMarginReset` | boolean | The one-time default vendor-margin migration has run. |
 | `settings` | table | User settings, see below. |
@@ -37,8 +37,10 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `rules` | table | `rules[key]` = posting rule `{ min, normal, max, keep }` (all optional; money in copper). |
 | `fights` | table | Per-item undercut/repost observations used by selling advice. |
 | `toVendor` | table | `toVendor[key]` = time an item was marked by the anti-undercut plan for a merchant sale. A mark counts for 3 days and is cleared when the item is sold or posted. |
-| `shopping` | table | `shopping[key]` = shopping list entry `{ max, qty, name }`; `percent` instead of `max` for a limit as a share of the usual price. |
+| `shopping` | table | `shopping[key]` contains `name`, a unit price cap (`max` in copper or `percent` of the usual price), optional lower limit `min` in copper, remaining quantity `qty` and optional resale target `resell`. Both ends of the price range are inclusive. Absent `qty` allows any quantity. |
+| `hiddenShopping` | table | Saved rules for ignored items. Restoring a rule keeps its price range, quantity and resale target if no newer rule exists. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
+| `ignoredSellers` | table | `ignoredSellers[scope][normalizedNameRealm]` holds the display name `Character-Realm`. Only buying suggestions are filtered. A group with multiple owners is excluded only when every owner is known and ignored. |
 | `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/acx refused clear` empties it. |
 | `blockedActions` | list | The last game reports of "Auction Codex has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/acx diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
 | `merchantPrices` | table | `merchantPrices[itemID]` = price per unit a merchant asked. |
@@ -128,6 +130,10 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 
 `key` is an [item key](how-it-works.md#item-keys) such as `c:2589` or `g:15210:#1182`.
 
+The local Auctionator 359 fallback builds a separate series for the chart and tooltip on demand.
+The daily lows and quantities stay out of these records, sales estimates, Sure, raw scans and
+Sync. TSM is an optional input to the offline calibration tool only.
+
 | Field | Meaning |
 |---|---|
 | `scan` | The last scan of the item: `{ at, market, above = {4}, low, was, wasAt }` (`was`/`wasAt`: the scan before). `market` is the usual price, `above[i]` the units listed at or above `LEVELS[i] × market`, `low` the cheapest unit of that scan (the market reference's "now"). |
@@ -151,9 +157,10 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | Field | Meaning |
 |---|---|
 | `positions[key]` | Stock bought and not sold: `{ qty, cost, name, since, mode = "vendor" \| "flip" \| "shop" \| "disenchant", exit }`. `cost` is the total cost of the remaining units. |
-| `journal` | Up to 500 entries, oldest first: `{ at, kind = "buy" \| "post" \| "sell" \| "vendor" \| "expired" \| "cancel" \| "return", key, name, qty, amount, profit }`. `expired`, `cancel` and `return` book the deposit (and cancel fee) a post lost; `return` is a buy that was really a post coming back by mail. Buy entries carry the auction house `scope`; a loss booked while no stock was held carries a negative `profit`. |
+| `journal` | Up to 500 entries, oldest first. Entries include `{ at, kind, key, name, qty, amount, profit }`. Buys, posts, cancels and sales with a known house carry `scope`. A sale by mail can lack a house if the original listing is ambiguous. Other kinds are `vendor`, `expired` and `return`. A return corrects a purchase that was actually a post coming back by mail. Expiries, cancels and returns record lost deposits and fees. A loss booked without stock has negative `profit`. |
 | `stats[key]` | Item totals: `{ name, bought, spent, sold, earned, profit, days, lastSale }`. `days` is the sum of days held per unit sold. |
 | `listings` | Auctions posted through Auction Codex: price, quantity, auction IDs and scope, used to book sales. After 3 days a listing no longer counts as on sale, but it is kept up to 31 days while a sale or cancel booked from it waits for its mail. |
+| `ownedSnapshots[scope]` | Private buyouts for undercut alerts, one snapshot per character and house. Each update records `at` and increments `revision`. The table also holds `complete`, `rows`, optional `removed` and the last incremental cleanup time `pruned`. |
 | `cancels` | `cancels[auctionID]` = a cancel made with Auction Codex `{ at, scope, key, name, qty, lost, estimated, listed, back, booked }`; its loss is booked once the next list of your auctions or its mail confirms it. |
 | `booked[auctionID]` | Sold auctions already booked, so a sale is never counted twice. |
 | `unknown` | Purchases without an answer from the server, waiting to be settled on the Journal page. |
@@ -167,6 +174,21 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 | `craftQueue` | Advisor: `craftQueue[recipeID]` = crafts still to make. |
 | `lastSeen` | Advisor: the time of the last logout, for the report after the next visit to the mailbox. |
 | `bids` | `bids[auctionID]` = open bid `{ key, name, qty, amount, value, at }`; a bid first seen in the game's own window may also keep `id` and `link` until its key is known, and `missed` marks a bid the game's bids list never showed. |
+
+### Private listing updates
+
+`rows[tostring(auctionID)]` contains `{ key, price, qty, expires }` with the unit price in copper,
+remaining units and absolute expiry. A complete owned-auctions reply replaces that house, including
+an empty reply. A partial reply keeps unseen rows. A confirmed post adds its ID. A confirmed
+cancellation or sale can remove an ID explicitly via `removed[tostring(auctionID)] = at`.
+Incremental cleanup runs at most once an hour and discards expired rows and removals older than
+48 hours. A new complete reply replaces these removal records.
+
+After logout or `/reload`, linked Sync uploads active buyouts only when the site's listing alerts
+are enabled. It sends a pseudonymous character number, numeric item and auction identifiers,
+the house, prices, quantities and snapshot metadata. Character and seller names stay local.
+The site ignores older revisions and drops expired rows. Sync retries unacknowledged snapshots
+separately from the private journal. The community feed contains neither of these private tables.
 
 ## `AuctionCodexRaw`
 

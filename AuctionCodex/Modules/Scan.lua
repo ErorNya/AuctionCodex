@@ -120,29 +120,36 @@ local function remember(j)
     F.db.scanPending = { at = j.at, scope = j.scope, base = j.base, baseMark = j.baseMark, other = j.other }
 end
 
+local function startBlocker()
+    if S.rebuild then
+        return "rebuilding"
+    end
+    if S.job then
+        return "busy"
+    end
+    if not F.AH.isOpen() then
+        return "closed"
+    end
+    -- A client without the full scan API (C_AuctionHouse.ReplicateItems) says so instead of failing.
+    if not F.Compat.caps.fullScan then
+        return "unavailable"
+    end
+    if S.cooldown() > 0 then
+        return "cooldown"
+    end
+    if F.Trade.busy() or F.Trade.postingNow() or F.Deals.searching() or F.Sniper.inFlight() then
+        return "busy"
+    end
+end
+
 -- Would S.start send now? The same checks without sending anything and without spending the
 -- stuck-throttle allowance (AH.available only watches), so the Full scan button can be greyed out
 -- while a press would only fail (cooldown, a purchase or search in flight, server busy). The
 -- click still runs S.start, which checks again.
 function S.canStart()
-    if S.rebuild then
-        return false, "rebuilding"
-    end
-    if S.job then
-        return false, "busy"
-    end
-    if not F.AH.isOpen() then
-        return false, "closed"
-    end
-    -- A client without the full scan API (C_AuctionHouse.ReplicateItems) says so instead of failing.
-    if not F.Compat.caps.fullScan then
-        return false, "unavailable"
-    end
-    if S.cooldown() > 0 then
-        return false, "cooldown"
-    end
-    if F.Trade.busy() or F.Trade.postingNow() or F.Deals.searching() or F.Sniper.inFlight() then
-        return false, "busy"
+    local blocker = startBlocker()
+    if blocker then
+        return false, blocker
     end
     if F.AH.available and not F.AH.available() then
         return false, "throttled"
@@ -198,24 +205,9 @@ local function sendWanted()
 end
 
 function S.start()
-    if S.rebuild then
-        return false, "rebuilding"
-    end
-    if S.job then
-        return false, "busy"
-    end
-    if not F.AH.isOpen() then
-        return false, "closed"
-    end
-    -- A client without the full scan API (C_AuctionHouse.ReplicateItems) says so instead of failing.
-    if not F.Compat.caps.fullScan then
-        return false, "unavailable"
-    end
-    if S.cooldown() > 0 then
-        return false, "cooldown"
-    end
-    if F.Trade.busy() or F.Trade.postingNow() or F.Deals.searching() or F.Sniper.inFlight() then
-        return false, "busy"
+    local blocker = startBlocker()
+    if blocker then
+        return false, blocker
     end
     -- Not a peek: a throttle stuck on "not ready" is released after a few seconds (AH.ready).
     if not F.AH.ready() then
@@ -754,7 +746,7 @@ local function ingest(j, r, held, mine)
     g.units = g.units + r.count
     local rows = g.rows
     if #rows < S.ROWS then
-        rows[#rows + 1] = { unit = unit, qty = r.count }
+        rows[#rows + 1] = { unit = unit, qty = r.count, owner = r.owner }
     else
         if not g.worst then
             local w, at = -1, nil
@@ -767,8 +759,11 @@ local function ingest(j, r, held, mine)
         end
         if unit < g.worstUnit then
             local row = rows[g.worst]
-            row.unit, row.qty = unit, r.count
+            F.Sellers.overflow(g, row.unit, row.owner)
+            row.unit, row.qty, row.owner = unit, r.count, r.owner
             g.worst = nil
+        elseif unit == g.worstUnit then
+            F.Sellers.overflow(g, unit, r.owner)
         end
     end
     j.read = j.read + 1
@@ -791,6 +786,9 @@ local function finish(j, done)
         local g = j.groups[key]
         if #g.rows > 1 then
             table.sort(g.rows, cheaper)
+        end
+        if g.tailOwners then
+            F.Sellers.finishRows(g)
         end
         local value = M.bucketValue(g.buckets)
         local h = history[key]
@@ -872,13 +870,19 @@ local function finish(j, done)
             -- Re-evaluated when the item's data loads (F.Scan.itemLoaded); items a vendor does
             -- not buy (price 0) never wait. The waiting copy keeps its 3 cheapest rows (a vendor
             -- deal needs no more); the resale evaluation below still sees every row.
-            local waiting = { key = g.key, kind = g.kind, id = g.id, link = g.link, market = value, rows = {} }
-            for n = 1, math.min(3, #g.rows) do
-                waiting.rows[n] = g.rows[n]
-            end
+            local waiting = {
+                key = g.key,
+                scope = j.scope,
+                kind = g.kind,
+                id = g.id,
+                link = g.link,
+                market = value,
+                rows = F.Sellers.prefix(g.rows, g.kind, 3),
+            }
             j.waitVendor[g.id] = j.waitVendor[g.id] or {}
             table.insert(j.waitVendor[g.id], waiting)
         end
+        g.scope = j.scope
         local deal, reason, medianWhy = F.Deals.evaluate(g, vendor, h, now, slice)
         if medianWhy and medianWhy ~= "off" then
             stats.medianReasons = stats.medianReasons or {}
@@ -1869,6 +1873,7 @@ function S.restore(scope)
     end
     local waitVendor = {}
     for _, g in ipairs(saved.pool or {}) do
+        g.scope = scope
         waitVendor[g.id] = waitVendor[g.id] or {}
         table.insert(waitVendor[g.id], g)
     end
@@ -1904,6 +1909,12 @@ function S.restore(scope)
     for _, d in ipairs(saved.deals or {}) do
         -- A check from an earlier session says nothing about the lots now.
         d.verified, d.tried = nil, nil
+        if d.alt then
+            d.alt.verified, d.alt.tried = nil, nil
+        end
+        if F.Deals.medianOf(d) then
+            d.median.verified, d.median.tried = nil, nil
+        end
         deals[#deals + 1] = d
     end
     F.Deals.replace(deals, scope)

@@ -59,6 +59,68 @@ class AccountingTests(unittest.TestCase):
             '''
         )
 
+    def test_active_listing_snapshots_and_invoice_scope(self):
+        self.check(
+            '''
+            local scope = F.Engine.scope()
+            T.lastPost = {at=now, scope=scope, hours=12, ids={}, auctions=1, key='c:10',
+                name='Linen Cloth', price=55, qty=4, open=4}
+            T.onAuctionCreated(412)
+            local s = c.ownedSnapshots[scope]
+            assert(not s.complete and s.rows['412'].expires == now+43200)
+            owned={{auctionID=412,itemKey={itemID=10},quantity=3,buyoutAmount=55,timeLeftSeconds=3600},
+                {auctionID=422,itemKey={itemID=10},quantity=1,bidAmount=18,timeLeftSeconds=5}}
+            T.onOwned()
+            s = c.ownedSnapshots[scope]
+            assert(s.complete and s.revision == 2 and not s.rows['422'])
+            assert(s.rows['412'].price == 55 and s.rows['412'].qty == 3 and s.rows['412'].key == 'c:10')
+            assert(s.rows['412'].expires == now + 3600)
+            c.cancels = {[90]={at=now-2,scope=scope,key='i:30',name='Bag',qty=1,lost=7,back=1}}
+            T.ownedAsked = now-1
+            owned={{auctionID=412}}
+            T.onOwned()
+            assert(not c.ownedSnapshots[scope].complete)
+            assert(not c.cancels[90].booked and T.ownedDue)
+            owned={}
+            T.onOwned()
+            assert(c.cancels[90].booked and c.journal[#c.journal].scope==scope)
+            s = c.ownedSnapshots[scope]
+            assert(s.complete and not next(s.rows))
+            T.onInvoice({item='Linen Cloth',count=2,bid=110,cut=5})
+            local e=c.journal[#c.journal]
+            assert(e.scope==scope and e.postedAt==now and e.source=='seller_invoice')
+            '''
+        )
+
+    def test_partial_refresh_preserves_unsent_posts_and_confirmed_removals(self):
+        self.check(
+            '''
+            local scope = F.Engine.scope()
+            local function post(id)
+                T.lastPost = {at=now, scope=scope, hours=12, ids={}, auctions=1, key='c:10',
+                    name='Linen Cloth', price=55, qty=4, open=4}
+                T.onAuctionCreated(id)
+            end
+            post(412)
+            post(413)
+            c.cancels = {[412]={at=now-2,scope=scope,key='c:10',name='Linen Cloth',qty=4,lost=7,back=4}}
+            T.onFailedPost('Linen Cloth',4)
+            owned={{auctionID=999}}
+            T.onOwned()
+            local s = c.ownedSnapshots[scope]
+            assert(not s.complete and not s.rows['412'] and s.rows['413'])
+            assert(s.removed['412']==now and not s.removed['413'])
+            owned={{auctionID=999},{auctionID=413,itemKey={itemID=10},quantity=4,status=1,buyoutAmount=220}}
+            T.onOwned()
+            s = c.ownedSnapshots[scope]
+            assert(not next(s.rows) and s.removed['412'] and s.removed['413'])
+            owned={}
+            T.onOwned()
+            s = c.ownedSnapshots[scope]
+            assert(s.complete and not next(s.rows) and not next(s.removed or {}))
+            '''
+        )
+
     def test_owned_uses_exact_total(self):
         self.check(
             '''

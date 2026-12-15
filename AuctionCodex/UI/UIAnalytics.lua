@@ -30,6 +30,7 @@ function UI.createStats(p)
         { "Sells/day", 144.32 },
     }, 16, function() end, nil, UI.PAGE_SIZE)
     local toggle = button(footer, "Market", 128, function()
+        UI.clearMeasures()
         local expanded = not UI.marketPanel:IsShown()
         UI.marketPanel:SetShown(expanded)
         for _, panel in ipairs({ list, UI.priceList }) do
@@ -39,10 +40,13 @@ function UI.createStats(p)
     end)
     toggle:SetPoint("RIGHT", footer, "RIGHT", 0, 0)
     UI.statsToggle = button(footer, "My results", 126, function()
+        UI.clearMeasures()
         UI.showTrades = not UI.showTrades
         UI.refresh()
     end)
     UI.statsToggle:SetPoint("RIGHT", toggle, "LEFT", -6, 0)
+    UI.statsScope = UI.characterButton(footer)
+    UI.statsScope:SetPoint("RIGHT", UI.statsToggle, "LEFT", -6, 0)
     -- Each header explains its column when hovered.
     UI.statsTable = table_(list, {
         { "Name", nil, nil, "The item. Click a header to sort by it, click again to reverse." },
@@ -75,7 +79,7 @@ function UI.createStats(p)
     }, 16, function() end, nil, UI.PAGE_SIZE)
     UI.statsText = text(footer, "GameFontHighlightSmall")
     UI.statsText:SetPoint("LEFT", footer, "LEFT", 0, 0)
-    UI.statsText:SetPoint("RIGHT", UI.statsToggle, "LEFT", -8, 0)
+    UI.statsText:SetPoint("RIGHT", UI.statsScope, "LEFT", -8, 0)
     -- Localized labels and long prices can occupy a second line.
     UI.statsText:SetHeight(UI.PAGE_ROW)
     UI.statsText:SetWordWrap(true)
@@ -88,11 +92,16 @@ end
 local function refreshPrices()
     local deals = F.Deals.list
     local prices = #deals > 0 and not UI.showTrades
+    -- The last deal disappearing or the first returning also switches the list,
+    -- without a toggle click. Leave a separately visible market panel alone.
+    local hidden = prices and UI.statsTable or UI.priceTable
+    hidden.measure = nil
     UI.tradeList:SetShown(not prices)
     UI.priceList:SetShown(prices)
     UI.statsToggle:SetShown(#deals > 0)
     UI.statsToggle:SetText(prices and L("My results") or L("By item"))
     if not prices then
+        UI.priceMeasure = nil
         return
     end
     local now = F.Engine.clock()
@@ -129,6 +138,9 @@ local function refreshPrices()
         end)
     end
     local shown = UI.priceTable.sort(deals, price)
+    UI.priceMeasure = UI.measure(UI.priceTable, F.Engine.scope(), "One each at cheapest", function(d)
+        return 1, price(d, 3)
+    end)
     for i, row in ipairs(UI.priceTable.rows) do
         local e = shown[i]
         row:SetShown(e ~= nil)
@@ -201,26 +213,42 @@ local function refreshTrades(all)
 end
 
 function UI.refreshStats()
+    UI.statsScope:SetText(UI.scopeLabel())
     refreshPrices()
     if UI.marketPanel and UI.marketPanel:IsShown() then
         refreshMarket(UI.analyticsDays or 7)
     end
     -- Populate both tabs with client-localized names on first use. Later price
     -- updates only need the stock count until the player opens My results.
-    local player = F.Engine.owner()
+    local scope = UI.characterScope
+    local player = scope or F.Engine.owner()
     if UI.tradeList:IsShown() or UI.statsTable.player ~= player then
-        refreshTrades(F.Trade.itemStats())
+        refreshTrades(F.Analytics.itemStats(scope))
         UI.statsTable.player = player
     end
-    local stale = F.Trade.staleCount()
-    local sum = F.Trade.summary(7)
+    local measured = UI.priceMeasure
+    if UI.tradeList:IsShown() then
+        measured = UI.measure(UI.statsTable, "trades", "Profit", function(row)
+            return row.sold, row.profit
+        end)
+    end
+    local stale = 0
+    if scope then
+        for _, row in ipairs(UI.statsTable.sorted or {}) do
+            stale = stale + (row.stale and 1 or 0)
+        end
+    else
+        stale = F.Trade.staleCount()
+    end
+    local sum = F.Analytics.summary(7, scope)
     UI.statsText:SetText(
-        string.format(
-            L("7 days: profit of closed sales %s • in stock %s • stale items (3+ days without a sale): %d"),
-            U.money(sum.profit),
-            U.money(sum.held),
-            stale
-        )
+        measured
+            or string.format(
+                L("7 days: profit of closed sales %s • in stock %s • stale items (3+ days without a sale): %d"),
+                U.money(sum.profit),
+                U.money(sum.held),
+                stale
+            )
     )
 end
 
@@ -368,6 +396,7 @@ function UI.createAnalytics(p)
     for i, period in ipairs(PERIODS) do
         local n = period[1]
         local b = button(top, period[2], 64, function()
+            UI.clearMeasures()
             UI.analyticsDays = n
             UI.refresh()
         end)
@@ -492,6 +521,24 @@ function UI.buildOverview(p, head)
     UI.overview = o
     -- Where your gold is.
     local gold = overviewCard(p, L("Where your gold is"))
+    o.gold = gold
+    local anchor
+    for _, n in ipairs({ 30, 7, 1 }) do
+        local b = UI.periodButtons[n]
+        b:SetParent(gold)
+        b:ClearAllPoints()
+        b:SetHeight(25)
+        if anchor then
+            b:SetPoint("RIGHT", anchor, "LEFT", -5, 0)
+        else
+            b:SetPoint("TOPRIGHT", gold, "TOPRIGHT", -12, -6)
+        end
+        anchor = b
+    end
+    UI.analyticsScope = UI.characterButton(gold)
+    UI.analyticsScope:SetHeight(25)
+    UI.analyticsScope:SetPoint("RIGHT", anchor, "LEFT", -8, 0)
+    gold.lbl:SetPoint("RIGHT", UI.analyticsScope, "LEFT", -8, 0)
     gold:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -head)
     gold:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -head)
     -- The allocation bar is 18 CSS pixels high, 45 below the card top.
@@ -646,6 +693,10 @@ function UI.refreshOverview(r, days)
         return
     end
     o.last = { r, days }
+    UI.analyticsScope:SetText(UI.scopeLabel())
+    o.gold.lbl:SetText(
+        UI.theme.caps(L(UI.characterScope and "Live auctions and gold on this character" or "Where your gold is"))
+    )
     for _, card in ipairs(o.cards) do
         UI.theme.cardRules(card, card)
     end
@@ -965,11 +1016,12 @@ function UI.analyticsTiles(r)
     tiles[1]:set(
         U.tileMoney(r.profit),
         r.profit < 0 and rgb.red or nil,
-        string.format(
-            L("after the %d%% cut, on %s spent"),
-            math.floor((F.Market.CUT or 0.05) * 100 + 0.5),
-            U.noteMoney(r.spent or 0)
-        )
+        UI.characterScope and string.format(L("Spent %s across houses"), U.noteMoney(r.spent or 0))
+            or string.format(
+                L("after the %d%% cut, on %s spent"),
+                math.floor((F.Market.CUT or 0.05) * 100 + 0.5),
+                U.noteMoney(r.spent or 0)
+            )
     )
     tiles[2]:set(listed > 0 and U.tileMoney(onSale) or "-", nil, string.format(L("%d auctions"), listed))
     tiles[3]:set(
@@ -982,16 +1034,23 @@ function UI.analyticsTiles(r)
     tiles[4]:set(ev > 0 and U.tileMoney(ev) or "-", nil, L("weighted by Sure"))
 end
 
+local function bindMarketItem(row, key)
+    local item = U.parseKey(key)
+    UI.bindRowItem(row, key)
+    row.icon:SetTexture(item and icon(item.id) or 134400)
+    row.name:SetText(nameOf(key))
+end
+
 function UI.refreshAnalytics()
     local days = UI.analyticsDays or 7
     for n, b in pairs(UI.periodButtons) do
         b:SetEnabled(n ~= days)
     end
-    local r = F.Analytics.results(days)
+    local r = F.Analytics.results(days, nil, UI.characterScope)
     local W = UI.kpiWidth or 400
     UI.analyticsTiles(r)
     if UI.calibrationText then
-        local cal, n = F.Analytics.calibration()
+        local cal, n = F.Analytics.calibration(nil, UI.characterScope)
         UI.calibrationText:SetText(
             cal
                     and string.format(
@@ -1156,7 +1215,7 @@ refreshMarket = function(days, results)
         b:SetEnabled(id ~= UI.marketView)
     end
     if UI.marketView == "results" then
-        UI.refreshResults(results or F.Analytics.results(days))
+        UI.refreshResults(results or F.Analytics.results(days, nil, UI.characterScope))
         return
     elseif UI.marketView == "strategies" then
         UI.refreshStrategies(days)
@@ -1185,10 +1244,7 @@ refreshMarket = function(days, results)
     for i, row in ipairs(UI.marketTable.rows) do
         local e = list[i]
         if e then
-            local item = U.parseKey(e.key)
-            UI.bindRowItem(row, e.key)
-            row.icon:SetTexture(item and icon(item.id) or 134400)
-            row.name:SetText(nameOf(e.key))
+            bindMarketItem(row, e.key)
             row.cols[1]:SetText(S.rowMoney(e.market))
             if timingView and e.timing then
                 -- Timing views: when it is cheapest/dearest and how now compares.
@@ -1229,8 +1285,16 @@ refreshMarket = function(days, results)
             about = L(v[3])
         end
     end
+    local measured = UI.measure(
+        UI.marketTable,
+        UI.marketView .. F.Engine.scope(),
+        "One each at usual price",
+        function(row)
+            return 1, row.market
+        end
+    )
     UI.marketText:SetText(
-        (about or "") .. "  " .. UI.C.dim .. string.format(L("(%d items watched)"), m.items or 0) .. "|r"
+        measured or (about or "") .. "  " .. UI.C.dim .. string.format(L("(%d items watched)"), m.items or 0) .. "|r"
     )
 end
 
@@ -1254,10 +1318,7 @@ function UI.refreshResults(r)
     for i, row in ipairs(UI.marketTable.rows) do
         local e = list[i]
         if e then
-            local item = U.parseKey(e.key)
-            UI.bindRowItem(row, e.key)
-            row.icon:SetTexture(item and icon(item.id) or 134400)
-            row.name:SetText(nameOf(e.key))
+            bindMarketItem(row, e.key)
             row.cols[1]:SetText((e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit))
             row.cols[2]:SetText(e.earned > 0 and U.money(e.earned) or "-")
             row.cols[3]:SetText(e.sales > 0 and tostring(e.sales) or "-")
@@ -1282,7 +1343,10 @@ function UI.refreshResults(r)
             about = L(v[3])
         end
     end
-    UI.marketText:SetText(about .. "  " .. UI.C.dim .. string.format(L("(%d items)"), #list) .. "|r")
+    local measured = UI.measure(UI.marketTable, "results", "Profit", function(row)
+        return row.sales, row.profit
+    end)
+    UI.marketText:SetText(measured or about .. "  " .. UI.C.dim .. string.format(L("(%d items)"), #list) .. "|r")
 end
 
 -- By strategy: what each strategy's purchases of the period really earned (Analytics.strategies),
@@ -1291,7 +1355,7 @@ function UI.refreshStrategies(days)
     for i, label in ipairs(STRATEGY_HEADERS) do
         UI.marketTable.headers[i + 1]:SetText(L(label))
     end
-    local all = F.Analytics.strategies(days)
+    local all = F.Analytics.strategies(days, nil, UI.characterScope)
     local list = UI.marketTable.sort(all, function(e, column)
         if column == 1 then
             return L(e.label)
@@ -1335,12 +1399,17 @@ function UI.refreshStrategies(days)
             daysSum, n = daysSum + e.days, n + 1
         end
     end
+    local measured = UI.measure(UI.marketTable, "strategies", "Profit", function(row)
+        return row.sold, row.profit
+    end)
     UI.marketText:SetText(
-        string.format(L("Still in unsold units: %s  •  deposits lost: %s"), U.money(held), U.money(lost))
-            .. (
-                n > 0 and string.format(L("  •  a lot sells out in about %s"), UI.duration(daysSum / n * 86400))
-                or ""
-            )
+        measured
+            or string.format(L("Still in unsold units: %s  •  deposits lost: %s"), U.money(held), U.money(lost))
+                .. (
+                    n > 0
+                        and string.format(L("  •  a lot sells out in about %s"), UI.duration(daysSum / n * 86400))
+                    or ""
+                )
     )
 end
 
