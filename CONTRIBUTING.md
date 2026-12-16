@@ -111,6 +111,12 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 ## Releasing
 
 Configure [Windows signing](#windows-signing) before pushing any release tag.
+To rehearse a prepared version, put the English and Ukrainian highlights under
+`## EN` and `## UA` in `.github/announcements/<version>.md`. Run
+`python tools/preview_release.py --check` from the addon repository or omit
+`--check` to see the full notes and card. This preview simulates the changelog
+update in memory. It never writes a tag or sends the announcement. The actual
+release must include the dated changelog section in the tagged commit.
 
 1. Write the notes under `## [Unreleased]` in `CHANGELOG.md`, and add to the
    [in-game checks](docs/testing.md#in-game-checklist) what is new.
@@ -170,9 +176,37 @@ The signing and packaging checks do not establish rights to third-party assets.
 
 ### Windows signing
 
-The addon repository publishes both Windows filenames. The default `Release` workflow requires
-[a public trust Artifact Signing profile](https://learn.microsoft.com/en-us/azure/artifact-signing/)
-with a validated publisher. Leave the repository variable `SYNC_SIGNING` unset or set it to `azure`.
+The addon repository publishes both Windows filenames. Set the repository variable
+`SYNC_SIGNING` explicitly. A missing or unknown choice stops the release. A failed
+signing request or verification stops publication. The release includes the matching
+source archives and a SHA-256 manifest for both executables and all three archives.
+
+#### SignPath Foundation
+
+The [Foundation](https://signpath.org/apply) offers free signing to approved open source
+projects. Check the [terms](https://signpath.org/terms) and obtain approval before enabling
+this option. No approval or signature is implied by the presence of the workflow.
+
+1. Protect release tags in both repositories. Configure the
+   [GitHub connector](https://docs.signpath.io/trusted-build-systems/github) for the addon
+   repository. Restrict signing to this repository, workflow and protected tags. Require
+   manual approval and review the matching Sync tag and commit before approving.
+2. Set the default artifact configuration to a ZIP with one file at the root,
+   `AuctionCodexSync.exe`. Require a trusted SHA-256 Authenticode signature and RFC 3161
+   timestamp. The signing job receives the artifact ID from the build in the same run.
+3. Create a protected GitHub environment named `sync-signpath` with release tags only and
+   a required reviewer. Put the submitter-only token in the environment secret
+   `SIGNPATH_API_TOKEN`. Add environment variables `SIGNPATH_ORGANIZATION_ID`,
+   `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` from the approved configuration.
+   Keep signing approver credentials out of GitHub.
+4. Set `SYNC_SIGNING=signpath` in repository variables when ready. The isolated signing job
+   waits up to one hour for approval. A separate Windows job verifies the signed file and
+   runs its offline runtime checks before the Linux job compares the digest.
+
+#### Azure Artifact Signing
+
+This separate option requires [a public trust Artifact Signing profile](https://learn.microsoft.com/en-us/azure/artifact-signing/)
+with a validated publisher. Select `SYNC_SIGNING=azure` only when this service is authorized.
 
 1. Protect release tags in both repositories. Create the `sync-signing` GitHub environment in the
    addon repository. Restrict its deployment policy to protected release tags and require a reviewer.
@@ -198,6 +232,8 @@ and the packaged runtime using the same Sync commit as the build. The Linux publ
 verified SHA-256 and makes an identical copy for older clients. Any failed signing or verification
 step stops publication. For a local certificate or manual verification, see the
 [Sync signing guide](https://github.com/ErorNya/AuctionCodexSync#Windows-signing).
+
+#### Unsigned beta
 
 For an explicitly approved unsigned test beta only, the repository variable `SYNC_SIGNING=unsigned-beta`
 skips signing on tags matching `vX.Y.Z-beta.N`. The workflow discloses this in the release notes.

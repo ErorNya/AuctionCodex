@@ -53,6 +53,44 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(result, '- Stable.\n')
 
 
+class ReleasePreviewTests(unittest.TestCase):
+    VERSION = "3.6.0-beta.1"
+    TEXT = "## [Unreleased]\n\n- Preview.\n\n## [3.5.0-beta.1] - 2026-12-09\n\n- Old.\n"
+
+    def setUp(self):
+        self.tool = tool("preview_release")
+        self.card = (ROOT / ".github/announcements" / f"{self.VERSION}.md").read_text(encoding="utf-8")
+
+    def test_preview_stamps_in_memory_and_supports_the_dated_version(self):
+        before = (ROOT / "CHANGELOG.md").read_bytes()
+        stamped = self.tool.devflow.stamp_changelog(self.TEXT, self.VERSION, "3.5.0-beta.1", "2026-12-16")
+        with patch.object(self.tool.discord, "send", side_effect=AssertionError), \
+                patch.object(self.tool.devflow.subprocess, "run", side_effect=AssertionError):
+            for text in (self.TEXT, stamped):
+                notes, card = self.tool.preview(text, self.VERSION, self.card)
+                self.assertIn("- Preview.", notes)
+                self.assertNotIn("- Old.", notes)
+                self.assertEqual(len(card["components"][0]["components"]), 5)
+                body = card["embeds"][0]["description"]
+                self.assertIn("Update Sync 0xADb first", body)
+                self.assertIn("Спочатку оновіть Sync до 0xADb", body)
+                self.assertEqual(body.count("SavedVariables"), 2)
+        self.assertEqual((ROOT / "CHANGELOG.md").read_bytes(), before)
+
+    def test_preview_rejects_empty_notes_and_missing_or_oversized_highlights(self):
+        with self.assertRaisesRegex(ValueError, "Unreleased"):
+            self.tool.preview("", self.VERSION, self.card)
+        for card in ("## EN\n- One", "## UA\n- Два", self.card + "\n- " + "x" * 4096):
+            with self.assertRaises(ValueError):
+                self.tool.preview(self.TEXT, self.VERSION, card)
+
+    def test_preview_rejects_stale_links(self):
+        _, card = self.tool.preview(self.TEXT, self.VERSION, self.card)
+        card["components"][0]["components"][0]["url"] = "https://example.test/old.zip"
+        with patch.object(self.tool.discord, "message", return_value=card), self.assertRaisesRegex(ValueError, "link"):
+            self.tool.preview(self.TEXT, self.VERSION, self.card)
+
+
 class ReleaseCommandTests(unittest.TestCase):
     """`devflow.py release` turns the Unreleased notes into the version's section."""
 

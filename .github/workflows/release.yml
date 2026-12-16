@@ -16,20 +16,23 @@ jobs:
     outputs:
       sync_commit: ${{ steps.sync.outputs.commit }}
       mode: ${{ steps.policy.outputs.mode }}
+      artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
+      unsigned_sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          path: addon
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
       - name: Choose the signing policy
         id: policy
         env:
           MODE: ${{ vars.SYNC_SIGNING }}
-        run: |
-          if (!$env:MODE -or $env:MODE -eq 'azure') {
-            'mode=azure' >> $env:GITHUB_OUTPUT
-          } elseif ($env:MODE -eq 'unsigned-beta' -and $env:GITHUB_REF_NAME -cmatch '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$') {
-            Write-Warning 'Explicit unsigned beta. Windows cannot verify the publisher.'
-            'mode=unsigned-beta' >> $env:GITHUB_OUTPUT
-          } else {
-            throw 'Invalid SYNC_SIGNING policy for this tag. See CONTRIBUTING.md.'
-          }
+        run: python addon/tools/signing_policy.py
 
       # Sync is its own repository, released under the same version: devflow.py release tags both.
       - uses: actions/checkout@v7
@@ -38,15 +41,7 @@ jobs:
           repository: ${{ vars.SYNC_REPOSITORY || 'ErorNya/AuctionCodexSync' }}
           ref: ${{ github.ref }}
           path: sync
-
-      # Sync's tests run the addon's Lua: the addon at this tag beside it.
-      - uses: actions/checkout@v7
-        with:
-          path: addon
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+          persist-credentials: false
 
       - name: Check both versions before signing
         working-directory: addon
@@ -54,6 +49,12 @@ jobs:
           $toc = Get-Content AuctionCodex/AuctionCodex.toc | Select-String '^## Version: *(\S+)$'
           if (!$toc -or "v$($toc.Matches[0].Groups[1].Value)" -cne $env:GITHUB_REF_NAME) {
             throw 'Release tag does not match the addon.'
+          }
+          python tools/release_notes.py --version $env:GITHUB_REF_NAME.Substring(1) --output "$env:RUNNER_TEMP/notes.md"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path -LiteralPath ".github/announcements/$($env:GITHUB_REF_NAME.Substring(1)).md") {
+            python tools/preview_release.py --check
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           python tools/build.py --output "$env:RUNNER_TEMP/package" --skip-tests
 
@@ -70,9 +71,56 @@ jobs:
       - name: Build AuctionCodexSync.exe
         run: python sync/tools/build_sync_helper.py --output dist
 
-      - uses: actions/upload-artifact@v7
+      - name: Record the tested unsigned build
+        id: hash
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath dist/AuctionCodexSync.exe).Hash.ToLowerInvariant()
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: unsigned
         with:
           name: helper-build
+          path: dist/AuctionCodexSync.exe
+          if-no-files-found: error
+
+  signpath:
+    name: Sign Sync with SignPath
+    needs: helper
+    if: needs.helper.outputs.mode == 'signpath'
+    runs-on: windows-latest
+    environment: sync-signpath
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check SignPath configuration
+        env:
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          ARTIFACT_ID: ${{ needs.helper.outputs.artifact_id }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: |
+          if (!$env:ORGANIZATION -or !$env:PROJECT -or !$env:POLICY -or
+              $env:ARTIFACT_ID -notmatch '^[0-9]+$' -or $env:HAS_TOKEN -ne 'true') {
+            throw 'Incomplete sync-signpath configuration. See CONTRIBUTING.md.'
+          }
+
+      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.helper.outputs.artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: helper-signed
           path: dist/AuctionCodexSync.exe
           if-no-files-found: error
 
@@ -132,11 +180,12 @@ jobs:
 
   verify:
     name: Verify the exact Windows release file
-    needs: [helper, sign]
+    needs: [helper, sign, signpath]
     if: >-
       !cancelled() && needs.helper.result == 'success' &&
-      ((needs.helper.outputs.mode == 'azure' && needs.sign.result == 'success') ||
-       (needs.helper.outputs.mode == 'unsigned-beta' && needs.sign.result == 'skipped'))
+      ((needs.helper.outputs.mode == 'azure' && needs.sign.result == 'success' && needs.signpath.result == 'skipped') ||
+       (needs.helper.outputs.mode == 'signpath' && needs.signpath.result == 'success' && needs.sign.result == 'skipped') ||
+       (needs.helper.outputs.mode == 'unsigned-beta' && needs.sign.result == 'skipped' && needs.signpath.result == 'skipped'))
     runs-on: windows-latest
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -152,14 +201,24 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ${{ needs.helper.outputs.mode == 'azure' && 'helper-signed' || 'helper-build' }}
+          name: ${{ needs.helper.outputs.mode == 'unsigned-beta' && 'helper-build' || 'helper-signed' }}
           path: dist
 
       - name: Check Authenticode, timestamp and frozen runtime
-        if: needs.helper.outputs.mode == 'azure'
+        if: needs.helper.outputs.mode != 'unsigned-beta'
         run: python sync/tools/sign_sync_helper.py --exe dist/AuctionCodexSync.exe --verify-only
+
+      - name: Recheck the unsigned beta against the tested EXE
+        if: needs.helper.outputs.mode == 'unsigned-beta'
+        env:
+          EXPECTED: ${{ needs.helper.outputs.unsigned_sha256 }}
+        run: |
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath dist/AuctionCodexSync.exe).Hash -ne $env:EXPECTED) {
+            throw 'Unsigned EXE differs from the tested build.'
+          }
+          python -c "from pathlib import Path; from sync.tools.build_sync_helper import check_runtime; check_runtime(Path('dist/AuctionCodexSync.exe').resolve())"
 
       - name: Record the verified SHA-256
         id: hash
@@ -212,9 +271,9 @@ jobs:
           python tools/release_notes.py --version "${GITHUB_REF_NAME#v}" \
             --repository "$GITHUB_REPOSITORY" --output release-notes.md
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ${{ needs.helper.outputs.mode == 'azure' && 'helper-signed' || 'helper-build' }}
+          name: ${{ needs.helper.outputs.mode == 'unsigned-beta' && 'helper-build' || 'helper-signed' }}
           path: dist
 
       - name: Compare with the verified Windows file
@@ -247,6 +306,18 @@ jobs:
             printf 'See the [pystray source](https://github.com/moses-palmer/pystray/tree/1907f8681d6d421517c63d94f425f9cdd74d0034) for the tray library.\n'
           } >> release-notes.md
 
+      - name: Prepare corresponding addon source and checksums
+        working-directory: dist
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C .. archive --prefix="AuctionCodex-$version-source/" --format=tar.gz HEAD > "AuctionCodex-$version-source.tar.gz"
+          cp AuctionCodexSync.exe ForeverFlipSync.exe
+          cmp AuctionCodexSync.exe ForeverFlipSync.exe
+          sha256sum "AuctionCodex-$version.zip" "AuctionCodex-$version-source.tar.gz" \
+            "AuctionCodexSync-$version-source.tar.gz" AuctionCodexSync.exe ForeverFlipSync.exe > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -257,13 +328,13 @@ jobs:
           # The page shows the short names (the label after "#"); the files keep their numbered
           # names, which every installed Sync looks for. A helper from before the rename looks for
           # ForeverFlipSync.exe: the same file under that name lets it update itself to this one.
-          cp dist/AuctionCodexSync.exe dist/ForeverFlipSync.exe
-          cmp dist/AuctionCodexSync.exe dist/ForeverFlipSync.exe
           gh release create "$GITHUB_REF_NAME" $prerelease \
             "dist/AuctionCodex-${GITHUB_REF_NAME#v}.zip#AuctionCodex-$addon.zip" \
+            "dist/AuctionCodex-${GITHUB_REF_NAME#v}-source.tar.gz" \
             "dist/AuctionCodexSync-${GITHUB_REF_NAME#v}-source.tar.gz" \
             "dist/AuctionCodexSync.exe#AuctionCodexSync-$sync.exe" \
             "dist/ForeverFlipSync.exe#ForeverFlipSync-$sync.exe (helpers before the rename)" \
+            dist/SHA256SUMS.txt \
             --title "Auction Codex $addon + Sync $sync" \
             --notes-file release-notes.md
 

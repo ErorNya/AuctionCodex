@@ -65,6 +65,10 @@ jobs:
       - name: Check the Python (unused imports, undefined names)
         run: python -m pyflakes tools tests
 
+      - name: Preview the release notes and bilingual announcement
+        if: inputs.sync_ref != ''
+        run: python tools/preview_release.py --check
+
       - name: Run tests and package
         run: python tools/build.py --output dist
 
