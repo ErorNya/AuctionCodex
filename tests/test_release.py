@@ -245,6 +245,43 @@ class ReleaseCommandTests(unittest.TestCase):
 
 
 class PackageTests(unittest.TestCase):
+    def documents(self):
+        for name in ('LICENSE', 'NOTICE.md', 'README.md', 'CHANGELOG.md'):
+            yield name, ROOT / name
+        yield 'LICENSE-lucide.txt', ROOT / 'tools' / 'icons' / 'svg' / 'LICENSE-lucide.txt'
+        for name in ('Media/Inter-OFL.txt', 'Media/Cascadia-OFL.txt', 'Libs/LibAHTab/LICENSE',
+                     'Libs/CallbackHandler-1.0/LICENSE.txt', 'Libs/LibDataBroker-1.1/NOTICE.txt',
+                     'Libs/LibStub/LibStub.lua'):
+            yield name, ROOT / 'AuctionCodex' / name
+
+    def test_local_install_keeps_the_same_documents_as_the_archive(self):
+        flow = tool('devflow')
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            game = pathlib.Path(folder) / 'game'
+            target = game / 'Interface' / 'AddOns' / 'AuctionCodex'
+            with patch.object(flow, 'backups_folder', return_value=pathlib.Path(folder) / 'backups'):
+                flow.install_into(game, 'test')
+            for name, source in self.documents():
+                with self.subTest(name=name):
+                    self.assertEqual((target / name).read_bytes(), source.read_bytes())
+
+    def test_missing_icon_licence_stops_before_writing_the_archive_or_installation(self):
+        build, flow = tool('build'), tool('devflow')
+        version, files = build.read_toc()
+        missing = dict(self.documents())['LICENSE-lucide.txt']
+        is_file = pathlib.Path.is_file
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                pathlib.Path, 'is_file', lambda path: path != missing and is_file(path)):
+            root = pathlib.Path(folder)
+            archive = root / f'AuctionCodex-{version}.zip'
+            archive.write_bytes(b'previous build')
+            with self.assertRaisesRegex(FileNotFoundError, missing.name):
+                build.package(version, files, root)
+            self.assertEqual(archive.read_bytes(), b'previous build')
+            with self.assertRaisesRegex(FileNotFoundError, missing.name):
+                flow.install_into(root / 'game', 'test')
+            self.assertFalse((root / 'game').exists())
+
     def test_archive_contains_current_version_and_every_runtime_file(self):
         build = tool('build')
         version, files = build.read_toc()
@@ -254,11 +291,13 @@ class PackageTests(unittest.TestCase):
             with zipfile.ZipFile(archive) as package:
                 names = set(package.namelist())
                 self.assertIn('AuctionCodex/Bindings.xml', names)
-                self.assertIn('AuctionCodex/LICENSE', names)
                 for name in ['AuctionCodex.toc'] + [f.replace('\\', '/') for f in files]:
                     self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / 'AuctionCodex' / name).read_bytes())
-                for name in ('README.md', 'CHANGELOG.md'):
-                    self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / name).read_bytes())
+                for name, source in self.documents():
+                    with self.subTest(name=name):
+                        path = 'AuctionCodex/' + name
+                        self.assertEqual(package.namelist().count(path), 1)
+                        self.assertEqual(package.read(path), source.read_bytes())
                 self.assertFalse(any(name.startswith(('tests/', 'tools/')) for name in names))
                 self.assertIn(('## Version: ' + version).encode(), package.read('AuctionCodex/AuctionCodex.toc'))
                 self.assertIn('AuctionCodex/Media/Logo.tga', names, 'the AddOns list icon is packaged')

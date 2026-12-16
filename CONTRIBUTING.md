@@ -6,6 +6,13 @@ server behaves, and pull requests are all welcome. Everyone taking part follows 
 [security policy](SECURITY.md) explains. Questions are welcome in
 [Discussions](https://github.com/ErorNya/AuctionCodex/discussions).
 
+## Licensing contributions
+
+Submit only code you may share under [GPL version 3 only](LICENSE) and the additional
+permission in [NOTICE.md](NOTICE.md). Authors retain copyright in their work.
+Identify third-party files, their source and their terms in the pull request. Preserve
+their notices in both the repository and the installed package.
+
 ## Community
 
 **EN**
@@ -153,6 +160,13 @@ and the TOC keep the numbers.
 
 Versions follow [Semantic Versioning](https://semver.org/): a patch release for fixes, a minor
 release for new features, a major release for changes that break saved data or remove features.
+
+### Source for binary releases
+
+Keep the source archive made from the verified Sync commit available with both
+Windows executable names. Preserve access to the matching addon source, build scripts
+and dependency sources. Check the tray library version and source link when updating it.
+The signing and packaging checks do not establish rights to third-party assets.
 
 ### Windows signing
 

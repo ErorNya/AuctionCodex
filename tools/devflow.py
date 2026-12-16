@@ -69,6 +69,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from build import package_documents  # noqa: E402
 from sync_repo import HELPER, sync_folder  # noqa: E402
 from version_names import brand  # noqa: E402
 ADDON = ROOT / "AuctionCodex"
@@ -87,7 +88,6 @@ RETAIL_PATHS = [
     r"D:\World of Warcraft\_retail_",
 ]
 STYLUA_PATHS = [str(ROOT.parent / ".tools" / "stylua" / "stylua.exe")]
-PAPERS = ("LICENSE", "README.md", "CHANGELOG.md")
 CODE = ("AuctionCodex/", "ForeverFlip/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
 
 
@@ -341,6 +341,7 @@ def install() -> int:
 
 
 def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
+    documents = package_documents()
     target = game / "Interface" / "AddOns" / "AuctionCodex"
     wanted = {p.relative_to(ADDON) for p in ADDON.rglob("*") if p.is_file()}
     changed = [rel for rel in sorted(wanted)
@@ -356,14 +357,13 @@ def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         copied += 1
-    # The player's papers travel with the addon, as in the release zip (tools/build.py).
-    papers = {pathlib.Path(name) for name in PAPERS}
-    for name in PAPERS:
-        shutil.copy2(ROOT / name, target / name)
+    for source in documents:
+        shutil.copy2(source, target / source.name)
+        wanted.add(pathlib.Path(source.name))
     removed = 0
     for p in sorted(target.rglob("*"), reverse=True):
         rel = p.relative_to(target)
-        if p.is_file() and rel not in wanted and rel not in papers:
+        if p.is_file() and rel not in wanted:
             p.unlink()
             removed += 1
         elif p.is_dir() and not any(p.iterdir()):

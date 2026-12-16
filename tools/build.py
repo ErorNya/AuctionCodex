@@ -32,9 +32,17 @@ from sync_repo import HELPER, sync_folder  # noqa: E402
 ADDON = ROOT / "AuctionCodex"
 TOC = ADDON / "AuctionCodex.toc"
 OLD_TOC = ROOT / "ForeverFlip" / "ForeverFlip.toc"  # the old name's folder: a TOC only
-# The player's documents travel in the addon folder too, as other addons ship theirs.
-EXTRA_FILES = [ROOT / "LICENSE", ROOT / "README.md", ROOT / "CHANGELOG.md"]
 UTIL = ADDON / "Core" / "Util.lua"
+
+
+def package_documents() -> list[pathlib.Path]:
+    """Files outside the addon tree copied by basename to both the ZIP and local installs."""
+    documents = [ROOT / name for name in ("LICENSE", "NOTICE.md", "README.md", "CHANGELOG.md")]
+    documents.append(ROOT / "tools" / "icons" / "svg" / "LICENSE-lucide.txt")
+    for path in documents:
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing package document: {path}")
+    return documents
 
 
 def fail(message: str) -> None:
@@ -101,8 +109,8 @@ def run_tests() -> None:
 def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Path:
     output.mkdir(parents=True, exist_ok=True)
     archive = output / f"AuctionCodex-{version}.zip"
-    entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + EXTRA_FILES
-    # The pictures, the icon of the AddOns list (## IconTexture) and the Inter font with its licence.
+    entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + package_documents()
+    # Pictures, the AddOns list icon, and the fonts with their Inter and Cascadia licences.
     # Media's Carlito files are only the renderer's.
     entries += sorted((ADDON / "Media").glob("*.tga")) + sorted((ADDON / "Media").glob("Inter-*"))
     entries += sorted((ADDON / "Media").glob("Codex-*.ttf"))

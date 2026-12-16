@@ -227,6 +227,26 @@ jobs:
             printf '\n**Unsigned Windows beta.** Windows cannot verify the Sync publisher.\n' >> release-notes.md
           fi
 
+      - name: Include corresponding Sync source from the verified revision
+        env:
+          SYNC_COMMIT: ${{ needs.helper.outputs.sync_commit }}
+        run: |
+          test "$(git -C sync rev-parse HEAD)" = "$SYNC_COMMIT"
+          for name in LICENSE THIRD_PARTY_NOTICES.md tools/build_sync_helper.py tools/runtime_licenses.py; do
+            git -C sync cat-file -e "HEAD:$name"
+          done
+          source_name="AuctionCodexSync-${GITHUB_REF_NAME#v}-source"
+          git -C sync -c core.autocrlf=false archive --prefix="$source_name/" --format=tar.gz HEAD > "dist/$source_name.tar.gz"
+          {
+            printf '\n### Source and licenses\n\n'
+            printf 'The addon and Sync use GPL version 3 only for their original code. '
+            printf 'See the [addon source and notices](https://github.com/%s/tree/%s) ' "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            printf 'and the matching Sync source archive `%s.tar.gz` attached to this release. ' "$source_name"
+            printf 'Both Windows filenames contain the same code. '
+            printf 'Use `AuctionCodexSync.exe --export-licenses Sync-Licenses` to read bundled notices. '
+            printf 'See the [pystray source](https://github.com/moses-palmer/pystray/tree/1907f8681d6d421517c63d94f425f9cdd74d0034) for the tray library.\n'
+          } >> release-notes.md
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -241,6 +261,7 @@ jobs:
           cmp dist/AuctionCodexSync.exe dist/ForeverFlipSync.exe
           gh release create "$GITHUB_REF_NAME" $prerelease \
             "dist/AuctionCodex-${GITHUB_REF_NAME#v}.zip#AuctionCodex-$addon.zip" \
+            "dist/AuctionCodexSync-${GITHUB_REF_NAME#v}-source.tar.gz" \
             "dist/AuctionCodexSync.exe#AuctionCodexSync-$sync.exe" \
             "dist/ForeverFlipSync.exe#ForeverFlipSync-$sync.exe (helpers before the rename)" \
             --title "Auction Codex $addon + Sync $sync" \

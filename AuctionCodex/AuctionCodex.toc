@@ -2,6 +2,7 @@
 ## Title: Auction Codex
 ## Notes: Auction Codex, the code of value. Auction house trading assistant: finds lots below vendor price or far below the next seller, verifies them live and helps buy, post and track profit.
 ## Author: Auction Codex contributors
+## X-License: GPL-3.0-only (see NOTICE.md for the linking permission and other licenses)
 ## Category-enUS: Auctions
 ## Category-deDE: Auktionen
 ## Category-esES: Subastas

@@ -11,7 +11,7 @@
   <a href="https://github.com/ErorNya/AuctionCodex/releases"><img src="https://img.shields.io/github/downloads/ErorNya/AuctionCodex/total?color=2ea44f" alt="Downloads" /></a>
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>
   <a href="https://www.lua.org/manual/5.1/"><img src="https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white" alt="Lua 5.1" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/ErorNya/AuctionCodex?color=blue" alt="MIT license" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="GNU GPL version 3 only" /></a>
 </p>
 
 <p align="center">
@@ -336,7 +336,13 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 
 ## License
 
-Auction Codex is released under the [MIT license](LICENSE). It embeds LibStub (public domain) and LibAHTab
+This version of the original addon code uses [GNU GPL version 3 only](LICENSE).
+Read [NOTICE.md](NOTICE.md) for the additional permission to use the WoW interfaces and
+LibDataBroker, the earlier MIT grants and the separate icon, font and data terms.
+If you redistribute a modified version, identify the changes and their dates, preserve
+the notices and provide the corresponding source under the GPL. Do not imply endorsement.
+
+The addon embeds LibStub (public domain) and LibAHTab
 (MIT, [its licence](AuctionCodex/Libs/LibAHTab/LICENSE)), plus unchanged copies of
 [CallbackHandler-1.0](AuctionCodex/Libs/CallbackHandler-1.0/LICENSE.txt) (BSD) and
 [LibDataBroker-1.1](AuctionCodex/Libs/LibDataBroker-1.1/NOTICE.txt) (all rights reserved,
