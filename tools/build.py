@@ -106,27 +106,33 @@ def run_tests() -> None:
         fail("tests failed")
 
 
+def archive_entry(name: str) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    info.create_system = 3  # Store the Unix mode below consistently on Windows as well.
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    return info
+
+
 def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Path:
     output.mkdir(parents=True, exist_ok=True)
     archive = output / f"AuctionCodex-{version}.zip"
-    entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + package_documents()
+    # WindowsPath sorts without case. Keep TOC load order and sort discovered paths by exact spelling.
+    def ordered(paths):
+        return sorted(paths, key=lambda p: p.relative_to(ADDON).parts)
+
+    entries = [TOC] + [ADDON / name for name in files] + ordered(ADDON.glob("*.xml")) + package_documents()
     # Pictures, the AddOns list icon, and the fonts with their Inter and Cascadia licences.
     # Media's Carlito files are only the renderer's.
-    entries += sorted((ADDON / "Media").glob("*.tga")) + sorted((ADDON / "Media").glob("Inter-*"))
-    entries += sorted((ADDON / "Media").glob("Codex-*.ttf"))
-    entries += sorted((ADDON / "Media").glob("Cascadia*"))
-    entries += sorted(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
+    entries += ordered((ADDON / "Media").glob("*.tga")) + ordered((ADDON / "Media").glob("Inter-*"))
+    entries += ordered((ADDON / "Media").glob("Codex-*.ttf"))
+    entries += ordered((ADDON / "Media").glob("Cascadia*"))
+    entries += ordered(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in entries:
             inner = path.relative_to(ADDON).as_posix() if ADDON in path.parents else path.name
-            info = zipfile.ZipInfo(f"AuctionCodex/{inner}", date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            zf.writestr(info, path.read_bytes())
-        info = zipfile.ZipInfo(f"ForeverFlip/{OLD_TOC.name}", date_time=(2026, 1, 1, 0, 0, 0))
-        info.compress_type = zipfile.ZIP_DEFLATED
-        info.external_attr = 0o644 << 16
-        zf.writestr(info, OLD_TOC.read_bytes())
+            zf.writestr(archive_entry(f"AuctionCodex/{inner}"), path.read_bytes())
+        zf.writestr(archive_entry(f"ForeverFlip/{OLD_TOC.name}"), OLD_TOC.read_bytes())
     return archive
 
 

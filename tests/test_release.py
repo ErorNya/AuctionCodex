@@ -328,6 +328,10 @@ class PackageTests(unittest.TestCase):
             archive = build.package(version, files, pathlib.Path(folder))
             with zipfile.ZipFile(archive) as package:
                 names = set(package.namelist())
+                self.assertEqual({i.create_system for i in package.infolist()}, {3})
+                libraries = [n for n in package.namelist() if n.startswith('AuctionCodex/Libs/') and
+                             n != 'AuctionCodex/Libs/Libs.xml']
+                self.assertEqual(libraries, sorted(libraries, key=lambda n: n.split('/')))
                 self.assertIn('AuctionCodex/Bindings.xml', names)
                 for name in ['AuctionCodex.toc'] + [f.replace('\\', '/') for f in files]:
                     self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / 'AuctionCodex' / name).read_bytes())
