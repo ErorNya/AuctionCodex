@@ -103,9 +103,8 @@ The helper also keeps the Forever Flip addon up to date from the
 [releases](https://github.com/ErorNya/ForeverFlip/releases). The **GitHub updates** section of the window
 shows the installed addon and helper versions and whether a newer one is out.
 
-When upgrading, close the game and update Sync first. Leave **Forever Flip** and
-**Forever Flip (data migration)** enabled on first login to load your previous data. The helper can use the previous saved files
-until you log in and out of the game.
+When upgrading, close the game and update Sync first, then install the addon and start the game
+afresh. The release zip holds the `ForeverFlip` folder only; Sync refuses a zip with anything else in it.
 
 - **Auto-update addon** is on by default. The helper checks for updates at startup and every six
   hours. With automatic installation off, choose **Install update** when a new addon is available.
@@ -125,7 +124,7 @@ A folder that is a developer's checkout (a link or a `.git` folder inside) is ne
 
 ### Contributing your scans
 
-1. In game: **Settings → Sharing → Keep my full scans for the Forever Flip Sync helper**. Up to
+1. In game: **Settings → Sharing → Keep scans for Forever Flip Sync**. Up to
    three full scans are retained until the helper acknowledges them, so `/reload` within 45 minutes
    of scanning. They occupy several megabytes each and are written when the game saves, including
    `/reload` and logout.

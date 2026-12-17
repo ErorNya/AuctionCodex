@@ -169,17 +169,17 @@ release for new features, a major release for changes that break saved data or r
 
 ### Source for binary releases
 
-Keep the source archive made from the verified Sync commit available with both
-Windows executable names. Preserve access to the matching addon source, build scripts
+Keep the source archive made from the verified Sync commit available with
+`ForeverFlipSync.exe`. Preserve access to the matching addon source, build scripts
 and dependency sources. Check the tray library version and source link when updating it.
 The signing and packaging checks do not establish rights to third-party assets.
 
 ### Windows signing
 
-The addon repository publishes both Windows filenames. Set the repository variable
+The addon repository publishes `ForeverFlipSync.exe`. Set the repository variable
 `SYNC_SIGNING` explicitly. A missing or unknown choice stops the release. A failed
 signing request or verification stops publication. The release includes the matching
-source archives and a SHA-256 manifest for both executables and all three archives.
+source archives and a SHA-256 manifest for the executable and all three archives.
 
 #### SignPath Foundation
 

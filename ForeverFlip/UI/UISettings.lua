@@ -1512,7 +1512,7 @@ function UI.refreshShare()
         if here and here.sharers and here.sharers > 0 then
             facts[#facts + 1] = string.format(L("%d players share scans of this house"), here.sharers)
             if not F.db.settings.rawScans then
-                facts[#facts + 1] = grey(L("Add yours: turn on Keep my full scans for the Forever Flip Sync helper"))
+                facts[#facts + 1] = grey(L("Add yours: turn on Keep scans for Forever Flip Sync"))
             end
         end
         groups[#groups + 1] = { "This house", facts }

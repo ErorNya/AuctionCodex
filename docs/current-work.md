@@ -1,6 +1,6 @@
 # Current development status
 
-Updated 15 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
+Updated 17 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
 
 ## Releases
 
@@ -49,7 +49,7 @@ the checks still open on the current client.
   Latin clients.
 - Every page follows the model: the side menu lists groups with counts, a group's pages are chips, tiles
   sit on top, Sure has a bar, the chart has History 24 H / 7 D / 30 D and the best times to buy and sell.
-  Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has four tabs,
+  Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has eight pages,
   including Developer for scan timing, deal diagnostics and trace controls.
 - Simple mode is the model's small window. The merchant has a window of our own (`UI/UIMerchant.lua`);
   the game's merchant frame stays open behind it, see-through.
@@ -60,9 +60,9 @@ Decided with the maintainer: the merchant window has no border and no game windo
 badges keep cut corners; 24 H / 7 D / 30 D stand to the left of the chart, 7 D chosen first; the bag view
 in the Studio is a Studio helper and does not go into the addon.
 
-Left to do: the item tooltip to the model, the Sync window (still the old rows in the new colours),
-deleting the hidden Sell at / Check / Sure / Reset bar, whose code is still there, and the user guide,
-README and screenshots, which still show the UI before the model (Settings → General and the like).
+Left to do: the item tooltip to the model, the Sync window (still the old rows in the new colours) and
+deleting the hidden Sell at / Check / Sure / Reset bar, whose code is still there. The user guide,
+README and screenshots show the new window since 17 December 2026.
 
 Check in game after a full restart (new pictures and fonts):
 

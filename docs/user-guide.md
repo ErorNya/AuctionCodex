@@ -30,14 +30,21 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 
 ## Version names
 
-Players see short version names: addon **0x34** and Forever Flip Sync **0xAB** are release 3.4.0.
-Files, tags and the TOC keep the numbers (`ForeverFlip-3.4.0.zip`, `v3.4.0`). The next releases are
-0x35 and 0xAC.
+Players see short version names: addon **0x34** and Forever Flip Sync **0xAB** are release 3.4.0,
+the current stable release. A trailing **b** marks a beta: the beta being tested now is addon
+**0x36b** with Sync **0xADb**, both 3.6.0-beta.1. Files, tags and the TOC keep the numbers
+(`ForeverFlip-3.4.0.zip`, `v3.4.0`). `/ff diag` shows the version the game loaded.
 
 ## The Forever Flip tab
 
-Forever Flip opens first. On the first visit, choose a mode or dismiss the welcome panel
-to continue in Expert mode. The game's own auction window keeps its usual appearance.
+The auction house opens in Forever Flip's own window, dragged by its header and kept where you
+leave it. The header holds the house's **Buy**, **Sell** and **Auctions** pages, **Forever Flip**
+with the pages below, and **More** for the tabs other addons add (hidden when none do). On the right
+are the house, your gold, the Simple mode switch and close. On the first visit, choose a mode or
+dismiss the welcome panel to continue in Expert mode. To use the game's own auction window for one
+visit, press **Open standard auction** under **Settings → Interface → Opening**; its **Forever Flip**
+tab brings you back. **Settings → Interface** also switches every window between **Modern** and
+**Classic 3.5** after `/reload`.
 
 The top bar shows scan controls and the current task. The left menu includes the scan summary.
 Use the tabs above the table to choose a strategy. Scroll a long table with the wheel.
@@ -49,6 +56,7 @@ Shift-click an item to put its link in chat.
 | **Shopping list** | My list · My bids · Hidden |
 | **Selling** | For sale · Hidden · My auctions · Undercuts |
 | **Advisor** | Plan · Stock review · Gathering · Houses · Rivals · Warehouse |
+| **Analytics** | Overview · By item · Journal and profit |
 | **Settings** | Interface · Deals · Limits · Alerts · Keys · Sharing · Data · Developer |
 
 Forever Flip remembers the last page you opened, and each entry opens the tab you used last.
@@ -267,7 +275,7 @@ Under the table, the selected deal is explained in one or two sentences:
 **Ignore item** puts the selected item on the ignore list: it never becomes a deal again until you
 remove it on the Shopping list page.
 
-With **Check found deals automatically** on (Settings), Forever Flip checks the best unchecked deals
+With **Check deals automatically** on (Settings), Forever Flip checks the best unchecked deals
 by itself.
 
 ## Buying
@@ -774,21 +782,21 @@ and clear the log.
 | Minimum profit of a resale | 5s | Smaller resale deals are not listed. Also the minimum profit of disenchant deals and bids. |
 | Minimum resale return, % | 35 | Profit divided by cost, for resale deals. |
 | Money one deal may use, % | 50 | The share of the gold you carry that one deal may spend. |
-| Money one item may hold, % | 15 | The share of your gold one item may hold, counting stock already bought plus the new resale. |
+| Money one item may hold (stock and new resale), % | 15 | The share of your gold one item may hold, counting stock already bought plus the new resale. |
 | Smallest profit with a sound notice | 1s | Smaller deals are listed without an alert. |
 | Undercut, % | 0 | How far below the cheapest other seller to post. 0 means one legal price step. |
-| Never post below, % of the usual price | 0 | A floor for every post. 0 turns it off. |
-| Ignore sellers above, % of the usual price | 200 | A cheapest seller above this is ignored, and the item is posted at its usual price. |
+| Never post below, % | 0 | A floor for every post. 0 turns it off. |
+| Ignore sellers above, % | 200 | A cheapest seller above this is ignored, and the item is posted at its usual price. |
 | **Presets** | | **Careful** (what a new profile starts with), **Balanced** (the defaults of profiles made before 2.3.0) and **Aggressive** set the profit, return and money limits in one click. |
-| Check found deals automatically | off | Checks the best unchecked deals by itself when enabled; saved between logins. |
+| Check deals automatically | off | Checks the best unchecked deals by itself when enabled; saved between logins. |
 | Full scan every 15 minutes | off | Starts a full scan whenever the cooldown ends and the auction house is open. |
 | Sniper | on | See [Sniper](#sniper). |
 | Sound and screen notice | on | See [Alerts](#alerts). |
-| Price history in item tooltips | on | See [Item tooltips](#item-tooltips). |
+| Forever Flip lines in item tooltips | on | See [Item tooltips](#item-tooltips). |
 | Keep items in the bags when the market is below their floor | off | Off: such items are posted at the floor. On: they are skipped. |
 | Learn prices and deals from my own searches | on | Your searches in the game's Buy tab update prices and check deals. |
 | Mark deals in the game's Buy tab | on | See [Marks in the Buy tab](#marks-in-the-buy-tab). |
-| Disenchant deals | on | Only for a character who knows Disenchant. |
+| Disenchant deals | on | Only for a character who knows Disenchant. There is no switch; **Settings → Deals → Strategies in All → Disenchant** decides whether they also show in All. |
 | Language | client | English or Ukrainian. Ukrainian clients start in Ukrainian; other clients start in English. Takes effect after `/reload`. |
 
 | Preset | Resale return | Resale profit | Vendor per unit | Vendor total | Vendor return | Per deal | Per item | Alert from |
@@ -832,13 +840,13 @@ On the **Settings → Sharing** tab:
 
 | Control | What it does |
 |---|---|
-| Accept full scans shared by guild and group members | On by default. Scans from other Forever Flip users of your realm are added to your history. |
-| Send my full scans to the guild after each scan | Off by default. Each of your full scans is sent to the guild in the background. |
+| Accept scans from guild and group | On by default. Scans from other Forever Flip users of your realm are added to your history. |
+| Send my scans to the guild | Off by default. Each of your full scans is sent to the guild in the background. |
 | Send my price history: Guild / Group | Sends your price history once: per item the daily records of the last 7 days (cheapest and usual price, units listed, units seen sold), which hold every full scan of those days, and the prices of your last scan. Sending each scan would not fit: an addon message holds 255 characters and one scan already takes minutes. |
 | Player + Send | Sends it to one player (whisper channel; they need Forever Flip and must accept shared scans). |
 | Export as text / Import text | The price history as a text you can send anywhere, for example in Discord, and import on another account or by a friend. |
-| Keep my full scans for the Forever Flip Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
-| Share full scans with every Forever Flip user of the realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in Forever Flip asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
+| Keep scans for Forever Flip Sync | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
+| Share with the whole realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in Forever Flip asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
 
 The tab also shows the community data the Sync helper wrote, and how many full scans are kept for it.
 
@@ -1002,6 +1010,8 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 |---|---|
 | `/ff`, `/foreverflip` | Version and a short hint. |
 | `/ff dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Forever Flip's look. Open it on the Buy tab. |
+| `/ff bug` | One block of text to copy into a bug report: the version and game build, the last full scan, changed settings, other addons, recent errors, blocked actions and the newest requests and messages. |
+| `/ff probe` | After a full scan, saves item links for work on language-independent gear prices. |
 | `/ff diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
 | `/ff rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
 | `/ff bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |

@@ -201,8 +201,8 @@ separately from the private journal. The community feed contains neither of thes
 
 ## `ForeverFlipRaw`
 
-A second SavedVariables table in the same file, written only with **Keep my full scans for the
-Forever Flip Sync helper** on:
+A second SavedVariables table in the same file, written only with **Keep scans for
+Forever Flip Sync** on:
 
 ```lua
 ForeverFlipRaw = {

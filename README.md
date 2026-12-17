@@ -19,7 +19,7 @@
 </p>
 
 <h3 align="center">
-  Scan the whole auction house, find lots worth flipping, check them live and buy, post and track profit, all from one tab.
+  Scan the whole auction house, find lots worth flipping, check them live and buy, post and track profit, all from one window.
 </h3>
 
 <p align="center">
@@ -52,9 +52,9 @@
 - **Checks every deal live.** Nothing can be bought from an old scan: an exact search confirms the
   price first.
 - **Gets better with every player.** Scans shared through [Forever Flip Sync](docs/community.md) fill
-  in the prices of items you have not seen sell yet; the Share tab shows how many players share
-  scans of your auction house.
-- **Shows what really paid.** **Analytics → By strategy** books every sale against what it cost.
+  in the prices of items you have not seen sell yet; **Settings → Sharing** shows how many players
+  share scans of your auction house.
+- **Shows what really paid.** **Analytics → Overview → By strategy** books every sale against what it cost.
 
 ## Screenshots
 
@@ -74,10 +74,10 @@ The addon windows below show the 0x36b simulator with sample data.
       <sub><b>Professions.</b> Each recipe you know: materials against the product, and where to sell it.</sub></td>
   </tr>
   <tr>
-    <td><img src=".github/assets/screenshots/selling.png" alt="Selling → My items: best place to sell each item from the bags" /><br />
+    <td><img src=".github/assets/screenshots/selling.png" alt="Selling → For sale: best place to sell each item from the bags" /><br />
       <sub><b>Selling.</b> Auction or vendor for each item in the bags, with price, quantity and duration.</sub></td>
-    <td><img src=".github/assets/screenshots/settings.png" alt="General settings, startup options and scan controls" /><br />
-      <sub><b>Settings.</b> Choose what opens at the auction house and when to scan.</sub></td>
+    <td><img src=".github/assets/screenshots/settings.png" alt="Settings → Deals: scanning, strategies in All, resale limits and filters" /><br />
+      <sub><b>Settings.</b> When to scan, which strategies show in All and how strict the resale limits are.</sub></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><img src=".github/assets/screenshots/sync-helper.png" width="380" alt="Forever Flip Sync window: game, sharing, updater and community prices" /><br />
@@ -170,10 +170,9 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
 1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
 2. Close the game and Sync. Back up the addon folders and each account's
    `WTF/Account/<ACCOUNT>/SavedVariables/` directory.
-3. Replace both folders under `Interface/AddOns/` with the ones from the archive.
-   Restart the game with **Forever Flip** and **Forever Flip (data migration)** enabled.
-   On first login, Forever Flip imports your previous settings, scans and trade history
-   if it has no profile of its own.
+3. Replace the `ForeverFlip` folder under `Interface/AddOns/` with the one from the archive.
+   Start the game afresh so it loads the new files. Your settings, scans and trade history stay
+   in `ForeverFlip.lua` under SavedVariables.
 4. Optional:
    - bind keys under **Key Bindings → AddOns → Forever Flip**;
    - open each profession window once, so the Crafting page knows your recipes.
@@ -188,12 +187,11 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
 > See the [0x34 changelog](CHANGELOG.md#340---2026-12-08).
 
 > [!TIP]
-> To update, replace both folders or let the
+> To update, replace the `ForeverFlip` folder or let the
 > [Forever Flip Sync helper](docs/community.md#addon-updates-and-beta-testing) do it: it installs new
 > releases by itself, and new betas too if you tick **Beta versions**. Your data lives in
-> `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`. On Windows, Forever Flip Sync
-> imports your previous settings into `%APPDATA%\ForeverFlipSync`.
-> When settings differ, look for the older copy in `previous-profile-*` there.
+> `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`; Forever Flip Sync keeps its own settings
+> in `%APPDATA%\ForeverFlipSync`.
 
 | Requirement | |
 |---|---|

@@ -57,6 +57,9 @@ then start the game again. Use `/ff diag` to check the loaded version.
 
 ### Changed
 
+- **The GitHub repositories carry the Forever Flip name**: `ErorNya/ForeverFlip`,
+  `ErorNya/ForeverFlipSync` and `ErorNya/ForeverFlip-Data`. Links to the old repository names and released
+  Sync helpers keep working, because GitHub forwards them.
 - Forever Flip holds less memory. A daily price record with one source saves that source's prices once, which takes about 45 MB off a 55 MB saved file once loaded, from the second login after the update. Joining a full scan's lines for the Sync helper leaves about half the throwaway text it did, some 40 MB less for the game to collect after each full scan. With ignored sellers, a scan reads each seller's name once instead of once per auction and copies an item's lots only when one of them is left out.
 
 - Website forecasts now share the addon's `Sure` and `Est./day` definitions. Approximate and thin histories stay labelled, and every deal strategy remains independently visible when an offer qualifies for more than one route.
@@ -103,10 +106,9 @@ then start the game again. Use `/ff diag` to check the loaded version.
   game's own stays open behind it, and Game window brings it back. A full game restart is needed
   once, because the pictures and fonts are new files. ElvUI and EllesmereUI still style our widgets
   when they run.
-- **Forever Flip is back.** Install both folders from the zip with the game closed.
-  Look for the gold F coin with a violet trail. **Forever Flip (data migration)** contains only a TOC
-  for loading previous settings, journal, prices and scans if there is no Forever Flip profile.
-  Use `/ff` or `/foreverflip`. Existing key bindings and slash commands still work.
+- **Forever Flip is back.** Install the `ForeverFlip` folder from the zip with the game closed.
+  Look for the gold F coin with a violet trail. Your settings, journal, prices and scans stay in
+  `ForeverFlip.lua`. Use `/ff` or `/foreverflip`. Existing key bindings and slash commands still work.
 - **The Sync helper is Forever Flip Sync**, in the dark Absolute Error look or the light Porcelain
   one, following Windows' app mode (`FF_SYNC_THEME=dark` or `light` forces one).
 - **The auction house tab always uses LibAHTab.** The library (MIT) and LibStub now ship inside the

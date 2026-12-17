@@ -301,7 +301,6 @@ jobs:
             printf 'The addon and Sync use GPL version 3 only for their original code. '
             printf 'See the [addon source and notices](https://github.com/%s/tree/%s) ' "$GITHUB_REPOSITORY" "$GITHUB_SHA"
             printf 'and the matching Sync source archive `%s.tar.gz` attached to this release. ' "$source_name"
-            printf 'Both Windows filenames contain the same code. '
             printf 'Use `ForeverFlipSync.exe --export-licenses Sync-Licenses` to read bundled notices. '
             printf 'See the [pystray source](https://github.com/moses-palmer/pystray/tree/1907f8681d6d421517c63d94f425f9cdd74d0034) for the tray library.\n'
           } >> release-notes.md

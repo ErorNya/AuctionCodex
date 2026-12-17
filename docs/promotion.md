@@ -21,7 +21,8 @@ Every tagged release uploads to CurseForge, Wago and WoWInterface once the site 
 (`.github/workflows/release.yml`, the BigWigs packager; CI packages it without uploading on every
 push). For each site:
 
-1. Create the project by hand with the description from the README's first screen, the logo
+1. Create the project by hand with the description in `.github/catalog/` (`description.md` for
+   CurseForge and Wago, `description.bbcode` for WoWInterface; keep both in step with the README), the logo
    (`.github/assets/logo.svg`, `social-preview.png` as the banner) and the screenshots of the shot list below.
 2. GitHub → **Settings → Secrets and variables → Actions**:
 
@@ -85,10 +86,12 @@ Send it personally, one creator at a time, and only to those who cover WoW Forev
 
 ## Shot list (recorded in game)
 
-Short, without other addons' frames, UI scale 1. In `.github/assets/screenshots/` and the README:
+Short, without other addons' frames, UI scale 1. In `.github/assets/screenshots/` and the README,
+drawn from the 0x36b simulator (`tools/render/render.py`) on 17 December 2026:
 
-- [x] Deals → Resale (`deals.png`), Professions → Crafting, Selling → My items, Settings → General,
-      the item tooltip, the Sync helper window.
+- [x] Deals (`deals.png`), Crafting (`professions.png`), Selling → For sale (`selling.png`),
+      Settings → Deals (`settings.png`), the Shopping list and the Journal in English and Ukrainian,
+      the item tooltip and the Sync helper window.
 
 Still to record (GIFs under 5 MB so GitHub shows them):
 
