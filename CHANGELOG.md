@@ -7,6 +7,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [3.6.0-beta.1] - 2026-12-17
+
 **Forever Flip 0x36b and Sync 0xADb** (3.6.0-beta.1). Close the game and Sync first.
 Back up the addon folders and SavedVariables. Update Sync before installing the addon,
 then start the game again. Use `/ff diag` to check the loaded version.
@@ -2455,7 +2457,8 @@ First public release.
 - English and Ukrainian interface.
 - Slash commands `/ff`, `/ff diag`, `/ff rescan`, `/ff lang`.
 
-[Unreleased]: ../../compare/v3.5.0-beta.1...HEAD
+[Unreleased]: ../../compare/v3.6.0-beta.1...HEAD
+[3.6.0-beta.1]: ../../compare/v3.5.0-beta.1...v3.6.0-beta.1
 [3.5.0-beta.1]: ../../compare/v3.4.0...v3.5.0-beta.1
 [3.4.0]: ../../compare/v3.3.0...v3.4.0
 [3.3.0]: ../../compare/13eb83b453...v3.3.0
