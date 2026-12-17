@@ -4,7 +4,7 @@ Updated 15 December 2026. The round-by-round notes of 10–12 December are in Gi
 
 ## Releases
 
-The latest stable release is [Forever Flip 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)
+The latest stable release is [Forever Flip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)
 (3.4.0, Sync 0xAB), on GitHub, CurseForge, Wago and WoWInterface.
 
 The TOC and `Core/Util.lua` both declare `3.6.0-beta.1`, as does Sync's `VERSION`.

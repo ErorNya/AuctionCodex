@@ -21,6 +21,8 @@ class NameTests(unittest.TestCase):
                  ROOT / 'README.md', ROOT / 'CHANGELOG.md', ROOT / 'NOTICE.md', ROOT / '.luarc.json',
                  *sorted((ROOT / 'docs').glob('*.md')), *sorted((ROOT / 'tools').glob('*.py')),
                  *sorted((ROOT / '.github' / 'workflows').glob('*.yml'))]
+        # .luarc.json is git-ignored, so a fresh checkout such as CI has none to read.
+        paths = [path for path in paths if path.name != '.luarc.json' or path.exists()]
         for path in paths:
             with self.subTest(path=path.relative_to(ROOT).as_posix()):
                 self.assertIsNone(OLD.search(without_urls(path.read_text(encoding='utf-8'))))

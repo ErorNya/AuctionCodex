@@ -6,9 +6,9 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/ErorNya/AuctionCodex/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/AuctionCodex?display_name=release&label=release&color=f5b52e" alt="Latest release" /></a>
-  <a href="https://github.com/ErorNya/AuctionCodex/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ErorNya/AuctionCodex/ci.yml?branch=main&label=tests" alt="Tests" /></a>
-  <a href="https://github.com/ErorNya/AuctionCodex/releases"><img src="https://img.shields.io/github/downloads/ErorNya/AuctionCodex/total?color=2ea44f" alt="Downloads" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest"><img src="https://img.shields.io/github/v/release/ErorNya/ForeverFlip?display_name=release&label=release&color=f5b52e" alt="Latest release" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ErorNya/ForeverFlip/ci.yml?branch=main&label=tests" alt="Tests" /></a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases"><img src="https://img.shields.io/github/downloads/ErorNya/ForeverFlip/total?color=2ea44f" alt="Downloads" /></a>
   <a href="https://www.wowhead.com/forever"><img src="https://img.shields.io/badge/WoW-Forever%201.60.1%20%2B%20Retail-8a2be2" alt="WoW Forever 1.60.1 and Retail" /></a>
   <a href="https://www.lua.org/manual/5.1/"><img src="https://img.shields.io/badge/Lua-5.1-000080?logo=lua&logoColor=white" alt="Lua 5.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="GNU GPL version 3 only" /></a>
@@ -26,7 +26,7 @@
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/how-it-works.md">How it works</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/ErorNya/AuctionCodex/releases/latest">Download</a>
+  <a href="https://github.com/ErorNya/ForeverFlip/releases/latest">Download</a>
 </p>
 
 > [!IMPORTANT]
@@ -34,7 +34,7 @@
 > or key press. In the background it only reads the auction house, at the pace the server allows.
 
 > [!CAUTION]
-> Download Forever Flip only from the [Releases](https://github.com/ErorNya/AuctionCodex/releases) page
+> Download Forever Flip only from the [Releases](https://github.com/ErorNya/ForeverFlip/releases) page
 > of this repository. GitHub shows the SHA-256 of every file on the release page; compare it with
 > `certutil -hashfile ForeverFlip-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
 
@@ -150,7 +150,7 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
   7 or 30 days. Item tooltips show prices and how old they are.
 - **Shared scans:** pool full scans with every Forever Flip user of your realm over a hidden channel,
   with your guild, group or friends, or with the whole community through GitHub ([Forever Flip Sync](docs/community.md)); full scans are archived unchanged
-  in [Forever Flip community data](https://github.com/ErorNya/AuctionCodex-Data).
+  in [Forever Flip community data](https://github.com/ErorNya/ForeverFlip-Data).
 - Use **This character / All characters** in Analytics or the Journal to see one character or
   everyone on this realm. The combined Journal is read-only. **Next character** filters it further.
   Today uses local time. Seven and thirty days use UTC daily totals. The CSV includes the owner,
@@ -167,7 +167,7 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
 
 ## Installation
 
-1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/AuctionCodex/releases/latest).
+1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
 2. Close the game and Sync. Back up the addon folders and each account's
    `WTF/Account/<ACCOUNT>/SavedVariables/` directory.
 3. Replace both folders under `Interface/AddOns/` with the ones from the archive.
@@ -179,7 +179,7 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
    - open each profession window once, so the Crafting page knows your recipes.
 
 > [!NOTE]
-> **Current stable release: [0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)** (8 December 2026),
+> **Current stable release: [0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
 > shown as **0x34** in game; Forever Flip Sync is **0xAB**.
 > The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
 > ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
@@ -305,9 +305,9 @@ See [Safeguards](docs/community.md#safeguards).
 1. Type `/reload`.
 2. Copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`, plus the
    output of `/ff diag`.
-3. Paste both into a [bug report](https://github.com/ErorNya/AuctionCodex/issues/new/choose).
+3. Paste both into a [bug report](https://github.com/ErorNya/ForeverFlip/issues/new/choose).
 
-Questions go to [Discussions](https://github.com/ErorNya/AuctionCodex/discussions). A security
+Questions go to [Discussions](https://github.com/ErorNya/ForeverFlip/discussions). A security
 problem is reported privately: see the [security policy](SECURITY.md).
 
 ## Local development
@@ -345,7 +345,7 @@ Bug reports, observations of how the WoW Forever server behaves, ideas and pull 
 - [Contributing guide](CONTRIBUTING.md): the code style, tests, the local flow and releases.
 - [Code of conduct](CODE_OF_CONDUCT.md): how we talk to each other.
 - [Security policy](SECURITY.md): how to report a security problem privately.
-- [Discussions](https://github.com/ErorNya/AuctionCodex/discussions): questions, ideas and beta
+- [Discussions](https://github.com/ErorNya/ForeverFlip/discussions): questions, ideas and beta
   feedback that is not a bug.
 
 ## License

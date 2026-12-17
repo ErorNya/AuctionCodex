@@ -3,7 +3,7 @@
 ## Поточна версія: 0x34
 
 Актуальний стабільний випуск —
-[Forever Flip 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)
+[Forever Flip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)
 Автоматичні тести працюють із симульованим клієнтом і не підтверджують поведінку справжнього
 аукціону, захищених дій чи вигляд вікон: це перевіряється в грі за списком нижче.
 
@@ -147,7 +147,7 @@ HTTP-сервер. Після появи дешевшого лота в `outbox.
 <a id="beta-testing"></a>
 ## Як повідомити про помилку
 
-У [звіті про помилку](https://github.com/ErorNya/AuctionCodex/issues/new/choose) або в
+У [звіті про помилку](https://github.com/ErorNya/ForeverFlip/issues/new/choose) або в
 [Discord](https://discord.gg/4GCQkCXE2S) вкажіть ID перевірки, версії, кроки, очікуване й
 фактичне та чи повторюється. Для візуальної помилки додайте знімок.
 

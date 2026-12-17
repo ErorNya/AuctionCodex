@@ -6,7 +6,7 @@ The project distributes this version of its original addon code, supporting tool
 documentation under **GNU General Public License version 3 only** (SPDX `GPL-3.0-only`).
 See [LICENSE](LICENSE) for permission to use, study, modify and redistribute this code
 and the terms for distributing modified versions. This software comes without warranty.
-The source and build scripts are in [Forever Flip](https://github.com/ErorNya/AuctionCodex).
+The source and build scripts are in [Forever Flip](https://github.com/ErorNya/ForeverFlip).
 Use the source revision corresponding to the distributed build.
 
 ## Additional permission under GNU GPL version 3 section 7

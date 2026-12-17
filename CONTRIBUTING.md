@@ -4,7 +4,7 @@ Thank you for helping. Bug reports with an error log, in-game observations of ho
 server behaves, and pull requests are all welcome. Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md); security problems are reported privately as the
 [security policy](SECURITY.md) explains. Questions are welcome in
-[Discussions](https://github.com/ErorNya/AuctionCodex/discussions).
+[Discussions](https://github.com/ErorNya/ForeverFlip/discussions).
 
 ## Licensing contributions
 
@@ -36,7 +36,7 @@ python -m pyflakes tools tests
 ```
 
 The Sync helper and the community aggregator live in their own repository,
-[Forever Flip Sync](https://github.com/ErorNya/AuctionCodexSync). Clone it beside this one as
+[Forever Flip Sync](https://github.com/ErorNya/ForeverFlipSync). Clone it beside this one as
 `..\sync` (or set `FF_SYNC`, or `git config ff.sync <folder>`): the build checks that its version
 matches, and a release tags it together with the addon. Its tests run the addon's Lua from this
 checkout.
@@ -211,7 +211,7 @@ with a validated publisher. Select `SYNC_SIGNING=azure` only when this service i
 1. Protect release tags in both repositories. Create the `sync-signing` GitHub environment in the
    addon repository. Restrict its deployment policy to protected release tags and require a reviewer.
 2. Configure [Azure federation for GitHub Actions](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect).
-   Use the environment subject `repo:ErorNya/AuctionCodex:environment:sync-signing` for this repository,
+   Use the environment subject `repo:ErorNya/ForeverFlip:environment:sync-signing` for this repository,
    the issuer `https://token.actions.githubusercontent.com` and audience `api://AzureADTokenExchange`.
    Confirm the subject against GitHub's OIDC settings if the repository uses a custom subject.
    Assign **Artifact Signing Certificate Profile Signer** only on the intended certificate profile.
@@ -231,7 +231,7 @@ SHA-256 and a SHA-256 RFC 3161 timestamp. A separate Windows job checks Authenti
 and the packaged runtime using the same Sync commit as the build. The Linux publisher checks the
 verified SHA-256 and makes an identical copy for older clients. Any failed signing or verification
 step stops publication. For a local certificate or manual verification, see the
-[Sync signing guide](https://github.com/ErorNya/AuctionCodexSync#Windows-signing).
+[Sync signing guide](https://github.com/ErorNya/ForeverFlipSync#Windows-signing).
 
 #### Unsigned beta
 

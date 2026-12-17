@@ -86,7 +86,7 @@ it into Sync's `foreverflip_sync.py`, and the build stops when it differs from t
 
 
 Download **ForeverFlipSync.exe** from the
-[latest release](https://github.com/ErorNya/AuctionCodex/releases/latest), alongside the addon ZIP.
+[latest release](https://github.com/ErorNya/ForeverFlip/releases/latest), alongside the addon ZIP.
 The window shows its version as a short name (3.4.0 is **0xAB**). When a newer helper is available,
 choose **Download** next to **Sync app** under **GitHub updates**. The helper checks the file against
 the SHA-256 GitHub publishes and runs the new build on the next start. Your game choice, sign-in and sharing
@@ -100,7 +100,7 @@ not proof of an upload.
 ### Addon updates and beta testing
 
 The helper also keeps the Forever Flip addon up to date from the
-[releases](https://github.com/ErorNya/AuctionCodex/releases). The **GitHub updates** section of the window
+[releases](https://github.com/ErorNya/ForeverFlip/releases). The **GitHub updates** section of the window
 shows the installed addon and helper versions and whether a newer one is out.
 
 When upgrading, close the game and update Sync first. Leave **Forever Flip** and
@@ -217,7 +217,7 @@ Classic or other clients are refused.
   stack size, buyout, bids, time-left band, whether it was your own auction (when the server tells),
   the item kind and, for gear, the full name. Nothing else from your saved data is read or uploaded.
 - **In the archive:** each full scan is kept unchanged in the release of its day. The format is
-  described in the [data repository](https://github.com/ErorNya/AuctionCodex-Data#-full-scan-format-ffr-gz-ffr1).
+  described in the [data repository](https://github.com/ErorNya/ForeverFlip-Data#-full-scan-format-ffr-gz-ffr1).
 - **In the addon:** the summaries are merged like scans shared in game (see
   [How it works](how-it-works.md#sharing-scans)):
   - more days of history;
@@ -274,7 +274,7 @@ layers make a changed scan useless instead.
 |---|---|
 | `ForeverFlip/Core/Raw.lua` | Captures and seals full scans into `ForeverFlipRaw`; imports `ForeverFlipShared` |
 
-The rest is in the [Sync repository](https://github.com/ErorNya/AuctionCodexSync) (`..\sync` beside
+The rest is in the [Sync repository](https://github.com/ErorNya/ForeverFlipSync) (`..\sync` beside
 this checkout):
 
 | File | Role |

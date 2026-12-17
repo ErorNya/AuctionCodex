@@ -482,7 +482,7 @@ def version_key(version: str) -> tuple:
 _V = r"(\d+\.\d+\.\d+(?:-beta\.\d+)?)"
 # The text of a link names the release as players see it (0x34); the address keeps the tag (v3.4.0).
 _B = r"(?P<b>0x[0-9A-Z]+(?:\.\d+)?|" + _V[1:-1] + r")"
-_TAG = r"\]\(https://github\.com/ErorNya/AuctionCodex/releases/tag/v" + _V + r"\)"
+_TAG = r"\]\(https://github\.com/ErorNya/ForeverFlip/releases/tag/v" + _V + r"\)"
 DOC_FIELDS = {
     # Where the guides name the current stable release: a stable release writes it, a beta leaves it.
     "README.md": [r"Current stable release: \[" + _B + _TAG],
@@ -597,7 +597,7 @@ def wait_for_ci(sha: str, timeout: int = 900) -> str:
     The tests here run on Windows only: a test that breaks on Linux shows up only there."""
     if not shutil.which("gh"):
         say("release stopped: the GitHub CLI (gh) is not found, so the CI result cannot be read; "
-            "install it, or pass --no-ci after checking https://github.com/ErorNya/AuctionCodex/actions")
+            "install it, or pass --no-ci after checking https://github.com/ErorNya/ForeverFlip/actions")
         return "missing"
     import time
 
@@ -613,7 +613,7 @@ def wait_for_ci(sha: str, timeout: int = 900) -> str:
             break
         if time.monotonic() - start > timeout:
             say(f"release stopped: no CI result for {sha[:7]} after {timeout // 60} minutes "
-                "(https://github.com/ErorNya/AuctionCodex/actions)")
+                "(https://github.com/ErorNya/ForeverFlip/actions)")
             return verdict
         if not said:
             say(f"waiting for GitHub CI on {sha[:7]} (Windows and Linux, about 2 minutes)")
@@ -765,7 +765,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
         say(f"the tag v{version} is made but not pushed: git push origin v{version}")
         return out.returncode
     say(f"pushed v{version}: GitHub Actions builds and publishes the release "
-        "(https://github.com/ErorNya/AuctionCodex/actions)")
+        "(https://github.com/ErorNya/ForeverFlip/actions)")
     return 0
 
 

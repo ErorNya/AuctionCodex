@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 from version_names import brand  # noqa: E402
 from release_notes import render  # noqa: E402
 
-REPO = "ErorNya/AuctionCodex"
-DATA_REPO = "ErorNya/AuctionCodex-Data"
+REPO = "ErorNya/ForeverFlip"
+DATA_REPO = "ErorNya/ForeverFlip-Data"
 CHANNELS = ("reddit", "discord", "telegram")
 
 
