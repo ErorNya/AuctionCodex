@@ -1,10 +1,10 @@
-"""Posting an item nobody sells on the auction house and Auction Codex has no price for."""
+"""Posting an item nobody sells on the auction house and Forever Flip has no price for."""
 
 import unittest
 
 from test_addon import SETUP, run
 
-NONE = SETUP + '''local F=AuctionCodex
+NONE = SETUP + '''local F=ForeverFlip
 local T,UI=F.Trade,F.UI
 fullScan()
 -- a recipe nobody sells, never seen in a scan; a vendor pays 25c for it
@@ -32,7 +32,9 @@ class NoSellerTests(unittest.TestCase):
     def test_last_posted_price_is_reused(self):
         run(NONE + '''T.checkPrice('i:70');run(1.1);answer()
         T.post(item(),1,250000,3)
-        local price,_,_,why=T.suggest(item());assert(price==250000 and why=='last',why)''')
+        local price,_,_,why=T.suggest(item());assert(price==37 and why=='vendor',why)
+        T.onAuctionCreated(701)
+        price,_,_,why=T.suggest(item());assert(price==250000 and why=='last',why)''')
 
     def test_queues_skip_a_guessed_price(self):
         run(NONE + '''T.checkPrice('i:70');run(1.1);answer()

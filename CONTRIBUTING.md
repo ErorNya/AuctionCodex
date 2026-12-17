@@ -1,4 +1,4 @@
-# Contributing to Auction Codex
+# Contributing to Forever Flip
 
 Thank you for helping. Bug reports with an error log, in-game observations of how the WoW Forever
 server behaves, and pull requests are all welcome. Everyone taking part follows the
@@ -6,15 +6,22 @@ server behaves, and pull requests are all welcome. Everyone taking part follows 
 [security policy](SECURITY.md) explains. Questions are welcome in
 [Discussions](https://github.com/ErorNya/AuctionCodex/discussions).
 
+## Licensing contributions
+
+Submit only code you may share under [GPL version 3 only](LICENSE) and the additional
+permission in [NOTICE.md](NOTICE.md). Authors retain copyright in their work.
+Identify third-party files, their source and their terms in the pull request. Preserve
+their notices in both the repository and the installed package.
+
 ## Community
 
 **EN**
 
-Questions and beta feedback are welcome in the [Auction Codex Discord](https://discord.gg/4GCQkCXE2S).
+Questions and beta feedback are welcome in the [Forever Flip Discord](https://discord.gg/4GCQkCXE2S).
 
 **UA**
 
-Запитання та відгуки про бета-версії вітаються в [Discord Auction Codex](https://discord.gg/4GCQkCXE2S).
+Запитання та відгуки про бета-версії вітаються в [Discord Forever Flip](https://discord.gg/4GCQkCXE2S).
 
 ## Development setup
 
@@ -24,18 +31,18 @@ You need Python 3.12 and, for formatting, [StyLua](https://github.com/JohnnyMorg
 python -m pip install -r requirements-dev.txt
 python tools/devflow.py test          # the whole suite, one process per module
 python tools/devflow.py test test_bids  # only a module or a test name
-stylua --check AuctionCodex
+stylua --check ForeverFlip
 python -m pyflakes tools tests
 ```
 
 The Sync helper and the community aggregator live in their own repository,
-[AuctionCodexSync](https://github.com/ErorNya/AuctionCodexSync). Clone it beside this one as
-`..\sync` (or set `ACX_SYNC`, or `git config acx.sync <folder>`): the build checks that its version
+[Forever Flip Sync](https://github.com/ErorNya/AuctionCodexSync). Clone it beside this one as
+`..\sync` (or set `FF_SYNC`, or `git config ff.sync <folder>`): the build checks that its version
 matches, and a release tags it together with the addon. Its tests run the addon's Lua from this
 checkout.
 
 The suite is one process per module, so it takes about half a minute instead of a minute
-(`ACX_JOBS` sets how many run at once). `test_simulation` is run last and alone: it measures how long
+(`FF_JOBS` sets how many run at once). `test_simulation` is run last and alone: it measures how long
 a frame takes, and on a busy processor that number would be the neighbours', not the addon's. A module
 that fails is then run again alone, so its output is whole and not mixed with the others.
 `python -m unittest discover -s tests -p "test_*.py"` still runs everything in one process when a
@@ -47,7 +54,7 @@ Turn on the repository's git hooks once per clone:
 
 ```bash
 git config core.hooksPath .githooks
-git config acx.game "C:/World of Warcraft/_forever_"
+git config ff.game "C:/World of Warcraft/_forever_"
 ```
 
 Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.py`](tools/devflow.py):
@@ -55,11 +62,11 @@ Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.p
 | Hook | What it does |
 |---|---|
 | `prepare-commit-msg` | When the message is empty, writes one from what is staged (the areas that moved and the files), so `Commit` with nothing typed still leaves a readable history. A typed message is never touched. |
-| `pre-commit` | When code changed (`AuctionCodex/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
-| `post-commit` | Copies the installed addon and its `AuctionCodex*.lua` saved data to `..\backups\auto-install-<time>` (the last five are kept; `ACX_BACKUPS` moves them), installs `AuctionCodex/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
+| `pre-commit` | When code changed (`ForeverFlip/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
+| `post-commit` | Copies the installed addon and its `ForeverFlip*.lua` saved data to `..\backups\auto-install-<time>` (the last five are kept; `FF_BACKUPS` moves them), installs `ForeverFlip/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
 
 Nothing else is published automatically: a release needs a tag (see [Releasing](#releasing)), which
-the hooks never push. `ACX_NO_PUSH=1` or `ACX_NO_INSTALL=1` skip a step for one commit. A push that
+the hooks never push. `FF_NO_PUSH=1` or `FF_NO_INSTALL=1` skip a step for one commit. A push that
 fails (no network) is retried at the next commit, or with `python tools/devflow.py push`.
 
 Assistant and editor settings are local, not tracked repository files. A clean checkout does not
@@ -89,7 +96,7 @@ simulated client (`tests/mock.lua`). Reuse `runtime()` from `tests/test_addon.py
 from test_addon import runtime
 
 lua = runtime()
-lua.execute("assert(AuctionCodex.Util.money(12345) ~= nil)")
+lua.execute("assert(ForeverFlip.Util.money(12345) ~= nil)")
 ```
 
 If you add a game API call, add a fake for it to `mock.lua`, based on behaviour you have seen in game.
@@ -103,6 +110,14 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
 ## Releasing
 
+Configure [Windows signing](#windows-signing) before pushing any release tag.
+To rehearse a prepared version, put the English and Ukrainian highlights under
+`## EN` and `## UA` in `.github/announcements/<version>.md`. Run
+`python tools/preview_release.py --check` from the addon repository or omit
+`--check` to see the full notes and card. This preview simulates the changelog
+update in memory. It never writes a tag or sends the announcement. The actual
+release must include the dated changelog section in the tagged commit.
+
 1. Write the notes under `## [Unreleased]` in `CHANGELOG.md`, and add to the
    [in-game checks](docs/testing.md#in-game-checklist) what is new.
 2. Go through those checks in the game.
@@ -114,7 +129,7 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
    pending (documentation too; `-m "text"` gives that commit its message), writes the version into
-   `AuctionCodex/AuctionCodex.toc`, `AuctionCodex/Core/Util.lua`, Sync's `auctioncodex_sync.py` and the
+   `ForeverFlip/ForeverFlip.toc`, `ForeverFlip/Core/Util.lua`, Sync's `foreverflip_sync.py` and the
    documents that name the current version, turns the `Unreleased` notes into
    a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,
    commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3`, commits and
@@ -124,7 +139,7 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
    uncommitted changes, or GitHub has commits this copy lacks.
 
 By hand, the same is: the version in the TOC, `Core/Util.lua` and Sync's
-`auctioncodex_sync.py` (the build fails if they differ), the changelog heading, a commit in each
+`foreverflip_sync.py` (the build fails if they differ), the changelog heading, a commit in each
 repository, `git tag v1.2.3` in each, then push Sync's `main` and tag first and the addon's tag last.
 
 For a beta, set the version to `x.y.z-beta.N` in the same three files, give it its own dated changelog
@@ -134,14 +149,14 @@ back to the `x.y.z` notes. Empty or missing notes stop publication. Set the vers
 `x.y.z` for the stable release itself.
 
 The `Release` workflow checks that the tag matches the TOC version, runs the tests, builds
-`AuctionCodex-x.y.z.zip` and `AuctionCodexSync.exe` and publishes a GitHub release (GitHub shows the
+`ForeverFlip-x.y.z.zip` and `ForeverFlipSync.exe` and publishes a GitHub release (GitHub shows the
 SHA-256 of each file). The release notes
 come from that version's section of the changelog.
 
 To build an archive locally:
 
 ```bash
-python tools/build.py            # tests, checks and dist/AuctionCodex-x.y.z.zip
+python tools/build.py            # tests, checks and dist/ForeverFlip-x.y.z.zip
 python tools/build.py --skip-tests
 ```
 
@@ -151,3 +166,75 @@ and the TOC keep the numbers.
 
 Versions follow [Semantic Versioning](https://semver.org/): a patch release for fixes, a minor
 release for new features, a major release for changes that break saved data or remove features.
+
+### Source for binary releases
+
+Keep the source archive made from the verified Sync commit available with both
+Windows executable names. Preserve access to the matching addon source, build scripts
+and dependency sources. Check the tray library version and source link when updating it.
+The signing and packaging checks do not establish rights to third-party assets.
+
+### Windows signing
+
+The addon repository publishes both Windows filenames. Set the repository variable
+`SYNC_SIGNING` explicitly. A missing or unknown choice stops the release. A failed
+signing request or verification stops publication. The release includes the matching
+source archives and a SHA-256 manifest for both executables and all three archives.
+
+#### SignPath Foundation
+
+The [Foundation](https://signpath.org/apply) offers free signing to approved open source
+projects. Check the [terms](https://signpath.org/terms) and obtain approval before enabling
+this option. No approval or signature is implied by the presence of the workflow.
+
+1. Protect release tags in both repositories. Configure the
+   [GitHub connector](https://docs.signpath.io/trusted-build-systems/github) for the addon
+   repository. Restrict signing to this repository, workflow and protected tags. Require
+   manual approval and review the matching Sync tag and commit before approving.
+2. Set the default artifact configuration to a ZIP with one file at the root,
+   `ForeverFlipSync.exe`. Require a trusted SHA-256 Authenticode signature and RFC 3161
+   timestamp. The signing job receives the artifact ID from the build in the same run.
+3. Create a protected GitHub environment named `sync-signpath` with release tags only and
+   a required reviewer. Put the submitter-only token in the environment secret
+   `SIGNPATH_API_TOKEN`. Add environment variables `SIGNPATH_ORGANIZATION_ID`,
+   `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_SIGNING_POLICY_SLUG` from the approved configuration.
+   Keep signing approver credentials out of GitHub.
+4. Set `SYNC_SIGNING=signpath` in repository variables when ready. The isolated signing job
+   waits up to one hour for approval. A separate Windows job verifies the signed file and
+   runs its offline runtime checks before the Linux job compares the digest.
+
+#### Azure Artifact Signing
+
+This separate option requires [a public trust Artifact Signing profile](https://learn.microsoft.com/en-us/azure/artifact-signing/)
+with a validated publisher. Select `SYNC_SIGNING=azure` only when this service is authorized.
+
+1. Protect release tags in both repositories. Create the `sync-signing` GitHub environment in the
+   addon repository. Restrict its deployment policy to protected release tags and require a reviewer.
+2. Configure [Azure federation for GitHub Actions](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect).
+   Use the environment subject `repo:ErorNya/AuctionCodex:environment:sync-signing` for this repository,
+   the issuer `https://token.actions.githubusercontent.com` and audience `api://AzureADTokenExchange`.
+   Confirm the subject against GitHub's OIDC settings if the repository uses a custom subject.
+   Assign **Artifact Signing Certificate Profile Signer** only on the intended certificate profile.
+3. Set these GitHub environment variables. Keep private keys and client secrets out of GitHub.
+
+   | Variable | Value |
+   | --- | --- |
+   | `AZURE_CLIENT_ID` | Federated application client ID |
+   | `AZURE_TENANT_ID` | Directory ID |
+   | `AZURE_SUBSCRIPTION_ID` | Subscription containing the signing account |
+   | `SYNC_SIGNING_ENDPOINT` | Account region endpoint such as `https://eus.codesigning.azure.net/` |
+   | `SYNC_SIGNING_ACCOUNT` | Signing account name |
+   | `SYNC_SIGNING_PROFILE` | Public trust certificate profile name |
+
+Only the signing job can request an OIDC token. It receives the built executable and signs it with
+SHA-256 and a SHA-256 RFC 3161 timestamp. A separate Windows job checks Authenticode, the timestamp
+and the packaged runtime using the same Sync commit as the build. The Linux publisher checks the
+verified SHA-256 and makes an identical copy for older clients. Any failed signing or verification
+step stops publication. For a local certificate or manual verification, see the
+[Sync signing guide](https://github.com/ErorNya/AuctionCodexSync#Windows-signing).
+
+#### Unsigned beta
+
+For an explicitly approved unsigned test beta only, the repository variable `SYNC_SIGNING=unsigned-beta`
+skips signing on tags matching `vX.Y.Z-beta.N`. The workflow discloses this in the release notes.
+Remove the override after the test. Stable tags reject it. A signing failure never selects this mode.

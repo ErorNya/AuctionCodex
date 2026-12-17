@@ -1,5 +1,5 @@
 // Category artwork for items whose client texture is still loading.
-// The paths in goods.json come from the Auction Codex sketch's GLYPH collection.
+// The paths in goods.json come from the Forever Flip sketch's GLYPH collection.
 // From tools/icons, run npm ci and then node goods.mjs [output-directory].
 import { Resvg } from "@resvg/resvg-js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const output = process.argv[2] ?? join(here, "../../AuctionCodex/Media");
+const output = process.argv[2] ?? join(here, "../../ForeverFlip/Media");
 const goods = JSON.parse(readFileSync(join(here, "goods.json"), "utf8"));
 const size = 64;
 

@@ -7,7 +7,7 @@ from test_addon import SETUP, run, runtime
 
 # A house read over several frames (400 rows a frame in the tests): bids, the player's own lots,
 # gear with endings, and an item whose data loads only after its rows were read (read again later).
-HOUSE = SETUP + '''local F,S=AuctionCodex,AuctionCodex.Scan
+HOUSE = SETUP + '''local F,S=ForeverFlip,ForeverFlip.Scan
 F.db.settings.rawScans=%s
 enableTimeLeft()
 addItem(40,'Late Thing',0,'item')
@@ -39,7 +39,7 @@ end
 '''
 
 # What the scan found, in a fixed order: the summary of the scan, deals, bid candidates, history.
-DIGEST = '''local F=AuctionCodex
+DIGEST = '''local F=ForeverFlip
 local function ser(v,out)
     if type(v)=='table' then
         local keys={}
@@ -68,38 +68,45 @@ return table.concat(ser({read=last.read,skipped=last.skipped,own=last.own,listed
 class RawReadTests(unittest.TestCase):
     def test_each_row_is_read_once_with_raw_scans_on(self):
         run(HOUSE % 'true' + '''assert(#S.last.groups['i:40'].rows>0,'the late item was read again')
+        local count={}
         for i=0,#auctions-1 do
-            for _,name in ipairs({'info','link','left'}) do
+            for _,name in ipairs({'info','left'}) do
                 local n=reads[name][i] or 0
                 assert(n==1,'row '..i..': '..name..' asked '..n..' times')
             end
-        end''')
+            local id=auctions[i+1].item
+            local links=reads.link[i] or 0
+            assert(links<=1)
+            if id==20 or id==40 then assert(links==1,'gear and incomplete rows need their own links') end
+            count[id]=(count[id] or 0)+links
+        end
+        assert(count[10]==1 and count[30]==1,'one link per confirmed non-gear group')''')
 
-    def test_raw_lines_and_scan_results_stay_the_same(self):
+    def test_completed_raw_lines_and_live_scan_results_agree(self):
         lua = runtime()
         lua.execute(HOUSE % 'true' + '''-- the lines as the format says, from the auctions themselves
         local lines,seal={},0
         for i,a in ipairs(auctions) do
             local it=items[a.item]
-            local kind=a.item==40 and '' or it.commodity and 'c' or it.equipment and 'g' or 'i'
+            local kind=it.commodity and 'c' or it.equipment and 'g' or 'i'
             lines[i]=table.concat({a.item,a.count,a.buyout,a.minBid or 0,a.bid or 0,(a.timeLeft or 4)-1,
                 a.owner=='Me' and 1 or 0,kind,kind=='g' and a.name:gsub(',',' ') or ''},',')
             seal=F.Raw.chain(seal,lines[i])
         end
-        local s=AuctionCodexRaw.scans[1]
+        local s=ForeverFlipRaw.scans[1]
         assert(s.count==#auctions,s.count)
         assert(s.rows==table.concat(lines,'\\n'),'the lines changed')
         assert(s.seal==F.Raw.chain(seal,s.scope..'|'..s.at..'|'..s.count),'the seal changed')''')
         with_raw = lua.execute(DIGEST)
         lua = runtime()
         lua.execute(HOUSE % 'false')
-        self.assertIsNone(lua.eval('AuctionCodexRaw'))
+        self.assertIsNone(lua.eval('ForeverFlipRaw'))
         self.assertEqual(with_raw, lua.execute(DIGEST))
 
 
 class BrowseOwnLotTests(unittest.TestCase):
     def test_the_players_own_cheap_lot_in_a_browse_leaves_todays_cheapest(self):
-        run('''local F=AuctionCodex
+        run('''local F=ForeverFlip
         F.Engine.autoVerify=false;F.db.settings.autoScan=false;F.db.settings.sniper=false
         enableBrowse(1000)
         addItem(10,'Linen Cloth',0,'commodity')

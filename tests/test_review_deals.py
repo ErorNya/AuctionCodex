@@ -4,7 +4,7 @@ import unittest
 from test_addon import SETUP, run
 from test_buy_run import RUN
 
-BASE = SETUP + '''local F = AuctionCodex
+BASE = SETUP + '''local F = ForeverFlip
 local D, T, U, UI, S = F.Deals, F.Trade, F.Util, F.UI, F.Scan
 local function searches()
     local n = 0
@@ -324,9 +324,7 @@ class VersionPriceTests(unittest.TestCase):
     local asked = 0
     F.AH.searchVersions = function(keys) asked = #keys end
     F.AH.browseFull = function() return true end
-    D.dealCheckNext = true
-    D.enqueue(healing, function() end, nil, true)
-    D.dealCheckNext = nil
+    D.enqueue(healing, function() end, nil, true, nil, nil, "batch")
     for _ = 1, 20 do if D.search and D.search.key == healing then break end run(0.05) end
     assert(D.search and D.search.phase == 'prices' and asked == 6, 'priced first: ' .. asked)
     """
@@ -379,6 +377,24 @@ class SureCacheTests(unittest.TestCase):
         assert(n == 1, n)
         D.sureAt('c:10', 100, 1, now + D.SURE_KEEP)
         assert(n == 2, 'still expires')''')
+
+    def test_equal_time_corrections_and_clock_rollback_invalidate_cached_sure(self):
+        run(BASE + '''local h = {sales = {pairs=2, at=now, watched=1}, lotsAt=now, lots="99:1:0"}
+        F.Data.market(F.db, F.Engine.scope()).history["c:10"] = h
+        local n = 0
+        F.Market.confidence = function() n = n + 1; return n/10 end
+        local function read(t) return D.sureAt("c:10",100,1,t or now) end
+        assert(read() == 0.1 and read() == 0.1)
+        h.sales = {pairs=2, at=now, watched=1}
+        assert(read() == 0.2)
+        h.lots = "99:5:0"
+        assert(read() == 0.3)
+        h.sales.watched = 2
+        assert(read() == 0.4)
+        assert(read(now-1) == 0.5 and read() == 0.5)
+        assert(D.sureAt("c:10",nil,1,now) == nil)
+        D.clear()
+        assert(not next(D.sureCache))''')
 
 
 class LearnTests(unittest.TestCase):

@@ -1,12 +1,12 @@
-"""Auction Codex's own window: a frame of ours on UIParent, dragged by its header and kept where the
+"""Forever Flip's own window: a frame of ours on UIParent, dragged by its header and kept where the
 player left it. The game's auction house frame stays shown (hiding it ends the session): out of sight
 under our window while our pages are open, including Buy, Sell and Auctions in both modes."""
 
 import unittest
-from test_addon import run
+from test_addon import run, runtime
 
 HOUSE = """
-    local F = AuctionCodex
+    local F = ForeverFlip
     AuctionHouseFrame = AuctionHouseFrame or CreateFrame("Frame", "AuctionHouseFrame", UIParent)
     local house = AuctionHouseFrame
     house.alpha, house.scale, house.strata = 1, 1, "MEDIUM"
@@ -20,6 +20,38 @@ HOUSE = """
 
 
 class WindowTests(unittest.TestCase):
+    def test_native_frame_can_arrive_after_auction_show(self):
+        for event in ("fire('ADDON_LOADED','Blizzard_AuctionHouseUI')", "F.Engine.update(.1)"):
+            with self.subTest(event=event):
+                lua = runtime(False)
+                lua.execute(HOUSE + """
+                    AuctionHouseFrame = nil
+                    local ui = F.UI
+                    F.db.introSeen = false
+                    fire('AUCTION_HOUSE_SHOW')
+                    local frame = ui.frame
+                    assert(ui.awaitingHouse and ui.win.view == 'codex' and frame:IsVisible())
+                    assert(ui.welcomeFrame:IsShown() and not ui.tab)
+                    AuctionHouseFrame = house
+                """ + event + """
+                    assert(ui.tab and frame == ui.frame and not ui.awaitingHouse)
+                    assert(ui.welcomeFrame:IsShown() and house.alpha == 0 and house.scale == 1)
+                    fire('AUCTION_HOUSE_CLOSED')
+                    assert(house.alpha == 1 and house.scale == 1 and not ui.win.frame:IsShown())
+                    assert(not F.db.errors or #F.db.errors == 0)
+                """)
+
+    def test_late_auction_frame_never_opens_a_closed_session(self):
+        runtime(False).execute(HOUSE + """
+            AuctionHouseFrame = nil
+            fire('AUCTION_HOUSE_SHOW')
+            fire('AUCTION_HOUSE_CLOSED')
+            AuctionHouseFrame = house
+            fire('ADDON_LOADED','Blizzard_AuctionHouseUI')
+            assert(not F.UI.win.frame:IsShown() and not F.UI.awaitingHouse)
+            assert(house.alpha == 1 and house.scale == 1)
+        """)
+
     def test_pixel_perfect_uses_the_screen_not_the_previous_scale(self):
         run(HOUSE + """
             local UI = F.UI
@@ -40,21 +72,25 @@ class WindowTests(unittest.TestCase):
             assert(close(UI.theme.pixelRatio(w), 1296/1180))
             auto:Click()
             assert(F.db.settings.pixelPerfect and UI.uiScalePercent() == 75)
-            assert(UI.theme.nativePixels(w) and UI.scaleReset:GetText() == '68.3%')
-            assert(not UI.scaleDown:IsEnabled() and UI.scaleUp:IsEnabled())
+            assert(UI.theme.nativePixels(w) and UI.scaleReset:GetText() == '1:1')
+            assert(not UI.scaleDown:IsEnabled() and not UI.scaleUp:IsEnabled() and not UI.scaleReset:IsEnabled())
+            assert(UI.scaleResolution:GetText() == '1180 × 787 px')
             for i = 1, 3 do changed() end
             UI.auctionHouseClosed()
             UI.auctionHouseShown()
-            assert(close(w.zoom, ph/height) and house.scale == .001)
-            auto:Click()
-            assert(not F.db.settings.pixelPerfect and close(w.zoom * w.width * height / ph, 1296))
+            assert(close(w.zoom, ph/height) and house.scale == 1)
             auto:Click()
             UI.scaleUp:Click()
-            assert(not F.db.settings.pixelPerfect and UI.uiScalePercent() == 70)
+            assert(F.db.settings.pixelPerfect and UI.uiScalePercent() == 75)
+            UI.scaleManual:Click()
+            assert(not F.db.settings.pixelPerfect and close(w.zoom * w.width * height / ph, 1296))
+            UI.scaleDown:Click()
+            assert(UI.uiScalePercent() == 70)
             auto:Click()
             height = 0
             changed()
             assert(close(w.zoom, 1440 / w.width * .7))
+            assert(UI.scaleReset:GetText() == 'Auto' and UI.scaleResolution:GetText() == '—')
             height = 720
             changed()
             assert(w.zoom * w.height <= ph - 16 and not UI.theme.nativePixels(w))
@@ -63,8 +99,8 @@ class WindowTests(unittest.TestCase):
             changed()
             assert(UI.theme.nativePixels(w) and UI.uiScalePercent() == 70)
             UI.scaleDown:Click()
-            assert(not F.db.settings.pixelPerfect and UI.uiScalePercent() == 80)
-            auto:Click()
+            assert(F.db.settings.pixelPerfect and UI.uiScalePercent() == 70)
+            UI.scaleManual:Click()
             UI.scaleReset:Click()
             assert(not F.db.settings.pixelPerfect and UI.uiScalePercent() == 100)
             auto:Click()
@@ -109,7 +145,6 @@ class WindowTests(unittest.TestCase):
             local pw, ph = 2560, 1440
             function UIParent:GetWidth() return pw end
             function UIParent:GetHeight() return ph end
-            F.db.settings.windowScale = .9
             UI.attach()
             UI.auctionHouseShown()
             local w = UI.win.frame
@@ -121,7 +156,7 @@ class WindowTests(unittest.TestCase):
             for _, p in ipairs({70, 90, 100, 105, 130, 130, 95}) do
                 UI.setUIScale(p)
                 assert(math.abs(w.zoom - base * p / 100) < .00001)
-                assert(UI.windowScale() == .9 and house.scale == .001 and house.alpha == 0)
+                assert(F.db.settings.windowScale == nil and house.scale == 1 and house.alpha == 0)
                 assert(UI.uiScalePercent() == p)
             end
             UI.auctionHouseClosed()
@@ -140,7 +175,7 @@ class WindowTests(unittest.TestCase):
             UI.setUIScale(-1)
             assert(UI.uiScalePercent() == 70)
             UI.resetSettings()
-            assert(w.zoom == base and UI.uiScalePercent() == 100 and UI.windowScale() == 1)
+            assert(w.zoom == base and UI.uiScalePercent() == 100 and F.db.settings.windowScale == nil)
             F.db.settings.uiScalePercent = "invalid"
             assert(UI.uiScalePercent() == 100)
         """)
@@ -198,13 +233,13 @@ class WindowTests(unittest.TestCase):
             local make = CreateFrame
             function CreateFrame(kind, name, ...)
                 local frame = make(kind, name, ...)
-                if name == 'AuctionCodexSimple' then
+                if name == 'ForeverFlipSimple' then
                     function frame:SetScale(v) self.scale = v end
                 end
                 return frame
             end
             local function bothVisible()
-                assert(house.alpha == 0 and house.scale == .001)
+                assert(house.alpha == 0 and house.scale == 1)
                 assert(UI.simple:IsVisible() and UI.win.view == 'buy' and not UI.frame:IsShown())
                 assert(UI.simple.scale == win.scale and win.scale > .5, tostring(UI.simple.scale))
                 assert((win.width + 8 + UI.simple.width) * win.scale <= rootWidth)
@@ -258,23 +293,30 @@ class WindowTests(unittest.TestCase):
             end
         """)
 
-    def test_expert_mode_opens_our_window_and_hides_the_game_frame_under_it(self):
-        out = run(HOUSE + """
-            F.db.settings.mode = "expert"
-            F.UI.attach()
-            F.UI.auctionHouseShown()
-            local win = F.UI.win.frame
-            local first = table.concat({ tostring(win:IsShown()), tostring(F.UI.frame:IsShown()),
-                house.alpha, house.scale, house.strata }, " ")
-            F.UI.win.show("buy")
-            local buy = table.concat({ tostring(F.UI.frame:IsShown()), house.alpha, house.scale,
-                house.strata }, " ")
-            F.UI.setMode("simple")
-            local simple = table.concat({ tostring(win:IsShown()), house.alpha, house.scale,
-                house.strata }, " ")
-            return first .. " | " .. buy .. " | " .. simple
+    def test_offscreen_house_keeps_a_usable_scale_for_auctionator(self):
+        runtime(False).execute(HOUSE + """
+            local UI, clamped, anchor = F.UI, true
+            function house:IsClampedToScreen() return clamped end
+            function house:SetClampedToScreen(value) clamped = value end
+            function house:SetPoint(...) anchor = {...} end
+            local function offscreen()
+                assert(UI.win.frame:IsShown() and house:IsShown() and house.alpha == 0)
+                -- Auctionator defers creating all its tabs while the scale is below 0.5.
+                assert(house:GetScale() >= .5 and house.strata == "MEDIUM")
+                assert(not clamped and anchor[1] == "TOPLEFT" and anchor[2] == UIParent
+                    and anchor[3] == "TOPRIGHT" and anchor[4] > 0)
+            end
+            fire("AUCTION_HOUSE_SHOW")
+            assert(UI.frame:IsShown())
+            offscreen()
+            UI.win.show("buy")
+            assert(not UI.frame:IsShown())
+            offscreen()
+            UI.setMode("simple")
+            offscreen()
+            fire("AUCTION_HOUSE_CLOSED")
+            assert(clamped and house.alpha == 1 and house.scale == 1)
         """)
-        self.assertEqual(out, "true true 0 0.001 MEDIUM | false 0 0.001 MEDIUM | true 0 0.001 MEDIUM")
 
     def test_expert_opening_tab_is_separate_from_the_codex_page(self):
         run(HOUSE + """
@@ -283,7 +325,7 @@ class WindowTests(unittest.TestCase):
             s.openPage, s.startTab = "shop", "buy"
             UI.auctionHouseShown()
             assert(UI.win.view == "buy" and not UI.frame:IsShown())
-            assert(house.alpha == 0 and house.scale == .001)
+            assert(house.alpha == 0 and house.scale == 1)
             UI.auctionHouseClosed()
             s.startTab = "codex"
             UI.auctionHouseShown()

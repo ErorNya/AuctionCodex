@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SELL = SETUP + '''local F=AuctionCodex
+SELL = SETUP + '''local F=ForeverFlip
 local T=F.Trade
 local c=F.Data.char(F.db,F.Engine.owner())
 fullScan()
@@ -89,9 +89,12 @@ class DurationTests(unittest.TestCase):
         end
         UI.sellPrice:SetText('9s 61c')
         UI.sellQty:SetText('1')
-        assert(auto:GetText()=='Auto · 24',auto:GetText())
+        assert(auto:GetText()=='Auto' and UI.durations[3].width<auto.width)
+        tooltipLines={}
+        auto:GetScript('OnEnter')(auto)
+        assert(table.concat(tooltipLines):find('Auto will post for 24 hours.',1,true))
         UI.sellQty:SetText('11')
-        assert(auto:GetText()=='Auto · 2',auto:GetText())
+        assert(auto:GetText()=='Auto',auto:GetText())
         GameTooltip.itemLink=link(10)
         GameTooltip.HookScript=GameTooltip.SetScript
         UI.tipShow(GameTooltip,true)
@@ -100,6 +103,7 @@ class DurationTests(unittest.TestCase):
         auto:GetScript('OnEnter')(auto)
         assert(not GameTooltip.codexIcon:IsShown() and not GameTooltip.codexIconRim:IsShown())
         assert(table.concat(tooltipLines):find('176.7 h',1,true))
+        assert(table.concat(tooltipLines):find('Auto will post for 2 hours.',1,true))
         local posted=false
         T.post=function(it,q,p,d)
             assert(it==item and q==11 and p==961 and d==1)

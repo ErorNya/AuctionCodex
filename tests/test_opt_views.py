@@ -3,7 +3,7 @@ import unittest
 from test_addon import SETUP, run
 
 VIEW = SETUP + """
-local F, UI = AuctionCodex, AuctionCodex.UI
+local F, UI = ForeverFlip, ForeverFlip.UI
 local c = F.Engine.char()
 """
 

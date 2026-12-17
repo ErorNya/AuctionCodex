@@ -6,7 +6,7 @@ from test_addon import SETUP, run
 
 # Searches answered in pages of two results: `shown` of them have arrived, `asked` counts the next
 # pages requested. No deal is listed, so only a complete answer ends a search before three pages.
-PAGES = SETUP + '''local F = AuctionCodex
+PAGES = SETUP + '''local F = ForeverFlip
 local D, T, U = F.Deals, F.Trade, F.Util
 fullScan()
 T.ownedDue = now + 1000 -- no own-auction refresh in between
@@ -74,6 +74,21 @@ class PageTests(unittest.TestCase):
         assert(got and got.rows == 4 and got.complete and not D.search, 'answered complete at once')
         assert(not D.byName[30], 'no search by name for an item that answered')''')
 
+    def test_price_checks_do_not_report_a_deal_cutoff_as_complete(self):
+        for join in (True, False):
+            with self.subTest(join=join):
+                run(COMMODITY + f"local join={str(join).lower()} " + '''
+                D.list={{key='c:10',kind='commodity',id=10,mode='vendor',exit=100}}
+                lot(60,1); lot(121,2); lot(140,3)
+                if join then D.verify('c:10') end
+                assert(T.checkPrice('c:10',done))
+                shown=2; fire('COMMODITY_SEARCH_RESULTS_UPDATED',10)
+                assert(not got and asked==1)
+                shown=3; fire('COMMODITY_SEARCH_RESULTS_ADDED',10)
+                assert(got and got.rows==3 and got.complete)
+                assert(#T.prices['c:10'].rows==3)
+                ''')
+
     def test_a_commodity_page_of_only_own_units_is_a_page(self):
         run(COMMODITY + '''lot(60, 1); lot(61, 2); lot(62, 3, true); lot(63, 4, true); lot(64, 5); lot(65, 6)
         T.checkPrice('c:10', done)
@@ -105,7 +120,7 @@ class BrowseLearnTests(unittest.TestCase):
     """The Core part of V20-f: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED is a new list for AH.browseAnswer."""
 
     def test_a_new_browse_list_is_learned_from_its_first_row(self):
-        run(SETUP + '''local F = AuctionCodex
+        run(SETUP + '''local F = ForeverFlip
         local list = {}
         local function fill(first)
             list = {}

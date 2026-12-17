@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-TRACE = SETUP + '''local F=AuctionCodex
+TRACE = SETUP + '''local F=ForeverFlip
 local D,Log=F.Deals,F.Log
 fullScan()
 Log.clearTrace()
@@ -89,7 +89,7 @@ class TraceTests(unittest.TestCase):
         run(TRACE + '''Log.stat('search.batch.s',2);Log.slow(6000,'c:10','why')
         Log.trace('hello')
         printed={}
-        SlashCmdList.AUCTIONCODEX('trace')
+        SlashCmdList.FOREVERFLIP('trace')
         local all=table.concat(printed,'\\n')
         assert(all:find('search%.batch%.s: 1 times') and all:find('6000 ms') and all:find('hello'),all)''')
 
@@ -97,7 +97,7 @@ class TraceTests(unittest.TestCase):
         run(TRACE + '''fire('AUCTION_HOUSE_THROTTLED_SYSTEM_READY')
         assert(not has('event '),'events only in DEV mode')
         printed={}
-        SlashCmdList.AUCTIONCODEX('dev')
+        SlashCmdList.FOREVERFLIP('dev')
         assert(F.db.settings.dev==true,'dev on');assert(table.concat(printed):find('DEV mode on'),table.concat(printed))
         fire('AUCTION_HOUSE_THROTTLED_SYSTEM_READY');assert(has('event AUCTION'))
         AuctionHouseFrame:Show(); fire('AUCTION_HOUSE_SHOW'); F.UI.show('settings:messages')
@@ -110,6 +110,41 @@ class TraceTests(unittest.TestCase):
         F.UI.traceBox:SetChecked(false);F.UI.traceBox:Click()
         assert(F.db.settings.trace==false and not F.Log.tracing(),'trace off')
         assert(not printed[#printed+1])''')
+
+    def test_dev_separates_frame_gaps_from_rendering_and_events(self):
+        run(TRACE+'''
+        Log.setDev(true)
+        local ms=0
+        Log.ms=function() ms=ms+14 return ms end
+        F.UI.show('deals')
+        F.frame.scripts.OnEvent(F.frame,'AUCTION_HOUSE_THROTTLED_SYSTEM_READY')
+        F.Engine.update(.12)
+        F.Engine.update(.12)
+        assert(has('ui%.time deals switch') and has('ui%.time deals page'))
+        assert(has('event%.slow AUCTION_HOUSE_THROTTLED_SYSTEM_READY'))
+        assert(has('frame%.gap 120') and F.db.traceStats['frame.gap.ms'].n==2)
+        assert(F.db.traceStats['ui.switch.deals.ms'] and F.db.traceStats['ui.toolbar.ms'])
+        Log.setDev(false)
+        F.Engine.update(.12)
+        assert(F.db.traceStats['frame.gap.ms'].n==2)
+        ''')
+
+    def test_closing_with_an_unsent_queue_releases_callbacks_without_fake_search_failures(self):
+        run(TRACE+'''
+        throttleReady=false
+        local keys,done={},0
+        F.Scan.notListed=function() return false end
+        for i=1,300 do keys[i]='c:'..(i+300) end
+        D.startBatch('crafting',keys,false)
+        D.enqueue(keys[1],function(k,rows,complete)
+            assert(not rows and not complete)
+            done=done+1
+        end)
+        D.clear()
+        assert(done==1 and not D.pending() and not D.batch)
+        assert(has('search%.cancel') and not has('search%.end') and not has('batch%.item'))
+        assert(not F.db.traceStats or not F.db.traceStats['search.batch.s'])
+        ''')
 
     def test_a_slow_action_is_traced_even_without_dev(self):
         run(TRACE + '''local t=0

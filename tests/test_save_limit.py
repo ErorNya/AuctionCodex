@@ -30,9 +30,9 @@ local function write(t, out)
   out[#out + 1] = '}'
 end
 function savedText(data, raw)
-  local out = { 'AuctionCodexData = ' }
+  local out = { 'ForeverFlipData = ' }
   write(data, out)
-  out[#out + 1] = '\nAuctionCodexRaw = '
+  out[#out + 1] = '\nForeverFlipRaw = '
   if raw then write(raw, out) else out[#out + 1] = 'nil' end
   return table.concat(out)
 end
@@ -42,7 +42,7 @@ function loads(text)
 end
 -- A house of `items` items whose sales estimates are all different fractions, as in game.
 function bigHouse(items, at)
-  local F = AuctionCodex
+  local F = ForeverFlip
   local m = F.Data.market(F.db, 'Realm-Alliance')
   for i = 1, items do
     m.history['i:' .. i] = {
@@ -58,11 +58,26 @@ end
 
 
 class SaveLimitTests(unittest.TestCase):
+    def test_optional_chart_points_are_discarded_before_item_history(self):
+        lua = runtime()
+        lua.execute('''
+        local F,D=ForeverFlip,ForeverFlip.Data
+        local m=D.market(F.db,'Realm-Alliance')
+        local h={scan={at=now,market=240},hr="110:240",mo="10:240"}
+        m.history["c:10"]=h
+        local limit=D.countConstants(F.db)
+        h.siteHours,h.sharedDays,m.siteRevision="109:180","9:195","abc"
+        local n,dropped=D.fitSave(F.db,nil,limit,limit-1)
+        assert(dropped==0 and n==limit and n==D.countConstants(F.db))
+        assert(m.history["c:10"]==h and h.hr=="110:240" and h.mo=="10:240")
+        assert(not h.siteHours and not h.sharedDays and not m.siteRevision)
+        ''')
+
     def test_a_file_past_the_limit_is_cut_back_to_one_the_client_reads(self):
         lua = runtime()
         lua.execute(WRITE)
         lua.execute(r'''
-        local F, D = AuctionCodex, AuctionCodex.Data
+        local F, D = ForeverFlip, ForeverFlip.Data
         local m = bigHouse(30000, 1000000)
         -- unrounded, this is the file the client refused in game
         local ok, err = loads(savedText(F.db))
@@ -75,11 +90,42 @@ class SaveLimitTests(unittest.TestCase):
         assert(not m.history['i:2'] and m.history['i:30000'], 'the item seen longest ago goes first')
         assert(loads(savedText(F.db)))''')
 
+    def test_active_offer_history_survives_cleanup_in_its_own_house(self):
+        lua = runtime()
+        lua.execute(WRITE)
+        lua.execute(r'''
+        local F, D = ForeverFlip, ForeverFlip.Data
+        local m = bigHouse(100, 1000000)
+        local other = D.market(F.db, 'Realm-Neutral')
+        other.history['i:1'] = {scan={at=1,market=42000}}
+        local current = m.history['i:1']
+        m.last = {at=1000001, stats={}, deals={{key='i:1',mode='flip',profit=150}}}
+        local count = D.countConstants(F.db)
+        local n, dropped = D.fitSave(F.db, nil, count-1, count-100)
+        assert(n == D.countConstants(F.db) and n <= count-100 and dropped > 1)
+        assert(not other.history['i:1'] and not m.history['i:2'])
+        assert(m.history['i:1'] == current and current.scan.market == 1001)
+        assert(loads(savedText(F.db)))''')
+
+    def test_unheld_offers_cannot_prevent_the_save_from_fitting(self):
+        lua = runtime()
+        lua.execute(WRITE)
+        lua.execute(r'''
+        local F, D = ForeverFlip, ForeverFlip.Data
+        local m = bigHouse(100, 1000000)
+        m.last = {at=1000100, stats={}, deals={}}
+        for i=1,100 do m.last.deals[i] = {key='i:'..i, mode='flip', profit=150} end
+        local count = D.countConstants(F.db)
+        local n, dropped = D.fitSave(F.db, nil, count-1, count-75)
+        assert(n == D.countConstants(F.db) and n <= count-75 and dropped > 0)
+        assert(not m.history['i:1'] and m.history['i:100'])
+        assert(loads(savedText(F.db)))''')
+
     def test_rounding_alone_keeps_every_item(self):
         lua = runtime()
         lua.execute(WRITE)
         lua.execute(r'''
-        local F, D = AuctionCodex, AuctionCodex.Data
+        local F, D = ForeverFlip, ForeverFlip.Data
         local m = bigHouse(30000, 1000000)
         local n, dropped = D.fitSave(F.db)
         assert(dropped == 0 and n <= D.SAVE_LIMIT, n .. ' ' .. dropped)
@@ -90,7 +136,7 @@ class SaveLimitTests(unittest.TestCase):
     def test_round4_keeps_four_significant_digits(self):
         lua = runtime()
         lua.execute(r'''
-        local r = AuctionCodex.Data.round4
+        local r = ForeverFlip.Data.round4
         assert(r(4.4394340882289) == 4.439 and r(933.28240391891) == 933.3 and r(0.99703014391463) == 0.997)
         assert(r(1794890526) == 1794890526 and r(945) == 945 and r(0) == 0, 'whole numbers stay')
         assert(r(r(1.0043456654039)) == r(1.0043456654039), 'rounding again changes nothing')''')
@@ -99,14 +145,14 @@ class SaveLimitTests(unittest.TestCase):
         lua = runtime()
         lua.execute(WRITE)
         lua.execute(r'''
-        local F, D = AuctionCodex, AuctionCodex.Data
+        local F, D = ForeverFlip, ForeverFlip.Data
         bigHouse(100, 1000000)
         D.SAVE_LIMIT, D.SAVE_TARGET = 300, 250
         fire('PLAYER_LOGOUT')
         assert(F.db.fitDropped and F.db.fitDropped.items > 0, 'dropped at logout')
-        assert(D.countConstants(F.db, AuctionCodexRaw) <= 300)
-        AuctionCodexData = F.db
-        fire('ADDON_LOADED', 'AuctionCodex')
+        assert(D.countConstants(F.db, ForeverFlipRaw) <= 300)
+        ForeverFlipData = F.db
+        fire('ADDON_LOADED', 'ForeverFlip')
         assert(not F.db.fitDropped, 'told once')
         local told
         for _, e in ipairs(F.Log.history) do

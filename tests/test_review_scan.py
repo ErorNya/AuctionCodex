@@ -4,9 +4,9 @@ import unittest
 
 from test_addon import SETUP, run, runtime
 
-BASE = '''AuctionCodex.db.settings.autoVerify=false;AuctionCodex.db.settings.autoScan=false
-AuctionCodex.db.settings.sniper=false
-local F,S,M,U=AuctionCodex,AuctionCodex.Scan,AuctionCodex.Market,AuctionCodex.Util
+BASE = '''ForeverFlip.db.settings.autoVerify=false;ForeverFlip.db.settings.autoScan=false
+ForeverFlip.db.settings.sniper=false
+local F,S,M,U=ForeverFlip,ForeverFlip.Scan,ForeverFlip.Market,ForeverFlip.Util
 '''
 
 # A house large enough to be read over several frames (400 rows a frame in the tests).
@@ -47,7 +47,7 @@ class WaitingTests(unittest.TestCase):
         assert(not S.busy() and F.db.scanLog[1].outcome=='empty list', F.db.scanLog[1].outcome)''')
 
     def test_an_unanswered_call_over_the_last_list_is_a_miss(self):
-        run(SETUP + '''local F,S=AuctionCodex,AuctionCodex.Scan
+        run(SETUP + '''local F,S=ForeverFlip,ForeverFlip.Scan
         fullScan()
         replicateIgnored=true -- the server answers no call: the client keeps the list read before
         run(S.cooldown()+1)
@@ -70,7 +70,7 @@ class WaitingTests(unittest.TestCase):
         assert(S.last and S.last.total==2000 and F.db.scanLog[1].outcome=='read', F.db.scanLog[1].outcome)''')
 
     def test_another_addons_call_inside_the_window_holds_nothing_back(self):
-        run(SETUP + '''local F,S=AuctionCodex,AuctionCodex.Scan
+        run(SETUP + '''local F,S=ForeverFlip,ForeverFlip.Scan
         fullScan()
         now=now+300
         replicateIgnored=true
@@ -113,7 +113,7 @@ class WaitingTests(unittest.TestCase):
         assert(not F.Data.market(F.db,neutral).history['c:10'])''')
 
     def test_the_automatic_scan_starts_while_the_throttle_is_stuck(self):
-        run(SETUP + '''local F=AuctionCodex
+        run(SETUP + '''local F=ForeverFlip
         F.db.settings.autoScan=true
         throttleReady=false -- the client's throttle stuck on "not ready"
         calls={}
@@ -144,7 +144,7 @@ class ReadingTests(unittest.TestCase):
         assert((h.sales and h.sales.sure or 0)==0 and (M.demandAt(h,60).sold or 0)==0, 'nothing was sold')''')
 
     def test_an_item_whose_rows_were_not_read_is_not_unlisted(self):
-        run(SETUP + '''local F,S=AuctionCodex,AuctionCodex.Scan
+        run(SETUP + '''local F,S=ForeverFlip,ForeverFlip.Scan
         addAuction(30,25000,1,'Rival')
         items[30].cached=false -- its data does not load within the recovery
         fullScan()
@@ -219,7 +219,7 @@ class ReadingTests(unittest.TestCase):
         assert(d.mode=='vendor' and d.qty==3 and d.cost==960 and d.profit==540, d.mode..' '..tostring(d.exit))''')
 
     def test_lot_tracking_writes_no_global(self):
-        run(SETUP + '''local F=AuctionCodex
+        run(SETUP + '''local F=ForeverFlip
         enableTimeLeft()
         local writes, shadow = 0, nil
         rawset(_G,'_',nil)
@@ -238,7 +238,7 @@ class ReadingTests(unittest.TestCase):
 
 class OwnLotsTests(unittest.TestCase):
     def test_a_scan_naming_sellers_knows_the_player_had_no_lot(self):
-        run(SETUP + '''local F,S,T=AuctionCodex,AuctionCodex.Scan,AuctionCodex.Trade
+        run(SETUP + '''local F,S,T=ForeverFlip,ForeverFlip.Scan,ForeverFlip.Trade
         for i=#auctions,1,-1 do if auctions[i].owner=='Me' then table.remove(auctions,i) end end
         addItem(60,'Heavy Hide',100,'item')
         for i=1,3 do addAuction(60,4000,1,'Rival') end
@@ -254,7 +254,7 @@ class OwnLotsTests(unittest.TestCase):
         assert(not T.alone('i:60'), 'the 3 units of the scan are the rival\\'s')''')
 
     def test_own_units_of_the_scan_are_kept_with_it(self):
-        run(SETUP + '''local F,S,U=AuctionCodex,AuctionCodex.Scan,AuctionCodex.Util
+        run(SETUP + '''local F,S,U=ForeverFlip,ForeverFlip.Scan,ForeverFlip.Util
         fullScan()
         local sword=U.key('gear',20,'Northern Shortsword of Healing')
         assert(S.last.ownersKnown and S.last.ownUnits[sword]==1 and S.listedUnits(sword)==2)
@@ -263,7 +263,7 @@ class OwnLotsTests(unittest.TestCase):
         assert(S.last.ownersKnown and S.last.ownUnits[sword]==1, 'restored with the saved scan')''')
 
     def test_a_scan_naming_no_sellers_takes_the_auction_list(self):
-        run(SETUP + '''local F,S=AuctionCodex,AuctionCodex.Scan
+        run(SETUP + '''local F,S=ForeverFlip,ForeverFlip.Scan
         for _,a in ipairs(auctions) do a.owner='' end
         owned={{auctionID=9,itemKey={itemID=30},quantity=1,buyoutAmount=30000,status=0,timeLeftSeconds=7200}}
         fire('OWNED_AUCTIONS_UPDATED')
@@ -307,7 +307,7 @@ class RawTests(unittest.TestCase):
     def capture(self, slice_lines):
         lua = runtime()
         lua.execute(SETUP + '''enableTimeLeft()
-        local F,S=AuctionCodex,AuctionCodex.Scan
+        local F,S=ForeverFlip,ForeverFlip.Scan
         F.db.settings.rawScans=true
         F.Raw.SLICE=%d
         for i=1,13 do addAuction(10,60+i,1) end
@@ -317,7 +317,7 @@ class RawTests(unittest.TestCase):
             if S.job.raw then most=math.max(most,#S.job.raw) end
             run(0.05)
         end''' % slice_lines)
-        s = lua.eval('AuctionCodexRaw.scans[1]')
+        s = lua.eval('ForeverFlipRaw.scans[1]')
         return lua.eval('most'), (s.count, s.seal, s.rows)
 
     def test_lines_are_joined_in_slices_while_read(self):

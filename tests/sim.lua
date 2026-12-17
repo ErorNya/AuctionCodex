@@ -288,7 +288,7 @@ function sim.play(seconds)
         if browsePendingNow and browsePendingNow() then
             browseAnswer()
         end
-        if AuctionCodex.Deals.search then
+        if ForeverFlip.Deals.search then
             answer()
         end
         sim.serve()
@@ -298,7 +298,7 @@ end
 
 -- Buys every deal that is ready, one step per deal (check, buy, confirm), like the Buy key.
 function sim.buyDeals(limit)
-    local D, T = AuctionCodex.Deals, AuctionCodex.Trade
+    local D, T = ForeverFlip.Deals, ForeverFlip.Trade
     local n = 0
     for _, d in ipairs(D.visible("all")) do
         if n >= limit then
@@ -319,12 +319,12 @@ function sim.buyDeals(limit)
 end
 
 function F_now()
-    return AuctionCodex.Engine.clock()
+    return ForeverFlip.Engine.clock()
 end
 
 -- Posts what was bought for resale, one Post next bought press at a time.
 function sim.post(limit)
-    local T = AuctionCodex.Trade
+    local T = ForeverFlip.Trade
     for _ = 1, limit do
         local ok, why = T.postNext()
         if why == "checking" then
@@ -347,10 +347,10 @@ function sim.mail()
     MailFrame:Show()
     fire("MAIL_SHOW")
     fire("MAIL_INBOX_UPDATE")
-    AuctionCodex.Mail.start()
+    ForeverFlip.Mail.start()
     for _ = 1, 400 do
         run(0.1)
-        if not AuctionCodex.Mail.job then
+        if not ForeverFlip.Mail.job then
             break
         end
     end
@@ -363,7 +363,7 @@ end
 
 -- What must always hold. Returns a list of problems (empty when all is well).
 function sim.check()
-    local F = AuctionCodex
+    local F = ForeverFlip
     local problems = {}
     local function bad(msg)
         problems[#problems + 1] = msg
@@ -488,7 +488,7 @@ end
 
 -- Every page and every item tooltip is drawn without an error.
 function sim.drawAll()
-    local UI = AuctionCodex.UI
+    local UI = ForeverFlip.UI
     for _, group in ipairs(UI.GROUPS) do
         for _, page in ipairs(group.pages) do
             UI.show(page[1])
@@ -525,15 +525,15 @@ function sim.chaos()
     end
 end
 
--- A full scan another addon starts (Auction Codex reads it as its own, Scan.onOtherScan).
+-- A full scan another addon starts (Forever Flip reads it as its own, Scan.onOtherScan).
 function sim.otherScan()
-    if AuctionCodex.Scan.cooldown() > 0 or AuctionCodex.Scan.busy() then
+    if ForeverFlip.Scan.cooldown() > 0 or ForeverFlip.Scan.busy() then
         return false
     end
     C_AuctionHouse.ReplicateItems()
     fire("REPLICATE_ITEM_LIST_UPDATE")
     local n = 0
-    while AuctionCodex.Scan.busy() do
+    while ForeverFlip.Scan.busy() do
         run(0.05)
         n = n + 1
         assert(n < 100000, "the other addon's scan never ends")

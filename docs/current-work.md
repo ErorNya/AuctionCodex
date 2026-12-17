@@ -4,12 +4,12 @@ Updated 15 December 2026. The round-by-round notes of 10–12 December are in Gi
 
 ## Releases
 
-The latest stable release is [Auction Codex 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)
+The latest stable release is [Forever Flip 0x34](https://github.com/ErorNya/AuctionCodex/releases/tag/v3.4.0)
 (3.4.0, Sync 0xAB), on GitHub, CurseForge, Wago and WoWInterface.
 
 The TOC and `Core/Util.lua` both declare `3.6.0-beta.1`, as does Sync's `VERSION`.
-This is the local candidate for **0x36b with Sync 0xADb**. It ships the rename to Auction Codex
-and `AuctionCodexSync.exe`. Its [release notes](../CHANGELOG.md#unreleased) stay under Unreleased
+This is the local candidate for **0x36b with Sync 0xADb**. It ships the rename to Forever Flip
+and `ForeverFlipSync.exe`. Its [release notes](../CHANGELOG.md#unreleased) stay under Unreleased
 until publication. Both repositories use the same version tag when the maintainer approves release.
 
 ## December plan and integration checks
@@ -30,34 +30,34 @@ private journal entries and opted-in listings directly from Sync. Auctionator an
 
 ## UI verification
 
-The maintainer asked for the whole UI to look and work like `studio/addon/sketches/auction_codex_web.html`.
+The maintainer asked for the whole UI to look and work like `studio/addon/sketches/forever_flip_web.html`.
 Studio renders the pages against the model. Start the game from a full shutdown after upgrading
 so it loads all new files. The [in-game checklist and simulation results](testing.md) identify
 the checks still open on the current client.
 
 - Our own window (`UI/UIWindow.lua`, `UI.win`), dragged by its header, the spot kept in
-  `settings.windowPos`. The header holds Buy, Sell, Auctions, Auction Codex and More (other addons'
+  `settings.windowPos`. The header holds Buy, Sell, Auctions, Forever Flip and More (other addons'
   tabs, hidden when none run), the house, the gold, simple mode and close.
 - Buy, Sell and Auctions are pages of our own (`UI/UIHouse.lua`; Buy's categories in
   `UI/UIBrowseCategories.lua`, after the game's `Blizzard_AuctionData.lua`), sharing the addon's search
   queue, purchase confirmation and posting rules.
-- The game's auction house frame stays shown, because hiding it closes the auction house: it is
-  see-through and shrunk under our window, and drawn in our window's body only for another addon's tab
-  (More).
+- The game's auction house frame stays open off screen at a scale of at least 0.5 so Auctionator can
+  create its tabs. More updates when addons register tabs and brings the selected page into our window.
 - The look comes from `UITheme.lua` (the model's palette and cut corners), pictures drawn by
   `tools/make_kit.py` (window light, hatch, shadow, button fills, tile glow), the 512 px icon sheet from
   `tools/icons/render.mjs` (cells in `UI/UIIcons.lua`), Inter for text and Cascadia Mono for labels on
   Latin clients.
 - Every page follows the model: the side menu lists groups with counts, a group's pages are chips, tiles
-  sit on top, Sure has a bar, the chart has History 24 H / 7 D / 31 D and the best times to buy and sell.
-  Sell has the Quick / Patient switch and gold, silver and copper boxes; Settings has three tabs.
+  sit on top, Sure has a bar, the chart has History 24 H / 7 D / 30 D and the best times to buy and sell.
+  Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has four tabs,
+  including Developer for scan timing, deal diagnostics and trace controls.
 - Simple mode is the model's small window. The merchant has a window of our own (`UI/UIMerchant.lua`);
   the game's merchant frame stays open behind it, see-through.
 - The game's category list and column headers are restyled through post-hooks, at the maintainer's
   choice and risk: watch for "blocked action" or "interface action failed" after a buy or a post.
 
 Decided with the maintainer: the merchant window has no border and no game window shows beside it; count
-badges keep cut corners; 24 H / 7 D / 31 D stand to the left of the chart, 7 D chosen first; the bag view
+badges keep cut corners; 24 H / 7 D / 30 D stand to the left of the chart, 7 D chosen first; the bag view
 in the Studio is a Studio helper and does not go into the addon.
 
 Left to do: the item tooltip to the model, the Sync window (still the old rows in the new colours),
@@ -87,11 +87,11 @@ Check in game after a full restart (new pictures and fonts):
 - Full scan, Quick scan, Check all and a paused quick scan on Selling; login and `/reload` without freezes.
 - The ForeverTrading audit (checks T33–T36), the Goldwright audit (T37–T44), simple mode, the welcome page
   and Between houses (T45, T46).
-- Official prices (`AuctionCodex_Official`, written on the maintainer's PC by `..\site`): the prices, the
+- Official prices (`ForeverFlip_Official`, written on the maintainer's PC by `..\site`): the prices, the
   "Blizzard" labels and Between houses, which needs 12 hours of sales.
 - Retail 12.x features, before calling Retail supported.
 - `That action is currently restricted` while posting outside combat was reported once. If it recurs,
-  run `/acx diag` or copy `/acx bug` before reloading. The session records combat lockdown and
+  run `/ff diag` or copy `/ff bug` before reloading. The session records combat lockdown and
   client restriction flags at send and reply separately from blocked addon actions. A question mark
   means the client did not supply a readable value.
 
@@ -99,7 +99,7 @@ Check in game after a full restart (new pictures and fonts):
 
 - Gear keys hold the ending's number. Sync and the aggregator send names; the addon maps them on import.
 - The game client is 1.60.1.71346 (its `.build.info` on 14 December 2026); the Blizzard UI mirror in
-  `references/wow-ui-source` in the ACX folder is 1.60.1.70938.
+  `references/wow-ui-source` in the workspace is 1.60.1.70938.
 - The CAMWOW beta records stay apart from the "EU Normal" history.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it after
   changes to scans, keys or saved data.

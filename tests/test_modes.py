@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SIMPLE = SETUP + """local F, UI = AuctionCodex, AuctionCodex.UI
+SIMPLE = SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
 F.db.settings.mode = 'simple'
 """
 
@@ -73,6 +73,13 @@ class ModeTests(unittest.TestCase):
         assert(slice.art:IsShown() and not slice.m:IsShown())
         F.Trade.op = {state='quoted', cost=150}
         UI.refreshSimple()
+        assert(not b:IsEnabled())
+        F.Trade.op=nil
+        fullScan()
+        local d=assert(F.Deals.get('c:10','all'))
+        F.Engine.emit('select',d.key)
+        F.Trade.op = {state='quoted', key=d.key, route=F.Deals.routeOf(d), cost=150}
+        UI.refreshSimple()
         assert(b:IsEnabled() and b:GetText():find('Confirm') and slice.artStyle == 'btn-blue')
         slice:set('btn-blue')
         assert(slice.art:IsShown() and not slice.m:IsShown())
@@ -120,7 +127,7 @@ class ModeTests(unittest.TestCase):
         UI.refresh()
         assert(asked == 1, 'prices are asked once, without a click')
         UI.simple.main:GetScript('OnEnter')(UI.simple.main)
-        assert(bound.MOUSEWHEELDOWN == 'AuctionCodexWheelPost')
+        assert(bound.MOUSEWHEELDOWN == 'ForeverFlipWheelPost')
         UI.simple.wheelPress:Click()
         assert(posts == 1)
         UI.simple.main:GetScript('OnLeave')(UI.simple.main)

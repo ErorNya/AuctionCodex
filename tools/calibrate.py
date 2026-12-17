@@ -2,9 +2,9 @@
 
 TSM's desktop app downloads region data for WoW Forever into
 Interface/AddOns/TradeSkillMaster_AppHelper/AppData.lua: units sold per day, sale rate and the
-average sale price over weeks, for the whole region. Auction Codex itself never reads TSM in game
+average sale price over weeks, for the whole region. Forever Flip itself never reads TSM in game
 (players do not need any other addon); this tool reads both files on the developer's machine and
-reports where Auction Codex's own estimates disagree, to tune the formulas' parameters.
+reports where Forever Flip's own estimates disagree, to tune the formulas' parameters.
 
     python tools/calibrate.py [--save FILE] [--official Data.lua] [--prices prices.db]
                               [--scope SCOPE] [--tsm FILE] [--csv FILE] [--forward]
@@ -27,8 +27,9 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import devflow  # noqa: E402
+import savedata  # noqa: E402
 
-ADDON = devflow.ROOT / "AuctionCodex"
+ADDON = devflow.ROOT / "ForeverFlip"
 MOCK = devflow.ROOT / "tests" / "mock.lua"
 BLOCK = re.compile(
     r'LoadData\("([A-Z_]+)","([^"]+)",\[\[return \{downloadTime=(\d+),fields=\{([^}]*)\},data=\{(.*?)\}\}\]\]',
@@ -66,7 +67,7 @@ def read_tsm(path: pathlib.Path) -> dict:
 
 
 def toc_files() -> list[pathlib.Path]:
-    toc = (ADDON / "AuctionCodex.toc").read_text(encoding="utf-8")
+    toc = (ADDON / "ForeverFlip.toc").read_text(encoding="utf-8")
     return [ADDON / line.strip().replace("\\", "/") for line in toc.splitlines()
             if line.strip().endswith(".lua") and not line.startswith("#")]
 
@@ -78,7 +79,7 @@ def load_addon(save: pathlib.Path):
 
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(MOCK.read_text(encoding="utf-8"))
-    lua.execute(save.read_text(encoding="utf-8", errors="replace"))
+    lua.execute(save.read_text(encoding="utf-8-sig", errors="replace"))
     for path in toc_files():
         lua.execute(path.read_text(encoding="utf-8"))
     return lua
@@ -86,7 +87,7 @@ def load_addon(save: pathlib.Path):
 
 def addon_estimates(lua, scope: str | None, gear=False) -> tuple[str, list[dict]]:
     """Include numeric gear variants only when the reference distinguishes them."""
-    data = lua.globals().AuctionCodexData
+    data = lua.globals().ForeverFlipData
     markets = data and data.markets
     if not markets:
         raise SystemExit("no markets in the saved data")
@@ -96,9 +97,9 @@ def addon_estimates(lua, scope: str | None, gear=False) -> tuple[str, list[dict]
     if scope not in scopes:
         raise SystemExit("no house %r; houses: %s" % (scope, ", ".join(sorted(scopes))))
     history = scopes[scope].history
-    M, D = lua.globals().AuctionCodex.Market, lua.globals().AuctionCodex.Deals
-    lua.globals().AuctionCodex.db = data
-    lua.globals().AuctionCodex.Engine.scope = lambda: scope
+    M, D = lua.globals().ForeverFlip.Market, lua.globals().ForeverFlip.Deals
+    lua.globals().ForeverFlip.db = data
+    lua.globals().ForeverFlip.Engine.scope = lambda: scope
     rows = []
     for key in history.keys():
         key = str(key)
@@ -219,7 +220,7 @@ def report(scope: str, region: str, result: dict, top: int) -> None:
     if result["hours"] is not None:
         print("sales watched lot by lot: median %.1f decayed hours per item" % result["hours"])
     print("sold per day: %d items with an estimate, %d of them 0" % (result["known"], result["known"] - len(result["perDay"])))
-    print(ratio_line("  not 0, AuctionCodex / region", result["perDay"]))
+    print(ratio_line("  not 0, ForeverFlip / region", result["perDay"]))
     rank = result["perDayRank"]
     print("  same order of items (Spearman, not 0): %s" % ("%.2f" % rank if rank is not None else "n/a"))
     print("  by the region's daily sales (items, shown as 0, median of the rest, sum / region sum):")
@@ -234,8 +235,8 @@ def report(scope: str, region: str, result: dict, top: int) -> None:
               % (100 * result["inside"] // result["ranged"], result["ranged"]))
     print(ratio_line("usual price / region sale price", result["sale"]))
     print(ratio_line("usual price / region market value", result["market"]))
-    print("no Auction Codex sales yet, region sells 1+/day: %d items" % len(result["cold"]))
-    print("Auction Codex sees 1+/day, region none: %d items" % len(result["unseen"]))
+    print("no Forever Flip sales yet, region sells 1+/day: %d items" % len(result["cold"]))
+    print("Forever Flip sees 1+/day, region none: %d items" % len(result["unseen"]))
     far = sorted((j for j in result["joined"] if j["tsmSale"]),
                  key=lambda j: -abs(math.log(j["usual"] / j["tsmSale"])))[:top]
     if far:
@@ -462,7 +463,7 @@ def default_save() -> pathlib.Path | None:
     game = devflow.game_folder()
     if not game:
         return None
-    found = sorted((game / "WTF" / "Account").glob("*/SavedVariables/AuctionCodex.lua"))
+    found = savedata.active_files(game)
     return found[0] if found else None
 
 
@@ -497,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--save", type=pathlib.Path)
     p.add_argument("--tsm", type=pathlib.Path, help="optional same-day regional comparison")
-    p.add_argument("--official", type=pathlib.Path, help="AuctionCodex_Official/Data.lua")
+    p.add_argument("--official", type=pathlib.Path, help="ForeverFlip_Official/Data.lua")
     p.add_argument("--prices", type=pathlib.Path, help="site/data/prices.db (read-only)")
     p.add_argument("--forward", action="store_true", help="evaluate up to 24h from the next UTC day's first snapshot")
     p.add_argument("--scope", help="auction house, e.g. Realm-Alliance (default: the one with most items)")
@@ -507,12 +508,13 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     save = a.save or default_save()
     if not save or not save.is_file():
-        print("no Auction Codex saved data found; pass --save")
+        print("no Forever Flip saved data found; pass --save")
         return 2
     pack = a.official
     if not pack and not a.save and not a.forward and devflow.game_folder():
-        default = devflow.game_folder() / "Interface/AddOns/AuctionCodex_Official/Data.lua"
-        pack = default if default.is_file() else None
+        addons = devflow.game_folder() / "Interface/AddOns"
+        options = (addons / name / "Data.lua" for name in ("ForeverFlip_Official",))
+        pack = next((path for path in options if path.is_file()), None)
     if a.forward and not a.prices:
         p.error("--forward needs --prices")
     lua = load_addon(save)
@@ -541,12 +543,12 @@ def main(argv: list[str] | None = None) -> int:
         print("netGone reconstructs the pack's net drops from hourly units, including observed zero.")
         for ref in ("netGone", "proven", "inferred", "combined"):
             show_errors(rows, ref)
-    actual, _, counts = own_sales(lua.globals().AuctionCodexData, scope, day)
+    actual, _, counts = own_sales(lua.globals().ForeverFlipData, scope, day)
     print("Invoice-backed personal sales (lower bound only)", counts)
     for row in rows:
         row.update(actual.get(row["key"], {}))
     show_errors(rows, "own")
-    posted_forecasts(lua.globals().AuctionCodexData, scope, a.prices)
+    posted_forecasts(lua.globals().ForeverFlipData, scope, a.prices)
     if a.tsm and not a.forward:
         prefix = scope.partition(" ")[0]
         expected = f"Forever-{prefix}" if prefix in ("EU", "US", "KR", "TW") else None

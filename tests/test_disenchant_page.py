@@ -17,7 +17,7 @@ local function empty() return UI.dealTable.empty:IsShown() and UI.dealTable.empt
 
 class MenuTests(unittest.TestCase):
     def test_crafting_has_the_crafting_and_disenchant_pages(self):
-        run(SETUP + '''local UI=AuctionCodex.UI
+        run(SETUP + '''local UI=ForeverFlip.UI
         local g=UI.groupOf('deals:disenchant')
         local n=#g.pages
         assert(g.label=='Deals' and g.pages[n-2][1]=='deals:disenchant', 'as the model: a tab of Deals')
@@ -27,7 +27,7 @@ class MenuTests(unittest.TestCase):
         assert(UI.section=='deals' and UI.filter=='disenchant' and g.current=='deals:disenchant')''')
 
     def test_there_is_no_switch_any_more(self):
-        run(SETUP + '''local F=AuctionCodex;local UI=F.UI
+        run(SETUP + '''local F=ForeverFlip;local UI=F.UI
         UI.show('deals:disenchant')
         assert(UI.disenchantBox==nil, 'the Disenchant deals check box is gone')
         F.db.settings.disenchant=false
@@ -46,7 +46,7 @@ class ReasonTests(unittest.TestCase):
         self.assertIn('No full scan', text)
 
     def test_no_material_prices(self):
-        text = run(SETUP + '''local F=AuctionCodex;local UI=F.UI
+        text = run(SETUP + '''local F=ForeverFlip;local UI=F.UI
         function IsPlayerSpell(id) return id==13262 end
         fullScan();UI.show('deals:disenchant')
         return UI.dealTable.empty:GetText()''')

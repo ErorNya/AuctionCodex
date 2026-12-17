@@ -2,32 +2,32 @@
 
 **EN**
 
-Find scan partners and get help in the [Auction Codex Discord](https://discord.gg/4GCQkCXE2S).
+Find scan partners and get help in the [Forever Flip Discord](https://discord.gg/4GCQkCXE2S).
 
 **UA**
 
-Знаходь партнерів для сканування й отримуй допомогу в [Discord Auction Codex](https://discord.gg/4GCQkCXE2S).
+Знаходь партнерів для сканування й отримуй допомогу в [Discord Forever Flip](https://discord.gg/4GCQkCXE2S).
 
-Auction Codex users can pool their full auction house scans through GitHub. Everyone gets the prices of
+Forever Flip users can pool their full auction house scans through GitHub. Everyone gets the prices of
 many scans, and the full scans themselves are archived for any later use.
 
 ```
-Game (Auction Codex)               Auction Codex Sync helper             GitHub: AuctionCodex-Data
+Game (Forever Flip)               Forever Flip Sync helper             GitHub: ForeverFlip-Data
 ──────────────────               ───────────────────────             ────────────────────────
 full scan, sealed  ───────────▶  checks the scan, puts it   ───▶  issue "Scan upload: ..."
-→ AuctionCodexRaw                 into your secret gist               │ the workflow checks it again
+→ ForeverFlipRaw                 into your secret gist               │ the workflow checks it again
 (SavedVariables)                                                     ├─▶ release raw-YYYY-MM-DD
                                                                      │   (full scans, unchanged)
                                                                      ├─▶ registry/scans.jsonl
                                                                      │   (who, when, confirmed?)
-AuctionCodex_Shared addon  ◀────  downloads the summaries    ◀───  shared/<realm>-<faction>.txt
+ForeverFlip_Shared addon  ◀────  downloads the summaries    ◀───  shared/<realm>-<faction>.txt
 (read at /reload or login)       of your realms                   (confirmed scans only)
 ```
 
-The game gives addons no network access, so a small program, the **Auction Codex Sync** helper, runs
+The game gives addons no network access, so a small program, the **Forever Flip Sync** helper, runs
 next to the game and moves the files.
 
-Inside the game, without the helper, Auction Codex also shares scans with every Auction Codex user of
+Inside the game, without the helper, Forever Flip also shares scans with every Forever Flip user of
 your realm over a hidden chat channel (Settings → Sharing, on by default); see
 [Sharing scans](user-guide.md#sharing-scans). That covers the players online with you; the GitHub
 data adds everyone's history and keeps the full scans.
@@ -36,8 +36,8 @@ data adds everyone's history and keeps the full scans.
 
 ### Open the desktop helper
 
-1. Start **AuctionCodexSync.exe**. The Windows build opens a small window, without a console.
-2. Check **Game installation**. The helper remembers your selection. It looks at running clients,
+1. Start **ForeverFlipSync.exe**. The Windows build opens a small window, without a console.
+2. Check **Game**. The helper remembers your selection. It looks at running clients,
    Windows installation records and common folders on local drives; it does not recursively scan
    every drive. If several clients are found, choose the one you play.
 3. If necessary, open the game list and press **Add a game folder…**. Select the `_forever_` or
@@ -45,46 +45,51 @@ data adds everyone's history and keeps the full scans.
    and beta folders are not accepted. The command-line `--game` option also accepts `Wow.exe` or a
    folder inside the addon directory. Community prices are exchanged for WoW Forever and for
    WoW Retail, each a market of its own; see [Retail markets](#retail-markets).
-4. Leave **Sync automatically** on, or press **Sync now** when you want one pass. Community prices
-   can be downloaded without a GitHub account. Sharing your scans is off until you enable it.
+4. Leave **Settings → Sync automatically** on, or press **Sync now** next to **Game** for one pass.
+   You can download community scans without signing in to GitHub. Signing in through the helper
+   turns on public scan sharing.
 5. In game, use `/reload` to save new scans and read updated community prices. After the helper
-   first creates the **AuctionCodex_Shared** addon, restart the game so it discovers the new addon.
+   first creates the **ForeverFlip_Shared** addon, restart the game so it discovers the new addon.
 
 The status line shows progress or a retry message; the log gives the result. Automatic mode checks
 for changed saves every five seconds, refreshes community prices every fifteen minutes and checks
 pending uploads about once a minute. A failed attempt keeps unsent scans and retries after thirty
 seconds. File changes made during a transfer are processed on the next pass. The window stays
 responsive while parsing and network work run in the background; the ring at the top right turns
-while the helper works. Reading the game's saved file takes under a second: only the part from `AuctionCodexRaw` on is decoded and read, and scans already
+while the helper works. Reading the game's saved file takes under a second: only the part from `ForeverFlipRaw` on is decoded and read, and scans already
 shared are not parsed again.
 
-Only one copy runs at a time: starting it again shows the window of the running one. The **Prices**
-block is a few short lines: one per auction house, one about your own scans, and an error only when
-the last pass failed. The banner at the bottom, and **Community Discord** in the tray menu, open the
-community Discord.
+Only one copy runs at a time. Starting it again shows the open window. **Auction prices** lists
+each auction house with hourly prices from the website and community scans from GitHub.
+The summary below shows each source's last result and the status of your own uploads.
+**Discord** at the bottom and **Community Discord** in the tray open the community server.
 
-**Keep running in the tray** (under Prices, on by default): closing the window then
-hides it into the notification area, and the helper goes on syncing prices and sharing new scans.
-Click the tray icon to open the window again; right-click it for **Sync now** and **Quit**.
+Under **Data sources → Website**, choose **Sign in** for hourly prices, up to 30 days of history
+and trade plans. A regular sync also sends your private journal and any listings you enable on
+the site. **Auction prices → Get site prices** downloads website prices and history only.
 
-**Start with Windows in the tray** (under Prices, off by default) adds the helper to your own
-startup list (the `AuctionCodexSync` value in `HKCU\...\CurrentVersion\Run`, no admin rights).
+**Settings → Keep in tray on close** is on by default. Closing the window hides it in the
+notification area while the helper keeps syncing. Click the tray icon to open the window again.
+Right-click it for **Sync now** and **Quit**.
+
+**Settings → Start in tray with Windows** (off by default) adds the helper to your own
+startup list (the `ForeverFlipSync` value in `HKCU\...\CurrentVersion\Run`, no admin rights).
 At sign-in it starts with `--tray`: only the tray icon shows, and syncing goes on as usual. The
 switch shows that entry, so turning it off in Task Manager's Startup tab turns it off here too.
-It needs the tray: turning it on turns on **Keep running in the tray**, and turning the tray
-off turns it off. A packaged helper that was moved or updated points the entry at itself.
+Starting with Windows also enables **Keep in tray on close**. Turning off the tray disables startup.
+A packaged helper that was moved or updated points the entry at itself.
 
 ### Updating the helper
 
 The helper is built from the same tag as the addon and carries the same version: a release writes
-it into Sync's `auctioncodex_sync.py`, and the build stops when it differs from the TOC.
+it into Sync's `foreverflip_sync.py`, and the build stops when it differs from the TOC.
 
 
-Download **AuctionCodexSync.exe** from the
+Download **ForeverFlipSync.exe** from the
 [latest release](https://github.com/ErorNya/AuctionCodex/releases/latest), alongside the addon ZIP.
-The window shows its version as a short name (3.4.0 is **0xAB**). A packaged helper also updates
-itself: when a newer one is out, the window offers it, checks the download against the SHA-256 GitHub
-publishes, and the new build runs from the next start. Your game choice, sign-in and sharing
+The window shows its version as a short name (3.4.0 is **0xAB**). When a newer helper is available,
+choose **Download** next to **Sync app** under **GitHub updates**. The helper checks the file against
+the SHA-256 GitHub publishes and runs the new build on the next start. Your game choice, sign-in and sharing
 preferences remain in the helper's folder under `%APPDATA%`.
 
 The helper can update the addon and publish the available release version through the shared-data
@@ -94,41 +99,45 @@ not proof of an upload.
 
 ### Addon updates and beta testing
 
-The helper also keeps the Auction Codex addon up to date from the
-[releases](https://github.com/ErorNya/AuctionCodex/releases). The **Updater** section of the window
+The helper also keeps the Forever Flip addon up to date from the
+[releases](https://github.com/ErorNya/AuctionCodex/releases). The **GitHub updates** section of the window
 shows the installed addon and helper versions and whether a newer one is out.
 
-- **Install automatically** (on by default): a newer release is installed as soon as it is found, at
-  start and every 6 hours. Off, the helper only announces it, and **Install update** installs it.
-  With nothing to install the same button reads **Check now** and looks again at once.
+When upgrading, close the game and update Sync first. Leave **Forever Flip** and
+**Forever Flip (data migration)** enabled on first login to load your previous data. The helper can use the previous saved files
+until you log in and out of the game.
+
+- **Auto-update addon** is on by default. The helper checks for updates at startup and every six
+  hours. With automatic installation off, choose **Install update** when a new addon is available.
+  Otherwise the button reads **Check now** and checks for addon and Sync updates immediately.
 - **Beta versions** (off by default): pre-releases (versions with a `-beta.N` suffix) are offered too. Betas bring new
   features first and may have rough edges; see [the manual testing guide](testing.md) for what to
   check and how to report. Ticking it looks for a beta at once. Unticking it never downgrades: you
   keep the beta until a release newer than it comes out.
 
 Before installing, the helper checks the download against the SHA-256 GitHub publishes for it,
-that the archive holds only the `AuctionCodex` folder, and that its TOC has the release's version.
+that the archive holds only the `ForeverFlip` folder, and that its TOC has the release's version.
 The installed folder is replaced in one step and kept as a zip in
-`%APPDATA%\AuctionCodexSync\addon-backups` (the last two versions); if the swap fails, the old
+`%APPDATA%\ForeverFlipSync\addon-backups` (the last two versions); if the swap fails, the old
 folder is put back. Your saved data (`WTF/.../SavedVariables`) is never touched. After an update,
 type `/reload` in game, or restart the game when the helper says that files were added or removed.
 A folder that is a developer's checkout (a link or a `.git` folder inside) is never replaced.
 
 ### Contributing your scans
 
-1. In game: **Settings → Sharing → Keep my full scans for the Auction Codex Sync helper**. Up to
+1. In game: **Settings → Sharing → Keep my full scans for the Forever Flip Sync helper**. Up to
    three full scans are retained until the helper acknowledges them, so `/reload` within 45 minutes
    of scanning. They occupy several megabytes each and are written when the game saves, including
    `/reload` and logout.
-2. In the helper, press **Sign in with GitHub**. It shows a short code, copies it and opens
-   github.com/login/device: enter the code there and approve the **Auction Codex Sync** app. Sharing
+2. In the helper, choose **Data sources → GitHub → Sign in**. It shows a short code, copies it and opens
+   github.com/login/device: enter the code there and approve the **Forever Flip Sync** app. Sharing
    needs a GitHub account at least seven days old. The app may only create gists of your account
    (the upload) and issues in the community data repository (the note that points to it); it
    cannot touch your other repositories. The helper keeps the sign-in encrypted for your Windows
-   user (DPAPI) in `%APPDATA%\AuctionCodexSync`; **Sign out** removes it. To revoke the access on
+   user (DPAPI) in `%APPDATA%\ForeverFlipSync`; **Sign out** removes it. To revoke the access on
    GitHub too, see **Settings → Applications → Authorized GitHub Apps**. In a console, `--login` and `--logout` do
    the same.
-3. **Share my full scans** turns on with the sign-in (it is not available before). Each new scan is
+3. **Share my full scans publicly** turns on when you sign in through the helper. Each new scan is
    checked, uploaded to a secret gist of your account, and announced by a **Scan upload: ...**
    issue in the data repository. The repository checks it again and archives it within minutes;
    the helper shows its answer and deletes the gist.
@@ -138,14 +147,15 @@ A folder that is a developer's checkout (a link or a `.git` folder inside) is ne
    scans the published prices rest on (`uploaders` in the market's `status.json`); while full
    scans are off it adds a line inviting the player to add theirs.
 
-A sign-in of the [GitHub CLI](https://cli.github.com) (`gh auth login`), `ACX_GITHUB_TOKEN` or a
-`token` in `config.json` also works; the window shows which one is used and never displays it.
+A sign-in of the [GitHub CLI](https://cli.github.com) (`gh auth login`), `FF_GITHUB_TOKEN` or a
+`token` in `config.json` also works. The window shows the source and keeps the token hidden.
+With a CLI sign-in, choose **Switch account** to sign in through the helper.
 
 A failed upload is not acknowledged as sent. Completed uploads are saved immediately, even if a
 later download fails, and invalid scans are tracked separately from successful uploads. A sharing
 failure does not prevent an independent attempt to download community prices.
 
-The helper keeps configuration and state in `%APPDATA%\AuctionCodexSync`. Uploads are public: the
+The helper keeps configuration and state in `%APPDATA%\ForeverFlipSync`. Uploads are public: the
 issue and archived file identify the GitHub account, realm and faction. The sharing checkbox is
 remembered and applies to command-line runs too, unless an explicit command-line override is used.
 
@@ -159,7 +169,7 @@ remembered and applies to command-line runs too, unless an explicit command-line
 | `--download-only` | Never upload, regardless of the saved sharing setting |
 | `--upload` | Enable sharing explicitly for this run |
 | `--paused` | Open the window with automatic sync paused |
-| `--update-addon` | Install a newer Auction Codex release (if any), then exit |
+| `--update-addon` | Install a newer Forever Flip release (if any), then exit |
 | `--beta` / `--no-beta` | Become a beta tester or stop (remembered; with `--update-addon` it applies at once) |
 | `--login` | Sign in to GitHub with a device code, then exit |
 | `--logout` | Remove the helper's GitHub sign-in, then exit |
@@ -167,7 +177,7 @@ remembered and applies to command-line runs too, unless an explicit command-line
 | `--repo <owner/name>` | Another community data repository |
 | `--interval <seconds>` | Console check interval, default 60 seconds |
 
-For example, `AuctionCodexSync.exe --console --upload --once` sends eligible scans and downloads
+For example, `ForeverFlipSync.exe --console --upload --once` sends eligible scans and downloads
 prices once; `--console --download-only` only receives prices. An invalid explicit game path is
 reported instead of silently selecting a different installation.
 
@@ -181,7 +191,7 @@ SSL runtime resource required by the active Python distribution, then runs the f
 TLS-verification and GUI smoke check. HTTPS certificate and hostname checks remain enabled.
 The release workflow uses the same builder.
 
-For a local diagnostic without syncing, run `AuctionCodexSync.exe --self-test --self-test-report
+For a local diagnostic without syncing, run `ForeverFlipSync.exe --self-test --self-test-report
 runtime.json`. Add `--self-test-network` to test the public community index as well. This does not
 load credentials, share scans or change the game's saved data.
 
@@ -262,15 +272,15 @@ layers make a changed scan useless instead.
 
 | File | Role |
 |---|---|
-| `AuctionCodex/Core/Raw.lua` | Captures and seals full scans into `AuctionCodexRaw`; imports `AuctionCodexShared` |
+| `ForeverFlip/Core/Raw.lua` | Captures and seals full scans into `ForeverFlipRaw`; imports `ForeverFlipShared` |
 
 The rest is in the [Sync repository](https://github.com/ErorNya/AuctionCodexSync) (`..\sync` beside
 this checkout):
 
 | File | Role |
 |---|---|
-| `acxscan.py` | Formats: SavedVariables reader, FFR1 full scans, the seal, the checks, FF1 summaries, `Data.lua` |
-| `auctioncodex_sync.py` | Transfer engine, retry state and command-line entry point |
+| `ffscan.py` | Formats: SavedVariables reader, FFR1 full scans, the seal, the checks, FF1 summaries, `Data.lua` |
+| `foreverflip_sync.py` | Transfer engine, retry state and command-line entry point |
 | `game_location.py` | Finding and checking the WoW Forever installation |
 | `sync_gui.py` | Desktop window and background worker |
 | `tools/build_sync_helper.py` | Windows executable packaging and frozen-runtime verification |

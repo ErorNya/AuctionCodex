@@ -9,8 +9,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Auction Codex version
-      description: Type `/acx` in game.
+      label: Forever Flip version
+      description: Type `/ff` in game.
       placeholder: 0x35b (3.5.0-beta.1)
     validations:
       required: true
@@ -35,7 +35,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: Include the exact chat line if there was one (it starts with `Auction Codex error:`). Screenshots help.
+      description: Include the exact chat line if there was one (it starts with `Forever Flip error:`). Screenshots help.
     validations:
       required: true
   - type: textarea
@@ -54,8 +54,8 @@ body:
   - type: textarea
     id: errors
     attributes:
-      label: Error log and /acx diag
-      description: Type `/reload`, then copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`, and the output of `/acx diag`.
+      label: Error log and /ff diag
+      description: Type `/reload`, then copy the `errors` section of `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`, and the output of `/ff diag`.
       render: text
   - type: input
     id: addons

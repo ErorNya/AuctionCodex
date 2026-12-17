@@ -1,10 +1,10 @@
-# Auction Codex user guide
+# Forever Flip user guide
 
 This guide covers everything you see in game: the auction house tab and its pages, the mailbox,
 merchant and profession window, tooltips, alerts, key bindings, settings and slash commands. To learn
 how the numbers are calculated, read [How it works](how-it-works.md).
 
-- [The Auction Codex tab](#the-auction-codex-tab)
+- [The Forever Flip tab](#the-forever-flip-tab)
 - [Top bar](#top-bar)
 - [Deals pages](#deals-pages) (Deals)
 - [Buying](#buying)
@@ -30,53 +30,43 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 
 ## Version names
 
-Players see short version names: addon **0x34** and Auction Codex Sync **0xAB** are release 3.4.0.
-Files, tags and the TOC keep the numbers (`AuctionCodex-3.4.0.zip`, `v3.4.0`). The next releases are
+Players see short version names: addon **0x34** and Forever Flip Sync **0xAB** are release 3.4.0.
+Files, tags and the TOC keep the numbers (`ForeverFlip-3.4.0.zip`, `v3.4.0`). The next releases are
 0x35 and 0xAC.
 
-## The Auction Codex tab
+## The Forever Flip tab
 
-When you open the auction house, a **Auction Codex** tab appears next to the game's own tabs (Buy,
-Sell, Auctions). The tab is created with the [LibAHTab](https://www.curseforge.com/wow/addons/libahtab) library that ships inside the
-addon (the same one Auctionator and TradeSkillMaster use), so it sits next to the tabs of other addons.
+Forever Flip opens first. On the first visit, choose a mode or dismiss the welcome panel
+to continue in Expert mode. The game's own auction window keeps its usual appearance.
 
-Shift-click a row to put the item's link into the chat line. The window has three parts. Tables longer than their rows scroll with the mouse wheel; the first
-column's header then shows which entries are on screen, for example `Name (5-15 / 15)`. The deals
-have pages instead (Previous / Next).
-
-- **Top bar:** scan and sniper buttons and a status line. A thin yellow bar along the top edge shows
-  the progress of the current task.
-- **Left column:** seven entries and, below them, a short summary of the last scan and of the sniper
-  (rounds, prices read, candidates, checks).
-- **Right side:** the selected page. An entry with several pages opens them under it in the menu, indented, as the Buy tab opens the subcategories of Weapons.
-  Most pages have a table on top and an explanation and buttons at the bottom.
+The top bar shows scan controls and the current task. The left menu includes the scan summary.
+Use the tabs above the table to choose a strategy. Scroll a long table with the wheel.
+Shift-click an item to put its link in chat.
 
 | Entry | Tabs |
 |---|---|
-| **Deals** | All · Resale · Market reset · Bids · To vendor · Between houses |
-| **Shopping list** | My list · My bids |
-| **Professions** | Crafting · Levelling · Disenchant |
-| **Selling** | My items (the Sell my items page) · My auctions · Undercuts (anti-undercut) |
-| **Analytics** | Overview · By item (Statistics by item) · Journal and profit |
+| **Deals** | All · Resale · Market reset · Bids · To vendor · Between houses · Disenchant · Crafting · Levelling |
+| **Shopping list** | My list · My bids · Hidden |
+| **Selling** | For sale · Hidden · My auctions · Undercuts |
 | **Advisor** | Plan · Stock review · Gathering · Houses · Rivals · Warehouse |
-| **Settings** | General · Automation · Display · Key bindings · Sharing · Messages · Data |
+| **Settings** | Interface · Deals · Limits · Alerts · Keys · Sharing · Data · Developer |
 
-Auction Codex remembers the last page you opened, and each entry opens the tab you used last.
+Forever Flip remembers the last page you opened, and each entry opens the tab you used last.
 
 - **Sort any table** by clicking a column header. Click it again to reverse the order; an arrow marks
   the column. Names sort A to Z first, numbers largest first, and empty values always go last.
 - **Right-click any item row** in any table to open its
 [price history](#price-history-window).
 
-At a neutral auction house (Booty Bay, Gadgetzan, Everlook) Auction Codex keeps a separate price
+At a neutral auction house (Booty Bay, Gadgetzan, Everlook) Forever Flip keeps a separate price
 history, because the listings are separate, and counts the 15% cut.
 
 ## Simple and expert mode
 
-The first time you open the auction house, a welcome page says what Auction Codex does and asks how you
+The first time you open the auction house, a welcome page says what Forever Flip does and asks how you
 want to work. You can switch at any time.
 
-- **Simple mode** is a window beside the auction house, as tall as it (drag it by its top):
+- **Simple mode** puts a compact window beside Forever Flip Buy. It has
   **Full scan**, a progress bar (it fills while the next full scan recharges), and three tabs, **Buy**, **Sell** and **My auctions**, each with one big button. Pick a deal and press
   **Buy**; on **Sell** the prices are read as the tab opens, and each click posts the next item the auction
   house pays more for than a vendor. The game allows one post per press, so to get through a bag
@@ -84,15 +74,15 @@ want to work. You can switch at any time.
   on **My auctions** each click cancels one undercut auction. **Expert mode** at the bottom switches.
   **Shift-click** an item to search for it in the game's **Buy** tab (while you are typing in chat, it
   puts the link there instead).
-- **Expert mode** is the Auction Codex tab described below, with every page and setting. **Simple mode**
-  at the foot of its menu switches back and opens the game's **Buy** tab. Opening the Auction Codex
-  tab always closes the simple window.
+- **Expert mode** gives you access to all pages. Set the mode, starting tab and preferred
+  page under **Settings → Interface**.
 
 ## Between houses
 
 **Deals → Between houses** plans what to buy at your faction's auction house and sell at a neutral
-one, or back (**Other direction**). Scan both houses first, unless shared data newer than your scans
-covers them.
+one, or back. The footer shows the route, scan ages and required bag slots. Use
+**Other direction** to reverse the route before starting a trip. Scan both houses first,
+unless shared data newer than your scans covers them.
 
 1. **Take this trip.** Its items become shopping deals at the house you buy in.
 2. There, press **Check prices** and buy the deals.
@@ -104,37 +94,66 @@ covers them.
 
 | Control | What it does |
 |---|---|
-| **Full scan** | Asks the server for every auction of the house. The button shows a countdown while the 15-minute cooldown runs, and is greyed out while a press would fail (a purchase, post or search on the wire, the server busy). |
+| **Full scan** | Requests all auctions as soon as the house is ready. The button shows the remaining cooldown between requests. |
 | **Sniper: ON / OFF** | Turns the [sniper](#sniper) on or off. |
-| **Check all** | Searches every entry of the open page on the auction house again, one search after another, and the page shows what was found: deals are kept, updated or dropped (All, Resale, To vendor, Deals from the list); the items on the **Shopping list** are checked as shopping deals; **Bids** reads the best bid of every candidate; **My items** and **My auctions** read the current price of every item (the Best column and the suggested prices use it); **Crafting** reads every material and product, and the recipes are priced with those prices for 5 minutes. While it runs the button shows `Checking <page>: done/total`. Afterwards it shows `Checked ...`. Searches without an answer are sent once more by themselves; what still has none is shown as `(N without an answer)` and named in the chat. Either nobody else sells them (WoW Forever does not answer a search for an item only you have), or the server did not answer their search: the next check searches them by name, like gear. An item a full scan of the last 20 minutes did not see is not searched at all. |
+| **Check all** | Checks prices across the list and verifies leading offers. **Shift-click** for exact checks of every offer. |
 | Auction house (bottom bar, beside the money display) | Which auction house is open: **Alliance AH** (blue), **Horde AH** (red) or **Neutral AH, 15% cut** (gold, at Booty Bay, Gadgetzan or Everlook). Each house keeps its own scans, prices and deals; the window title says it too. |
 | Status line | Active purchases/posts and single-item checks take precedence over bulk progress. Otherwise it shows the scan (`Reading auctions 12000 / 231000`), batch, last message or deal counts. The sniper's figures are in the summary on the left. |
 
 ### Full scan
 
-A full scan runs in stages, all shown on the progress bar:
+1. **Request.** A click sends the request immediately when the house is ready. If another query
+   is finishing, the request can stay queued for up to 20 seconds. You can cancel it while queued.
+2. **Waiting for the server.** The timer now counts time since the request went out. A complete
+   reply starts reading immediately. If the server stays silent, the usual timeout is 10 minutes.
+3. **Reading auctions and loading items.** The addon reads small batches between frames and
+   requests missing item information. Incomplete items keep their last reliable history.
+4. **Evaluating items.** Each strategy checks the same listings independently. Sales estimates
+   use the changes since the last complete scan.
 
-1. **Waiting for the auction house to send the full scan.** The server answers in a few seconds to a
-   minute. The status line counts the seconds while Auction Codex waits for the answer (minutes on a
-   busy server). If it does not answer in 10 minutes, Auction Codex says so and tries again 15 minutes
-   after that call: the server counts its 15 minutes from every call, so an earlier try would only
-   push the answer further away.
-2. **Reading auctions.** The scan is read in small portions per frame, so the game keeps running
-   smoothly.
-3. **Loading item data.** Some items are not in the game's cache yet. Auction Codex asks the game to
-   load them and waits up to 30 seconds.
-4. **Evaluating items.** Each item is checked for a vendor deal, a resale, a shopping list entry, a
-   disenchant deal and bids ending soon. Its sales since the previous scan are recorded.
+The server allows **one full scan per 15 minutes per account**. Forever Flip adds 20 seconds
+to that interval and extends it after unanswered requests. **Repeat full scans while the auction house is open**
+in **Settings → Deals** starts the next eligible scan while the auction house is open. It is off by default.
 
-The server allows **one full scan per 15 minutes per account**. With **Full scan every 15 minutes** on
-(Settings, off by default), Auction Codex starts the next scan by itself when the cooldown ends, if the
-auction house is open and no other action is running.
-
-If another addon (Auctionator, TSM, auxForever, ...) requests a full scan, Auction Codex reads the
+If another addon (Auctionator, TSM, auxForever, ...) requests a full scan, Forever Flip reads the
 result too and says so in the status line.
 
 The last scan and its deals are saved. After a `/reload` or a new login they are shown again until
 the next scan, but every deal has to be checked again before you can buy it.
+
+### Check all
+
+With **40 or more distinct offers** on a Deals list, supported clients check prices in groups
+of up to 100 auction keys. The addon then checks the actual listings for up to 10 leading
+offers and for items whose price it could not establish. Positive expected returns take
+priority over uncertain or loss-making estimates. A failed group can trigger one broader
+browse to recover missing prices.
+
+**Verified** means the live listings still support an offer. **Price only** means the quantity
+and profit are estimates from the earlier scan. Select an offer to check live lots before
+buying. **Shift-click Check all** for exact verification of the
+entire list. Smaller lists and clients without group queries do this automatically.
+
+On other pages, Check all checks shopping entries, bids, bag items, your auctions or crafting
+materials and products. Crafting uses those prices for five minutes. Some searches receive no
+answer if you are the only seller. The status shows progress and the number left unanswered.
+
+In Sync, choose **Data sources → Website → Sign in**, then **Auction prices → Get site prices**.
+The **Website** column shows prices from the site and **GitHub** shows community scans.
+After the first website download, restart WoW so it discovers the price addon.
+For later downloads, use `/reload`. Sync reads the local WoW account folders to identify the
+regions and game modes you play. The addon uses the matching market for the current character.
+Each website pack can include up to 30 days of daily prices and 24 hours of hourly prices.
+**Site · 7/30 days** means the site has prices for seven dates in the selected 30-day window.
+Choose **7 D** for the last week or **24 H** for hourly prices. Local scans take priority where
+the times overlap. An empty stretch means there was no recorded price for those dates.
+
+Hover over the item name for the website quote and its age. The large price is the latest local
+scan low when available, otherwise the market median when enough data exists. The preview shows
+the first item until you select a row. Forever Flip still checks the live auction house
+before it allows a purchase or post. `Sure` is the two-day probability at the proposed sale price and
+`Est./day` is the measured unit rate at that price. Thin or approximate histories are labelled in the row
+and in the details panel.
 
 ### Sniper
 
@@ -149,25 +168,31 @@ Between full scans, the sniper watches the whole auction house:
    below the disenchant value. Each candidate is read with an exact search and evaluated with the
    full deal rules. A deal that holds is listed as **ready** and raises an [alert](#alerts).
 
-Candidates are checked before the next page is asked for, and the sniper pauses while you buy, post
-or run a manual check. An unchanged lowest price is not checked again for two minutes. Searches
-other addons make in the auction house feed the sniper too, without slowing the game.
+The sniper pauses during purchases, posts and manual checks. It skips an unchanged lowest
+price for two minutes.
 
-A quick scan lists its finds at once. For equipment with several versions ("of the Bear") the
-lowest price may be any of them, so only what a merchant pays is listed at once; a resale appears
-after the exact check has seen which version is on sale.
+### Quick scan
+
+Quick scan reads the house once, including during the Full scan cooldown. It can fetch the next
+page while processing the current one. It checks up to 200 leading candidates against live lots.
+A partial scan keeps usable results and reports missing data. With several gear endings, the
+cheapest price may belong to another version. A resale needs the exact version check.
 
 To leave weapons and armor out of the sniper and the quick scan, switch on **Sniper ignores
-equipment** under Settings, Automation. Equipment on your shopping list is still watched.
+equipment** under **Settings → Deals**. Equipment on your shopping list is still watched.
 
 If the game client does not offer the browse queries the sniper needs, it falls back to re-reading
 the 150 items most often near a deal, one per second.
 
 ## Deals pages
 
-The tabs of **Deals** that list deals ([Between houses](#between-houses) has its own section):
+An item can appear in **every strategy it qualifies for**. Each page shows its own quantity,
+cost and profit. Buying uses the strategy on the selected row. For example, buying a vendor deal
+leaves a separate shopping order for the same item open.
 
-- **All:** every deal, best first.
+- **All** shows each item once, using a qualifying alternative if a filter hides the first choice.
+- **Market reset** targets the listings below a relist price. With limited sales history the
+  strategy may accept a single speculative unit. Ordinary Resale requires evidence of demand.
 - **To vendor:** lots priced below what a vendor pays. You buy them and sell them to any merchant.
   Profit is certain as long as the lot is still there and the vendor price is confirmed (a yellow
   `*` marks a vendor price not yet seen at a merchant, see [Settings](#settings), Limits). Item data
@@ -176,15 +201,25 @@ The tabs of **Deals** that list deals ([Between houses](#between-houses) has its
   learned from your own right-click that the merchant
   answers with "doesn't want that item", or from a stack **Sell to vendor** cannot sell (three
   tries, with the merchant open). From then on the item has no vendor price anywhere and no scan puts
-  its deals back, also after a reload; a later sale to any merchant takes the refusal back. `/acx refused` lists what has been learned and `/acx refused clear` forgets it,
+  its deals back, also after a reload; a later sale to any merchant takes the refusal back. `/ff refused` lists what has been learned and `/ff refused clear` forgets it,
   for the rare case of a sale the server was too busy to take.
 - **Resale:** lots priced well below the next seller, for items that are measured to sell at the
   resale price. You buy them and post them again on the auction house.
 - **Shopping list deals** (with the list itself): lots at or below the price on your [shopping list](#shopping-list-and-ignored-items).
 - **Bids:** see [Bids](#bids).
 
-**Disenchant** deals appear under All for a character who knows Disenchant: green and blue
-weapons and armor priced below the expected value of their materials.
+**Disenchant** shows eligible gear for characters who know the profession. Its value comes from
+the expected materials. [Between houses](#between-houses) has its own planning page.
+
+**Show leads for review** in **Settings → Deals** adds two types of rows below the qualifying
+deals. **No sales** indicates a possible resale based on competing listings while sales data
+is still missing. **Below limits** indicates a positive vendor margin that passes the per-unit
+minimum but misses your total profit or return. Review rows contribute to the strategy's tab
+count. Buy, Check all, All and the profit totals exclude them. Use **Check price** to refresh
+a listing or **Vendor limits** to inspect your thresholds.
+
+**Settings → Developer** shows the last scan's rejection counts. When no rows are available,
+the strategy page explains common exclusions.
 
 ### Columns
 
@@ -207,6 +242,7 @@ change pages.
 | Status | Meaning |
 |---|---|
 | **ready** (green) | Checked on the auction house in the last 5 minutes. You can buy it. |
+| **price only** | Group screening kept the offer. Select it to verify the current listings. |
 | **checking...** | The exact search for this item is running now. |
 | **queued** | Waiting for its turn to be checked. |
 | **check again** | It was checked more than 5 minutes ago. Click it to check it again. |
@@ -231,20 +267,20 @@ Under the table, the selected deal is explained in one or two sentences:
 **Ignore item** puts the selected item on the ignore list: it never becomes a deal again until you
 remove it on the Shopping list page.
 
-With **Check found deals automatically** on (Settings), Auction Codex checks the best unchecked deals
+With **Check found deals automatically** on (Settings), Forever Flip checks the best unchecked deals
 by itself.
 
 ## Buying
 
 1. Click a deal. If its price is stale or an item/gear deal is no longer the server's current
-   search, Auction Codex prepares it now. Wait for **Buy** to become enabled.
+   search, Forever Flip prepares it now. Wait for **Buy** to become enabled.
 2. Click **Buy** (or press the [Buy key](#key-bindings)).
    - **Stackable goods (commodities)** are bought by quantity. The game first quotes the total price.
      The button reads **Buy (2 clicks)**: the first click asks the price, the same button then
      shows **Confirm** and the total, and the second click buys.
      - If the quoted price is higher than the checked deal, the purchase is cancelled and the deal is
        checked again.
-     - If the quote is about to expire when you confirm, Auction Codex asks for a new quote instead,
+     - If the quote is about to expire when you confirm, Forever Flip asks for a new quote instead,
        because a stale quote fails with an error on WoW Forever. Click **Confirm** again when it
        arrives.
      - Use **Cancel** to drop the quote.
@@ -266,7 +302,7 @@ vendor deals** never sells an item whose average cost is above the vendor price.
 
 If the game does not answer within 30 seconds, the purchase is kept as **unknown**. Settle it on the
 [Journal](#journal-and-profit) page with **It was bought** or **Not bought**. The chat line *You won
-an auction for ...* tells you which one is right; Auction Codex also reads that line and settles the
+an auction for ...* tells you which one is right; Forever Flip also reads that line and settles the
 purchase by itself when it appears.
 
 **Check price** next to Buy runs an exact search for the selected item without buying.
@@ -318,14 +354,14 @@ worth is its vendor price, or its usual auction price after the cut if it sells.
 
 1. Click a row. The auction is read with an exact search (**Check price**), and the status turns
    **ready** when a bid is still worth placing.
-2. Click **Place bid**. Auction Codex bids the minimum the game accepts.
+2. Click **Place bid**. Forever Flip bids the minimum the game accepts.
 3. If you win, the item arrives by mail. The chat line or the "Auction won" mail books it as stock.
    If you are outbid, the money comes back by mail at once, while the auction still runs.
 
 ### My bids
 
 **Shopping list → My bids** lists every bid of yours: those placed here and those placed in the
-game's own window. While the auction house is open, Auction Codex reads the game's bids list every
+game's own window. While the auction house is open, Forever Flip reads the game's bids list every
 minute (and at once after you are outbid).
 
 | Column | Meaning |
@@ -357,7 +393,7 @@ out.
 | Column | Meaning |
 |---|---|
 | Qty | Units in the bags. |
-| Cost each | What you paid per unit, if it was bought through Auction Codex. |
+| Cost each | What you paid per unit, if it was bought through Forever Flip. |
 | Listed | Units you already have on the auction house. |
 | Best | Where one unit brings the most, and how much: **Vendor** (a merchant pays at least what the auction house leaves after the cut and the deposits), **AH** (the auction house pays more), **Disenchant** (a character who can disenchant), or *AH: no price yet* when no scan priced the item. It is the same comparison as the item tooltip. |
 | Note | Whether the item was bought for resale or as a vendor deal. |
@@ -376,12 +412,9 @@ At the bottom:
 - **Price each**, **Quantity** and **Duration** fields, and **Post** to create the auction for the
   selected item.
   - The price field accepts `1g 20s 5c`, `20s`, `1.5g` or a bare number of silver.
-  - Duration is 2, 8 or 24 hours, or **Auto**: the shortest duration that holds three times the
-    time your lot is expected to take to sell (a shorter post costs a smaller deposit, an expired one
-    loses it). That time is your own: the days your sold units of the item took, once 3 were sold;
-    until then the market's: the other sellers' units at or below your price (from a fresh check,
-    else all units of the last scan) plus yours, over the units sold per day near that price. With
-    sales not measured, measured from one pair of scans only or older than 3 hours: 24 hours.
+  - Choose 2, 8 or 24 hours on WoW Forever. Hover **Auto** to see how long the selected
+    item will be listed. Auto compares expected deposit losses, allowing a slightly longer
+    post when the cost difference is small. It chooses 24 hours without a sales estimate.
 - The text above the fields says what buyers paid lately (the middle of the sales seen between full
   scans) and how many units a day sell at the suggested price.
 - The small **refresh** button right of the price reads the current listings of the selected item
@@ -392,11 +425,11 @@ At the bottom:
   - **max:** if the cheapest other seller asks more than this, it is ignored and the item is posted
     at its normal price (the usual price).
   - **keep:** this many units stay in the bags (Post all leaves them).
-- **Post next bought (N)** handles the items you bought for resale, oldest first, still in the bags
-  and not yet listed. N is how many are waiting.
-- **Post all (N)** handles every sellable item in the bags, also items you did not buy through
-  Auction Codex. Vendor-deal stock, shopping purchases, ignored items and the units of a *keep* rule
-  are left out.
+- **Post next bought (N)** handles purchased items directed to the auction house, oldest first.
+  N counts the items still in your bags and waiting to be listed.
+- **Post all (N)** also handles other sellable bag items. Both queues protect shopping stock,
+  items directed to a merchant, active transfers and units covered by a *keep* rule. Disenchant
+  purchases require an explicit auction choice before posting.
 - **Post AH-worthy (N)** is Post all without the items whose Best is **Vendor**: only what the
   auction house pays more for is posted, and the rest stays in the bags for a merchant. Items with no
   auction price yet are posted (nothing says a vendor pays more).
@@ -413,6 +446,11 @@ How the two posting queues work:
   of the posting queues when you want that work.
 - **Below the floor:** the item is posted at the floor, or skipped with **Keep items in the bags
   when the market is below their floor** (Settings).
+
+Selling remembers why you bought a deal. When the returns are close, the original strategy
+wins. A fresh price check can favor another option if the original sale stops paying or the
+alternative pays substantially more. Choose **AH** or **Vendor** to override the suggestion.
+Use **Reset** to return to automatic recommendations.
 
 The **Best** route compares vendor proceeds with auction proceeds at observed market prices.
 Raising a suggested post to your minimum profit or rule does not prove buyers will pay it.
@@ -443,7 +481,7 @@ from Settings. Prices go to the copper on WoW Forever, gear too.
   Check the price, change it if needed and press **Post**. Every price you post is remembered for
   the next time.
 - **The floor** is the highest of:
-  - your break-even price for stock bought through Auction Codex;
+  - your break-even price for stock bought through Forever Flip;
   - the rule's minimum;
   - the **Never post below** percent of the usual price.
 - **A confirmation from the game** (for example, the price is far from the market): the status line
@@ -517,21 +555,21 @@ undercutting is worth less on such items, and buying out or raising may be worth
 
 ## Statistics by item
 
-One row per item you have traded through Auction Codex:
+One row per item you have traded through Forever Flip:
 
 | Column | Meaning |
 |---|---|
-| Bought | Units bought through Auction Codex. |
+| Bought | Units bought through Forever Flip. |
 | Sold | Units sold (auction house and vendor). |
 | Stock | Units bought and not sold yet. **Red** when they have been held for 3 days or more without a sale. |
 | Profit | Money received minus the cost of the units sold. `-` while nothing has sold. |
-| Days | Average days between buying and selling a unit; only for units bought through Auction Codex. |
+| Days | Average days between buying and selling a unit; only for units bought through Forever Flip. |
 | Sell % | Share of your posts that sold, from auction mail (sold against expired and cancelled). Shown after 3 posts. |
 
 `-` means "nothing yet". Each ending of a gear item ("of the Bear", "of the Wolf") has its own row;
 hover a row to see its full name.
 
-When your own results for an item are poor, Auction Codex trusts the scan estimate for that item less,
+When your own results for an item are poor, Forever Flip trusts the scan estimate for that item less,
 so fewer resale deals are suggested for it:
 
 - **Unsold stock:** half after a day without a sale, a quarter after three days.
@@ -574,8 +612,10 @@ at least four weekdays.
 
 ## Crafting
 
-Open each of your profession windows once: Auction Codex reads the recipes and saves them for the
-character. The **Crafting** page then prices every recipe:
+Open each of your own profession windows and let the recipe list finish loading.
+Forever Flip saves the recipes automatically for this character. Open **Deals → Crafting** and
+hover **?** for the import steps and saved count. Run a full scan for material and product
+prices. Switch to **All recipes** to include recipes this character cannot craft yet.
 
 | Column | Meaning |
 |---|---|
@@ -595,14 +635,14 @@ sellers than usual, or fell 15% since the scan before. The warnings come from yo
 the last day.
 
 If a material has no price yet, the row shows `?`: it needs a full scan or a merchant that sells it.
-If auxForever is installed, its prices fill in materials Auction Codex has not seen.
+If auxForever is installed, its prices fill in materials Forever Flip has not seen.
 
 **Shop materials** puts the materials for one day of crafts (the product's sales per day, at least
 one craft) on the shopping list, each at its current price.
 
 ## Levelling a profession
 
-**Professions → Levelling**: choose the profession, a route (cheapest, balanced or fastest) and a
+In **Deals → Levelling**, choose the profession, a route (cheapest, balanced or fastest) and a
 target skill, then **Plan**. It lists what to craft for each stretch of skill, what to learn on the
 way and what the materials cost at today's prices; **Materials** shows what to buy and **Shop
 materials** puts it on the shopping list. Crafts are averages; the number in brackets is enough 49
@@ -621,25 +661,37 @@ merged into one purchase lot.
 - The latest entries of the journal: purchases, auction sales, vendor sales, posts that came back
   unsold and failed purchases.
 - **Export CSV** opens the whole journal as CSV text. Press Ctrl+A, then Ctrl+C, and paste it into a
-  spreadsheet. `/acx export` does the same.
+  spreadsheet. `/ff export` does the same.
 
 The journal keeps the latest 500 entries per character.
 
 ## Price history window
 
-Right-click an item in any table. The window shows up to 14 days:
+Right-click an item in a table. In both Modern and Classic, the window opens on **30 D**.
+Choose **7 D** for the past week or **24 H** for hourly prices. Hours use local time and
+calendar days use UTC. The market reference under the title keeps its 14-day window.
 
-- **yellow bars:** the usual price of each day;
-- **blue bars:** the cheapest price seen that day;
-- **green bars below:** units sold that day.
+Hover over the line chart to read a scan, hour or day. The green band marks the normal price
+range. Gaps show where observations are missing.
 
-Moving the mouse over the line chart reads a scan or day; the green band is the normal range. Under
-the title, **Best time to post** appears once scans were made at different times. On the right, the
-order book lists what is for sale by price; a click puts the units up to that price on the shopping
-list.
+- **Yellow bars** show the usual price for each hour or day.
+- **Blue bars** show the lowest price seen in that hour or day.
+- **Green bars** below the daily chart show units sold that day.
+- **Purple bars** in Modern show Auctionator daily lows when Forever Flip lacks a price.
+  Auctionator can fill up to 14 days of gaps.
 
-The line under the chart gives the usual price, the median price of the sales seen, the units sold
-per day and the price at the top of the chart. Close the window with **X**.
+**Best time to buy** and **Best time to sell** show when the usual price was lowest and highest
+in the selected period. If only lows are available, the window compares those and labels the
+source. With one price or no variation, it says so.
+
+**Best time to post** is a separate forecast based on recurring price patterns. When your own
+scans are sparse, Sync can supply enough history for a preliminary **Site estimate**. Changing
+the chart period leaves this forecast unchanged.
+
+The summary below the chart shows the usual price, estimated selling price, estimated units
+sold per day and the top of the chart. The sales rate stays daily even in **24 H**. On the
+right, click a price in the order book to add all units up to that price to your shopping list.
+Close the window with **X**.
 
 ## Advisor
 
@@ -680,7 +732,7 @@ cancels nothing: it shows where to do it.
   opens), and merchants that sell an item a few at a time with what a visit brings. Bound items are left out. A
   deal on an item that has lost you money before says so under the Deals list.
 
-After a login, the first mailbox visit ends with a line on the Auction Codex chat tab: what sold and
+After a login, the first mailbox visit ends with a line on the Forever Flip chat tab: what sold and
 came back while you were away.
 
 Crafting has a **Queue** button: the plan's crafts go to the Advisor's queue, and each craft takes
@@ -688,16 +740,23 @@ one off. On My items, a posting rule can be given a **group** name: items of one
 
 ## Settings
 
-The Settings page has seven tabs:
+- **Interface** controls appearance, opening behaviour and one window scale. **Pixel Perfect**
+  uses one screen pixel per design pixel when the window fits. It scales down for a smaller
+  display. **Manual** retains the last percentage you set.
+- **Deals** contains scan options, review rows, resale thresholds and filters for All.
+- **Limits** contains vendor limits, Market reset budgets, spending and posting rules.
+- **Alerts** controls sounds, chat output and the dedicated Forever Flip tab. The addon
+  renames its previous chat tab in place. General and channel 1 stay in place.
+- **Keys** holds shortcuts. **Sharing** contains scan sharing, export and import.
+- **Data** shows learned prices, tooltips, ignored items and sellers, and reset options.
 
-- **General:** the table below, with the [limits](#limits) and the Market reset's money;
-- **Automation:** what runs by itself while the auction house is open, and the notices;
-- **Display:** what Auction Codex adds to the game's own windows and how its lists look;
-- **Key bindings** and **Sharing**, described below;
-- **Messages:** Auction Codex's chat tab, and which kinds of message also go to the general chat;
-- **Data:** what was learned (merchant prices, your disenchants) and the two resets.
+**Developer** shows Full scan timings for the queue, server response, reading and evaluation,
+plus the rejection counts. Use **Slow searches** to see what delayed a check. Turn on **DEV**
+to trace clicks, game events and frame timings while reproducing a problem. The trace keeps the
+last 2,000 lines. Turn DEV off afterwards. **Show trace** and **Clear trace** let you review
+and clear the log.
 
-**Key bindings:**
+**Keys**
 
 - click the button next to an action, then press the key, with Shift, Ctrl or Alt if you like;
 - right-click a button to clear its key, Escape to cancel;
@@ -707,23 +766,23 @@ The Settings page has seven tabs:
 
 **Sharing** is described in [Sharing scans](#sharing-scans).
 
-**General:**
+**Common settings on a new profile**
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Minimum profit of a vendor deal, per unit | 10c | Lots that earn less on each unit are not listed. |
-| Minimum profit of a resale | 1s | Smaller resale deals are not listed. Also the minimum profit of disenchant deals and bids. |
-| Minimum resale return, % | 20 | Profit divided by cost, for resale deals. |
-| Money one deal may use, % | 80 | The share of the gold you carry that one deal may spend. |
-| Money one item may hold, % | 30 | The share of your gold one item may hold, counting stock already bought plus the new resale. |
-| Smallest profit with a sound notice | 50c | Smaller deals are listed without an alert. |
+| Minimum profit of a vendor deal, per unit | 15c | Lots that earn less on each unit are not listed. |
+| Minimum profit of a resale | 5s | Smaller resale deals are not listed. Also the minimum profit of disenchant deals and bids. |
+| Minimum resale return, % | 35 | Profit divided by cost, for resale deals. |
+| Money one deal may use, % | 50 | The share of the gold you carry that one deal may spend. |
+| Money one item may hold, % | 15 | The share of your gold one item may hold, counting stock already bought plus the new resale. |
+| Smallest profit with a sound notice | 1s | Smaller deals are listed without an alert. |
 | Undercut, % | 0 | How far below the cheapest other seller to post. 0 means one legal price step. |
 | Never post below, % of the usual price | 0 | A floor for every post. 0 turns it off. |
 | Ignore sellers above, % of the usual price | 200 | A cheapest seller above this is ignored, and the item is posted at its usual price. |
 | **Presets** | | **Careful** (what a new profile starts with), **Balanced** (the defaults of profiles made before 2.3.0) and **Aggressive** set the profit, return and money limits in one click. |
 | Check found deals automatically | off | Checks the best unchecked deals by itself when enabled; saved between logins. |
 | Full scan every 15 minutes | off | Starts a full scan whenever the cooldown ends and the auction house is open. |
-| Sniper | off | See [Sniper](#sniper). |
+| Sniper | on | See [Sniper](#sniper). |
 | Sound and screen notice | on | See [Alerts](#alerts). |
 | Price history in item tooltips | on | See [Item tooltips](#item-tooltips). |
 | Keep items in the bags when the market is below their floor | off | Off: such items are posted at the floor. On: they are skipped. |
@@ -732,18 +791,20 @@ The Settings page has seven tabs:
 | Disenchant deals | on | Only for a character who knows Disenchant. |
 | Language | client | English or Ukrainian. Ukrainian clients start in Ukrainian; other clients start in English. Takes effect after `/reload`. |
 
-| Preset | Min. return | Min. resale profit | Min. vendor profit | Money per deal | Money per item | Alert from |
-|---|---|---|---|---|---|---|
-| Careful | 35% | 5s | 15c | 50% | 15% | 1s |
-| Balanced | 20% | 1s | 10c | 80% | 30% | 50c |
-| Aggressive | 10% | 50c | 5c | 95% | 50% | 20c |
+| Preset | Resale return | Resale profit | Vendor per unit | Vendor total | Vendor return | Per deal | Per item | Alert from |
+|---|---|---|---|---|---|---|---|---|
+| Careful | 35% | 5s | 15c | 10s | 5% | 50% | 15% | 1s |
+| Balanced | 20% | 1s | 10c | 1s | 2% | 80% | 30% | 50c |
+| Aggressive | 10% | 50c | 5c | 5c | 0% | 95% | 50% | 20c |
+
+Choosing a preset applies all values immediately. Existing profiles keep their current
+limits on upgrade. Changing a trading limit cancels any pending purchase quote. The addon
+recalculates recent scan results when possible. A fresh check is required before buying.
 
 Money fields accept `1g 20s 5c`, `20s`, `1.5g` or a bare number of silver. Click **Save** to apply
 them. **Save** is off while no box was changed (check boxes and presets are saved at once).
 
 ### Limits
-
-A section of **General**:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -757,7 +818,7 @@ throttle got stuck.
 
 ## Sharing scans
 
-Each Auction Codex user sees only their own full scans, at most one per 15 minutes. Sharing scans pools
+Each Forever Flip user sees only their own full scans, at most one per 15 minutes. Sharing scans pools
 them:
 
 - **More days of history**, and a time-of-week pattern that fills in faster.
@@ -771,13 +832,13 @@ On the **Settings → Sharing** tab:
 
 | Control | What it does |
 |---|---|
-| Accept full scans shared by guild and group members | On by default. Scans from other Auction Codex users of your realm are added to your history. |
+| Accept full scans shared by guild and group members | On by default. Scans from other Forever Flip users of your realm are added to your history. |
 | Send my full scans to the guild after each scan | Off by default. Each of your full scans is sent to the guild in the background. |
 | Send my price history: Guild / Group | Sends your price history once: per item the daily records of the last 7 days (cheapest and usual price, units listed, units seen sold), which hold every full scan of those days, and the prices of your last scan. Sending each scan would not fit: an addon message holds 255 characters and one scan already takes minutes. |
-| Player + Send | Sends it to one player (whisper channel; they need Auction Codex and must accept shared scans). |
+| Player + Send | Sends it to one player (whisper channel; they need Forever Flip and must accept shared scans). |
 | Export as text / Import text | The price history as a text you can send anywhere, for example in Discord, and import on another account or by a friend. |
-| Keep my full scans for the Auction Codex Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
-| Share full scans with every Auction Codex user of the realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in Auction Codex asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
+| Keep my full scans for the Forever Flip Sync helper | On by default. Keeps every full scan auction by auction for the [community sharing](community.md) through GitHub: up to 3 scans (45 minutes) until the helper has uploaded them; uploaded older scans are dropped. The game writes them only at `/reload` or logout, so reload now and then in a long session. A partial answer is not kept. |
+| Share full scans with every Forever Flip user of the realm | On by default. A hidden chat channel (`ForeverFlipPrices`, never shown in chat): after logging in Forever Flip asks who has a newer scan, one player answers and sends it, and everyone who is behind keeps it. Your new scans are offered the same way. |
 
 The tab also shows the community data the Sync helper wrote, and how many full scans are kept for it.
 
@@ -794,26 +855,26 @@ How a scan is sent and received:
 
 ### Buttons, options and bug reports
 
-The add-on compartment (or a minimap button) opens the Auction Codex tab at the auction house, else
-the options; the game's **Options → AddOns → Auction Codex** page has the common switches. `/acx bug` gives one block of text to copy into a bug report.
+The add-on compartment (or a minimap button) opens the Forever Flip tab at the auction house, else
+the options; the game's **Options → AddOns → Forever Flip** page has the common switches. `/ff bug` gives one block of text to copy into a bug report.
 Reading the mailbox ends with one chat line of what it brought.
 
 ### Controller and other interfaces
 
 With the game's gamepad interface the price history, welcome and copy windows join the controller's
 windows: B closes them, the D-pad scrolls lists past the last row, and A on a number or price box
-lets left and right change it (A keeps, B undoes). With ElvUI or EllesmereUI, Auction Codex's own
+lets left and right change it (A keeps, B undoes). With ElvUI or EllesmereUI, Forever Flip's own
 windows and buttons take their look.
 
 ### Saved data that was not read
 
-If the game hands Auction Codex no saved data at login, a window asks what to do. On a first install
-press **Continue**. If you used Auction Codex before, the game did not read the file: press **Reload**.
+If the game hands Forever Flip no saved data at login, a window asks what to do. On a first install
+press **Continue**. If you used Forever Flip before, the game did not read the file: press **Reload**.
 Playing on would replace your history with an empty one at logout.
 
 ### Alerts
 
-When a checked deal can be bought and its profit is at least the alert minimum, Auction Codex:
+When a checked deal can be bought and its profit is at least the alert minimum, Forever Flip:
 
 - plays the auction house sound;
 - flashes the game icon on the taskbar;
@@ -824,15 +885,15 @@ Each item alerts once, and alerts again only after 10 minutes or if the profit g
 
 ### Item tooltips
 
-Item tooltips get a **Auction Codex** block, headed with the auction house its prices belong to
-(for example `Auction Codex: Alliance AH`; outside the auction house, your faction's house). Each line
+Item tooltips get a **Forever Flip** block, headed with the auction house its prices belong to
+(for example `Forever Flip: Alliance AH`; outside the auction house, your faction's house). Each line
 appears only when there is something to show, so items you only hold or could sell to a vendor get
 a block too.
 
 The block needs auction scan data of the house from the last 24 hours. Either way of getting them
-is enough: a complete **Full scan** in the game, or a scan brought by Auction Codex Sync (optional).
+is enough: a complete **Full scan** in the game, or a scan brought by Forever Flip Sync (optional).
 When the newest data are 24 hours old or more, or there are none, the block is replaced by a
-warning with their age: run a Full scan, or Sync and then `/reload`. Nothing else of Auction Codex's
+warning with their age: run a Full scan, or Sync and then `/reload`. Nothing else of Forever Flip's
 is shown then: prices, sales, Sure and Best would all be read from the old data. Running Sync
 counts only when it brings a newer scan of the house. The game's own lines and other addons' lines
 stay.
@@ -843,7 +904,7 @@ stay.
 | **Cheapest today** (N listed) | The lowest price seen today, and how many units the last scan listed. |
 | **Sold per day** … at … | Units measured sold per day between scans, and the median price of the sales seen. Until two scans measured it: *Sales: not measured yet*. |
 | **cheapest / dearest time** | When the time-of-week pattern is known. |
-| **You hold** | Stock you bought (through Auction Codex, a bid, or elsewhere) and what it cost each. |
+| **You hold** | Stock you bought (through Forever Flip, a bid, or elsewhere) and what it cost each. |
 | **On sale by you** | Your auctions of the item now, and the lowest price among them. |
 | **Deal lots, price each** | What one unit of the lots in the item's current deal costs (the average, and the dearest when it differs). The count and the profit are on the deal's row. |
 | **Vendor pays** | What a merchant pays: the game's Sell Price, marked `*` only when the safety margin is set. |
@@ -885,7 +946,7 @@ own mailbox or with another mail addon:
 
 ### Merchant
 
-At a merchant, Auction Codex adds a **Auction Codex** tab beside Merchant and Buyback, and one button
+At a merchant, Forever Flip adds a **Forever Flip** tab beside Merchant and Buyback, and one button
 on the Merchant tab:
 
 - **Sell to vendor (N): total** (top of the Merchant tab) sells, in one click, everything a merchant
@@ -898,7 +959,7 @@ on the Merchant tab:
   wear or wield (a druid's axes, a mage's mail): bound pieces, which never go on the list above, and
   unbound ones the auction house would not pay more for. Cloaks, rings, necks, trinkets and off-hand
   items fit every class and are kept; so are hidden items and stock bought for resale.
-- The **Auction Codex** tab lists the same items under **Sell to this merchant**, each with what the
+- The **Forever Flip** tab lists the same items under **Sell to this merchant**, each with what the
   merchant pays; **Sell all** and **Gear I can't use** sell them.
 - Below, **Buy here, sell on the auction house** lists the items this merchant sells for less than
   they fetch on the auction house. Each row shows the item (hover it for its tooltip), **Vendor** (the
@@ -922,8 +983,8 @@ itself.
 
 ## Key bindings
 
-Set them on **Settings → Key bindings** in the Auction Codex tab, or in the game's **Key Bindings**
-window under **AddOns → Auction Codex**:
+Set them on **Settings → Keys** in the Forever Flip tab, or in the game's **Key Bindings**
+window under **AddOns → Forever Flip**:
 
 | Binding | Action |
 |---|---|
@@ -939,22 +1000,22 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 
 | Command | Action |
 |---|---|
-| `/acx`, `/auctioncodex` (the old `/ff` and `/foreverflip` too) | Version and a short hint. |
-| `/acx dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Auction Codex's look. Open it on the Buy tab. |
-| `/acx diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
-| `/acx rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
-| `/acx bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |
-| `/acx refused` | Lists the items a merchant refused (saved; left off **Sell to vendor** and **To vendor**). `/acx refused clear` forgets them, for a sale the server was too busy to take. |
-| `/acx export` | Opens the journal as CSV. |
-| `/acx log` | Opens Auction Codex's own message window. |
-| `/acx trace` | Prints timing statistics, ten slowest searches and the last 20 trace lines. |
-| `/acx trace stats` · `/acx trace slow` · `/acx trace N` | Prints timing totals, slow searches or the last `N` trace entries. |
-| `/acx trace on` · `/acx trace off` · `/acx trace clear` | Enables/disables diagnostics or erases the stored trace and measurements. |
-| `/acx dev` | Toggles detailed developer traces for actions and events; the basic trace remains separate. |
-| `/acx stats rollback` | Restores the prior derived sales statistics for the current house, if a rebuild backup exists and is not still rebuilding. |
-| `/acx reset` | Opens a confirmation to clear saved addon data while preserving settings. |
-| `/acx look` | Prints UI layer/anchor diagnostics for the auction house category button. |
-| `/acx lang en`, `/acx lang uk` | Sets the language. Type `/reload` afterwards. |
+| `/ff`, `/foreverflip` | Version and a short hint. |
+| `/ff dump` | How the auction house window is built, frame by frame (sizes, anchors, textures, fonts, colours), in a box to copy: for rebuilding Forever Flip's look. Open it on the Buy tab. |
+| `/ff diag` | Statistics of the last full scan: auctions total, read, skipped and your own; items; items with a known vendor price; items below vendor price; items still collecting sales data; deals; then how the last 5 full scan requests ended (read, no answer, list kept changing, dropped by the server, closed while waiting) and how many auctions the server had sent. |
+| `/ff rescan` | Clears the scan cooldown. Use it when the server did not answer a scan and you do not want to wait 15 minutes. The server may still refuse. |
+| `/ff bags` | Lists bag items that are not on the Sell page, with the reason: `bound`, `not_sellable` (the auction house refuses it) or `unknown_kind` (the game has not told what it is yet). Open the auction house first. |
+| `/ff refused` | Lists the items a merchant refused (saved; left off **Sell to vendor** and **To vendor**). `/ff refused clear` forgets them, for a sale the server was too busy to take. |
+| `/ff export` | Opens the journal as CSV. |
+| `/ff log` | Opens Forever Flip's own message window. |
+| `/ff trace` | Prints timing statistics, ten slowest searches and the last 20 trace lines. |
+| `/ff trace stats` · `/ff trace slow` · `/ff trace N` | Prints timing totals, slow searches or the last `N` trace entries. |
+| `/ff trace on` · `/ff trace off` · `/ff trace clear` | Enables/disables diagnostics or erases the stored trace and measurements. |
+| `/ff dev` | Toggles detailed developer traces for actions and events; the basic trace remains separate. |
+| `/ff stats rollback` | Restores the prior derived sales statistics for the current house, if a rebuild backup exists and is not still rebuilding. |
+| `/ff reset` | Opens a confirmation to clear saved addon data while preserving settings. |
+| `/ff look` | Prints UI layer/anchor diagnostics for the auction house category button. |
+| `/ff lang en`, `/ff lang uk` | Sets the language. Type `/reload` afterwards. |
 
 ## Messages
 
@@ -976,10 +1037,10 @@ A key press is an action of yours, like a click, so it may buy, post and cancel.
 | Bid placed. / Auction won. | See [Bids](#bids). |
 | Not enough money. | The deal costs more than you carry. |
 | Wait for the current action. | A purchase or post is still running. |
-| The spending limit of this auction house visit is reached. | Settings → General: raise the limit, or close and reopen the auction house for a new visit. |
+| The spending limit of this auction house visit is reached. | Raise the limit in **Settings → Limits**, or close and reopen the auction house for a new visit. |
 | No deal to buy right now. | The Buy next key found no deal you can afford. |
 
-Errors inside the addon are printed once in chat, as `Auction Codex error: ...`. The latest 20 are
+Errors inside the addon are printed once in chat, as `Forever Flip error: ...`. The latest 20 are
 saved in the SavedVariables file (see [Troubleshooting](#troubleshooting)).
 
 ## Troubleshooting
@@ -999,29 +1060,29 @@ saved in the SavedVariables file (see [Troubleshooting](#troubleshooting)).
   before existing stock. Sales history can be present while no purchase fits those limits.
 - Money gains re-evaluate local scan rows while the five-minute cache is still available. Leads
   still need a fresh live check before buying; this does not launch another full scan.
-- `/acx diag` shows how many items are still collecting data.
+- `/ff diag` shows how many items are still collecting data.
 
 **The scan never starts, or waits forever.** Another addon may have used the account's
-15-minute window. Wait for the countdown, or use `/acx rescan` if the server did not answer.
+15-minute window. Wait for the countdown, or use `/ff rescan` if the server did not answer.
 
 **Buy stays disabled.** The deal must be **ready** (checked in the last 5 minutes) and no other
 search or purchase may be running. Click the deal to check it again.
 
 **Resale estimates look too optimistic.** On a client that reports each auction's time left, sales
 are tracked lot by lot, and expired or cancelled auctions are not counted. Otherwise they look like
-sales between two scans. Either way, Auction Codex limits each purchase to about one day of sales (two
+sales between two scans. Either way, Forever Flip limits each purchase to about one day of sales (two
 units while only one pair of scans exists), caps the resale price at what real sales reached, and
 lowers its trust when your own stock does not sell. Raise **Minimum resale return** or use the
 Careful preset to be more careful.
 
-**Crafting page is empty.** Open your profession windows once; recipes are read from them.
+**Crafting page is empty.** Open your own profession windows, wait for the recipe lists to load and check **?** for the saved count.
 
-**Reporting a bug.** Type `/acx trace` for timing diagnostics and `/acx diag` for scan results.
-If you need an extended trace, reproduce the problem with `/acx dev` enabled, then turn it off
-again. Diagnostic entries are saved in `AuctionCodexData` and may include item keys, search names
+**Reporting a bug.** Type `/ff trace` for timing diagnostics and `/ff diag` for scan results.
+If you need an extended trace, reproduce the problem with `/ff dev` enabled, then turn it off
+again. Diagnostic entries are saved in `ForeverFlipData` and may include item keys, search names
 and timestamps; review them before sharing publicly. Type `/reload`, then open
-`WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua` and copy the `errors` section into an issue.
-The result of `/acx diag` helps too.
+`WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua` and copy the `errors` section into an issue.
+The result of `/ff diag` helps too.
 
 ## A typical session
 

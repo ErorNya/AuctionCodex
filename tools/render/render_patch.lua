@@ -48,6 +48,12 @@ function rec.SetSize(self, w, h)
     rec.SetWidth(self, w)
     rec.SetHeight(self, h)
 end
+function rec.GetWidth(self)
+    return rawget(self, "width")
+end
+function rec.GetHeight(self)
+    return rawget(self, "height")
+end
 function rec.SetTexture(self, path)
     self.tex = path
     self.color = nil
@@ -58,6 +64,9 @@ function rec.SetColorTexture(self, r, g, b, a)
 end
 function rec.SetTexCoord(self, l, r, t, b)
     self.coord = { l, r, t, b }
+end
+function rec.SetRotation(self, radians)
+    self.rotation = radians
 end
 function rec.SetTextureSliceMargins(self, l, t, r, b)
     self.slice = { l, t, r, b }

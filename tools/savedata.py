@@ -1,4 +1,4 @@
-"""Copies of Auction Codex's saved data (WTF/.../SavedVariables/AuctionCodex.lua), kept outside the game.
+"""Copies of Forever Flip's saved data (WTF/.../SavedVariables/ForeverFlip.lua), kept outside the game.
 
 A copy inside the game is not possible: the saved file is already tens of megabytes, near what the
 client can read back (Data.fitSave), and a second copy in it would double that. So the snapshot is a
@@ -11,7 +11,7 @@ copy of the file, made here:
                                               file at logout and would overwrite it); what is there
                                               now is copied first, as savedata-...-before-restore
 
-Settings: ACX_GAME / acx.game (the game folder, as devflow.py), ACX_BACKUPS / acx.backups (default ..\\backups).
+Settings: FF_GAME / ff.game (the game folder, as devflow.py), FF_BACKUPS / ff.backups (default ..\\backups).
 """
 
 from __future__ import annotations
@@ -27,16 +27,26 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import devflow  # noqa: E402
 
 PREFIX = "savedata-"
-FILES = ("AuctionCodex.lua", "AuctionCodex.lua.bak")
+FILES = ("ForeverFlip.lua", "ForeverFlip.lua.bak")
 
 
 def saved_files(game: pathlib.Path) -> list[pathlib.Path]:
-    """Auction Codex's saved files of every account (not the per-character folders: it has none)."""
+    """Forever Flip's saved files of every account (not the per-character folders: it has none)."""
     found = []
     for folder in sorted((game / "WTF" / "Account").glob("*/SavedVariables")):
         for name in FILES:
             if (folder / name).is_file():
                 found.append(folder / name)
+    return found
+
+
+def active_files(game: pathlib.Path) -> list[pathlib.Path]:
+    """One save per account for analysis. Backups must still include all saved_files."""
+    found = []
+    for folder in sorted(game.glob("WTF/Account/*/SavedVariables")):
+        current = folder / "ForeverFlip.lua"
+        if current.is_file():
+            found.append(current)
     return found
 
 
@@ -55,7 +65,7 @@ def game_running() -> bool:
 def backup(game: pathlib.Path, label: str = "", now: datetime.datetime | None = None) -> pathlib.Path | None:
     files = saved_files(game)
     if not files:
-        print("no saved Auction Codex data found under", game / "WTF")
+        print("no saved Forever Flip data found under", game / "WTF")
         return None
     stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
     clean = "".join(c for c in label if c.isalnum() or c in "-_")
@@ -98,7 +108,7 @@ def restore(game: pathlib.Path, name: str) -> int:
         return 1
     files = [f for f in source.rglob("*") if f.is_file() and f.name in FILES]
     if not files:
-        print("the copy holds no Auction Codex files:", source)
+        print("the copy holds no Forever Flip files:", source)
         return 1
     backup(game, "before-restore")
     for src in files:
@@ -118,7 +128,7 @@ def main(args: list[str]) -> int:
         return 2
     game = devflow.game_folder()
     if not game:
-        print("WoW Forever not found (set ACX_GAME or git config acx.game)")
+        print("WoW Forever not found (set FF_GAME or git config ff.game)")
         return 1
     if command == "backup":
         return 0 if backup(game, args[1] if len(args) > 1 else "") else 1

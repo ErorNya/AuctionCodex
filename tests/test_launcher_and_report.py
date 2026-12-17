@@ -7,7 +7,7 @@ from test_addon import SETUP, run
 
 class LauncherAndReportTests(unittest.TestCase):
     def test_report_is_short_and_names_no_character(self):
-        run(SETUP + """local F = AuctionCodex
+        run(SETUP + """local F = ForeverFlip
         UnitName = function() return 'Zyxwen' end
         local me = UnitName('player')
         F.db.errors = { { at = F.Engine.clock(), version = F.version,
@@ -15,12 +15,12 @@ class LauncherAndReportTests(unittest.TestCase):
         for i = 1, 60 do F.Log.add('info', 'line ' .. i .. ' ' .. string.rep('y', 200)) end
         local text = F.Report.text()
         assert(#text <= F.Report.MAX, #text)
-        assert(text:find('Auction Codex ' .. F.version, 1, true) and text:find('boom', 1, true))
+        assert(text:find('Forever Flip ' .. F.version, 1, true) and text:find('boom', 1, true))
         assert(not text:find('SECRET', 1, true), text)
         assert(not text:find(me, 1, true), text)""")
 
     def test_options_welcome_and_buttons(self):
-        run(SETUP + """local F, UI = AuctionCodex, AuctionCodex.UI
+        run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
         local added
         Settings = { RegisterCanvasLayoutCategory = function(p, name)
             return { GetID = function() return name end } end,
@@ -37,10 +37,10 @@ class LauncherAndReportTests(unittest.TestCase):
         F.db.settings.minimapButton = false
         UI.updateMinimap()
         assert(not UI.minimapButton:IsShown())
-        AuctionCodex_OnCompartmentClick('AuctionCodex', 'RightButton')
-        assert(added.opened == 'Auction Codex')
-        AuctionCodex_OnCompartmentEnter('AuctionCodex', Minimap)
-        AuctionCodex_OnCompartmentLeave()""")
+        ForeverFlip_OnCompartmentClick('ForeverFlip', 'RightButton')
+        assert(added.opened == 'Forever Flip')
+        ForeverFlip_OnCompartmentEnter('ForeverFlip', Minimap)
+        ForeverFlip_OnCompartmentLeave()""")
 
 
 if __name__ == "__main__":

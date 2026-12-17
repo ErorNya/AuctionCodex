@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SORT = SETUP + '''local F=AuctionCodex
+SORT = SETUP + '''local F=ForeverFlip
 local UI=F.UI
 local function header(t,label)
     for i,h in pairs(t.headers) do if h:GetText()==label then return h end end

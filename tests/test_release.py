@@ -53,6 +53,44 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(result, '- Stable.\n')
 
 
+class ReleasePreviewTests(unittest.TestCase):
+    VERSION = "3.6.0-beta.1"
+    TEXT = "## [Unreleased]\n\n- Preview.\n\n## [3.5.0-beta.1] - 2026-12-09\n\n- Old.\n"
+
+    def setUp(self):
+        self.tool = tool("preview_release")
+        self.card = (ROOT / ".github/announcements" / f"{self.VERSION}.md").read_text(encoding="utf-8")
+
+    def test_preview_stamps_in_memory_and_supports_the_dated_version(self):
+        before = (ROOT / "CHANGELOG.md").read_bytes()
+        stamped = self.tool.devflow.stamp_changelog(self.TEXT, self.VERSION, "3.5.0-beta.1", "2026-12-16")
+        with patch.object(self.tool.discord, "send", side_effect=AssertionError), \
+                patch.object(self.tool.devflow.subprocess, "run", side_effect=AssertionError):
+            for text in (self.TEXT, stamped):
+                notes, card = self.tool.preview(text, self.VERSION, self.card)
+                self.assertIn("- Preview.", notes)
+                self.assertNotIn("- Old.", notes)
+                self.assertEqual(len(card["components"][0]["components"]), 5)
+                body = card["embeds"][0]["description"]
+                self.assertIn("Update Sync 0xADb first", body)
+                self.assertIn("Спочатку оновіть Sync до 0xADb", body)
+                self.assertEqual(body.count("SavedVariables"), 2)
+        self.assertEqual((ROOT / "CHANGELOG.md").read_bytes(), before)
+
+    def test_preview_rejects_empty_notes_and_missing_or_oversized_highlights(self):
+        with self.assertRaisesRegex(ValueError, "Unreleased"):
+            self.tool.preview("", self.VERSION, self.card)
+        for card in ("## EN\n- One", "## UA\n- Два", self.card + "\n- " + "x" * 4096):
+            with self.assertRaises(ValueError):
+                self.tool.preview(self.TEXT, self.VERSION, card)
+
+    def test_preview_rejects_stale_links(self):
+        _, card = self.tool.preview(self.TEXT, self.VERSION, self.card)
+        card["components"][0]["components"][0]["url"] = "https://example.test/old.zip"
+        with patch.object(self.tool.discord, "message", return_value=card), self.assertRaisesRegex(ValueError, "link"):
+            self.tool.preview(self.TEXT, self.VERSION, self.card)
+
+
 class ReleaseCommandTests(unittest.TestCase):
     """`devflow.py release` turns the Unreleased notes into the version's section."""
 
@@ -60,11 +98,11 @@ class ReleaseCommandTests(unittest.TestCase):
             '[Unreleased]: ../../compare/v3.0.0...HEAD\n[3.0.0]: ../../compare/v2.3.0-beta.1...v3.0.0\n')
 
     def setUp(self):
-        # A commit made with ACX_NO_PUSH runs these tests from its hook: the release must not see it.
+        # A commit made with FF_NO_PUSH runs these tests from its hook: the release must not see it.
         variables = patch.dict(os.environ)
         variables.start()
         self.addCleanup(variables.stop)
-        os.environ.pop('ACX_NO_PUSH', None)
+        os.environ.pop('FF_NO_PUSH', None)
 
     def test_the_unreleased_notes_become_the_version_and_the_links_follow(self):
         flow = tool('devflow')
@@ -125,7 +163,7 @@ class ReleaseCommandTests(unittest.TestCase):
             flow.TOC, flow.UTIL, flow.CHANGELOG = folder / 'a.toc', folder / 'Util.lua', folder / 'CHANGELOG.md'
             flow.TOC.write_text('## Version: 3.0.0\n', encoding='utf-8')
             flow.UTIL.write_text('F.version = "3.0.0"\n', encoding='utf-8')
-            flow.SYNC = folder / 'auctioncodex_sync.py'
+            flow.SYNC = folder / 'foreverflip_sync.py'
             flow.SYNC.write_text('VERSION = "3.0.0"\n', encoding='utf-8')
             flow.CHANGELOG.write_text(self.TEXT, encoding='utf-8')
             answers = {('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH, ('rev-parse', 'HEAD'): 'abc1234'}
@@ -163,7 +201,7 @@ class ReleaseCommandTests(unittest.TestCase):
                 flow.TOC.write_text('## Version: 3.0.0\n', encoding='utf-8')
                 flow.UTIL.write_text('F.version = "3.0.0"\n', encoding='utf-8')
                 flow.CHANGELOG.write_text(self.TEXT, encoding='utf-8')
-                flow.SYNC = folder / 'auctioncodex_sync.py'
+                flow.SYNC = folder / 'foreverflip_sync.py'
                 if name != 'missing':
                     flow.SYNC.write_text('VERSION = "3.0.0"\n', encoding='utf-8')
                 flow.git = lambda *args, **_: {('rev-parse', '--abbrev-ref', 'HEAD'): flow.BRANCH}.get(args, '')
@@ -183,18 +221,18 @@ class ReleaseCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = pathlib.Path(folder)
             game, root = folder / 'game', folder / 'backups'
-            target = game / 'Interface' / 'AddOns' / 'AuctionCodex'
+            target = game / 'Interface' / 'AddOns' / 'ForeverFlip'
             target.mkdir(parents=True)
-            (target / 'AuctionCodex.toc').write_text('## Version: 3.0.0\n', encoding='utf-8')
+            (target / 'ForeverFlip.toc').write_text('## Version: 3.0.0\n', encoding='utf-8')
             saved = game / 'WTF' / 'Account' / 'A#1' / 'SavedVariables'
             saved.mkdir(parents=True)
-            (saved / 'AuctionCodex.lua').write_text('AuctionCodexData = {}\n', encoding='utf-8')
+            (saved / 'ForeverFlip.lua').write_text('ForeverFlipData = {}\n', encoding='utf-8')
             (saved / 'Other.lua').write_text('x = 1\n', encoding='utf-8')
             (root / 'by-hand').mkdir(parents=True)
             for i in range(7):
                 kept = flow.backup_before_install(game, target, root, stamp=f'2026111{i}-000000')
-            self.assertTrue((kept / 'AuctionCodex' / 'AuctionCodex.toc').is_file())
-            self.assertTrue((kept / 'SavedVariables' / 'A#1' / 'AuctionCodex.lua').is_file())
+            self.assertTrue((kept / 'ForeverFlip' / 'ForeverFlip.toc').is_file())
+            self.assertTrue((kept / 'SavedVariables' / 'A#1' / 'ForeverFlip.lua').is_file())
             self.assertFalse((kept / 'SavedVariables' / 'A#1' / 'Other.lua').exists(), 'only our files')
             names = sorted(p.name for p in root.iterdir())
             self.assertEqual(len(names), flow.AUTO_KEEP + 1, names)
@@ -205,7 +243,7 @@ class ReleaseCommandTests(unittest.TestCase):
             # Retail is backed up apart and pruned apart: the same second keeps both copies.
             retail = flow.backup_before_install(game, target, root, stamp='20261116-000000', flavor='retail')
             self.assertEqual(retail.name, flow.AUTO_BACKUP + '20261116-000000-retail')
-            self.assertTrue((root / (flow.AUTO_BACKUP + '20261116-000000') / 'AuctionCodex').is_dir())
+            self.assertTrue((root / (flow.AUTO_BACKUP + '20261116-000000') / 'ForeverFlip').is_dir())
             for i in range(7):
                 flow.backup_before_install(game, target, root, stamp=f'2026112{i}-000000', flavor='retail')
             names = sorted(p.name for p in root.iterdir())
@@ -245,6 +283,43 @@ class ReleaseCommandTests(unittest.TestCase):
 
 
 class PackageTests(unittest.TestCase):
+    def documents(self):
+        for name in ('LICENSE', 'NOTICE.md', 'README.md', 'CHANGELOG.md'):
+            yield name, ROOT / name
+        yield 'LICENSE-lucide.txt', ROOT / 'tools' / 'icons' / 'svg' / 'LICENSE-lucide.txt'
+        for name in ('Media/Inter-OFL.txt', 'Media/Cascadia-OFL.txt', 'Libs/LibAHTab/LICENSE',
+                     'Libs/CallbackHandler-1.0/LICENSE.txt', 'Libs/LibDataBroker-1.1/NOTICE.txt',
+                     'Libs/LibStub/LibStub.lua'):
+            yield name, ROOT / 'ForeverFlip' / name
+
+    def test_local_install_keeps_the_same_documents_as_the_archive(self):
+        flow = tool('devflow')
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            game = pathlib.Path(folder) / 'game'
+            target = game / 'Interface' / 'AddOns' / 'ForeverFlip'
+            with patch.object(flow, 'backups_folder', return_value=pathlib.Path(folder) / 'backups'):
+                flow.install_into(game, 'test')
+            for name, source in self.documents():
+                with self.subTest(name=name):
+                    self.assertEqual((target / name).read_bytes(), source.read_bytes())
+
+    def test_missing_icon_licence_stops_before_writing_the_archive_or_installation(self):
+        build, flow = tool('build'), tool('devflow')
+        version, files = build.read_toc()
+        missing = dict(self.documents())['LICENSE-lucide.txt']
+        is_file = pathlib.Path.is_file
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                pathlib.Path, 'is_file', lambda path: path != missing and is_file(path)):
+            root = pathlib.Path(folder)
+            archive = root / f'ForeverFlip-{version}.zip'
+            archive.write_bytes(b'previous build')
+            with self.assertRaisesRegex(FileNotFoundError, missing.name):
+                build.package(version, files, root)
+            self.assertEqual(archive.read_bytes(), b'previous build')
+            with self.assertRaisesRegex(FileNotFoundError, missing.name):
+                flow.install_into(root / 'game', 'test')
+            self.assertFalse((root / 'game').exists())
+
     def test_archive_contains_current_version_and_every_runtime_file(self):
         build = tool('build')
         version, files = build.read_toc()
@@ -253,18 +328,24 @@ class PackageTests(unittest.TestCase):
             archive = build.package(version, files, pathlib.Path(folder))
             with zipfile.ZipFile(archive) as package:
                 names = set(package.namelist())
-                self.assertIn('AuctionCodex/Bindings.xml', names)
-                self.assertIn('AuctionCodex/LICENSE', names)
-                for name in ['AuctionCodex.toc'] + [f.replace('\\', '/') for f in files]:
-                    self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / 'AuctionCodex' / name).read_bytes())
-                for name in ('README.md', 'CHANGELOG.md'):
-                    self.assertEqual(package.read('AuctionCodex/' + name), (ROOT / name).read_bytes())
+                self.assertEqual({i.create_system for i in package.infolist()}, {3})
+                libraries = [n for n in package.namelist() if n.startswith('ForeverFlip/Libs/') and
+                             n != 'ForeverFlip/Libs/Libs.xml']
+                self.assertEqual(libraries, sorted(libraries, key=lambda n: n.split('/')))
+                self.assertIn('ForeverFlip/Bindings.xml', names)
+                for name in ['ForeverFlip.toc'] + [f.replace('\\', '/') for f in files]:
+                    self.assertEqual(package.read('ForeverFlip/' + name), (ROOT / 'ForeverFlip' / name).read_bytes())
+                for name, source in self.documents():
+                    with self.subTest(name=name):
+                        path = 'ForeverFlip/' + name
+                        self.assertEqual(package.namelist().count(path), 1)
+                        self.assertEqual(package.read(path), source.read_bytes())
                 self.assertFalse(any(name.startswith(('tests/', 'tools/')) for name in names))
-                self.assertIn(('## Version: ' + version).encode(), package.read('AuctionCodex/AuctionCodex.toc'))
-                self.assertIn('AuctionCodex/Media/Logo.tga', names, 'the AddOns list icon is packaged')
+                self.assertIn(('## Version: ' + version).encode(), package.read('ForeverFlip/ForeverFlip.toc'))
+                self.assertIn('ForeverFlip/Media/Logo.tga', names, 'the AddOns list icon is packaged')
 
     def test_addons_list_shows_it_under_auctions_with_its_icon(self):
-        toc = (ROOT / 'AuctionCodex' / 'AuctionCodex.toc').read_text(encoding='utf-8')
+        toc = (ROOT / 'ForeverFlip' / 'ForeverFlip.toc').read_text(encoding='utf-8')
         self.assertIn('## Category-enUS: Auctions', toc)
         self.assertIn('## Category-ruRU: Лоты', toc)
         icon = [line for line in toc.splitlines() if line.startswith('## IconTexture:')]

@@ -1,5 +1,100 @@
 ## Interface: 16001, 120105
-## Title: ForeverFlip (moved to Auction Codex)
-## Notes: Keeps the saved data of ForeverFlip until Auction Codex has taken it over. Holds no code.
-## Version: 1
+## Title: Forever Flip
+## Notes: Auction house trading assistant: finds lots below vendor price or far below the next seller, verifies them live and helps buy, post and track profit.
+## Author: Forever Flip contributors
+## X-License: GPL-3.0-only (see NOTICE.md for the linking permission and other licenses)
+## Category-enUS: Auctions
+## Category-deDE: Auktionen
+## Category-esES: Subastas
+## Category-esMX: Subastas
+## Category-frFR: Ventes
+## Category-itIT: Aste
+## Category-koKR: 경매
+## Category-ptBR: Leilões
+## Category-ruRU: Лоты
+## Category-zhCN: 拍卖
+## Category-zhTW: 拍賣
+## IconTexture: Interface\AddOns\ForeverFlip\Media\Logo
+## Version: 3.6.0-beta.1
+## AddonCompartmentFunc: ForeverFlip_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: ForeverFlip_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: ForeverFlip_OnCompartmentLeave
+## OptionalDeps: auxForever, ForeverFlip_Shared, ForeverFlip_Official, ElvUI, EllesmereUI
 ## SavedVariables: ForeverFlipData, ForeverFlipRaw
+
+Libs\Libs.xml
+Core\Util.lua
+Data\Suffixes.lua
+Data\NoDisenchant.lua
+Data\Supplies.lua
+Data\RecipeBook.lua
+Core\Compat.lua
+Locale\Locale.lua
+Core\Log.lua
+Modules\Market.lua
+Core\Data.lua
+Modules\Shopping.lua
+Modules\ShoppingImport.lua
+Modules\Sellers.lua
+Modules\Plans.lua
+Modules\AH.lua
+Modules\Scan.lua
+Modules\Deals.lua
+Modules\Sniper.lua
+Modules\Trade.lua
+Modules\Mail.lua
+Modules\Analytics.lua
+Modules\Merchant.lua
+Modules\Disenchant.lua
+Modules\Crafting.lua
+Modules\Levelling.lua
+Modules\Bids.lua
+Modules\Share.lua
+Modules\Advisor.lua
+Modules\Transfer.lua
+Core\Raw.lua
+Core\Report.lua
+Core\Core.lua
+UI\UI.lua
+UI\UIHistory.lua
+UI\UISelection.lua
+UI\UIIcons.lua
+UI\UITheme.lua
+UI\UISkin.lua
+UI\UIGamepad.lua
+UI\UIDeals.lua
+UI\UIShopping.lua
+UI\UISelling.lua
+UI\UIAnalytics.lua
+UI\UICrafting.lua
+UI\UILevelling.lua
+UI\UIJournal.lua
+UI\UIAdvisor.lua
+UI\UISettings.lua
+UI\UIStatus.lua
+UI\UITab.lua
+UI\UIWindow.lua
+UI\UIBrowseCategories.lua
+UI\UIHouse.lua
+UI\UITooltip.lua
+UI\UIMerchant.lua
+UI\UILauncher.lua
+UI\UITransfer.lua
+UI\UISimple.lua
+Classic\Classic.lua
+Classic\ClassicMain.lua
+Classic\ClassicDeals.lua
+Classic\ClassicSelling.lua
+Classic\ClassicAnalytics.lua
+Classic\ClassicCrafting.lua
+Classic\ClassicLevelling.lua
+Classic\ClassicJournal.lua
+Classic\ClassicAdvisor.lua
+Classic\ClassicSettings.lua
+Classic\ClassicStatus.lua
+Classic\ClassicTab.lua
+Classic\ClassicTooltip.lua
+Classic\ClassicMerchant.lua
+Classic\ClassicLauncher.lua
+Classic\ClassicTransfer.lua
+Classic\ClassicSimple.lua

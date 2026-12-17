@@ -5,7 +5,7 @@ import unittest
 from test_addon import run
 
 
-WOOL = '''local F=AuctionCodex;local T,UI=F.Trade,F.UI
+WOOL = '''local F=ForeverFlip;local T,UI=F.Trade,F.UI
 F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 F.db.settings.vendorMargin=0
 addItem(3530,'Wool Bandage',28,'commodity');putBag(0,1,3530,41)
@@ -99,7 +99,7 @@ if __name__ == '__main__':
 class VendorOfferTests(unittest.TestCase):
     """A vendor offer is sure money: it is listed whatever the purse holds, and bought in part."""
 
-    OFFER = '''local F=AuctionCodex
+    OFFER = '''local F=ForeverFlip
 addItem(11,'Cheap Cloth',90000,'commodity')
 for i=1,3 do addAuction(11,9000,5) end
 fullScan()
@@ -114,7 +114,10 @@ local d=F.Deals.get('c:11')
         F.UI.refresh()
         local r=F.UI.vendorTable.rows[1]
         assert(r and r:IsShown() and r.cols[1]:GetText()=='15', 'the whole offer is in the row')
-        assert(r.cols[6]:GetText():find('afford it yet',1,true), r.cols[6]:GetText())
+        assert(r.cols[6]:GetText():find('funds',1,true), r.cols[6]:GetText())
+        assert(F.UI.dealStateText(d):find('afford it yet',1,true))
+        assert(r.cols[2]:GetText()==F.Util.tableMoney(9000))
+        assert(r.cols[5]:GetText()==F.Util.money(d.exit-9000))
         assert(not F.UI.buyButton:IsEnabled(), 'nothing to buy yet')''')
 
     def test_the_click_buys_the_part_the_money_covers(self):

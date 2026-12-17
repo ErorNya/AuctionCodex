@@ -7,7 +7,7 @@ import unittest
 from test_addon import SETUP, run
 
 BASE = SETUP + r'''enableBrowse()
-local F, D = AuctionCodex, AuctionCodex.Deals
+local F, D = ForeverFlip, ForeverFlip.Deals
 F.db.settings.autoVerify = false
 fullScan()
 local keys = {}
@@ -23,7 +23,8 @@ end
 
 class PreQueryTests(unittest.TestCase):
     def test_a_deal_nobody_sells_any_more_is_settled_by_the_first_query(self):
-        run(BASE + r'''local gone = F.Util.parseKey(keys[1]).id
+        run(BASE + r'''local gone = 10
+        assert(D.get('c:10'))
         for i = #auctions, 1, -1 do
             if auctions[i].item == gone then table.remove(auctions, i) end
         end
@@ -33,7 +34,12 @@ class PreQueryTests(unittest.TestCase):
         browseAnswer()
         run(1)
         assert(not D.preFlight(), 'answered')
-        assert(not D.get(keys[1]), 'the deal nobody sells is gone without a search of its own')
+        assert(D.search and D.search.key == keys[1] and D.batch.done == 0)
+        assert(D.get('c:10') and D.pending('c:10'), 'wait for earlier rows in the table')
+        assert(count('SendSearchQuery') + count('SendSellSearchQuery') == before + 1)
+        answer()
+        assert(count('SendSearchQuery') + count('SendSellSearchQuery') == before + 1)
+        assert(not D.get('c:10'), 'the deal nobody sells is gone without a search of its own')
         local same = 0
         for _, k in ipairs(keys) do if F.Util.parseKey(k).id == gone then same = same + 1 end end
         assert(D.batch.settled == same and #keys > same, tostring(D.batch.settled))
@@ -54,7 +60,8 @@ class QuickCheckTests(unittest.TestCase):
     """The deals listed are old: one query takes out the stale ones before Check all or a scan."""
 
     def test_old_deals_nobody_sells_leave_first(self):
-        run(BASE + r'''local gone = F.Util.parseKey(keys[1]).id
+        run(BASE + r'''local gone = 10
+        assert(D.get('c:10'))
         for i = #auctions, 1, -1 do
             if auctions[i].item == gone then table.remove(auctions, i) end
         end

@@ -1,7 +1,7 @@
 # Saved data
 
-Auction Codex stores settings and accounting in `AuctionCodexData`, and raw scans in `AuctionCodexRaw`, in
-`WTF/Account/<ACCOUNT>/SavedVariables/AuctionCodex.lua`. The game writes this file at logout and on
+Forever Flip stores settings and accounting in `ForeverFlipData`, and raw scans in `ForeverFlipRaw`, in
+`WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`. The game writes this file at logout and on
 `/reload`.
 
 To reset the addon completely, delete that file while the game is closed. To reset only one
@@ -13,7 +13,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`7`). Migration 6 adds ignored sellers and migration 7 adds each character's owned auction snapshots. A file from a newer Auction Codex is left as it is. |
+| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`8`). Migration 8 consolidates window scaling, opens Forever Flip first and checks for a legacy chat tab once. A file from a newer Forever Flip is left as it is. |
 | `salesModel` | number | Sales-estimation model (`4`). Older derived sales/flow/pending values and daily sold counts are reset once; prices, positions and journals are retained. |
 | `vendorMarginReset` | boolean | The one-time default vendor-margin migration has run. |
 | `settings` | table | User settings, see below. |
@@ -41,17 +41,17 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `hiddenShopping` | table | Saved rules for ignored items. Restoring a rule keeps its price range, quantity and resale target if no newer rule exists. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
 | `ignoredSellers` | table | `ignoredSellers[scope][normalizedNameRealm]` holds the display name `Character-Realm`. Only buying suggestions are filtered. A group with multiple owners is excluded only when every owner is known and ignored. |
-| `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/acx refused clear` empties it. |
-| `blockedActions` | list | The last game reports of "Auction Codex has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/acx diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
+| `refused` | table | `refused[itemID]` = true: a merchant did not take it in three tries. `/ff refused clear` empties it. |
+| `blockedActions` | list | The last game reports of "Forever Flip has been blocked from an action" (time, version, event, function, what the addon was doing), newest first, bounded. `/ff diag` shows them. Until schema 5 both lived in one `blocked` table; migration 5 split it. |
 | `merchantPrices` | table | `merchantPrices[itemID]` = price per unit a merchant asked. |
 | `gold` | table | `gold[owner][day]` = the character's money on that day (day = Unix time / 86400), kept 60 days. |
 | `errors` | array | The latest 20 addon errors, newest first: `{ at, version, message }`. |
-| `diag` | table | The last `/acx diag` result. |
+| `diag` | table | The last `/ff diag` result. |
 | `gearEndings`, `gearPending`, `gearLocale`, `gearSeeded` | table, table, string, boolean | The ending numbers of gear names learned from lots (`gearLocale` = the client language of the names), pairs waiting for the next login to rekey saved tables, and whether `itemKeys` was already read for them. |
 | `trip` | table, while a trip is under way | `{ direction = "out" \| "back", from, to, at, items = { [key] = { name, qty, bought, max, sell, net } } }` (Between houses). |
 | `carried` | table | `carried[key]` = the auction house scope stock of a trip was bought for; cleared when the trip ends. |
 | `introSeen` | boolean | The welcome page of the first opening was shown. |
-| `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/acx trace off`. |
+| `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/ff trace off`. |
 | `traceStats` | table | Measurements by kind: `{ [kind] = { n, total, max, maxAt } }`; values are milliseconds unless the kind specifies seconds. |
 | `traceSlow` | array | Up to 25 slowest searches, sorted by duration: `{ ms, key, name, why, at }`. |
 | `tipSkew` | table | Per-font tooltip width correction (`tipSkew[font]`), learned from rendered tooltips; observations are bounded to ±20 pixels. |
@@ -73,10 +73,11 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `tellAuctions` | `true` | Chat lines when an auction is undercut or a cancelled one is back in the bags. |
 | `sellMinReturn` | `0.05` | Minimum return on selling owned stock over actual cost, including lost deposits. |
 | `itemShare` | `0.3` | Share of the gold one item may hold (stock plus the new resale). |
-| `duration` | `3` | Posting duration: `1` = 2 h, `2` = 8 h, `3` = 24 h, `0` = automatic. |
+| `duration` | `0` | On Forever, `1` = 2 h, `2` = 8 h, `3` = 24 h, `0` = automatic. |
 | `autoScan` | `false` | Automatic full scan every 15 minutes; enabled in Settings. |
 | `sniper` | `false` | Sniper on; enabled in Settings. |
 | `autoVerify` | `false` | Check discovered deals in the background; enabled in Settings. |
+| `reviewLeads` | `true` | Show review rows on Resale and To vendor. |
 | `alerts` | `true` | Sound and screen alerts. |
 | `alertMinProfit` | `50` | Smallest profit that raises an alert. |
 | `tooltipPrices` | `true` | Price lines in item tooltips. |
@@ -89,9 +90,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `disenchant` | `true` | Disenchant deals (only for a character who knows Disenchant). |
 | `shareReceive` | `true` | Merge full scans shared by guild and group members. |
 | `shareAuto` | `false` | Send each own full scan to the guild. |
-| `rawScans` | `true` | Keep full scans for the Auction Codex Sync helper. |
+| `rawScans` | `true` | Keep full scans for the Forever Flip Sync helper. |
 | `sniperNoGear` | `false` | The sniper and the quick scan leave equipment out, except the shopping list's. |
-| `shareChannel` | `true` | Share full scans with every Auction Codex user of the realm over a hidden channel. |
+| `shareChannel` | `true` | Share full scans with every Forever Flip user of the realm over a hidden channel. |
 | `vendorMargin` | `0` | Percent off the client's vendor price while a merchant has not confirmed it (the old default of 20 is reset once, `vendorMarginReset`). |
 | `spendLimit` | `0` | Gold one auction house visit may spend on deals; `0` = no limit. |
 | `leaveLots` | `0` | Cheap units of a vendor deal left for other buyers. |
@@ -104,19 +105,24 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `logSound` | `true` | Play an alert on an error. |
 | `soundSold` | `true` | Play a sound on a confirmed sold auction. |
 | `soundOutbid` | `true` | Play a sound when outbid. |
-| `windowScale` | `1` | UI scale on Settings → Display. |
+| `uiScalePercent` | `100` | Manual zoom relative to the fitted window, set under Settings → Interface. |
+| `pixelPerfect` | `false` | Match physical pixels when the window fits. Retains the saved manual scale. |
 | `minimapButton` | `nil` | Minimap button on or off; `nil` shows it only where the client has no add-on compartment. |
-| `mode` | `"simple"` | `"simple"`: the small window opens with the auction house; `"expert"`: only the Auction Codex tab. |
+| `mode` | `"expert"` | The current mode, expert or simple. |
+| `openSimple` | `nil` | Open the small window alongside Forever Flip Buy. |
+| `startTab` | `"codex"` | In expert mode, open Forever Flip or its Buy page. |
 | `simpleAt` | `nil` | `{ x, y }` where the simple window was dragged to. |
 | `minimapAngle` | `200` | Where on the minimap's edge the button sits, in degrees. |
 | `logTabMade` | `false` | Whether the private chat tab has already been created. |
 | `vendorMinDeal` | `1000` | The least a whole vendor deal must bring (copper). |
 | `vendorMinROI` | `0.05` | The least return a whole vendor deal must bring. |
 | `adaptivePrice` | `false` | Posts of an item that nearly always sells go up to 10% above the cheapest seller (Advisor -> Plan). |
-| `trace` | enabled unless `false` | Collect bounded trace records. `/acx trace on` enables; `/acx trace off` disables. |
-| `dev` | off unless `true` | Include detailed actions, events, pages and frame timings in the trace. `/acx dev` toggles this mode. |
+| `trace` | enabled unless `false` | Collect bounded trace records. `/ff trace on` enables; `/ff trace off` disables. |
+| `dev` | off unless `true` | Include detailed actions, events, pages and frame timings in the trace. `/ff dev` toggles this mode. |
 
-These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NEW_PRESET = "careful"` overrides six thresholds: `minROI`, `minProfit`, `vendorMinProfit`, `spendShare`, `itemShare`, and `alertMinProfit`. Existing saved settings are preserved. Missing settings are filled in from `D.DEFAULTS` at load.
+The table lists the defaults used for missing settings. A new profile applies the **Careful**
+preset and enables the sniper. An upgrade preserves the user's trading limits. The Balanced
+and Aggressive presets also change the minimum total vendor profit and return when selected.
 
 ## `markets[scope]`
 
@@ -124,7 +130,7 @@ These are `D.DEFAULTS` (the Balanced baseline). On **first install only**, `D.NE
 |---|---|
 | `history[key]` | Per-item history, see below. Items not seen in a full scan for 14 days are removed. |
 | `peak` | Largest complete scan in the last day, `{ total, at }`, used to reject partial server answers. |
-| `last` | The last scan, written on logout and when another house opens, kept until the next scan: `{ at, total, read, skipped, own, stats, deals, pool, hot, ownersKnown, ownUnits }`. `deals` are saved deals without their live rows, `pool` holds items still waiting for a vendor price (up to 6000), `hot` is the sniper list, `ownersKnown` whether the scan named sellers, `ownUnits[key]` the units of your own lots at the time of the scan. |
+| `last` | The last scan, written on logout and when another house opens, kept until the next scan: `{ at, total, read, skipped, partial, unread, own, stats, deals, reviews, pool, hot, ownersKnown, ownUnits }`. `reviews` holds separate read-only vendor and resale candidates. `deals` are saved deals without their live rows, `pool` holds items still waiting for a vendor price (up to 6000), `hot` is the sniper list, `ownersKnown` whether the scan named sellers, `ownUnits[key]` the units of your own lots at the time of the scan. |
 
 ### `history[key]`
 
@@ -140,7 +146,9 @@ Sync. TSM is an optional input to the offline calibration tool only.
 | `flow` | Sales between scans: `{ hours, sold = {4}, pairs, at, market, watched }`. These are decayed sums with a 2-day half-life. `pairs` is capped at 99; `watched` counts the hours watched since the last sale, without decay. |
 | `units` | Units listed in the last scan. |
 | `hits` | Decaying count of scans in which the item was near a deal (sniper score). |
-| `days` | Up to 14 daily records `{ d = day number, min = cheapest unit price, m = usual price, n = units listed, o = sellers named, s = units sold, lm, lmin, cm, cmin }`. `m`/`min` combine every source; `lm`/`lmin` come from own full scans only and `cm`/`cmin` from shared (community) scans only, for the market reference. Present only for items traded often enough. |
+| `days` | Up to 14 daily records `{ d = day number, min = cheapest unit price, m = usual price, n = units listed, o = sellers named, s = units sold, lm, lmin, cm, cmin }`. `m`/`min` combine every source; `lm`/`lmin` come from own full scans only and `cm`/`cmin` from shared (community) scans only, for the market reference. A record whose prices came from one source alone is saved without that source's pair and with a number first in the list (`1`: `cm`/`cmin` equal `m`/`min`, `2`: `lm`/`lmin` do, `3`: both), so it takes half the memory; read the pairs with `Util.dayField` and open a record with `Util.dayOpen` before changing `m` or `min`. Present only for items traded often enough. |
+| `hr`, `mo` | Chart prices from local scans for the last 24 hours and 30 days. Each string holds one price per slot and leaves missing slots empty. |
+| `siteHours`, `sharedDays` | Additional hourly and daily chart prices from imports. These compact series can fill gaps without extending the 14-day market reference. |
 | `lots` | The item's lots of the last scan as text, `"price:count:band,..."` in scan order (up to 300), for lot-by-lot sales tracking. |
 | `lotsAt` | Time of the scan `lots` comes from. |
 | `lotOwners` | Parallel comma-separated seller tags for `lots`; tags avoid storing seller names. |
@@ -156,12 +164,13 @@ Sync. TSM is an optional input to the offline calibration tool only.
 
 | Field | Meaning |
 |---|---|
+| `homeScope` | On WoW Forever, the region, ruleset (including ` (HC)` where applicable) and home faction saved on entering the world or opening an auction house. Sync uses it even if the last visit was to a neutral house. |
 | `positions[key]` | Stock bought and not sold: `{ qty, cost, name, since, mode = "vendor" \| "flip" \| "shop" \| "disenchant", exit }`. `cost` is the total cost of the remaining units. |
 | `journal` | Up to 500 entries, oldest first. Entries include `{ at, kind, key, name, qty, amount, profit }`. Buys, posts, cancels and sales with a known house carry `scope`. A sale by mail can lack a house if the original listing is ambiguous. Other kinds are `vendor`, `expired` and `return`. A return corrects a purchase that was actually a post coming back by mail. Expiries, cancels and returns record lost deposits and fees. A loss booked without stock has negative `profit`. |
 | `stats[key]` | Item totals: `{ name, bought, spent, sold, earned, profit, days, lastSale }`. `days` is the sum of days held per unit sold. |
-| `listings` | Auctions posted through Auction Codex: price, quantity, auction IDs and scope, used to book sales. After 3 days a listing no longer counts as on sale, but it is kept up to 31 days while a sale or cancel booked from it waits for its mail. |
+| `listings` | Auctions posted through Forever Flip: price, quantity, auction IDs and scope, used to book sales. After 3 days a listing no longer counts as on sale, but it is kept up to 31 days while a sale or cancel booked from it waits for its mail. |
 | `ownedSnapshots[scope]` | Private buyouts for undercut alerts, one snapshot per character and house. Each update records `at` and increments `revision`. The table also holds `complete`, `rows`, optional `removed` and the last incremental cleanup time `pruned`. |
-| `cancels` | `cancels[auctionID]` = a cancel made with Auction Codex `{ at, scope, key, name, qty, lost, estimated, listed, back, booked }`; its loss is booked once the next list of your auctions or its mail confirms it. |
+| `cancels` | `cancels[auctionID]` = a cancel made with Forever Flip `{ at, scope, key, name, qty, lost, estimated, listed, back, booked }`; its loss is booked once the next list of your auctions or its mail confirms it. |
 | `booked[auctionID]` | Sold auctions already booked, so a sale is never counted twice. |
 | `unknown` | Purchases without an answer from the server, waiting to be settled on the Journal page. |
 | `awaitMail` | Per-item quantities already booked as purchases, awaiting matching buyer invoices so stock is not counted twice (kept 31 days, the life of auction mail). |
@@ -190,13 +199,13 @@ the house, prices, quantities and snapshot metadata. Character and seller names 
 The site ignores older revisions and drops expired rows. Sync retries unacknowledged snapshots
 separately from the private journal. The community feed contains neither of these private tables.
 
-## `AuctionCodexRaw`
+## `ForeverFlipRaw`
 
 A second SavedVariables table in the same file, written only with **Keep my full scans for the
-Auction Codex Sync helper** on:
+Forever Flip Sync helper** on:
 
 ```lua
-AuctionCodexRaw = {
+ForeverFlipRaw = {
     format = "FFR1",
     scans = { -- newest first, at most 3; uploaded older entries are removed
         { scope = "Realm-Alliance", realm = "Realm", faction = "Alliance", at = <time>, count = <auctions>,
@@ -206,17 +215,19 @@ AuctionCodexRaw = {
 ```
 
 Each line of `rows` is `itemID,count,buyout,minBid,bid,timeLeftBand,own,kind,name`; see
-[Community scans](community.md) and the data repository for the meaning of the fields. `seal` is a
-checksum of the lines, the realm, the time and the number of auctions, computed while the scan was
-read; the Sync helper and the data repository refuse a scan whose lines no longer match it.
+[Community scans](community.md) and the data repository for the meaning of the fields.
+When the client loads a missing item type or gear name during the scan, Forever Flip fills it
+only if the original auction fields still match. Unresolved names stay blank. The `seal`
+checksum covers the final lines, the realm, the time and the number of auctions. The Sync helper
+and the data repository refuse a scan whose lines no longer match it.
 
-## `AuctionCodexShared`
+## `ForeverFlipShared`
 
-Not saved by the game: a global set by the **AuctionCodex_Shared** addon, which the Sync helper writes.
+Not saved by the game: a global set by the **ForeverFlip_Shared** addon, which the Sync helper writes.
 It contains `{ generated = <time>, scans = { "FF3|...", ... }, uploaded = {...}, status = {...}, latest = { version, beta, page } }` when those fields are provided by Sync. `FF1` and `FF2` remain readable as older summary formats; `latest` lets the addon announce a newer release without accessing the internet. Imported scans are merged at login.
 
 ## Compatibility
 
-Data from the pre-release builds that already used `AuctionCodexData` is kept and used as is. The
-older `AuctionCodexDB` and `AuctionCodexLegacyDB` tables are not read. If they are still in the file,
+Data from the pre-release builds that already used `ForeverFlipData` is kept and used as is. The
+older `ForeverFlipDB` and `ForeverFlipLegacyDB` tables are not read. If they are still in the file,
 they disappear the next time the game writes it.

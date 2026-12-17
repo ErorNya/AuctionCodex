@@ -3,10 +3,8 @@
 Usage:
     python tools/build.py [--output dist] [--skip-tests]
 
-The archive contains the AuctionCodex/ folder (the TOC, every file it loads and the licence) and
-ForeverFlip/, a TOC only, which keeps the saved variables of the addon's old name so the addon can
-take them over and the old addon's code is no longer loaded. It can be unpacked straight into
-Interface/AddOns. Before packaging the script checks that:
+The archive contains the ForeverFlip/ folder (the TOC, every file it loads and the licence). It can
+be unpacked straight into Interface/AddOns. Before packaging the script checks that:
 
 * every file listed in the TOC exists and no stray .lua file is left out of it;
 * the TOC version matches F.version in Util.lua and the Sync helper's VERSION;
@@ -29,12 +27,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from sync_repo import HELPER, sync_folder  # noqa: E402
 
-ADDON = ROOT / "AuctionCodex"
-TOC = ADDON / "AuctionCodex.toc"
-OLD_TOC = ROOT / "ForeverFlip" / "ForeverFlip.toc"  # the old name's folder: a TOC only
-# The player's documents travel in the addon folder too, as other addons ship theirs.
-EXTRA_FILES = [ROOT / "LICENSE", ROOT / "README.md", ROOT / "CHANGELOG.md"]
+ADDON = ROOT / "ForeverFlip"
+TOC = ADDON / "ForeverFlip.toc"
 UTIL = ADDON / "Core" / "Util.lua"
+
+
+def package_documents() -> list[pathlib.Path]:
+    """Files outside the addon tree copied by basename to both the ZIP and local installs."""
+    documents = [ROOT / name for name in ("LICENSE", "NOTICE.md", "README.md", "CHANGELOG.md")]
+    documents.append(ROOT / "tools" / "icons" / "svg" / "LICENSE-lucide.txt")
+    for path in documents:
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing package document: {path}")
+    return documents
 
 
 def fail(message: str) -> None:
@@ -81,7 +86,7 @@ def check_sources(version: str, files: list[str]) -> None:
     # Sync is built from the same tag, in its own repository: its version has to match too.
     sync = sync_folder()
     if sync is None or not (sync / HELPER).is_file():
-        print(f"build: the Sync repository is not found ({sync or '../sync'}, or set ACX_SYNC): "
+        print(f"build: the Sync repository is not found ({sync or '../sync'}, or set FF_SYNC): "
               "its version is not checked")
         return
     helper = re.search(r'^VERSION = "([^"]+)"', (sync / HELPER).read_text(encoding="utf-8"), re.M)
@@ -98,27 +103,32 @@ def run_tests() -> None:
         fail("tests failed")
 
 
+def archive_entry(name: str) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    info.create_system = 3  # Store the Unix mode below consistently on Windows as well.
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    return info
+
+
 def package(version: str, files: list[str], output: pathlib.Path) -> pathlib.Path:
     output.mkdir(parents=True, exist_ok=True)
-    archive = output / f"AuctionCodex-{version}.zip"
-    entries = [TOC] + [ADDON / name for name in files] + sorted(ADDON.glob("*.xml")) + EXTRA_FILES
-    # The pictures, the icon of the AddOns list (## IconTexture) and the Inter font with its licence.
+    archive = output / f"ForeverFlip-{version}.zip"
+    # WindowsPath sorts without case. Keep TOC load order and sort discovered paths by exact spelling.
+    def ordered(paths):
+        return sorted(paths, key=lambda p: p.relative_to(ADDON).parts)
+
+    entries = [TOC] + [ADDON / name for name in files] + ordered(ADDON.glob("*.xml")) + package_documents()
+    # Pictures, the AddOns list icon, and the fonts with their Inter and Cascadia licences.
     # Media's Carlito files are only the renderer's.
-    entries += sorted((ADDON / "Media").glob("*.tga")) + sorted((ADDON / "Media").glob("Inter-*"))
-    entries += sorted((ADDON / "Media").glob("Codex-*.ttf"))
-    entries += sorted((ADDON / "Media").glob("Cascadia*"))
-    entries += sorted(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
+    entries += ordered((ADDON / "Media").glob("*.tga")) + ordered((ADDON / "Media").glob("Inter-*"))
+    entries += ordered((ADDON / "Media").glob("Codex-*.ttf"))
+    entries += ordered((ADDON / "Media").glob("Cascadia*"))
+    entries += ordered(p for p in (ADDON / "Libs").rglob("*") if p.is_file() and p.name != "Libs.xml")
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in entries:
             inner = path.relative_to(ADDON).as_posix() if ADDON in path.parents else path.name
-            info = zipfile.ZipInfo(f"AuctionCodex/{inner}", date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            zf.writestr(info, path.read_bytes())
-        info = zipfile.ZipInfo(f"ForeverFlip/{OLD_TOC.name}", date_time=(2026, 1, 1, 0, 0, 0))
-        info.compress_type = zipfile.ZIP_DEFLATED
-        info.external_attr = 0o644 << 16
-        zf.writestr(info, OLD_TOC.read_bytes())
+            zf.writestr(archive_entry(f"ForeverFlip/{inner}"), path.read_bytes())
     return archive
 
 

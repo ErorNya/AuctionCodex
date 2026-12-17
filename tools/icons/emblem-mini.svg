@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+  <linearGradient id="ffm-purple" x1=".85" y1="0" x2=".15" y2="1">
+    <stop stop-color="#b1a3ff"/><stop offset=".42" stop-color="#885bff"/><stop offset="1" stop-color="#5a35de"/>
+  </linearGradient>
+  <linearGradient id="ffm-brass" x1="0" x2="0" y1="0" y2="1">
+    <stop stop-color="#fff0a4"/><stop offset=".17" stop-color="#ffd776"/><stop offset=".6" stop-color="#f8a133"/><stop offset=".89" stop-color="#d57819"/><stop offset="1" stop-color="#ffbe54"/>
+  </linearGradient>
+</defs>
+  <path d="M17 55C5 88 38 102 73 87C96 77 103 64 102 59C121 84 78 115 42 122C56 115 72 105 81 94C35 118 -2 98 17 55Z" fill="url(#ffm-purple)"/>
+    <path d="M25 109Q37 114 55 108Q34 121 25 109Z" fill="#ab91ff"/>
+    <g transform="rotate(-26 60 43)">
+      <ellipse cx="60" cy="46" rx="48" ry="32" fill="#d17317"/>
+      <ellipse cx="60" cy="38" rx="48" ry="30" fill="url(#ffm-brass)"/>
+      <path d="M42 20H82V31H56V37H76V46H56V56H42Z" fill="#864109"/>
+    </g>
+    <path transform="translate(110 15) scale(1.2)" fill="#ffb344" d="M0 -12Q1 -2 9 0Q1 2 0 12Q-1 2 -9 0Q-1 -2 0 -12Z"/>
+</svg>

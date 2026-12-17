@@ -1,4 +1,4 @@
-"""The price chart's ranges: 24 hours (a point an hour) and 7 or 31 days (a point a day). The hours
+"""The price chart's ranges: 24 hours (a point an hour) and 7 or 30 days (a point a day). The hours
 and the month are kept as one short string each (Market.ringPut), so the saved data stays small."""
 
 import unittest
@@ -7,9 +7,125 @@ from test_addon import run
 
 
 class ChartRanges(unittest.TestCase):
+    def test_one_site_pack_supplies_all_ranges_on_every_price_history_card(self):
+        run("""
+            local F, UI = ForeverFlip, ForeverFlip.UI
+            local S, scope = F.Share, F.Engine.scope()
+            local days, hours = {}, {}
+            for o=0,30 do days[#days+1] = {o=o,m=500-o,min=100,n=2,s=0} end
+            for o=1,24 do hours[#hours+1] = S.enc(o)..'.'..S.enc(300-o) end
+            local scan = S.encode({scope=scope,at=now,history=true,
+                items={{key='c:10',m=500,min=100,n=2,days=days}}})..'//'..table.concat(hours,'/')
+            ForeverFlipShared = {scans={scan},official={[scope]=now},revisions={[scope]='ab.01'}}
+            F.db.settings.shareReceive=false
+            assert(F.Raw.importCommunity()==1)
+            assert(F.Raw.importCommunity()==0)
+            local h=F.db.markets[scope].history['c:10']
+            assert(#h.days==F.Scan.DAYS and #S.decode(scan).items[1].days==7)
+            assert(not h.scan and not h.mo and not h.hr)
+            assert(#UI.insights>1)
+            for _,v in ipairs(UI.insights) do
+                assert(v.ranges[3].label:GetText()=='30 D')
+                v.spark.GetWidth=function() return 300 end
+                v.spark.GetHeight=function() return 70 end
+                UI.previewMarket(v, 'c:10', nil, true)
+            end
+            UI.dealInsight.ranges[3]:Click()
+            for _,v in ipairs(UI.insights) do
+                assert(v.source:GetText()=='Site · 30/30 days', v.source:GetText())
+                assert(#v.drawn==30 and v.drawn[1].v==471 and v.drawn[30].v==500)
+                assert(v.xy[1].x==0 and v.xy[30].x==300)
+            end
+            UI.dealInsight.ranges[1]:Click()
+            for _,v in ipairs(UI.insights) do
+                assert(v.source:GetText()=='Site · 24/24 h', v.source:GetText())
+                assert(#v.drawn==24 and v.drawn[1].v==277 and v.drawn[24].v==500)
+            end
+            UI.dealInsight.ranges[2]:Click()
+            assert(#UI.dealInsight.drawn==7 and UI.dealInsight.drawn[1].v==494)
+        """)
+
+    def test_site_preview_shows_real_coverage_and_distinguishes_the_quote_from_the_median(self):
+        run("""
+            local F, UI = ForeverFlip, ForeverFlip.UI
+            local v, scope = UI.dealInsight, F.Engine.scope()
+            local key, at = 'g:10164:#14321', now-60
+            local prices = {299999,157949,186663,80567,27233,399900,249900}
+            local days = {}
+            for i,n in ipairs(prices) do
+                days[i]={o=i-1,m=n,min=n,n=1,s=0}
+            end
+            local scan = F.Share.encode({scope=scope,at=at,history=true,
+                items={{key=key,m=299999,min=299999,n=1,days=days}}})
+            ForeverFlipShared = {scans={scan},official={[scope]=at},revisions={[scope]='ab.01'}}
+            F.db.settings.shareReceive=false
+            assert(F.Raw.importCommunity()==1)
+            v.spark.GetWidth=function() return 300 end
+            v.spark.GetHeight=function() return 70 end
+            UI.dealChartRange='month'
+            UI.previewMarket(v, key, nil, true, 10164, 'Templar Chestplate')
+            assert(v.prompt:IsShown() and v.source:GetText()=='Site · 7/30 days', v.source:GetText())
+            assert(#v.drawn==7 and math.abs(v.xy[1].x - 300*23/29)<.0001 and v.xy[7].x==300)
+            assert(v.site.m==299999 and v.median==186663)
+            assert(v.price:GetText():find('18g',1,true) and v.change:GetText():find('+20.0%',1,true))
+            tooltipLines={}
+            v.itemTip.scripts.OnEnter(v.itemTip)
+            local lines=table.concat(tooltipLines, ' ')
+            assert(lines:find('Website price',1,true) and lines:find('29g',1,true))
+            assert(lines:find('Displayed median',1,true) and lines:find('18g',1,true))
+            assert(lines:find('7/30 days',1,true) and lines:find('up to 30 days',1,true))
+            UI.dealChartRange='week'
+            v.paintView()
+            assert(v.source:GetText()=='Site · 7/7 days' and v.xy[1].x==0)
+            UI.dealChartRange='hours'
+            v.paintView()
+            assert(v.source:GetText()=='Site · 1/24 h')
+            assert(#v.drawn==1 and v.drawn[1].v==299999 and v.dot:IsShown() and not v.empty:IsShown())
+            for _,line in ipairs(v.lines) do assert(not line:IsShown()) end
+            UI.dealChartView='sell'
+            v.paintView()
+            assert(v.source:GetText()=='Site · 1/24 h' and v.coverage=='1/24 h' and not v.dot:IsShown())
+            assert(not v.extreme and #v.drawn==1 and not v.empty:IsShown())
+            UI.dealChartView='history'
+            UI.previewMarket(v,nil)
+            assert(not v.site and not v.median and not v.coverage and v.empty:IsShown())
+            assert(not v.source:GetText():find('Site',1,true))
+        """)
+
+    def test_site_attribution_requires_the_same_market_item_and_timestamp_and_preserves_local_prices(self):
+        run("""
+            local F, UI = ForeverFlip, ForeverFlip.UI
+            local v, scope = UI.dealInsight, F.Engine.scope()
+            local market, key = F.Data.market(F.db,scope), 'g:10164:#14321'
+            local day, hour = math.floor(now / 86400), math.floor(now / 3600)
+            local h = {shared={from='community',at=now,m=300},days={{d=day,m=200,lm=200}},
+                scan={at=now,market=200,low=175},hr=F.Market.ringPut(nil,hour,200,24)}
+            market.siteAt,market.history[key]=now,h
+            assert(not F.Raw.siteQuote(scope,'g:10164:#14331',h,now))
+            assert(not F.Raw.siteQuote(scope..'-other',key,h,now))
+            assert(not F.Raw.siteQuote(scope,key,h,now+F.Share.MAX_AGE+1))
+            market.siteAt=now-1
+            assert(not F.Raw.siteQuote(scope,key,h,now))
+            market.siteAt=now
+            h.shared.from='Guildmate'
+            assert(not F.Raw.siteQuote(scope,key,h,now))
+            h.shared.from='community'
+            UI.dealChartRange='hours'
+            UI.previewMarket(v,key,nil,false)
+            assert(v.site and not v.median and v.localLow==175 and v.source:GetText()=='FF + Site · 1/24 h')
+            assert(#v.drawn==1 and v.drawn[1].v==200 and not v.drawn[1].site)
+            h.shared.at,market.siteAt=now-3600,now-3600
+            UI.fillInsight(v,{key=key,source='In your bags'},h,now)
+            assert(v.source:GetText()=='In your bags' and v.coverage=='2/24 h')
+            assert(v.drawn[1].site and v.drawn[1].v==300 and v.drawn[2].v==200)
+            assert(#F.Market.ringPoints(h.hr,hour,24)==1)
+            UI.previewMarket(v,'g:10164:#14331',nil,true)
+            assert(not v.site and not v.median and v.empty:IsShown())
+        """)
+
     def test_wheel_stops_at_both_ends_without_another_refresh(self):
         run("""
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             local tableView, count = UI.dealTable, 0
             UI.refresh = function() count = count + 1 end
             tableView.total, tableView.offset = tableView.size + 4, 0
@@ -24,9 +140,41 @@ class ChartRanges(unittest.TestCase):
             assert(count == 3 and tableView.offset == 1)
         """)
 
+    def test_smooth_curve_keeps_real_extrema_and_time_order_across_missing_slots(self):
+        run("""
+            local v=ForeverFlip.UI.dealInsight
+            local spark, create=v.spark, v.spark.CreateTexture
+            spark.GetWidth=function() return 360 end
+            spark.GetHeight=function() return 70 end
+            spark.CreateTexture=function(self,...)
+                local tex=create(self,...)
+                function tex:SetPoint(_,_,_,x,y) self.x,self.y=x,y end
+                function tex:SetSnapToPixelGrid(enabled) self.snap=enabled end
+                function tex:SetRoundLayoutToNearestPixel(enabled) self.round=enabled end
+                function tex:SetTexelSnappingBias(value) self.bias=value end
+                return tex
+            end
+            local prices={{d=1,v=100},{d=2,v=900},{d=3,v=900},{d=23,v=101},{d=24,v=100},{d=30,v=500}}
+            v.draw(prices,1,30)
+            local i, prev, lastY=1, -1, v.xy[1].y
+            for _,line in ipairs(v.lines) do
+                assert(line.snap==false and line.round==false and line.bias==0)
+                assert(line.x>prev)
+                if line.x>v.xy[i+1].x then
+                    i=i+1
+                    lastY=v.xy[i].y
+                end
+                local a,b=v.xy[i],v.xy[i+1]
+                assert(line.y>=math.min(a.y,b.y) and line.y<=math.max(a.y,b.y))
+                assert((line.y-lastY)*(b.y-a.y)>=0)
+                prev,lastY=line.x,line.y
+            end
+            assert(i==#prices-1 and v.drawn==prices and #v.xy==#prices)
+        """)
+
     def test_scrolling_preserves_the_curve_but_new_samples_and_layout_redraw_it(self):
         run("""
-            local view = AuctionCodex.UI.dealInsight
+            local view = ForeverFlip.UI.dealInsight
             local width, height = 120, 70
             view.spark.GetWidth = function() return width end
             view.spark.GetHeight = function() return height end
@@ -59,7 +207,7 @@ class ChartRanges(unittest.TestCase):
 
     def test_chart_follows_anchored_width_and_range_without_filling_missing_days(self):
         run("""
-            local UI, M = AuctionCodex.UI, AuctionCodex.Market
+            local UI, M = ForeverFlip.UI, ForeverFlip.Market
             local view = UI.dealInsight
             local right = 340
             view.spark.GetLeft = function() return 100 end
@@ -75,7 +223,7 @@ class ChartRanges(unittest.TestCase):
             assert(view.dot:IsShown() and not view.empty:IsShown())
             right, UI.dealChartRange = 400, "month"
             view.paintView()
-            assert(view.xy[1].x == 250 and view.xy[3].x == 300)
+            assert(math.abs(view.xy[1].x - 300*24/29)<.0001 and view.xy[3].x == 300)
             UI.dealChartRange = "hours"
             view.paintView()
             assert(not view.xy and not view.dot:IsShown() and view.empty:IsShown())
@@ -90,7 +238,7 @@ class ChartRanges(unittest.TestCase):
 
     def test_hover_respects_selected_history_tab(self):
         run("""
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             local tab, c = UI.dealInsight.tabs[2], UI.theme.rgb
             local red
             tab.label.SetTextColor = function(_, r) red = r end
@@ -107,7 +255,7 @@ class ChartRanges(unittest.TestCase):
 
     def test_curve_reuses_the_active_palette_and_a_white_gradient_base(self):
         run("""
-            local F, view = AuctionCodex, AuctionCodex.UI.dealInsight
+            local F, view = ForeverFlip, ForeverFlip.UI.dealInsight
             local spark, create = view.spark, view.spark.CreateTexture
             local fills = {}
             spark.GetWidth = function() return 120 end
@@ -143,7 +291,7 @@ class ChartRanges(unittest.TestCase):
 
     def test_the_ring_keeps_the_last_slots_and_drops_older_ones(self):
         out = run('''
-            local M = AuctionCodex.Market
+            local M = ForeverFlip.Market
             local s = M.ringPut(nil, 100, 50, 3)
             s = M.ringPut(s, 101, 60, 3)
             s = M.ringPut(s, 101, 65, 3)
@@ -158,7 +306,7 @@ class ChartRanges(unittest.TestCase):
 
     def test_a_gap_keeps_the_slots_on_either_side(self):
         out = run('''
-            local M = AuctionCodex.Market
+            local M = ForeverFlip.Market
             local s = M.ringPut(nil, 10, 5, 24)
             s = M.ringPut(s, 12, 7, 24)
             local line = ''
@@ -169,12 +317,12 @@ class ChartRanges(unittest.TestCase):
 
     def test_the_ranges_read_hours_days_and_the_month(self):
         out = run('''
-            local M = AuctionCodex.Market
+            local M = ForeverFlip.Market
             local now = 400 * 86400 + 5 * 3600
             local today, hour = 400, math.floor(now / 3600)
             local h = { days = {} }
             for d = today - 13, today do h.days[#h.days + 1] = { d = d, m = 1000 + d - today } end
-            h.mo = M.ringPut(nil, today - 20, 777, 31)
+            h.mo = M.ringPut(nil, today - 20, 777, M.MONTH_KEPT)
             h.hr = M.ringPut(M.ringPut(nil, hour - 2, 11, 24), hour, 13, 24)
             local hours, hu = M.rangePrices(h, now, 'hours')
             local week, wu = M.rangePrices(h, now, 'week')
@@ -187,7 +335,7 @@ class ChartRanges(unittest.TestCase):
 
     def test_a_range_gives_its_first_and_last_slot(self):
         out = run('''
-            local M = AuctionCodex.Market
+            local M = ForeverFlip.Market
             local now = 400 * 86400 + 5 * 3600
             local hour = math.floor(now / 3600)
             local h = { days = {}, hr = M.ringPut(M.ringPut(nil, hour - 1, 11, 24), hour, 13, 24) }
@@ -197,7 +345,7 @@ class ChartRanges(unittest.TestCase):
             return (ht - hf) .. ' ' .. (hour - ht) .. ' ' .. (wt - wf) .. ' ' .. wt .. ' ' .. (mt - mf)
         ''')
         # Two hours of prices are drawn at the right end of a 24-hour axis, not over all of it.
-        self.assertEqual(out, '23 0 6 400 30')
+        self.assertEqual(out, '23 0 6 400 29')
 
 
 if __name__ == '__main__':

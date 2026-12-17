@@ -9,7 +9,7 @@ from test_gamepad_and_skins import PAD
 class IdleDispatchTests(unittest.TestCase):
     def test_one_version_change_per_simple_repaint_event(self):
         run("""
-        local E=AuctionCodex.Engine
+        local E=ForeverFlip.Engine
         for _,event in ipairs({"ADDON_RESTRICTION_STATE_CHANGED","ITEM_KEY_ITEM_INFO_RECEIVED"}) do
             local version=E.version
             E.dirty=false
@@ -33,7 +33,7 @@ class IdleDispatchTests(unittest.TestCase):
         assert(P.startEdit(box))
         local owner=widgets[n+1]
         assert(not owner.scripts.OnUpdate)
-        local more=AuctionCodexPadMore
+        local more=ForeverFlipPadMore
         more.scripts.OnClick(more,"LeftButton",true)
         owner.scripts.OnUpdate(owner,.4)
         assert(box:GetText()=="5")
@@ -46,7 +46,7 @@ class IdleDispatchTests(unittest.TestCase):
 
     def test_hidden_wallet_updates_when_shown(self):
         run(SETUP + """
-        local F,w=AuctionCodex,AuctionCodex.UI.win
+        local F,w=ForeverFlip,ForeverFlip.UI.win
         w.create()
         w.frame:Hide()
         local old=w.money:GetText()
@@ -60,7 +60,7 @@ class IdleDispatchTests(unittest.TestCase):
 
     def test_idle_queues_and_jobs_started_after_closing(self):
         run(SETUP + """
-        local F=AuctionCodex
+        local F=ForeverFlip
         AuctionHouseFrame:Hide()
         fire("AUCTION_HOUSE_CLOSED")
         F.UI.frame:Hide()
@@ -88,7 +88,7 @@ class ItemCacheTests(unittest.TestCase):
     def test_hot_tooltip_invalidation_across_bags_language_accent_and_owner(self):
         run(SETUP + """
         fullScan()
-        local F=AuctionCodex
+        local F=ForeverFlip
         GameTooltip.itemLink=link(10)
         local function tip()
             tooltipLines={}
@@ -133,7 +133,7 @@ class ItemCacheTests(unittest.TestCase):
     def test_recipe_candidates_and_references_are_read_once(self):
         run(SETUP + """
         fullScan()
-        local UI=AuctionCodex.UI
+        local UI=ForeverFlip.UI
         local crafts,refs=0,0
         local prev,read=UI.craftRoutes,UI.referenceFor
         UI.craftRoutes=function(...) crafts=crafts+1;return prev(...) end
@@ -145,7 +145,7 @@ class ItemCacheTests(unittest.TestCase):
 
     def test_market_character_price_and_clock_changes(self):
         run(SETUP + """
-        local F,UI=AuctionCodex,AuctionCodex.UI
+        local F,UI=ForeverFlip,ForeverFlip.UI
         local function chain(vendor)
             return UI.chainFor("c:10",10,{vendor=vendor},now,1)
         end
@@ -165,7 +165,7 @@ class ItemCacheTests(unittest.TestCase):
 
     def test_item_caches_are_bounded_and_release_previous_house(self):
         run(SETUP + """
-        local F,UI=AuctionCodex,AuctionCodex.UI
+        local F,UI=ForeverFlip,ForeverFlip.UI
         local function size(t)
             local n=0
             for _ in pairs(t) do n=n+1 end

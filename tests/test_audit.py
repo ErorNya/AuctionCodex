@@ -8,7 +8,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F, D, T, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade, AuctionCodex.UI
+BASE = SETUP + '''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
 F.db.settings.autoVerify = false; F.db.settings.sniper = false
 '''
 
@@ -179,7 +179,7 @@ class AnalyticsInFramesTests(unittest.TestCase):
 
 class VendorMarginTests(unittest.TestCase):
     def test_the_old_default_margin_is_reset_once(self):
-        run('''local D = AuctionCodex.Data
+        run('''local D = ForeverFlip.Data
         local db = D.open({ settings = { vendorMargin = 20 } })
         assert(db.settings.vendorMargin == 0 and db.vendorMarginReset, 'the old default goes')
         db.settings.vendorMargin = 20
@@ -317,7 +317,7 @@ class MerchantLayoutTests(unittest.TestCase):
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         assert(UI.merchantButton:IsShown(), 'the Merchant tab has the button')
         UI.merchantTab:Click()
-        assert(not UI.merchantButton:IsShown(), 'the Auction Codex tab has Sell all instead')
+        assert(not UI.merchantButton:IsShown(), 'the Forever Flip tab has Sell all instead')
         UI.merchantSelect(false)
         assert(UI.merchantButton:IsShown(), 'back on the Merchant tab')
         local row = UI.merchantView.sellRows[1]
@@ -482,7 +482,7 @@ class GearSellTests(unittest.TestCase):
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         assert(UI.gearButton == nil, 'no gear button over the merchant tabs')
         UI.merchantSelect(true)
-        assert(UI.merchantView.sellGear:IsEnabled(), 'sold from the Auction Codex tab')
+        assert(UI.merchantView.sellGear:IsEnabled(), 'sold from the Forever Flip tab')
         UI.merchantView.sellGear:Click()
         assert(#soldToVendor == 2)''')
 
@@ -551,7 +551,7 @@ class MerchantScrollTests(unittest.TestCase):
 
 class CoinTests(unittest.TestCase):
     def test_money_shows_coins_and_edit_boxes_get_plain_text(self):
-        run('''local U = AuctionCodex.Util
+        run('''local U = ForeverFlip.Util
         U.coins = true
         local icons = U.moneyIcons
         assert(icons and icons.g ~= icons.s and icons.s ~= icons.c)
@@ -597,7 +597,7 @@ class NameLinkTests(unittest.TestCase):
 
 
 class NativeLookTests(unittest.TestCase):
-    def test_the_buy_tabs_look_is_copied_onto_the_menu_and_panels(self):
+    def test_native_categories_never_replace_codex_buttons_or_panels(self):
         run(BASE + '''local function tex(atlas)
             return { GetAtlas = function() return atlas end, GetTexture = function() return 1 end,
                 GetVertexColor = function() return 1, 1, 1, 1 end, GetBlendMode = function() return 'BLEND' end }
@@ -606,6 +606,8 @@ class NativeLookTests(unittest.TestCase):
         local native = {
             GetNormalTexture = function() return tex('native-button') end,
             GetHighlightTexture = function() return tex('native-highlight') end,
+            SelectedTexture = tex('native-selected'),
+            GetRegions = function() end,
             GetSize = function() return 140, 22 end,
             GetFontString = function() return { GetFontObject = function() return font end } end,
         }
@@ -615,41 +617,58 @@ class NativeLookTests(unittest.TestCase):
             NineSlice = nine, Background = tex('native-background'),
         }
         AuctionHouseFrame.BrowseResultsFrame = { ItemList = { NineSlice = nine, Background = tex('native-results') } }
-        UI.nativeLook = nil
-        assert(UI.copyNativeLook(), 'copied')
-        local c = UI.categories[1]
-        assert(c.normal:GetAtlas() == 'native-button' and c.highlight:GetAtlas() == 'native-highlight')
-        local w, h = c:GetSize()
-        assert(w == 215 and h == 32, 'the size of the menu entries (215 by 32), kept')
-        assert(UI.leftPanel.art:GetAtlas() == 'native-background' and UI.right.art:GetAtlas() == 'native-results')''')
+        local function check()
+            for _,c in ipairs(UI.categories) do
+                assert(not rawget(c,'normal') or c.normal:GetAtlas()~='native-button')
+                assert(c.highlight:GetAtlas()~='native-highlight' and c.selected:GetAtlas()~='native-selected')
+                assert(c.codexNavIcon and c.codexBar)
+            end
+            for _,p in ipairs({UI.leftPanel,UI.right}) do
+                assert(not rawget(p,'art') and not rawget(p,'NineSlice'))
+            end
+        end
+        UI.refresh()
+        check()
+        local report=table.concat(UI.lookReport(),' ')
+        assert(report:find('native-button',1,true))
+        for _,id in ipairs({'settings:display','deals:flip','sell:sale','deals:vendor'}) do
+            UI.show(id)
+            UI.refresh()
+            check()
+        end
+        fire('AUCTION_HOUSE_CLOSED')
+        fire('AUCTION_HOUSE_SHOW')
+        UI.refresh()
+        check()
+        assert(AuctionHouseFrame.CategoriesList.Background:GetAtlas()=='native-background')
+        assert(AuctionHouseFrame.BrowseResultsFrame.ItemList.Background:GetAtlas()=='native-results')''')
 
 
 class LookReportTests(unittest.TestCase):
     def test_the_look_report_runs_without_the_buy_tab(self):
         run(BASE + '''local lines = UI.lookReport()
         assert(#lines >= 1 and lines[1]:find('category list'), lines[1])
-        SlashCmdList.AUCTIONCODEX('look')''')
+        SlashCmdList.FOREVERFLIP('look')''')
 
 
 class DumpTests(unittest.TestCase):
     def test_the_dump_opens_a_box_to_copy(self):
-        run(BASE + '''SlashCmdList.AUCTIONCODEX('dump')
+        run(BASE + '''SlashCmdList.FOREVERFLIP('dump')
         local w = UI.exportFrame
         assert(w and w:IsShown(), 'a box to copy')
         assert(w.box:GetText():find('dump of the auction house window', 1, true), w.box:GetText():sub(1, 200))''')
 
 
 class NativeMenuLayoutTests(unittest.TestCase):
-    def test_the_menu_has_the_buy_tabs_sizes(self):
+    def test_the_menu_and_tabs_use_codex_controls(self):
         run(BASE + '''UI.show('bids')
         local deals = UI.categories[1]
         local w, h = deals:GetSize()
         assert(w == 215 and h == 32, 'top entries 215 by 32')
-        assert(deals.normal:GetAtlas() == 'auctionhouse-nav-button')
-        local nw, nh = deals.normal:GetSize()
-        assert(nw == 136 and nh == 32, 'the art keeps its own size')
         local sub = deals.subs[1]
-        assert(sub.normal:GetAtlas() == 'auctionhouse-nav-button-secondary', 'sub-entries have the secondary art')
+        assert(not rawget(deals,'normal') and not rawget(sub,'normal'))
+        assert(deals.codexNavIcon and deals.codexBar and sub.codexChipBox)
+        assert(deals.selected:IsShown(), 'Bids keeps Deals selected')
         local chip = false
         for _, entry in ipairs(UI.chips or {}) do chip = chip or entry.row == sub end
         assert(chip and sub:IsShown(), 'the pages of the open group are chips above the page')''')
@@ -659,14 +678,15 @@ class SettingsMenuTests(unittest.TestCase):
     def test_settings_pages_open_from_the_menu(self):
         run(BASE + '''UI.show('settings:keys')
         local settings = UI.categories[#UI.categories]
-        -- The model's three tabs: Interface, Deals and scanning, Tooltip and data.
-        assert(settings.group.label == 'Settings' and #settings.subs == 3, 'three tabs under Settings')
+        assert(settings.group.label == 'Settings' and #settings.subs == 8)
         assert(UI.settingFrames.keys:IsShown() and not UI.settingFrames.general:IsShown(), 'key bindings shown')
         UI.show('settings')
         assert(UI.settingFrames.general:IsShown() and UI.settingsTab == 'general', 'general opens its tab')
-        assert(UI.settingFrames.auto:IsShown() and not UI.settingFrames.keys:IsShown(), 'with Automation under it')
-        settings.subs[3]:Click()
-        assert(UI.section == 'settings' and UI.settingFrames.data:IsShown(), 'its menu entry opens the tab')''')
+        assert(not UI.settingFrames.keys:IsShown() and UI.settingsBar:IsVisible())
+        settings.subs[7]:Click()
+        assert(UI.section == 'settings' and UI.settingFrames.data:IsShown(), 'its menu entry opens the tab')
+        settings.subs[8]:Click()
+        assert(UI.settingFrames.developer:IsShown() and UI.devBox:IsVisible())''')
 
 
 class MerchantRefreshTests(unittest.TestCase):
@@ -707,26 +727,58 @@ class AntiUndercutTests(unittest.TestCase):
         width = 895; bar.scripts.OnSizeChanged(bar); check(false)
         width, height = 909.72, 58; bar.scripts.OnSizeChanged(bar); check(false)
         height = 48; bar.scripts.OnSizeChanged(bar); check(true)
-        UI.shownScale = .9; UI.refreshUndercuts(); check(false)
-        UI.shownScale = 1; UI.theme.textDelta = 1; UI.refreshUndercuts(); check(false)
+        local ratio = UI.theme.pixelRatio
+        UI.theme.pixelRatio = function() return .9 end; UI.refreshUndercuts(); check(false)
+        UI.theme.pixelRatio = ratio; UI.theme.textDelta = 1; UI.refreshUndercuts(); check(false)
         UI.theme.textDelta = 0; UI.refreshUndercuts(); check(true)
         assert(bar.text:GetText() == message)
         T.fightPlans = function() return {} end
         UI.refreshUndercuts(); check(false)
         assert(bar.text:GetText() == UI.shared.L('Nobody is below you.'))""")
 
-    def test_undercut_preview_is_read_only_until_selection(self):
+    def test_undercuts_prompt_until_selection_and_clear_an_expired_auction(self):
         run(self.PLAN + """UI.show('undercuts')
-        assert(UI.fightBox.preview and not UI.fightSelected)
-        local n = 0
-        for line, cells in pairs(UI.fightBox.preview) do
-            assert(UI.fightBox.full():find(line, 1, true) and #cells == 3)
-            n = n + 1
+        local card,box=UI.fightCard,UI.fightBox
+        local function prompt()
+            assert(not UI.fightSelected and not box.options and box.full()=='')
+            assert(card.prompt:IsShown() and card.prompt:GetText():find('Select an item',1,true))
+            assert(card.title:GetText()=='' and card.metrics:GetText()=='')
+            assert(card.activeHeight<UI.UCARD and not card.rule:IsShown())
+            for _, b in pairs(UI.fightButtons) do assert(not b:IsEnabled()) end
+            for _, c in ipairs(box.cells) do assert(not c.bg:IsShown() and not c.note:IsShown() and not c.value:IsShown()) end
         end
-        assert(n == #T.fightPlans()[1].options)
-        for _, b in pairs(UI.fightButtons) do assert(not b:IsEnabled()) end
+        prompt()
         UI.undercutTable.rows[1]:Click()
-        assert(UI.fightSelected and not UI.fightBox.preview and UI.fightButtons.wait:IsEnabled())""")
+        assert(UI.fightSelected and UI.fightButtons.wait:IsEnabled())
+        assert(not card.prompt:IsShown() and card.activeHeight==UI.UCARD and card.rule:IsShown())
+        assert(card.title:GetText()~='' and card.metrics:GetText():find('My price',1,true))
+        local count, best = 0, 0
+        for line, cells in pairs(box.options) do
+            assert(box.full():find(line, 1, true) and #cells == 3)
+            count = count + 1
+            if cells.best then best=best+1 end
+        end
+        assert(count == #T.fightPlans()[1].options + 1 and best==1)
+        T.fightPlans=function() return {} end
+        UI.refreshUndercuts()
+        prompt()""")
+
+    def test_undercut_values_preserve_losses_and_distinguish_unknown_from_zero(self):
+        run(self.PLAN + """local plan=T.fightPlans()[1]
+        plan.wait.unknown,plan.wait.ev=true,nil
+        plan.undercut.ev=-41
+        plan.vendor.ev=0
+        T.fightPlans=function() return {plan} end
+        UI.show('undercuts')
+        UI.undercutTable.rows[1]:Click()
+        local box=UI.fightBox
+        local text=box.full()
+        assert(text:find(F.Util.money(-41),1,true) and text:find(F.Util.money(0),1,true))
+        assert(text:find('chance unknown',1,true) and text:find('—',1,true))
+        plan.undercut.blocked='floor'
+        plan.floor=30000
+        UI.refreshUndercuts()
+        assert(box.full():find('below your floor',1,true) and not UI.fightButtons.undercut:IsEnabled())""")
 
     def test_every_option_is_priced_and_the_best_advised(self):
         run(self.PLAN + '''local plan = T.fightPlans()[1]
@@ -809,6 +861,12 @@ class UndercutModelTests(unittest.TestCase):
         assert(fire_.undercut.answered > 0.9 and fire_.undercut.ev < calm.undercut.ev,
             fire_.undercut.ev .. ' vs ' .. calm.undercut.ev)
         UI.show('undercuts'); UI.undercutTable.rows[1]:Click()
+        local message = UI.warBar.text:GetText()
+        assert(message:find('Linen Bag') and message:find('deposit'), message)
+        T.fightPlans=function() return {fire_,fire_,fire_} end
+        UI.refreshUndercuts()
+        message = UI.warBar.text:GetText()
+        assert(message:find('3 auctions') and not message:find('Linen Bag'), message)
         assert(UI.fightBox.full():find('answer about', 1, true), UI.fightBox.full())''')
 
     def test_raise_clears_the_shelf_below_the_next_seller(self):
@@ -953,7 +1011,7 @@ class PacedVendorSaleTests(unittest.TestCase):
         assert(T.sellingToVendor())
         for _ = 1, 100 do run(0.1); if not T.sellingToVendor() then break end end
         assert(not T.sellingToVendor() and #soldToVendor == 24, #soldToVendor .. ' of 24 sold')
-        local last = AuctionCodex.Log.last('trade')
+        local last = ForeverFlip.Log.last('trade')
         assert(last:find('sold 24 stacks'), last)''')
 
     def test_stock_left_in_the_bags_is_not_booked_as_sold(self):
@@ -965,4 +1023,4 @@ class PacedVendorSaleTests(unittest.TestCase):
         MerchantFrame:Show(); T.sellAllToVendor()
         for _ = 1, 100 do run(0.1); if not T.sellingToVendor() then break end end
         assert(c.positions['c:71'] and c.positions['c:71'].qty == 4, 'still held')
-        assert(AuctionCodex.Log.last('trade'):find('did not sell'), AuctionCodex.Log.last())''')
+        assert(ForeverFlip.Log.last('trade'):find('did not sell'), ForeverFlip.Log.last())''')

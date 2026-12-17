@@ -4,13 +4,13 @@ import unittest
 
 from test_addon import SETUP, runtime
 
-# The player is on the game's Buy tab: Auction Codex's page is hidden. The hooks listen for real
+# The player is on the game's Buy tab: Forever Flip's page is hidden. The hooks listen for real
 # (enableHooks) and are installed again over the browse API the mock adds after loading.
 BUY = SETUP + '''
 enableBrowse(2)
 fullScan()
-AuctionCodex.db.settings.autoVerify=false;AuctionCodex.db.settings.sniper=true
-local F=AuctionCodex
+ForeverFlip.db.settings.autoVerify=false;ForeverFlip.db.settings.sniper=true
+local F=ForeverFlip
 local Sn,D,A=F.Sniper,F.Deals,F.AH
 D.list={}
 enableHooks();A.browseHooked=false;A.hookBrowse()
@@ -75,12 +75,12 @@ class PlayerBuyTabTests(unittest.TestCase):
         assert(#queriesSince(n)>0,'resumes after a minute without a search of the player')
         assert(not Sn.paused())''')
 
-    def test_back_on_auction_codex_or_off_the_buy_tab_resumes_at_once(self):
+    def test_back_on_forever_flip_or_off_the_buy_tab_resumes_at_once(self):
         lua = runtime()
         lua.execute(BUY + '''
         playerBrowse('Linen');browseAnswer();Sn.candidates={}
         F.UI.frame:Show();local n=#calls;run(3)
-        assert(#queriesSince(n)>0,'Auction Codex page shown: the sniper goes on')
+        assert(#queriesSince(n)>0,'Forever Flip page shown: the sniper goes on')
         while browsePendingNow() do browseAnswer();run(0.1) end
         Sn.reset()
         -- The game's Buy list reads as hidden (another tab of the game): the player left it.
@@ -90,10 +90,10 @@ class PlayerBuyTabTests(unittest.TestCase):
         browse:Hide();run(3)
         assert(#queriesSince(n)>0,'Buy list hidden: the sniper goes on')''')
 
-    def test_the_games_pages_under_auction_codex_do_not_pause_it(self):
+    def test_the_games_pages_under_forever_flip_do_not_pause_it(self):
         lua = runtime()
         lua.execute(BUY + '''
-        -- The auction house opens on Auction Codex's page; the game's window stays shown under it
+        -- The auction house opens on Forever Flip's page; the game's window stays shown under it
         -- with its Buy list (and a purchase page the player left) still reading as shown.
         AuctionHouseFrame.BrowseResultsFrame=CreateFrame('Frame')
         AuctionHouseFrame.ItemBuyFrame=CreateFrame('Frame')
@@ -103,7 +103,7 @@ class PlayerBuyTabTests(unittest.TestCase):
         F.UI.frame:Hide()
         assert(A.playerUse()=='purchase','the game window in view: its pages count again')''')
 
-    def test_auction_codex_own_queries_are_not_the_players(self):
+    def test_forever_flip_own_queries_are_not_the_players(self):
         lua = runtime()
         lua.execute(BUY + '''
         F.UI.frame:Hide()

@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import SETUP, run, runtime
 
-BASE = SETUP + r'''local F, UI = AuctionCodex, AuctionCodex.UI
+BASE = SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
 ERR_AUCTION_OUTBID_S = "You have been outbid on %s."
 local function box(page, setting)
     for _, b in ipairs(UI.settingFrames[page].optionBoxes) do
@@ -43,9 +43,9 @@ class EventSoundTests(unittest.TestCase):
         fire('CHAT_MSG_SYSTEM', 'You have been outbid on Linen Bag.')
         assert(sounds == before + 1, 'turned off')''')
 
-    def test_the_automation_page_switches_them(self):
-        run(BASE + r'''UI.show('settings:auto')
-        local sold, outbid = box('auto', 'soundSold'), box('auto', 'soundOutbid')
+    def test_the_alerts_page_switches_them(self):
+        run(BASE + r'''UI.show('settings:messages')
+        local sold, outbid = box('messages', 'soundSold'), box('messages', 'soundOutbid')
         assert(sold:GetChecked() and outbid:GetChecked(), 'on for a new profile')
         sold:SetChecked(false); sold:Click()
         assert(F.db.settings.soundSold == false and F.db.settings.soundOutbid == true)''')
@@ -54,14 +54,19 @@ class EventSoundTests(unittest.TestCase):
 class WindowScaleTests(unittest.TestCase):
     def test_the_display_page_sizes_the_window_and_reset_brings_it_back(self):
         run(BASE + r'''UI.show('settings:display')
-        assert(#UI.scaleButtons == 3 and not UI.scaleButtons[2]:IsEnabled(), '100% now')
-        UI.scaleButtons[1]:Click()
-        assert(F.db.settings.windowScale == 0.9 and UI.shownScale == 0.9)
-        assert(not UI.scaleButtons[1]:IsEnabled() and UI.scaleButtons[2]:IsEnabled())
+        assert(UI.scaleReset:GetText() == '100%')
+        UI.scaleDown:Click()
+        UI.scaleDown:Click()
+        assert(UI.uiScalePercent() == 90 and UI.scaleReset:GetText() == '90%')
         UI.resetSettings()
-        assert(F.db.settings.windowScale == 1 and UI.shownScale == 1, 'a reset brings 100% back')
-        F.db.settings.windowScale = 7; UI.applyScale()
-        assert(UI.shownScale == 1.25, 'a broken value is kept in bounds')''')
+        assert(UI.uiScalePercent() == 100 and not F.db.settings.windowScale)
+        local function migrated(inner, outer, auto)
+            local settings = F.Data.open({settings = {windowScale = inner, uiScalePercent = outer, pixelPerfect = auto}}).settings
+            assert(settings.windowScale == nil)
+            return settings.uiScalePercent
+        end
+        assert(migrated(.9) == 90 and migrated(1.1, 100) == 110 and migrated(1.1, 80) == 80)
+        assert(migrated(.9, 100, true) == 100 and migrated(7) == 100 and migrated('broken') == 100)''')
 
 
 class DataSummaryTests(unittest.TestCase):
@@ -242,9 +247,9 @@ class HeaderFitTests(unittest.TestCase):
         lua = runtime(open_ah=False)
         pages = '{' + ','.join("'%s'" % p for p in PAGES) + '}'
         return lua.execute(r'''measureText = true
-        AuctionCodex.db.settings.language = '%s'; AuctionCodex.Locale.apply('%s')
-        fire('AUCTION_HOUSE_SHOW'); AuctionCodex.UI.frame:Show()
-        for _, id in ipairs(%s) do AuctionCodex.UI.show(id) end
+        ForeverFlip.db.settings.language = '%s'; ForeverFlip.Locale.apply('%s')
+        fire('AUCTION_HOUSE_SHOW'); ForeverFlip.UI.frame:Show()
+        for _, id in ipairs(%s) do ForeverFlip.UI.show(id) end
         local bad = {}
         for _, w in ipairs(widgets) do
             local width = rawget(w, 'columnWidth')

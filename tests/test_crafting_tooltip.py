@@ -1,7 +1,7 @@
-"""T16: the Crafting row hover in the look of Auction Codex's item tooltips.
+"""T16: the Crafting row hover in the look of Forever Flip's item tooltips.
 
 Before, a recipe row listed its table columns again under the name (Materials, Product, Profit,
-Est./day, Sell to). Now it has the Auction Codex header, a Materials section (each material, its
+Est./day, Sell to). Now it has the Forever Flip header, a Materials section (each material, its
 price for the craft and where it is bought), a Product section (what it sells for, how fast) and
 the profit of one craft, money through U.money, each figure once."""
 
@@ -29,7 +29,7 @@ end
 class CraftTooltipTests(unittest.TestCase):
     def test_the_hover_has_the_header_and_sections(self):
         text = clean(run(HOVER + 'return hover()'))
-        self.assertTrue(text.startswith('Bolt of Linen Cloth ## Auction Codex  Crafting'), text)
+        self.assertTrue(text.startswith('Bolt of Linen Cloth ## Forever Flip  Crafting'), text)
         for part in ('Materials', '2 x Linen Cloth (auction) = ', 'Materials of one craft = ', 'Product',
                      '1 x Bolt of Linen Cloth', 'Sells for (after the cut and the deposit) = ',
                      'Bought a day = ', 'Profit per craft = ',

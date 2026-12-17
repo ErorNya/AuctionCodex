@@ -12,29 +12,47 @@
   <rect width="1200" height="340" rx="24" fill="url(#bg)"/>
   <rect width="1200" height="340" rx="24" fill="url(#glow)"/>
   <rect x="0.5" y="0.5" width="1199" height="339" rx="24" fill="none" stroke="#30363d"/>
-  
-  <defs>
-    <linearGradient id="golddark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffe08a"/>
-      <stop offset="0.55" stop-color="#f5b52e"/>
-      <stop offset="1" stop-color="#c97f10"/>
-    </linearGradient>
-    <linearGradient id="rimdark" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#a86408"/>
-      <stop offset="1" stop-color="#ffd76a"/>
-    </linearGradient>
-    <marker id="headdark" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#5a3300"/>
-    </marker>
-  </defs>
-  <circle cx="200" cy="170" r="108" fill="url(#rimdark)"/>
-  <circle cx="200" cy="170" r="95.04" fill="url(#golddark)"/>
-  <circle cx="200" cy="170" r="95.04" fill="none" stroke="#fff3c4" stroke-opacity="0.55" stroke-width="2"/>
-  <path d="M 139.51999999999998 160.928 A 60.480000000000004 60.480000000000004 0 0 1 255.6416 147.0176"
-        fill="none" stroke="#5a3300" stroke-width="12.959999999999999" stroke-linecap="round" marker-end="url(#headdark)"/>
-  <path d="M 260.48 179.072 A 60.480000000000004 60.480000000000004 0 0 1 144.3584 192.9824"
-        fill="none" stroke="#5a3300" stroke-width="12.959999999999999" stroke-linecap="round" marker-end="url(#headdark)"/>
-  <text x="358" y="150" font-size="86" font-weight="700" letter-spacing="-1.5" fill="#f0f6fc" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Forever<tspan fill="#f5b52e">Flip</tspan></text>
+  <g transform="translate(78 48) scale(1.90)"><defs>
+  <linearGradient id="ffm-purple" x1=".85" y1="0" x2=".15" y2="1">
+    <stop stop-color="#b1a3ff"/><stop offset=".42" stop-color="#885bff"/><stop offset="1" stop-color="#5a35de"/>
+  </linearGradient>
+  <linearGradient id="ffm-edge" x1="0" x2="1">
+    <stop stop-color="#8d4313"/><stop offset=".12" stop-color="#f7ad23"/><stop offset=".29" stop-color="#ac5312"/><stop offset=".52" stop-color="#fdb437"/><stop offset=".73" stop-color="#fff3a4"/><stop offset="1" stop-color="#c4641d"/>
+  </linearGradient>
+  <linearGradient id="ffm-brass" x1="0" x2="0" y1="0" y2="1">
+    <stop stop-color="#fff0a4"/><stop offset=".17" stop-color="#ffd776"/><stop offset=".6" stop-color="#f8a133"/><stop offset=".89" stop-color="#d57819"/><stop offset="1" stop-color="#ffbe54"/>
+  </linearGradient>
+  <linearGradient id="ffm-amber" x1="0" y1="0" x2=".86" y2="1">
+    <stop stop-color="#fff3ac"/><stop offset=".25" stop-color="#ffd370"/><stop offset=".7" stop-color="#ed921e"/><stop offset="1" stop-color="#bf5b0d"/>
+  </linearGradient>
+</defs>
+  <path d="M17 55C5 88 38 102 73 87C96 77 103 64 102 59C121 84 78 115 42 122C56 115 72 105 81 94C35 118 -2 98 17 55Z" fill="url(#ffm-purple)"/>
+    <path d="M25 109Q37 114 55 108Q34 121 25 109Z" fill="#ab91ff"/>
+    <g transform="rotate(-26 60 43)">
+      <path d="M14 41H106V50A46 27 0 0 1 14 50Z" fill="url(#ffm-edge)"/>
+      <ellipse cx="60" cy="41" rx="46" ry="27" fill="url(#ffm-brass)"/>
+      <ellipse cx="60" cy="41" rx="39.5" ry="22" stroke="#ae5912" stroke-width="2.4" fill="url(#ffm-amber)"/>
+      <path d="M22 39A39 22 0 0 1 96 33" stroke="#fff0aa" stroke-width="1.7" fill="none"/>
+      <path d="M43 27H80L76 34H56V39H73L70 45H56V53L43 56Z" fill="#8a3c0d"/>
+      <path d="M43 56L56 53V54.6L43 57.6Z" fill="#fff1a1"/>
+    </g>
+    <g fill="#ffc352">
+      <path transform="translate(108 17) scale(1.13)" d="M0 -12Q1 -2 9 0Q1 2 0 12Q-1 2 -9 0Q-1 -2 0 -12Z"/>
+      <path transform="translate(116 37) scale(.5)" d="M0 -12Q1 -2 9 0Q1 2 0 12Q-1 2 -9 0Q-1 -2 0 -12Z"/>
+      <path transform="translate(23 20) scale(.63)" d="M0 -12Q1 -2 9 0Q1 2 0 12Q-1 2 -9 0Q-1 -2 0 -12Z"/>
+    </g></g>
+  <g transform="translate(358 88) scale(3.10)"><g fill="#f6f5fb">
+      <path d="M0 1H16L15 5H5V9.5H14V13.5H5V21H0Z"/>
+      <path fill-rule="evenodd" d="M28.5 .55C22.4 .55 17.7 4.8 17.7 11C17.7 17.2 22.4 21.45 28.5 21.45S39.3 17.2 39.3 11C39.3 4.8 34.6 .55 28.5 .55ZM28.5 4.85C32 4.85 34.2 7.4 34.2 11S32 17.15 28.5 17.15S22.8 14.6 22.8 11S25 4.85 28.5 4.85Z"/>
+      <path transform="translate(42.6)" fill-rule="evenodd" d="M0 1H9C14.3 1 17.4 3.6 17.4 8.1C17.4 11.2 15.9 13.4 13.2 14.5L18.3 21H12.5L8.1 15.2H5V21H0ZM5 5.2V11H8.9C11.1 11 12.4 10 12.4 8.1C12.4 6.2 11.1 5.2 8.9 5.2Z"/><path transform="translate(63.6)" d="M0 1H16V5H5V8.9H14.4V12.9H5V17H16V21H0Z"/>
+      <path d="M81 1H86.5L92.1 15L97.8 1H103L94.5 21H89.6Z"/>
+      <path transform="translate(105)" d="M0 1H16V5H5V8.9H14.4V12.9H5V17H16V21H0Z"/><path transform="translate(124.8)" fill-rule="evenodd" d="M0 1H9C14.3 1 17.4 3.6 17.4 8.1C17.4 11.2 15.9 13.4 13.2 14.5L18.3 21H12.5L8.1 15.2H5V21H0ZM5 5.2V11H8.9C11.1 11 12.4 10 12.4 8.1C12.4 6.2 11.1 5.2 8.9 5.2Z"/>
+    </g>
+    <g fill="#ffd277">
+      <path transform="translate(153)" d="M0 1H16L15 5H5V9.5H14V13.5H5V21H0Z"/>
+      <path d="M172 1H177V16.8H187V21H172ZM190.2 1H195.2V21H190.2Z"/>
+      <path fill-rule="evenodd" d="M200 1H209.2C214.7 1 218 3.7 218 8.5S214.7 16 209.2 16H205V21H200ZM205 5.2V11.8H209C211.6 11.8 212.9 10.6 212.9 8.5S211.6 5.2 209 5.2Z"/>
+    </g></g>
   <text x="362" y="205" font-size="27" fill="#9da7b3" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Auction house trading assistant for WoW Forever</text>
   <rect x="360" y="252" rx="15" ry="15" width="110.0" height="30" fill="#1f2630" stroke="#30363d"/><text x="415.0" y="272" text-anchor="middle" font-size="15" fill="#d1d7e0" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Full scans</text><rect x="480.0" y="252" rx="15" ry="15" width="119.19999999999999" height="30" fill="#1f2630" stroke="#30363d"/><text x="539.6" y="272" text-anchor="middle" font-size="15" fill="#d1d7e0" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Fast sniper</text><rect x="609.2" y="252" rx="15" ry="15" width="146.79999999999998" height="30" fill="#1f2630" stroke="#30363d"/><text x="682.6" y="272" text-anchor="middle" font-size="15" fill="#d1d7e0" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Verified deals</text><rect x="766.0" y="252" rx="15" ry="15" width="137.6" height="30" fill="#1f2630" stroke="#30363d"/><text x="834.8" y="272" text-anchor="middle" font-size="15" fill="#d1d7e0" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Posting rules</text><rect x="913.6" y="252" rx="15" ry="15" width="110.0" height="30" fill="#1f2630" stroke="#30363d"/><text x="968.6" y="272" text-anchor="middle" font-size="15" fill="#d1d7e0" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif">Accounting</text>
 </svg>

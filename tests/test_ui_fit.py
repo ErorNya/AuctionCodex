@@ -5,7 +5,7 @@ import unittest
 
 from test_addon import run, runtime
 
-BASE = "local F=AuctionCodex;local UI=F.UI\n"
+BASE = "local F=ForeverFlip;local UI=F.UI\n"
 MERCHANT = "addItem(2589,'Linen Cloth',100000,'commodity')\nputBag(0,1,2589,20)\nMerchantFrame:Show()\nUI.merchant(true)\n"
 
 
@@ -70,7 +70,7 @@ class FitButtonTests(unittest.TestCase):
         assert(b:GetText():find('^Sell %(1%): '),b:GetText())
         assert(b.height==22,'a little lower than the header buttons: '..tostring(b.height))
         b:GetScript('OnEnter')(b)
-        assert(GameTooltip:IsShown(),'the hover says it is Auction Codex')
+        assert(GameTooltip:IsShown(),'the hover says it is Forever Flip')
         b:GetScript('OnLeave')(b)""")
 
 

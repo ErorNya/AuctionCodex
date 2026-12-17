@@ -1,6 +1,6 @@
 # Promotion
 
-How Auction Codex reaches players: where it is listed, what is posted with each release, and how
+How Forever Flip reaches players: where it is listed, what is posted with each release, and how
 to tell whether it works. The addon sends nothing anywhere; every number here is public.
 
 ## Community link
@@ -9,11 +9,11 @@ Use the permanent invitation https://discord.gg/4GCQkCXE2S on GitHub, CurseForge
 
 **EN**
 
-[Join the Auction Codex Discord](https://discord.gg/4GCQkCXE2S) for help, auction strategies, shared scans and beta feedback.
+[Join the Forever Flip Discord](https://discord.gg/4GCQkCXE2S) for help, auction strategies, shared scans and beta feedback.
 
 **UA**
 
-[Приєднуйся до Discord Auction Codex](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
+[Приєднуйся до Discord Forever Flip](https://discord.gg/4GCQkCXE2S), щоб отримати допомогу, обговорити стратегії аукціону, спільні скани й бета-тестування.
 
 ## Addon sites (one-time setup, by the maintainer)
 
@@ -73,13 +73,13 @@ Telegram draft frames them in Ukrainian, the headlines stay English until transl
 
 > Subject: A free flipping addon for WoW Forever, if it fits a video
 >
-> Hi! I make Auction Codex, a free and open-source auction-house addon for WoW Forever. Before you
+> Hi! I make Forever Flip, a free and open-source auction-house addon for WoW Forever. Before you
 > buy it shows what a flip should earn after the cut, how many sell a day and how likely it sells
 > at that price, and it checks the live price before every purchase. Players who run its helper
 > share their scans, so prices are there even on a quiet server.
 >
 > If it suits a gold-making video, I'm glad to answer questions or set up a test with you.
-> Download: https://github.com/ErorNya/AuctionCodex/releases/latest
+> [Download Forever Flip](https://github.com/ErorNya/AuctionCodex/releases/latest)
 
 Send it personally, one creator at a time, and only to those who cover WoW Forever or flipping.
 

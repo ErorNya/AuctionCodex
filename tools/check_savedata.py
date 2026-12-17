@@ -4,7 +4,7 @@ Reads saved data and the installed community and official price packs in the sim
 A language of gear names that matched no lot filled the Deals page with finds that vanished at their
 check; no test could see it, because no test holds your data.
 
-    python tools/check_savedata.py [game folder]     default: ACX_GAME / acx.game, as devflow.py
+    python tools/check_savedata.py [game folder]     default: FF_GAME / ff.game, as devflow.py
 
 Exit code 1 when a rule is broken. The times are this PC's in the simulator: compare runs, not frames.
 """
@@ -47,11 +47,12 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     # The official pack extends the community table. Keep the packs in their own Lua
     # environment with just the helpers the generated data uses.
     load_pack = lua.eval("""function(text, name)
-        local env = { AuctionCodexShared = AuctionCodexShared, type = type, ipairs = ipairs, tonumber = tonumber }
+        local env = { ForeverFlipShared = ForeverFlipShared,
+                      type = type, ipairs = ipairs, tonumber = tonumber }
         setfenv(assert(loadstring(text, name)), env)()
-        AuctionCodexShared = env.AuctionCodexShared
+        ForeverFlipShared = env.ForeverFlipShared
     end""")
-    for name in ("AuctionCodex_Shared", "AuctionCodex_Official"):
+    for name in ("ForeverFlip_Shared", "ForeverFlip_Official"):
         pack = game / "Interface" / "AddOns" / name / "Data.lua"
         if pack.is_file():
             load_pack(pack.read_text(encoding="utf-8-sig"), name)
@@ -68,9 +69,9 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
             broken.append(f"{name} took {took:.0f} ms, over the budget of {BUDGET[name]} ms")
 
     notes.append(f"saved data: {saved.stat().st_size / 1048576:.1f} MB")
-    timed("reading the file", saved.read_text(encoding="utf-8", errors="replace"))
-    if not lua.eval("AuctionCodexData ~= nil"):
-        broken.append("the file holds no AuctionCodexData")
+    timed("reading the file", saved.read_text(encoding="utf-8-sig", errors="replace"))
+    if not lua.eval("ForeverFlipData ~= nil"):
+        broken.append("the file holds no ForeverFlipData")
         return notes, broken
     locale = client_locale(game)
     lua.globals().CLIENT_LOCALE = locale
@@ -78,7 +79,7 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     lua.execute("""
         GetLocale = function() return CLIENT_LOCALE end
         local newest = 0
-        for scope, market in pairs(AuctionCodexData.markets or {}) do
+        for scope, market in pairs(ForeverFlipData.markets or {}) do
             local last = market.last
             if last and (last.at or 0) > newest then
                 newest, HOUSE = last.at, scope
@@ -90,26 +91,26 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
         if realm then
             local name, hc = realm:gsub(" %(HC%)$", "")
             GetRealmName = function() return name end
-            AuctionCodex.Engine.hardcore = function() return hc > 0 end
+            ForeverFlip.Engine.hardcore = function() return hc > 0 end
         end
-        if AuctionCodexShared then
-            newest = math.max(newest, AuctionCodexShared.generated or 0)
-            for _, at in pairs(AuctionCodexShared.official or {}) do
+        if ForeverFlipShared then
+            newest = math.max(newest, ForeverFlipShared.generated or 0)
+            for _, at in pairs(ForeverFlipShared.official or {}) do
                 newest = math.max(newest, at)
             end
         end
         if newest > 0 then now = newest end
     """)
-    timed("login", "fire('ADDON_LOADED', 'AuctionCodex'); if HOUSE then AuctionCodex.Engine.scope = function() return HOUSE end end")
+    timed("login", "fire('ADDON_LOADED', 'ForeverFlip'); if HOUSE then ForeverFlip.Engine.scope = function() return HOUSE end end")
 
     worst = 0.0
     for _ in range(20000):
-        if not lua.eval("AuctionCodex.Raw.job ~= nil"):
+        if not lua.eval("ForeverFlip.Raw.job ~= nil"):
             break
         start = time.perf_counter()
-        lua.execute("AuctionCodex.Raw.step()")
+        lua.execute("ForeverFlip.Raw.step()")
         worst = max(worst, 1000 * (time.perf_counter() - start))
-    if lua.eval("AuctionCodex.Raw.job ~= nil"):
+    if lua.eval("ForeverFlip.Raw.job ~= nil"):
         broken.append("shared import did not finish in 20000 frames")
     notes.append(f"shared import, slowest frame: {worst:.0f} ms")
     if worst > BUDGET["import frame"]:
@@ -117,11 +118,11 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
 
     # The house of the newest scan, as the client plays it now; another one may have been scanned
     # with the client in another language.
-    lua.execute("if HOUSE then AuctionCodex.Scan.restore(HOUSE) end")
+    lua.execute("if HOUSE then ForeverFlip.Scan.restore(HOUSE) end")
     result = lua.eval("""(function()
-        local F, U = AuctionCodex, AuctionCodex.Util
+        local F, U = ForeverFlip, ForeverFlip.Util
         local out = {}
-        for scope, market in pairs(AuctionCodexData.markets or {}) do
+        for scope, market in pairs(ForeverFlipData.markets or {}) do
             local history, last = market.history or {}, market.last
             local entries, foreign, fresh = 0, 0, 0
             for key, h in pairs(history) do
@@ -168,18 +169,18 @@ def check(game: pathlib.Path, saved: pathlib.Path) -> tuple[list[str], list[str]
     if limit and total > limit:
         broken.append(f"{total} price entries, over the {limit} the addon keeps")
 
-    timed("logout", "AuctionCodex.Raw.stopImport(); AuctionCodex.Data.fitSave(AuctionCodexData, AuctionCodexRaw)")
+    timed("logout", "ForeverFlip.Raw.stopImport(); ForeverFlip.Data.fitSave(ForeverFlipData, ForeverFlipRaw)")
     return notes, broken
 
 
 def main(args: list[str]) -> int:
     game = pathlib.Path(args[0]) if args else devflow.game_folder()
     if not game:
-        print("WoW Forever not found (set ACX_GAME or git config acx.game)")
+        print("WoW Forever not found (set FF_GAME or git config ff.game)")
         return 1
-    files = [f for f in savedata.saved_files(game) if f.name == "AuctionCodex.lua"]
+    files = savedata.active_files(game)
     if not files:
-        print("no saved Auction Codex data found under", game / "WTF")
+        print("no saved Forever Flip data found under", game / "WTF")
         return 1
     failed = 0
     for saved in files:

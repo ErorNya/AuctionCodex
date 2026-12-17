@@ -13,8 +13,8 @@ RUNTIME_VERSION = re.compile(r'^F\.version\s*=\s*"([^"]+)"', re.M)
 
 class DocumentationTests(unittest.TestCase):
     def test_release_and_runtime_versions_match_documentation(self):
-        toc = (ROOT / "AuctionCodex/AuctionCodex.toc").read_text(encoding="utf-8")
-        util = (ROOT / "AuctionCodex/Core/Util.lua").read_text(encoding="utf-8")
+        toc = (ROOT / "ForeverFlip/ForeverFlip.toc").read_text(encoding="utf-8")
+        util = (ROOT / "ForeverFlip/Core/Util.lua").read_text(encoding="utf-8")
         toc_version = TOC_VERSION.search(toc)
         runtime_version = RUNTIME_VERSION.search(util)
         self.assertIsNotNone(toc_version)
@@ -56,7 +56,7 @@ class DocumentationTests(unittest.TestCase):
         for name in ("trace", "traceStats", "traceSlow", "tipSkew", "Server"):
             with self.subTest(saved_field=name):
                 self.assertIn(name, saved)
-        for command in ("/acx trace", "/acx dev", "/acx stats rollback"):
+        for command in ("/ff trace", "/ff dev", "/ff stats rollback"):
             with self.subTest(command=command):
                 self.assertIn(command, guide)
         # A beta's release notes link these (tools/release_notes.py).

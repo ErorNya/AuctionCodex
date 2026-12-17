@@ -1,4 +1,4 @@
-"""The names players see for a version: the addon's 3.4.0 is "0x34", Auction Codex Sync's "0xAB".
+"""The names players see for a version: the addon's 3.4.0 is "0x34", Forever Flip Sync's "0xAB".
 
 The release tools (devflow, promo, discord_announce) name versions with these. The addon has the
 same rule in Lua (Core/Util.lua: U.brand), and the Sync helper in its own repository

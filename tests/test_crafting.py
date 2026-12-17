@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-CRAFT = SETUP + '''local F=AuctionCodex
+CRAFT = SETUP + '''local F=ForeverFlip
 addItem(50,'Bolt of Linen Cloth',100,'commodity')
 addItem(51,'Coarse Thread',5,'commodity')
 for i=1,4 do addAuction(50,900,5) end
@@ -57,24 +57,137 @@ class CraftingTests(unittest.TestCase):
         assert(UI.craftTable.rows[1].recipe and UI.craftTable.rows[1].name:GetText()=='Bolt of Linen Cloth')
         UI.craftTable.rows[1]:Click();assert(UI.craftShop:IsEnabled())''')
 
-    def test_learned_professions_button_shows_known_ranks(self):
-        run(CRAFT + '''GetProfessions=function() return 171,164 end
-        GetProfessionInfo=function(id) if id==171 then return 'Alchemy',nil,225,300 end return 'Tailoring',nil,150,225 end
-        local UI=F.UI;UI.show('crafting');UI.craftProfButton:Click()
-        local t=UI.craftProfText.full()
-        assert(t:find('Alchemy') and t:find('225/300') and t:find('Tailoring') and t:find('150/225'),t)''')
+    def test_preview_uses_the_crafted_item_before_and_after_selection(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        local view, row=UI.craftInsight, UI.craftTable.rows[1]
+        local asset, opacity, listed
+        function view.icon:SetTexture(file) asset=file end
+        function view.icon:SetAlpha(alpha) opacity=alpha end
+        function row.icon:SetTexture(file) listed=file end
+        C_Item.GetItemIconByID=function(id) return id==50 and 123456 or 134400 end
+        UI.refreshCrafting()
+        assert(asset==123456 and asset==listed and not UI.craftSelected,'use the product, not the spell')
+        assert(opacity==1,'the first row preview must show its icon before selection')
+        assert(view.prompt:IsShown() and view.prompt:GetText()=='Select an item')
+        row:Click()
+        assert(UI.craftSelected and asset==123456 and opacity==1 and not view.prompt:IsShown())
+        C_Item.GetItemIconByID=function() return 134400 end
+        UI.refreshCrafting()
+        assert(type(asset)=='string' and asset==listed and opacity==1,'same fallback while loading')
+        C_Item.GetItemIconByID=function() return 789123 end
+        UI.refreshCrafting()
+        assert(asset==789123 and listed==asset and opacity==1,'replace the fallback when the item arrives')''')
 
-    def test_every_profession_line_is_reachable(self):
-        run(CRAFT + '''GetProfessions=function() return 171,164,333,185,129,356 end
-        GetProfessionInfo=function(id) return 'P'..id,nil,100,225 end
-        local UI=F.UI;UI.show('crafting');UI.craftProfButton:Click()
-        local box=UI.craftProfText
-        assert(#box.lines==7,'one heading and six professions: '..#box.lines)
-        box.bar.forward:Click()
-        assert(box.rowTexts[1]:GetText()==box.lines[2],'the list scrolls, no line runs off the window')''')
+    def test_preview_uses_the_sale_key_or_only_the_output_while_loading(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        local view=UI.craftInsight
+        local asset, key
+        function view.icon:SetTexture(file) asset=file end
+        C_Item.GetItemIconByID=function(id) return id==50 and 123456 or 134400 end
+        local fill=UI.fillInsight
+        UI.fillInsight=function(v,o,...)
+            if v==view then key=o and o.key end
+            return fill(v,o,...)
+        end
+        F.AH.keyFor=function(id) if id==50 then return 'g:50:#0','gear' end end
+        UI.refreshCrafting()
+        assert(key=='g:50:#0','use the same market key as the craft price')
+        F.AH.keyFor=function() return nil end
+        UI.refreshCrafting()
+        assert(key==nil and asset==123456,'an unknown market key must not hide a known item')
+        assert(view.name:GetText()=='Bolt of Linen Cloth' and view.h==nil)''')
+
+    def test_every_sure_column_pairs_the_percentage_with_a_reusable_bar(self):
+        run(CRAFT + """
+        fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        for _,list in ipairs({UI.craftTable,UI.dealTable,UI.sellTable,UI.bidTable}) do
+            for _,r in ipairs(list.rows) do assert(r.sureBar and r.sureBar.fill and r.sureBar.track) end
+        end
+        local row=UI.craftTable.rows[1]
+        local data=assert(row.recipe)
+        F.Crafting.profits=function() return {data} end
+        local bar=row.sureBar
+        local w
+        bar.fill.SetWidth=function(_,v) w=v end
+        local function check(route, sure, approx, text, width)
+            data.route,data.sure,data.approxSure=route,sure,approx
+            UI.refreshCrafting()
+            assert(row.cols[5]:GetText():find(text,1,true), row.cols[5]:GetText())
+            assert(bar.track:IsShown()==(width~=nil))
+            assert(bar.fill:IsShown()==(width~=nil and width>0))
+            if width and width>0 then assert(w==width) end
+        end
+        check('auction',.04,nil,'4%',1)
+        check('auction',nil,.1,'~10%',3)
+        check('vendor',.1,nil,'100%',UI.SURE_BAR)
+        check('auction',0,nil,'0%',0)
+        check('auction',nil,nil,'-',nil)
+        check(nil,nil,nil,'-',nil)
+        """)
+
+    def test_removed_recipe_clears_the_selected_product(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI
+        UI.show('crafting')
+        local view=UI.craftInsight
+        local asset, opacity
+        function view.icon:SetTexture(file) asset=file end
+        function view.icon:SetAlpha(alpha) opacity=alpha end
+        UI.craftTable.rows[1]:Click()
+        assert(UI.craftSelected and asset and opacity==1)
+        F.Crafting.profits=function() return {} end
+        UI.refreshCrafting()
+        assert(not UI.craftSelected and not asset and opacity==0,'old product stayed on an empty page')
+        assert(view.name:GetText()=='' and not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())''')
+
+    def test_import_help_shows_character_count_and_steps(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI=F.UI;UI.show('crafting')
+        assert(not UI.craftProfButton and UI.craftHelp:GetText()=='?')
+        local lines={}
+        GameTooltip={SetOwner=function() end,SetText=function() end,
+            AddLine=function(_,s) lines[#lines+1]=s end,Show=function() end}
+        UI.craftHelp:Click()
+        local t=table.concat(lines,' ')
+        assert(t:find('Full Scan') and t:find('All recipes') and t:find('character: 1'), t)''')
+
+    def test_own_recipes_load_after_the_window_without_an_extra_event(self):
+        run(CRAFT + '''local T=C_TradeSkillUI
+        T.GetFilteredRecipeIDs=T.GetAllRecipeIDs;T.GetAllRecipeIDs=nil
+        local ready=false;T.IsTradeSkillReady=function() return ready end
+        fire('TRADE_SKILL_SHOW')
+        ready=true;run(1)
+        assert(F.Engine.char().recipes[2963].out==50)''')
+
+    def test_external_and_partial_recipes_do_not_replace_complete_costs(self):
+        run(CRAFT + '''local T=C_TradeSkillUI
+        fire('TRADE_SKILL_SHOW')
+        local saved=F.Engine.char().recipes[2963]
+        local schematic=T.GetRecipeSchematic()
+        T.GetRecipeSchematic=function() return schematic end
+        for _,k in ipairs({'IsTradeSkillLinked','IsTradeSkillGuild','IsTradeSkillGuildMember','IsNPCCrafting'}) do
+            T[k]=function() return true end
+            assert(F.Crafting.learn()==0)
+            T[k]=nil
+        end
+        schematic.reagentSlotSchematics[2]={required=true,quantityRequired=3,reagents={}}
+        assert(F.Crafting.learn()==0 and F.Engine.char().recipes[2963]==saved)
+        schematic.reagentSlotSchematics[2].required=false
+        assert(F.Crafting.learn()==1)''')
+
+    def test_closing_the_profession_cancels_pending_reads(self):
+        run(CRAFT + '''local n=0;C_TradeSkillUI.GetAllRecipeIDs=function() n=n+1;return {} end
+        fire('TRADE_SKILL_SHOW');fire('TRADE_SKILL_CLOSE');run(3)
+        assert(n==1,n)''')
 
 
-UNLEARNED = SETUP + '''local F=AuctionCodex
+UNLEARNED = SETUP + '''local F=ForeverFlip
 addItem(50,'Bolt of Linen Cloth',100,'commodity')
 addItem(2840,'Copper Bar',100,'commodity')
 for i=1,3 do addAuction(50,900,5);addAuction(2840,900,5) end
@@ -144,7 +257,7 @@ class UnlearnedRecipeTests(unittest.TestCase):
         assert(UI.craftTable.empty:GetText():find('has not learned',1,true),UI.craftTable.empty:GetText())''')
 
 
-DE = SETUP + '''local F=AuctionCodex
+DE = SETUP + '''local F=ForeverFlip
 local DE=F.Disenchant
 function IsPlayerSpell(id) return id==13262 end
 addItem(10940,'Strange Dust',0,'commodity');addItem(10938,'Lesser Magic Essence',0,'commodity')
@@ -158,21 +271,33 @@ addAuction(60,400,1,'Seller','Rough Boots');addAuction(60,9000,1,'Seller','Rough
 
 
 class DisenchantTests(unittest.TestCase):
+    def test_fractional_yields_keep_exact_copper_and_floor_only_real_fractions(self):
+        run('''local F=ForeverFlip
+        local prices={[10940]=6847,[10938]=7738,[10939]=5618}
+        F.Util.itemInfo=function() return "Sword",nil,2,12,nil,nil,nil,nil,nil,nil,nil,2 end
+        F.Deals.sellPriceOf=function(key) return prices[tonumber(key:sub(3))] end
+        F.Market.CUT=0.15
+        -- 5820 * 0.3 + (4775 / 3) * 1.2 = 3656, including the convertible essence cap.
+        assert(F.Disenchant.value(60)==3656)
+        prices[10940]=6846
+        assert(F.Disenchant.value(60)==3655) -- 3655.7 remains a conservative estimate
+        ''')
+
     def test_outcome_table(self):
-        run('''local DE=AuctionCodex.Disenchant
+        run('''local DE=ForeverFlip.Disenchant
         local o=DE.outcomes(2,12,4);assert(o[1][1]==10940 and math.abs(o[1][2]-1.2)<1e-9 and o[2][1]==10938)
         local w=DE.outcomes(2,12,2);assert(math.abs(w[1][2]-0.3)<1e-9,'weapons give essence more often')
         assert(DE.outcomes(3,60,4)[2][1]==20725 and DE.outcomes(2,12,7)==nil)''')
 
     def test_epics_and_the_levels_the_old_table_left_out(self):
-        run('''local DE=AuctionCodex.Disenchant
+        run('''local DE=ForeverFlip.Disenchant
         local e=DE.outcomes(4,60,4);assert(#e==1 and e[1][1]==20725 and e[1][2]==1)
         assert(DE.outcomes(4,42,2)[1][2]==3 and DE.outcomes(4,39,2)==nil,'epics from item level 40')
         assert(DE.outcomes(3,8,4)[1][1]==10978 and DE.outcomes(3,70,4)[1][1]==14344)
         assert(DE.outcomes(2,70,4)[1][1]==16204)''')
 
     def test_an_item_the_game_refuses_has_no_disenchant_value(self):
-        run('''local F=AuctionCodex;local DE=F.Disenchant
+        run('''local F=ForeverFlip;local DE=F.Disenchant
         assert(DE.never(11287) and DE.never(272716) and not DE.never(60) and not DE.never(7520))
         assert(DE.refuses(11287) and not DE.refuses(60))''')
 
@@ -271,9 +396,74 @@ class CraftPlanTests(unittest.TestCase):
         local e = F.Shopping.entry('c:10')
         assert(n == 1 and e.qty == 10 and e.max == 200, tostring(e and e.qty) .. ' ' .. tostring(e and e.max))""")
 
+    def test_plan_is_above_the_chart_and_reuses_the_visible_profit_pass(self):
+        run(self.PLAN + """
+        local UI,C=F.UI,F.Crafting
+        F.db.settings.hideUnlearned=true
+        local calls=0
+        local compute=C.computeProfits
+        C.computeProfits=function(...) calls=calls+1;return compute(...) end
+        C.kept=nil
+        UI.show('crafting')
+        local position
+        local set=UI.craftDetail.SetPoint
+        function UI.craftDetail:SetPoint(point,other,relative,x,y)
+            if point=='BOTTOMLEFT' then position=y end
+            return set(self,point,other,relative,x,y)
+        end
+        local cell=UI.craftTable.rows[1]
+        assert(not UI.craftDetail:IsShown())
+        calls=0
+        cell:Click()
+        UI.refreshCrafting()
+        UI.refreshCrafting()
+        assert(calls==1,calls)
+        assert(UI.craftDetail:IsShown() and position>UI.PAGE_FOOT+UI.PAGE_GAP+UI.DEAL_DETAIL)
+        assert(UI.craftTitle:GetText():find('Bolt of Linen Cloth'))
+        assert(UI.craftText:GetText():find('Profit per craft'))
+        assert(UI.craftShop:IsEnabled() and UI.craftQueue:IsEnabled())
+        cell:Click()
+        assert(not UI.craftDetail:IsShown() and not UI.craftQueue:IsEnabled())
+        """)
+
+    def test_zero_crafts_explain_the_cost_and_cannot_create_orders_or_queue(self):
+        run(self.PLAN + """
+        F.Trade.prices['c:10'].rows={{unit=400,qty=10}}
+        local UI=F.UI
+        UI.show('crafting')
+        UI.craftTable.rows[1]:Click()
+        local summary=UI.craftPlanText.full()
+        assert(summary:find('0 crafts') and summary:find('Linen Cloth') and summary:find('cheapest materials'),summary)
+        assert(not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())
+        UI.craftQueue:Click()
+        assert(F.Engine.message~='craft_queued')
+        """)
+
+    def test_missing_prices_and_unlearned_recipes_never_enable_actions(self):
+        run(CRAFT + """
+        local UI=F.UI
+        F.db.settings.hideUnlearned=false
+        F.Engine.char().recipes={[999]={out=50,n=1,r={{51,2}},name='Unlearned',learned=false}}
+        F.Engine.changed()
+        UI.show('crafting')
+        UI.craftTable.rows[1]:Click()
+        local summary=UI.craftPlanText.full()
+        assert(summary:find('Coarse Thread') and summary:find('no price') and summary:find('Not learned'),summary)
+        assert(not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())
+        """)
+
+    def test_all_materials_held_enables_only_the_queue(self):
+        run(self.PLAN + """
+        putBag(0,1,10,250)
+        local UI=F.UI
+        UI.show('crafting')
+        UI.craftTable.rows[1]:Click()
+        assert(UI.craftQueue:IsEnabled() and not UI.craftShop:IsEnabled())
+        """)
+
     def test_the_page_shows_the_plan(self):
         run(self.PLAN + """local UI = F.UI; UI.show('crafting'); UI.craftTable.rows[1]:Click(); UI.refresh()
-        local t = UI.craftProfText.full()
+        local t = UI.craftPlanText.full()
         assert(t:find('5 crafts', 1, true) and t:find('buy 10', 1, true), t)
         UI.craftShop:Click()
         assert(F.Engine.message == 'craft_saved', tostring(F.Engine.message))""")

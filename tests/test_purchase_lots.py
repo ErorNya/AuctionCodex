@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-LOTS = SETUP + '''local F, T, UI = AuctionCodex, AuctionCodex.Trade, AuctionCodex.UI
+LOTS = SETUP + '''local F, T, UI = ForeverFlip, ForeverFlip.Trade, ForeverFlip.UI
 local c = F.Data.char(F.db, F.Engine.owner())
 '''
 

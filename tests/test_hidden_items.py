@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-HIDE = SETUP + '''local F=AuctionCodex
+HIDE = SETUP + '''local F=ForeverFlip
 local T,UI=F.Trade,F.UI
 fullScan()
 F.Scan.last.groups=nil -- these tests read prices by search (T.scanPrice is tested on its own)
@@ -26,7 +26,7 @@ class HiddenItemsTests(unittest.TestCase):
 
     def test_selling_counts_refresh_from_either_auction_view(self):
         run(SETUP + """
-        local F = AuctionCodex
+        local F = ForeverFlip
         putBag(0,1,30,1)
         putBag(0,2,10,20)
         putBag(0,3,10,5)
@@ -212,7 +212,7 @@ class PostingQueueTests(unittest.TestCase):
 
 class ScrollTests(unittest.TestCase):
     def test_a_long_list_scrolls_with_the_mouse_wheel(self):
-        run(SETUP + """local F, UI = AuctionCodex, AuctionCodex.UI
+        run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
         for i = 1, 15 do addItem(700 + i, 'Ware ' .. string.format('%02d', i), 10, 'item'); putBag(1 + math.floor((i - 1) / 16), 1 + (i - 1) % 16, 700 + i, 1) end
         UI.show('sell'); UI.refresh()
         local function shown() local n, names = 0, {} for _, r in ipairs(UI.sellTable.rows) do if r:IsShown() then n = n + 1; names[r.key] = true end end return n, names end
@@ -232,7 +232,7 @@ class ScrollTests(unittest.TestCase):
 
 class ScanPriceTests(unittest.TestCase):
     def test_a_fresh_scan_prices_the_items_to_post_without_searches(self):
-        run(SETUP + """local F=AuctionCodex;local T=F.Trade
+        run(SETUP + """local F=ForeverFlip;local T=F.Trade
         for i=1,3 do addAuction(30,20000+i*100,1) end
         fullScan();putBag(0,1,30,1)
         local ok,why=T.postAll()

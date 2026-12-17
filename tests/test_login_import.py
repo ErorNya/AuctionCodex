@@ -4,14 +4,14 @@ import unittest
 
 from test_addon import run
 
-BASE = '''local F=AuctionCodex;local R,S=F.Raw,F.Share
+BASE = '''local F=ForeverFlip;local R,S=F.Raw,F.Share
 local scope=F.Engine.scope()
 local function scan(at)
     local items={}
     for id=1,50 do items[#items+1]='c:'..id..','..S.enc(100+id)..','..S.enc(90+id)..',5' end
     return 'FF1|'..scope..'|'..S.enc(at)..'|'..table.concat(items,';')
 end
-AuctionCodexShared={ generated=now, scans={ scan(now-600), scan(now-300) } }
+ForeverFlipShared={ generated=now, scans={ scan(now-600), scan(now-300) } }
 F.db.settings.shareReceive=true
 debugprofilestop=nil
 R.RECORDS=10
@@ -38,8 +38,19 @@ class LoginImportTests(unittest.TestCase):
         assert(not F.db.sharedSeen[ident] and not R.job)
         assert(R.importCommunity()==2,'taken whole next time')''')
 
+    def test_a_failed_frame_does_not_mark_an_unfinished_import_as_complete(self):
+        run(BASE + '''R.startImport()
+        while not R.merging do R.step() end
+        local ident = R.merging.snap.scope..'@'..R.merging.snap.at
+        local resume = S.mergeSome
+        S.mergeSome = function() error("interrupted import") end
+        assert(not pcall(R.step))
+        S.mergeSome = resume
+        assert(not R.job and not R.merging and not F.db.sharedSeen[ident])
+        assert(R.importCommunity()==2 and history['c:50'].shared)''')
+
     def test_gear_named_in_another_language_is_not_stored(self):
-        run(BASE + '''AuctionCodexShared.scans={ 'FF1|'..scope..'|'..S.enc(now-300)..'|'
+        run(BASE + '''ForeverFlipShared.scans={ 'FF1|'..scope..'|'..S.enc(now-300)..'|'
             ..'g:7:iron sword,'..S.enc(100)..','..S.enc(90)..',1;g:7:8888819],'
             ..S.enc(100)..','..S.enc(90)..',1' }
         R.importCommunity()

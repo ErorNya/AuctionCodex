@@ -16,7 +16,7 @@ Other commands:
                                       do, in one command a key binding can run)
     python tools/devflow.py prepare-message  only say what the message would be: writes it into the
                                       commit template the editor reads and puts it in the clipboard
-    python tools/devflow.py install   copy AuctionCodex/ into Interface/AddOns of WoW Forever and of
+    python tools/devflow.py install   copy ForeverFlip/ into Interface/AddOns of WoW Forever and of
                                       Retail (each one that is found)
     python tools/devflow.py push      push main when it is ahead of GitHub
     python tools/devflow.py stop      for an AI assistant's "stop" hook: refuses to stop while
@@ -36,23 +36,23 @@ Other commands:
 Only `release` pushes a tag, and only after the version is typed again; commits and hooks never do.
 
 The whole suite takes about a minute, so the hooks and a quick loop run `test` the same way: one
-process per module in parallel (ACX_JOBS, default: the processors, at most 8). A module that fails
+process per module in parallel (FF_JOBS, default: the processors, at most 8). A module that fails
 is then run again alone, so its output is readable and not mixed with the others.
 
 Settings (environment variables or `git config`):
 
-    ACX_GAME / acx.game       the WoW Forever folder (default: C:\\World of Warcraft\\_forever_ and
+    FF_GAME / ff.game       the WoW Forever folder (default: C:\\World of Warcraft\\_forever_ and
                               other usual places); install is skipped when none is found
-    ACX_RETAIL / acx.retail   the Retail folder (default: C:\\WOW\\World of Warcraft\\_retail_ and
+    FF_RETAIL / ff.retail   the Retail folder (default: C:\\WOW\\World of Warcraft\\_retail_ and
                               other usual places); the addon is installed there too when found
-    ACX_STYLUA / acx.stylua   the StyLua executable (default: ..\\.tools\\stylua\\stylua.exe or
+    FF_STYLUA / ff.stylua   the StyLua executable (default: ..\\.tools\\stylua\\stylua.exe or
                               stylua on PATH); the style check is skipped when none is found
-    ACX_SYNC / acx.sync       the Sync repository (default: ..\\sync); release writes the version
+    FF_SYNC / ff.sync       the Sync repository (default: ..\\sync); release writes the version
                               there too, commits, tags and pushes it with the addon
-    ACX_NO_PUSH=1             commit without pushing
-    ACX_NO_INSTALL=1          commit without installing into the game
-    ACX_BACKUPS / acx.backups where install keeps its copies (default: ..\\backups); before it
-                              replaces files it copies the installed addon and the Auction Codex
+    FF_NO_PUSH=1             commit without pushing
+    FF_NO_INSTALL=1          commit without installing into the game
+    FF_BACKUPS / ff.backups where install keeps its copies (default: ..\\backups); before it
+                              replaces files it copies the installed addon and the Forever Flip
                               SavedVariables into auto-install-<time>, and keeps the last 5
 """
 
@@ -69,9 +69,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+from build import package_documents  # noqa: E402
 from sync_repo import HELPER, sync_folder  # noqa: E402
 from version_names import brand  # noqa: E402
-ADDON = ROOT / "AuctionCodex"
+ADDON = ROOT / "ForeverFlip"
 BRANCH = "main"
 GAME_PATHS = [
     r"C:\World of Warcraft\_forever_",
@@ -87,8 +88,7 @@ RETAIL_PATHS = [
     r"D:\World of Warcraft\_retail_",
 ]
 STYLUA_PATHS = [str(ROOT.parent / ".tools" / "stylua" / "stylua.exe")]
-PAPERS = ("LICENSE", "README.md", "CHANGELOG.md")
-CODE = ("AuctionCodex/", "ForeverFlip/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
+CODE = ("ForeverFlip/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
 
 
 def git(*args: str, check: bool = True, timeout: int = 120) -> str:
@@ -118,7 +118,7 @@ def staged_code() -> bool:
 
 
 def stylua() -> str | None:
-    given = setting("ACX_STYLUA", "acx.stylua")
+    given = setting("FF_STYLUA", "ff.stylua")
     for candidate in ([given] if given else []) + STYLUA_PATHS:
         if candidate and pathlib.Path(candidate).is_file():
             return candidate
@@ -145,7 +145,7 @@ TIMED = {"test_simulation"}
 
 
 def jobs() -> int:
-    given = env("ACX_JOBS").strip()
+    given = env("FF_JOBS").strip()
     if given.isdigit() and int(given) > 0:
         return int(given)
     return max(1, min(8, os.cpu_count() or 1))
@@ -237,8 +237,8 @@ def check() -> int:
         return 0
     tool = stylua()
     if tool:
-        if subprocess.run([tool, "--check", "AuctionCodex"], cwd=ROOT).returncode != 0:
-            say("StyLua: the Lua code is not formatted (run stylua Auction Codex)")
+        if subprocess.run([tool, "--check", "ForeverFlip"], cwd=ROOT).returncode != 0:
+            say("StyLua: the Lua code is not formatted (run stylua ForeverFlip)")
             return 1
     else:
         say("StyLua not found: style check skipped")
@@ -269,7 +269,7 @@ def pyflakes() -> int:
 
 # install
 
-def game_folder(name: str = "ACX_GAME", key: str = "acx.game",
+def game_folder(name: str = "FF_GAME", key: str = "ff.game",
                 paths: list[str] | None = None) -> pathlib.Path | None:
     given = setting(name, key)
     for candidate in ([given] if given else []) + (GAME_PATHS if paths is None else paths):
@@ -279,7 +279,7 @@ def game_folder(name: str = "ACX_GAME", key: str = "acx.game",
 
 
 def retail_folder() -> pathlib.Path | None:
-    return game_folder("ACX_RETAIL", "acx.retail", RETAIL_PATHS)
+    return game_folder("FF_RETAIL", "ff.retail", RETAIL_PATHS)
 
 
 AUTO_BACKUP = "auto-install-"  # the backups install makes; only these are pruned
@@ -287,33 +287,27 @@ AUTO_KEEP = 5
 
 
 def backups_folder() -> pathlib.Path:
-    given = setting("ACX_BACKUPS", "acx.backups")
+    given = setting("FF_BACKUPS", "ff.backups")
     return pathlib.Path(given) if given else ROOT.parent / "backups"
 
 
 def backup_before_install(game: pathlib.Path, target: pathlib.Path, root: pathlib.Path | None = None,
                           stamp: str = "", flavor: str = "") -> pathlib.Path | None:
-    """Before files of the installed addon are replaced: a copy of that addon and of the Auction Codex
+    """Before files of the installed addon are replaced: a copy of that addon and of the Forever Flip
     SavedVariables of every account, as the working rules ask. The newer addon may migrate the saved
     data at the next /reload, and that cannot be undone without this copy. The last AUTO_KEEP copies
     stay, of each client apart (`flavor`: "" for WoW Forever, "retail"); backups made by hand (any
     other name) are never touched."""
     root = root or backups_folder()
-    saved = sorted(game.glob("WTF/Account/*/SavedVariables/AuctionCodex*.lua*")) + sorted(
-        game.glob("WTF/Account/*/SavedVariables/ForeverFlip*.lua*"))  # the old name's, until taken over
-    legacy = target.parent / "ForeverFlip"
-    if not (legacy.is_dir() and any(p.name != "ForeverFlip.toc" for p in legacy.iterdir())):
-        legacy = None  # absent, or only the folder that keeps the old saved variables
-    if not (target.is_dir() and any(target.iterdir())) and not saved and not legacy:
+    saved = sorted(game.glob("WTF/Account/*/SavedVariables/ForeverFlip*.lua*"))
+    if not (target.is_dir() and any(target.iterdir())) and not saved:
         return None
     stamp = stamp or datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     suffix = "-" + flavor if flavor else ""
     folder = root / (AUTO_BACKUP + stamp + suffix)
     folder.mkdir(parents=True, exist_ok=True)
     if target.is_dir():
-        shutil.copytree(target, folder / "AuctionCodex", dirs_exist_ok=True)
-    if legacy:
-        shutil.copytree(legacy, folder / "ForeverFlip", dirs_exist_ok=True)
+        shutil.copytree(target, folder / "ForeverFlip", dirs_exist_ok=True)
     for path in saved:
         account = path.parent.parent.name
         (folder / "SavedVariables" / account).mkdir(parents=True, exist_ok=True)
@@ -327,13 +321,13 @@ def backup_before_install(game: pathlib.Path, target: pathlib.Path, root: pathli
 def install() -> int:
     """Into WoW Forever and into Retail: the addon runs on both, and a fix made for one is tried on
     the other with the same files."""
-    if env("ACX_NO_INSTALL"):
+    if env("FF_NO_INSTALL"):
         return 0
     game = game_folder()
     if game:
         install_into(game, "WoW Forever")
     else:
-        say("WoW Forever not found (set ACX_GAME or git config acx.game): not installed")
+        say("WoW Forever not found (set FF_GAME or git config ff.game): not installed")
     retail = retail_folder()
     if retail:
         install_into(retail, "Retail", "retail")
@@ -341,7 +335,8 @@ def install() -> int:
 
 
 def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
-    target = game / "Interface" / "AddOns" / "AuctionCodex"
+    documents = package_documents()
+    target = game / "Interface" / "AddOns" / "ForeverFlip"
     wanted = {p.relative_to(ADDON) for p in ADDON.rglob("*") if p.is_file()}
     changed = [rel for rel in sorted(wanted)
                if not (target / rel).exists() or (target / rel).read_bytes() != (ADDON / rel).read_bytes()]
@@ -356,29 +351,20 @@ def install_into(game: pathlib.Path, label: str, flavor: str = "") -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         copied += 1
-    # The player's papers travel with the addon, as in the release zip (tools/build.py).
-    papers = {pathlib.Path(name) for name in PAPERS}
-    for name in PAPERS:
-        shutil.copy2(ROOT / name, target / name)
+    for source in documents:
+        shutil.copy2(source, target / source.name)
+        wanted.add(pathlib.Path(source.name))
     removed = 0
     for p in sorted(target.rglob("*"), reverse=True):
         rel = p.relative_to(target)
-        if p.is_file() and rel not in wanted and rel not in papers:
+        if p.is_file() and rel not in wanted:
             p.unlink()
             removed += 1
         elif p.is_dir() and not any(p.iterdir()):
             p.rmdir()
-    # The old name's folder becomes the TOC that keeps its saved variables (as in the release zip),
-    # so the old addon's code is no longer loaded beside this one.
-    legacy, stub = target.parent / "ForeverFlip", ROOT / "ForeverFlip" / "ForeverFlip.toc"
-    if not (legacy / stub.name).is_file() or (legacy / stub.name).read_bytes() != stub.read_bytes() or any(
-            p.name != stub.name for p in legacy.iterdir()):
-        shutil.rmtree(legacy, ignore_errors=True)
-        legacy.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(stub, legacy / stub.name)
-    version = next((line.split(":", 1)[1].strip() for line in (ADDON / "AuctionCodex.toc").read_text(
+    version = next((line.split(":", 1)[1].strip() for line in (ADDON / "ForeverFlip.toc").read_text(
         encoding="utf-8").splitlines() if line.startswith("## Version:")), "?")
-    say(f"installed Auction Codex {version} into {label} ({copied} files updated, {removed} removed). "
+    say(f"installed Forever Flip {version} into {label} ({copied} files updated, {removed} removed). "
         f"In game: /reload (a full restart when a file was added or removed)")
 
 
@@ -398,7 +384,7 @@ def ahead() -> int:
 
 
 def push() -> int:
-    if env("ACX_NO_PUSH"):
+    if env("FF_NO_PUSH"):
         return 0
     if git("rev-parse", "--abbrev-ref", "HEAD") != BRANCH:
         say(f"not on {BRANCH}: not pushed")
@@ -429,7 +415,7 @@ def message(index: bool) -> str:
         return ""
 
     def area(name: str) -> str:
-        for prefix, label in (("AuctionCodex/", "the addon"), ("tests/", "tests"), ("tools/", "tools"),
+        for prefix, label in (("ForeverFlip/", "the addon"), ("tests/", "tests"), ("tools/", "tools"),
                               (".github/", "the build and the hooks"),
                               (".githooks/", "the build and the hooks")):
             if name.startswith(prefix):
@@ -471,7 +457,7 @@ def commit(text: str = "") -> int:
 
 # release
 
-TOC = ADDON / "AuctionCodex.toc"
+TOC = ADDON / "ForeverFlip.toc"
 UTIL = ADDON / "Core" / "Util.lua"
 SYNC = (sync_folder() or ROOT.parent / "sync") / HELPER  # the Sync repository, released with the addon
 CHANGELOG = ROOT / "CHANGELOG.md"
@@ -500,8 +486,8 @@ _TAG = r"\]\(https://github\.com/ErorNya/AuctionCodex/releases/tag/v" + _V + r"\
 DOC_FIELDS = {
     # Where the guides name the current stable release: a stable release writes it, a beta leaves it.
     "README.md": [r"Current stable release: \[" + _B + _TAG],
-    "docs/testing.md": [r"## Поточна версія: " + _B + "$", r"\[Auction Codex " + _B + _TAG],
-    "docs/current-work.md": [r"\[Auction Codex " + _B + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
+    "docs/testing.md": [r"## Поточна версія: " + _B + "$", r"\[Forever Flip " + _B + _TAG],
+    "docs/current-work.md": [r"\[Forever Flip " + _B + _TAG, r"`Core/Util\.lua` both declare `" + _V + "`"],
 }
 
 
@@ -668,10 +654,10 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
         problems.append(f"not on {BRANCH}")
     if version and git("tag", "--list", f"v{version}", check=False):
         problems.append(f"the tag v{version} already exists")
-    if env("ACX_NO_PUSH"):
-        problems.append("ACX_NO_PUSH is set: a release has to be pushed")
+    if env("FF_NO_PUSH"):
+        problems.append("FF_NO_PUSH is set: a release has to be pushed")
     if not SYNC.is_file():
-        problems.append(f"the Sync repository is not found at {SYNC.parent} (set ACX_SYNC or git config acx.sync)")
+        problems.append(f"the Sync repository is not found at {SYNC.parent} (set FF_SYNC or git config ff.sync)")
     else:
         if sync_git("status", "--porcelain"):
             problems.append(f"the Sync repository ({SYNC.parent}) has uncommitted changes: commit them first")
@@ -755,13 +741,13 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if build.returncode != 0:
         sys.stdout.write(build.stdout[-2000:] + build.stderr[-2000:])
         say("release stopped: the package does not build; the version files are changed but not "
-            "committed (git checkout -- AuctionCodex CHANGELOG.md README.md docs undoes them here, "
+            "committed (git checkout -- ForeverFlip CHANGELOG.md README.md docs undoes them here, "
             f"git checkout -- {HELPER} in the Sync repository)")
         return build.returncode
     result = commit(f"Release {version}")
     if result != 0:
         return result
-    git("tag", "-a", f"v{version}", "-m", f"Auction Codex {version}")
+    git("tag", "-a", f"v{version}", "-m", f"Forever Flip {version}")
     # Sync first: the addon's tag starts the release workflow, which builds Sync from this tag.
     if not release_sync(version):
         say(f"release stopped: the addon's tag v{version} is made here but not pushed; once Sync is "
@@ -801,7 +787,7 @@ def sync_behind() -> int:
 def release_sync(version: str) -> bool:
     """Commit any version bump still needed, tag Sync and push main and the tag."""
     steps = (("add", HELPER), ("commit", "--quiet", "-m", f"Release {version}"),
-             ("tag", "-a", f"v{version}", "-m", f"Auction Codex Sync {version}"),
+             ("tag", "-a", f"v{version}", "-m", f"Forever Flip Sync {version}"),
              ("push", "--quiet", "origin", f"HEAD:{BRANCH}", f"v{version}"))
     for step in steps:
         if step[0] == "commit":
@@ -824,7 +810,7 @@ def release_sync(version: str) -> bool:
 
 # prepare-message
 
-TEMPLATE = ROOT / ".git" / "acx-commit-message.txt"
+TEMPLATE = ROOT / ".git" / "ff-commit-message.txt"
 
 
 def prepare_message(copy: bool = True) -> int:

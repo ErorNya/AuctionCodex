@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F = AuctionCodex
+BASE = SETUP + '''local F = ForeverFlip
 local A, UI = F.Analytics, F.UI
 local c = F.Data.char(F.db, F.Engine.owner())
 local function sell(at, profit, key)
@@ -47,7 +47,7 @@ class TodayTests(unittest.TestCase):
         local sum = 0
         for _, h in ipairs(r.hours) do sum = sum + h.profit end
         assert(sum == r.profit, 'the hours add up to the day')
-        UI = AuctionCodex.UI
+        UI = ForeverFlip.UI
         UI.show('analytics'); UI.analyticsDays = 1; UI.refreshAnalytics()
         local shown = 0
         for _, bar in ipairs(UI.bars) do if bar:IsShown() then shown = shown + 1 end end
@@ -97,25 +97,120 @@ class OverviewTests(unittest.TestCase):
         check(30000 + 3 * 17)
         assert(c.positions['c:10'].cost == 900 and c.positions['c:10'].qty == 15)''')
 
-    def test_strategy_projections_follow_live_deals_and_leave_the_journal_alone(self):
+    def test_current_projections_count_each_profitable_route_but_exclude_review_rows(self):
         run(BASE + '''sell(now - 60, 1700)
         UI.show('analytics')
         F.Deals.list = {
-            {mode='flip', profit=220, alt={mode='vendor', profit=120}},
+            {mode='flip', profit=220, alt={mode='vendor', profit=120},
+                median={mode='flip', strategy='median',profit=410},
+                others={{mode='disenchant',profit=320}}},
+            {mode='vendor',profit=570,review=true},
             {mode='flip', profit=110}, {mode='flip', strategy='median', profit=190},
             {mode='vendor', profit=450}, {mode='vendor', profit=-50}
         }
-        local function check(flip, median, vendor)
+        local function check(flip, median, vendor, disenchant)
             UI.refreshOverview(A.results(7), 7)
-            local expected = {flip=flip, median=median, vendor=vendor}
+            local expected = {flip=flip, median=median, vendor=vendor, disenchant=disenchant}
             for _, col in ipairs(UI.overview.strategies) do
-                assert(col.value:GetText() == F.Util.noteMoney(expected[col.id] or 0), col.id)
+                local value = col.id == "level" and "—" or F.Util.noteMoney(expected[col.id] or 0)
+                assert(col.value:GetText() == value, col.id)
+                local count = expected[col.id] and expected[col.id] > 0 and (col.id == 'disenchant' and 1 or 2) or 0
+                assert(col.count == count, col.id .. ' ' .. col.count)
             end
         end
-        check(330, 190, 450)
+        check(330, 600, 570, 320)
         F.Deals.list = {}
-        check(0, 0, 0)
+        check(0, 0, 0, 0)
         assert(A.results(7).profit == 1700)''')
+
+
+    def test_hourly_drilldown_only_counts_auctions_and_keeps_period_totals(self):
+        run(BASE + '''local start = A.dayStart(now)
+        sell(start + 60, -35, 'c:10')
+        sell(start + 62, 70, 'c:20')
+        sell(start + 3600, 250, 'c:10')
+        F.Data.log(c, {at=start+68,kind='vendor',key='c:30',name='Wool',qty=4,amount=600,profit=400})
+        local r = A.results(1, now, nil, 0)
+        assert(r.selectedHour == 0 and r.saleHours[0] == 2 and r.saleHours[1] == 1)
+        assert(#r.selectedItems == 2 and r.selectedItems[1].profit == 70 and r.selectedItems[2].profit == -35)
+        assert(r.profit == 685 and r.sales == 4 and #r.items == 3 and r.items[1].key == 'c:30')
+        UI.show('analytics')
+        UI.periodButtons[1]:Click()
+        local o = UI.overview
+        local earned = UI.analyticsKpis.tiles[1].value:GetText()
+        assert(o.hoursCard:GetHeight() == o.earnedCard:GetHeight())
+        assert(o.items[1].item.key == 'c:30' and not o.resetHour:IsShown())
+        o.hours[0]:Click()
+        assert(o.hour == 0 and o.hours[0].marker:IsShown() and o.resetHour:IsShown())
+        assert(o.items[1].item.key == 'c:20' and o.items[2].item.profit == -35)
+        assert(UI.analyticsKpis.tiles[1].value:GetText() == earned)
+        local opened
+        UI.showHistory = function(key) opened=key end
+        o.items[1].target:Click()
+        assert(opened == 'c:20')
+        o.hours[7]:Click()
+        assert(o.itemsEmpty:IsShown() and not o.items[1].item and not o.items[1].target:IsShown())
+        assert(not o.hours[0].marker:IsShown() and o.hours[7].marker:IsShown())
+        o.hours[7]:Click()
+        assert(not o.hour and not o.itemsEmpty:IsShown())
+        o.hours[1]:Click()
+        o.resetHour:Click()
+        assert(not o.hour and not o.resetHour:IsShown())
+        o.hours[1]:Click()
+        UI.periodButtons[7]:Click()
+        assert(not o.hour and UI.analyticsDays == 7)
+        o.hours[1]:Click()
+        UI.analyticsScope:Click()
+        assert(not o.hour and UI.characterScope)''')
+
+    def test_overview_links_and_empty_state(self):
+        run(BASE + '''UI.show('analytics')
+        local o = UI.overview
+        assert(o.hoursEmpty:IsShown() and o.itemsEmpty:IsShown())
+        for h=0,23 do assert(not o.hours[h]:IsShown() and not o.hourBars[h]:IsShown()) end
+        for _,tick in ipairs(o.hourTicks) do assert(not tick.text:IsShown()) end
+        assert(o.goldKeys[1].segment:IsShown() and o.goldKeys[1].percent > 0)
+        local function opens(target, section)
+            if target.scripts.OnEnter then
+                target.scripts.OnEnter(target)
+                target.scripts.OnLeave(target)
+            end
+            target:Click()
+            assert(UI.section==section, UI.section..' vs '..section)
+            UI.show('analytics')
+        end
+        opens(o.allItems, 'stats')
+        assert(UI.marketView == 'results' and UI.showTrades and UI.marketPanel:IsShown())
+        for i, section in ipairs({'stats','auctions','undercuts','deals'}) do
+            opens(UI.analyticsKpis.tiles[i].target, section)
+        end
+        for i, section in ipairs({'journal','auctions','undercuts','sell'}) do
+            opens(o.goldKeys[i].target, section)
+        end
+        opens(o.goldKeys[1].segment,'journal')''')
+
+    def test_purchased_lots_use_costs_and_losses_and_open_the_right_journal(self):
+        run(BASE + '''c.lots = {
+            {id=1,at=now-55,key='c:10',mode='flip',qty=3,sold=3,left=0,cost=500,received=400,lost=50},
+            {id=2,at=now-65,key='c:20',mode='vendor',qty=2,sold=1,left=1,cost=100,received=110},
+            {id=3,at=now-9*86400,key='c:20',mode='vendor',qty=1,sold=1,left=0,cost=100,received=500}
+        }
+        UI.show('analytics')
+        local o, by = UI.overview, {}
+        for _,col in ipairs(o.strategies) do by[col.id]=col end
+        o.realized:Click()
+        assert(o.purchased and o.zero:IsShown() and not o.realized:IsEnabled())
+        assert(by.flip.profit == -150 and by.vendor.profit == 60 and by.vendor.sold == 1 and by.vendor.qty == 2)
+        UI.periodButtons[30]:Click()
+        assert(by.vendor.profit == 460)
+        by.vendor.target.scripts.OnEnter(by.vendor.target)
+        by.vendor.target:Click()
+        assert(UI.section=='journal' and UI.journalFilter=='vendor')
+        UI.show('analytics')
+        o.projections:Click()
+        assert(not o.purchased and not o.zero:IsShown() and not o.projections:IsEnabled())
+        by.median.target:Click()
+        assert(UI.section=='deals' and UI.filter=='median')''')
 
 
 class FitTests(unittest.TestCase):

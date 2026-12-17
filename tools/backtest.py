@@ -1,8 +1,8 @@
-"""Development only: replay Auction Codex's buying strategies on saved full scans.
+"""Development only: replay Forever Flip's buying strategies on saved full scans.
 
     python tools/backtest.py [--save FILE ...] [--scope SCOPE] [--cut 0.05] [--hours 24]
 
-Reads the raw full scans (AuctionCodexRaw) of one or more saved files, oldest first, and for each
+Reads the raw full scans (ForeverFlipRaw) of one or more saved files, oldest first, and for each
 scan asks: what would a strategy have bought here, and did the market take it back afterwards?
 
   resale   buy the cheapest lots while selling one step under the next lot left (never above the
@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import devflow  # noqa: E402
+import savedata  # noqa: E402
 
 ROIS = (0.1, 0.2, 0.35, 0.5)
 
@@ -146,8 +147,8 @@ def read_scans(saves: list[pathlib.Path], scope: str | None) -> tuple[str, list[
     found: dict[str, dict[int, dict]] = collections.defaultdict(dict)
     for save in saves:
         lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-        lua.execute(save.read_text(encoding="utf-8", errors="replace"))
-        raw = lua.globals().AuctionCodexRaw
+        lua.execute(save.read_text(encoding="utf-8-sig", errors="replace"))
+        raw = lua.globals().ForeverFlipRaw
         scans = raw and raw.scans
         if not scans:
             continue
@@ -184,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     saves = args.save
     if not saves:
         game = devflow.game_folder()
-        saves = sorted((game / "WTF" / "Account").glob("*/SavedVariables/AuctionCodex.lua")) if game else []
+        saves = savedata.active_files(game) if game else []
     if not saves:
         raise SystemExit("no saved file: give --save")
     scope, scans = read_scans(saves, args.scope)

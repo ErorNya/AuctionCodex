@@ -1,14 +1,14 @@
-"""Plans from the Auction Codex site (AuctionCodexPlans, written by Sync): shopping entries, the Selling
+"""Plans from the Forever Flip site (ForeverFlipPlans, written by Sync): shopping entries, the Selling
 floor, the journal's plan ids and the Advisor's Plan page."""
 
 import unittest
 
 from test_addon import SETUP, run
 
-PLANS = SETUP + '''local F=AuctionCodex
+PLANS = SETUP + '''local F=ForeverFlip
 local Sh,D,T,P=F.Shopping,F.Deals,F.Trade,F.Plans
 local scope=F.Engine.scope()
-AuctionCodexPlans={generated=now,plans={
+ForeverFlipPlans={generated=now,plans={
   {id=7,title='Bags',state='active',scope=scope,items={
     {item=30,action='buy_and_sell',quantity=2,max=35000,target=50000},
     {item=10,action='buy_and_vendor',quantity=40,max=90}}},
@@ -59,7 +59,7 @@ class SitePlanTests(unittest.TestCase):
         head:Click();assert(UI.section=='shop',UI.section)''')
 
     def test_without_the_file_nothing_changes(self):
-        run(SETUP + '''AuctionCodexPlans=nil;local F=AuctionCodex
+        run(SETUP + '''ForeverFlipPlans=nil;local F=ForeverFlip
         assert(not F.Shopping.entry('i:30') and #F.Plans.list()==0)
         F.UI.show('advisor:plan');F.UI.refresh()''')
 

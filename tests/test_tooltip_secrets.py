@@ -3,8 +3,8 @@
 code may pass them on, but comparing one, adding to it or joining it to a string raises. Clicking an
 item link in a dungeon showed:
 
-    tooltip: Interface/AddOns/AuctionCodex/Core/Util.lua:119: attempt to compare local 'n'
-    (a secret number value, while execution tainted by 'AuctionCodex')
+    tooltip: Interface/AddOns/ForeverFlip/Core/Util.lua:119: attempt to compare local 'n'
+    (a secret number value, while execution tainted by 'ForeverFlip')
 """
 
 import re
@@ -126,7 +126,7 @@ end
 
 function tooltipErrors()
     local found = {}
-    for _, e in ipairs(AuctionCodex.db.errors or {}) do
+    for _, e in ipairs(ForeverFlip.db.errors or {}) do
         found[#found + 1] = e.message
     end
     return table.concat(found, " | ")
@@ -152,7 +152,7 @@ class SecretTooltipTests(unittest.TestCase):
     def test_restricted_meter_and_frame_name_keep_visible_prices(self):
         lua = instance(measure=True)
         lua.execute('''
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             UI.tipTextWidth("")
             UI.tipMeter.GetUnboundedStringWidth = function() return secret() end
             UI.tipMeter.GetStringWidth = function() return secret() end
@@ -161,12 +161,12 @@ class SecretTooltipTests(unittest.TestCase):
         for _ in range(2):
             text = clean(lua.eval('hover()'))
             self.assertIn('Vendor price = (5 x 1s 00c)  5s 00c', text)
-            self.assertIn('AUCTION CODEX', text)
-            self.assertFalse(lua.eval('holdsSecret(AuctionCodex.UI.tipRules)'))
+            self.assertIn('FOREVER FLIP', text)
+            self.assertFalse(lua.eval('holdsSecret(ForeverFlip.UI.tipRules)'))
             self.assertEqual(lua.eval('tooltipErrors()'), '')
 
     def test_a_secret_number_is_no_finite_number(self):
-        instance().execute('''local U = AuctionCodex.Util
+        instance().execute('''local U = ForeverFlip.Util
         assert(U.finite(12) and not U.finite(0 / 0) and not U.finite(math.huge))
         assert(U.finite(secret()) == false)''')
 
@@ -176,7 +176,7 @@ class SecretTooltipTests(unittest.TestCase):
         lua = instance(['price'])
         text = clean(lua.eval('hover()'))
         self.assertEqual(lua.eval('tooltipErrors()'), '')
-        self.assertIn('AUCTION CODEX', text)
+        self.assertIn('FOREVER FLIP', text)
         self.assertIn('Vendor price = 1s 00c', text)
 
     def test_secret_lines_leave_the_block_whole(self):
@@ -187,10 +187,10 @@ class SecretTooltipTests(unittest.TestCase):
                     lua = instance(hidden, measure)
                     first, again = lua.eval('hover()'), lua.eval('hover()')  # again: the cached lines
                     self.assertEqual(lua.eval('tooltipErrors()'), '')
-                    self.assertIn('AUCTION CODEX', first)
-                    self.assertIn('AUCTION CODEX', again)
-                    self.assertFalse(lua.eval('holdsSecret(AuctionCodex.db.tipSkew)'))
-                    self.assertFalse(lua.eval('holdsSecret(AuctionCodex.UI.tipFit)'))
+                    self.assertIn('FOREVER FLIP', first)
+                    self.assertIn('FOREVER FLIP', again)
+                    self.assertFalse(lua.eval('holdsSecret(ForeverFlip.db.tipSkew)'))
+                    self.assertFalse(lua.eval('holdsSecret(ForeverFlip.UI.tipFit)'))
 
 
 if __name__ == '__main__':

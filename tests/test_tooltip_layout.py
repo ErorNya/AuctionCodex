@@ -1,4 +1,4 @@
-"""The item tooltip in the player's layout: AUCTION CODEX and the house, then Selling, Demand and
+"""The item tooltip in the player's layout: FOREVER FLIP and the house, then Selling, Demand and
 References, then the situational parts (yours, a deal now). The lowest price is the newer of the
 full scan's cheapest and the quick scan's (a browse of the whole house)."""
 
@@ -26,7 +26,7 @@ class LayoutTests(unittest.TestCase):
     def test_shared_median_price_stays_in_the_price_column(self):
         run(SETUP + """
         fullScan()
-        local F = AuctionCodex
+        local F = ForeverFlip
         local h = F.Data.market(F.db, F.Engine.scope()).history['c:10']
         for _, name in ipairs({'community', 'A very long source name with its realm'}) do
             h.shared = {m=296, at=now+1, from=name}
@@ -50,7 +50,7 @@ class LayoutTests(unittest.TestCase):
 
     def test_coin_atlas_and_bars_use_their_visible_width_on_every_hover(self):
         run(SETUP + r'''
-        local UI, U = AuctionCodex.UI, AuctionCodex.Util
+        local UI, U = ForeverFlip.UI, ForeverFlip.Util
         measureText, U.coins = true, true
         UI.tipTextWidth("")
         -- Some clients return the width of the entire escape on a hidden font string.
@@ -84,7 +84,7 @@ class LayoutTests(unittest.TestCase):
 
     def test_long_columns_wrap_without_losing_values_with_or_without_heading(self):
         run(SETUP + r'''
-        local UI = AuctionCodex.UI
+        local UI = ForeverFlip.UI
         measureText, CHAR_WIDTH = true, 10
         local rec, target = UI.tipRecorder(), UI.tipRecorder()
         local note = "(14 min ago, shared by community)  2s 25c"
@@ -92,7 +92,7 @@ class LayoutTests(unittest.TestCase):
         assert(rec.calls[1][1] == "AddDoubleLine")
         target.Show = function() end
         for _, enabled in ipairs({true, false}) do
-            AuctionCodex.db.settings.tooltipHeading = enabled
+            ForeverFlip.db.settings.tooltipHeading = enabled
             target.calls = {}
             UI.tipBlock(target, rec.calls, "Alliance AH", "9784FF")
             local line = target.calls[enabled and 2 or 1]
@@ -103,7 +103,7 @@ class LayoutTests(unittest.TestCase):
 
     def test_invalid_or_unavailable_measurements_cannot_enlarge_or_drop_the_block(self):
         run(SETUP + r'''
-        local UI = AuctionCodex.UI
+        local UI = ForeverFlip.UI
         measureText = true
         UI.tipTextWidth("")
         local meter = UI.tipMeter
@@ -120,7 +120,7 @@ class LayoutTests(unittest.TestCase):
             GameTooltip.GetName = function() error("cannot read") end
             tooltipLines = {}
             UI.tipBlock(GameTooltip, rec.calls, "Alliance AH", "9784FF")
-            assert(#tooltipLines == 3 and tooltipLines[1]:find("AUCTION CODEX"))
+            assert(#tooltipLines == 3 and tooltipLines[1]:find("FOREVER FLIP"))
             assert(tooltipLines[2]:find("4s 35c") and tooltipLines[3]:find(" X "))
             for _, line in ipairs({tooltipLines[1], tooltipLines[3]}) do
                 for width in line:gmatch("tooltip%-rule:2:(%d+)") do assert(tonumber(width) <= 210) end
@@ -130,8 +130,8 @@ class LayoutTests(unittest.TestCase):
 
     def test_tooltip_display_options_do_not_change_trading_advice(self):
         base = """fullScan()
-        local prefs = AuctionCodex.db.settings
-        AuctionCodex.UI.warningLines = function() return {"Sample warning"} end
+        local prefs = ForeverFlip.db.settings
+        ForeverFlip.UI.warningLines = function() return {"Sample warning"} end
         """
         shown = tip(base)
         self.assertIn("Sample warning", shown)
@@ -140,7 +140,7 @@ class LayoutTests(unittest.TestCase):
         prefs.tooltipSelling = false
         prefs.tooltipWarnings = false
         """)
-        for label in ("AUCTION CODEX:", "Vendor price", "Lowest AH price", "Median AH price", "Sample warning"):
+        for label in ("FOREVER FLIP:", "Vendor price", "Lowest AH price", "Median AH price", "Sample warning"):
             self.assertNotIn(label, hidden)
         self.assertIn("Recommendation", hidden)
         self.assertIn("Demand", hidden)
@@ -148,7 +148,7 @@ class LayoutTests(unittest.TestCase):
 
     def test_the_sections_come_in_the_layout_order(self):
         text = tip('fullScan()')
-        order = ['AUCTION CODEX: ALLIANCE AH', 'Selling', 'Vendor price', 'Lowest AH price',
+        order = ['FOREVER FLIP: ALLIANCE AH', 'Selling', 'Vendor price', 'Lowest AH price',
                  'Median AH price', 'Recommendation', 'Demand', 'Your last scan', 'Estimated sales / day',
                  'Recent sales', 'Sure = Sells at', 'References', 'Community data', '14-day median / mean',
                  'Trend 3d / 7d / 14d']
@@ -167,28 +167,28 @@ class LayoutTests(unittest.TestCase):
             return tooltipLines[1] .. '|' .. tooltipLines[#tooltipLines]
         end
         local first = draw()
-        AuctionCodex.db.tipSkew = { [AuctionCodex.UI.tipFont or ''] = 9 }
-        AuctionCodex.UI.tipCache = nil
+        ForeverFlip.db.tipSkew = { [ForeverFlip.UI.tipFont or ''] = 9 }
+        ForeverFlip.UI.tipCache = nil
         return first .. '#' .. draw()''')
         first, second = out.split('#')
         self.assertEqual(first, second)
 
     def test_a_newer_quick_scan_gives_the_lowest_price(self):
         text = tip('''fullScan()
-        local F = AuctionCodex
+        local F = ForeverFlip
         F.Sniper.lows = { scope = F.Engine.scope(), [10] = { price = 45, qty = 3, at = F.Engine.clock() + 60 } }''')
         self.assertIn('Lowest AH price', text)
         self.assertIn('ago)  45c', text.split('Lowest AH price')[1].split('##')[0])
 
     def test_an_older_quick_scan_or_another_house_is_not_used(self):
         text = tip('''fullScan()
-        local F = AuctionCodex
+        local F = ForeverFlip
         F.Sniper.lows = { scope = 'Elsewhere-Horde', [10] = { price = 45, qty = 3, at = F.Engine.clock() + 60 } }''')
         self.assertIn('ago)  60c', text.split('Lowest AH price')[1].split('##')[0])
 
 
     def test_a_deal_now_is_in_selling_after_the_recommendation(self):
-        text = tip('''fullScan(); local F = AuctionCodex
+        text = tip('''fullScan(); local F = ForeverFlip
         F.Deals.get = function() return { key = 'c:10', mode = 'flip', qty = 2, cost = 100, exit = 75, profit = 30 } end
         F.Deals.sure = function() return 0.5 end''')
         self.assertIn('Deal lots, price each = 50c', text)
@@ -198,7 +198,7 @@ class LayoutTests(unittest.TestCase):
 
 class ExitWhyTests(unittest.TestCase):
     def test_the_resale_panel_says_why_it_sells_at_its_price(self):
-        out = run(SETUP + '''local F, UI = AuctionCodex, AuctionCodex.UI
+        out = run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
         F.Market.usual = function() return 13474 end
         F.Market.saleCap = function() return 6950 end
         local capped = UI.exitWhy({ mode = 'flip', kind = 'gear', exit = 6900, exitNext = 13474 }, {})

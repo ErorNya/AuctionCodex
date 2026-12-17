@@ -1,15 +1,15 @@
-"""Auction Codex's messages (Log.lua): categories, chat echo, history, and the Auction Codex chat tab."""
+"""Forever Flip's messages (Log.lua): categories, chat echo, history, and the Forever Flip chat tab."""
 
 import unittest
 
 from test_addon import SETUP, run
 
-BASE = SETUP + '''local F = AuctionCodex
+BASE = SETUP + '''local F = ForeverFlip
 local Log = F.Log
 '''
 
 # The game's chat windows: General in the first, the others free; FCF_OpenNewWindow takes the first
-# free one and docks it. waits() runs Auction Codex's delayed calls now.
+# free one and docks it. waits() runs Forever Flip's delayed calls now.
 CHAT = '''windows, selected = {}, nil
 NUM_CHAT_WINDOWS = 10
 for i = 1, 10 do
@@ -46,25 +46,25 @@ class LogTests(unittest.TestCase):
         run(BASE + '''local n = #printed
         Log.add('trade', 'sold 3 stacks')
         Log.add('scan', 'no answer for: Linen')
-        Log.add('deal', 'Auction Codex: deal Linen')
+        Log.add('deal', 'Forever Flip: deal Linen')
         assert(#printed == n, 'trade, scan and deal lines stay in the tab: ' .. tostring(printed[#printed]))
         Log.add('error', 'boom')
-        assert(#printed == n + 1 and printed[#printed]:find('Auction Codex error:', 1, true), printed[#printed])
+        assert(#printed == n + 1 and printed[#printed]:find('Forever Flip error:', 1, true), printed[#printed])
         assert(#Log.history >= 4 and Log.last('trade') == 'sold 3 stacks' and Log.last() == 'boom')''')
 
     def test_a_category_can_be_echoed_and_errors_silenced(self):
         run(BASE + '''Log.setEcho('trade', true); Log.setEcho('error', false)
         local n = #printed
         Log.add('trade', 'auction mail taken')
-        assert(#printed == n + 1 and printed[#printed] == 'Auction Codex: auction mail taken', printed[#printed])
+        assert(#printed == n + 1 and printed[#printed] == 'Forever Flip: auction mail taken', printed[#printed])
         Log.add('error', 'quiet')
         assert(#printed == n + 1, 'errors were turned off for the chat')
         assert(F.db.settings.logEcho.trade == true and F.db.settings.logEcho.error == false)''')
 
     def test_a_slash_answer_still_prints_unchanged(self):
         run(BASE + '''local n = #printed
-        SlashCmdList.AUCTIONCODEX('rescan')
-        assert(#printed == n + 1 and printed[#printed]:find('^Auction Codex: '), printed[#printed])
+        SlashCmdList.FOREVERFLIP('rescan')
+        assert(#printed == n + 1 and printed[#printed]:find('^Forever Flip: '), printed[#printed])
         assert(Log.last('info') == printed[#printed], 'and is kept in the history')''')
 
     def test_the_history_is_bounded(self):
@@ -91,23 +91,64 @@ class LogTests(unittest.TestCase):
         run(BASE + CHAT + '''Log.add('trade', 'before the tab')
         Log.entered(); waits()
         local tab = ChatFrame2
-        assert(windows[2].name == 'Auction Codex' and F.db.settings.logTabMade == true)
+        assert(windows[2].name == 'Forever Flip' and F.db.settings.logTabMade == true)
         assert(Log.chatFrame() == tab and tab.lines[#tab.lines]:find('before the tab', 1, true))
         Log.add('scan', 'after the tab')
         assert(tab.lines[#tab.lines]:find('after the tab', 1, true), 'new lines go to the tab')
-        -- The player closes it: not made again at the next login, /acx log makes it and brings it forward.
-        windows[2] = { name = 'Auction Codex', shown = false, docked = false }
+        -- The player closes it: not made again at the next login, /ff log makes it and brings it forward.
+        windows[2] = { name = 'Forever Flip', shown = false, docked = false }
         assert(Log.chatFrame() == nil)
         Log.entered(); waits()
         assert(not windows[3].shown and Log.chatFrame() == nil, 'a closed tab stays closed')
-        SlashCmdList.AUCTIONCODEX('log')
+        SlashCmdList.FOREVERFLIP('log')
         assert(Log.chatFrame() ~= nil and selected == Log.chatFrame())
         assert(#Log.chatFrame().lines == #Log.history, 'the remade tab gets the whole history')''')
+
+    def test_legacy_tab_renamed_in_place_despite_saved_creation_flag(self):
+        run(BASE + CHAT + """
+        for _, name in ipairs({"ForeverFlip"}) do
+        windows[3]={name=name, shown=false, docked=true}
+        F.db.settings.logTabMade=true
+        function FCF_SetWindowName(tab,name)
+            assert(tab==ChatFrame3)
+            windows[3].name=name
+        end
+        Log.entered(); waits()
+        assert(Log.chatFrame()==ChatFrame3 and windows[3].name=="Forever Flip")
+        assert(windows[1].name=="General" and windows[2].name=="" and selected==nil)
+        Log.entered(); waits()
+        assert(windows[2].name=="" and Log.chatFrame()==ChatFrame3)
+        end
+        """)
+
+    def test_chat_migration_never_touches_the_general_window_and_waits_for_combat(self):
+        run(BASE + CHAT + """
+        windows[1].name="ForeverFlip"
+        DEFAULT_CHAT_FRAME=ChatFrame1
+        local combat=true
+        function InCombatLockdown() return combat end
+        SELECTED_CHAT_FRAME=ChatFrame1
+        local make=FCF_OpenNewWindow
+        function FCF_OpenNewWindow(n,empty)
+            assert(empty)
+            SELECTED_CHAT_FRAME=ChatFrame2
+            return make(n)
+        end
+        Log.entered(); waits()
+        assert(Log.awaitingTab and windows[2].name=="")
+        combat=false
+        fire("PLAYER_REGEN_ENABLED")
+        assert(windows[1].name=="ForeverFlip" and selected==ChatFrame1)
+        assert(Log.chatFrame()==ChatFrame2 and not Log.awaitingTab)
+        windows[1].name="Forever Flip"
+        Log.add("trade","sale")
+        assert(#ChatFrame1.lines==0 and #ChatFrame2.lines>0)
+        """)
 
     def test_without_a_free_window_log_says_so(self):
         run(BASE + CHAT + '''for i = 2, 10 do windows[i] = { name = 'Other', shown = true, docked = true } end
         local n = #printed
-        SlashCmdList.AUCTIONCODEX('log')
+        SlashCmdList.FOREVERFLIP('log')
         assert(#printed == n + 1 and printed[#printed]:find('No free chat window', 1, true), printed[#printed])''')
 
     def test_the_messages_settings_page(self):
@@ -125,7 +166,7 @@ class LogTests(unittest.TestCase):
         run(BASE + '''F.Locale.apply('en'); F.Trade.fightCount = function() return 2 end
         F.Trade.toldFights = nil; F.Trade.afterScan()
         assert(Log.last('trade'):find('2 of your auctions', 1, true))
-        F.Engine.onBlocked('ADDON_ACTION_FORBIDDEN', 'AuctionCodex', 'UNKNOWN()')
+        F.Engine.onBlocked('ADDON_ACTION_FORBIDDEN', 'ForeverFlip', 'UNKNOWN()')
         assert(Log.last('error'):find('UNKNOWN()', 1, true))''')
 
     def test_the_errors_box_governs_every_error(self):
@@ -133,11 +174,11 @@ class LogTests(unittest.TestCase):
         # once the Errors box is off.
         run(BASE + '''F.Locale.apply('en')
         local n = #printed
-        F.Engine.onBlocked('ADDON_ACTION_FORBIDDEN', 'AuctionCodex', 'FIRST()')
+        F.Engine.onBlocked('ADDON_ACTION_FORBIDDEN', 'ForeverFlip', 'FIRST()')
         assert(#printed == n + 1 and printed[#printed]:find('FIRST()', 1, true), 'on by default')
         Log.setEcho('error', false)
         n = #printed
-        F.Engine.onBlocked('ADDON_ACTION_FORBIDDEN', 'AuctionCodex', 'SECOND()')
+        F.Engine.onBlocked('ADDON_ACTION_FORBIDDEN', 'ForeverFlip', 'SECOND()')
         F.Engine.report('kaboom')
         assert(#printed == n, 'Errors off: nothing in the general chat: ' .. tostring(printed[#printed]))
         assert(Log.last('error'):find('kaboom', 1, true), 'but the error is still in the tab')''')

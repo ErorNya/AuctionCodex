@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-TWO_HOUSES = """local F, UI = AuctionCodex, AuctionCodex.UI
+TWO_HOUSES = """local F, UI = ForeverFlip, ForeverFlip.UI
 local home, neutral = F.Transfer.houses('out')
 assert(home and neutral:match('%-Neutral$'), tostring(home))
 assert(F.Engine.scope() == home, F.Engine.scope())
@@ -46,6 +46,57 @@ class TransferTests(unittest.TestCase):
         F.Engine.house = nil
         F.Transfer.cancel()
         assert(not F.Transfer.carrying('c:100') and not F.Shopping.entry('c:100'))""")
+
+    def test_route_controls_live_in_footer_and_trip_preserves_the_plan_cost(self):
+        run(SETUP + TWO_HOUSES + """
+        UI.show('transfer')
+        local t=UI.transferState
+        local r=t.table.rows[1]
+        assert(t.route.parent==t.take.parent and t.totals.parent==t.swap.parent and t.route.parent==t.swap.parent)
+        assert(t.route:GetText():find('Alliance AH.*Neutral AH') and t.totals:GetText():find('never scanned'))
+        assert(t.take:IsEnabled() and t.swap:IsShown() and UI.transferCount()==1)
+        assert(r.name:GetText()=='Cloth' and r.cols[1]:GetText()=='10')
+        assert(r.cols[2]:GetText()==F.Util.tableMoney(160) and r.cols[3]:GetText()==F.Util.tableMoney(260))
+        local before=t.table.activeWidths
+        local width=765
+        function t.area:GetWidth() return width end
+        UI.refreshTransfer()
+        local w=t.table.activeWidths
+        assert(w~=before and w[3]==w[4] and w[2]>70)
+        assert(w[2]+w[3]+w[4]+w[5]<width*.67)
+        UI.refreshTransfer()
+        assert(t.table.activeWidths==w)
+        t.swap:Click()
+        assert(t.route:GetText():find('Neutral AH.*Alliance AH'))
+        assert(not t.take:IsEnabled() and not r:IsShown() and UI.transferCount()==0)
+        t.swap:Click()
+        local cost
+        local summary=t.summary
+        t.summary=function(n,price,profit,sell)
+            cost=price
+            summary(n,price,profit,sell)
+        end
+        UI.refreshTransfer()
+        assert(cost==1000)
+        t.take:Click()
+        local trip=F.Transfer.trip()
+        assert(trip and trip.items['c:100'].cost==1000 and cost==1000)
+        assert(not t.swap:IsShown() and not t.take:IsShown() and t.check:IsEnabled() and t.cancel:IsShown())
+        assert(t.table.rows[1].cols[1]:GetText()=='0 / 10')
+        assert(t.route:GetText():find('Trip under way'))
+        t.cancel:Click()
+        assert(not F.Transfer.trip() and t.swap:IsShown() and t.take:IsShown())
+        """)
+
+    def test_live_scan_date_updates_the_correct_side_of_the_route(self):
+        run(SETUP + TWO_HOUSES + """
+        F.Scan.last={scope=home, at=now}
+        assert(F.Transfer.scannedAt(home)==now and F.Transfer.scannedAt(neutral)==nil)
+        F.Data.market(F.db,home).syncScanAt=now-100
+        assert(F.Transfer.scannedAt(home)==now)
+        F.Scan.last={scope=neutral, at=now-300}
+        assert(F.Transfer.scannedAt(home)==now-100 and F.Transfer.scannedAt(neutral)==now-300)
+        """)
 
     def test_the_trip_page_draws(self):
         run(SETUP + TWO_HOUSES + """UI.show('transfer')

@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 
 HOVER = SETUP + r'''fullScan()
-local F, UI = AuctionCodex, AuctionCodex.UI
+local F, UI = ForeverFlip, ForeverFlip.UI
 local quotes = 0
 local quote = F.Trade.quote
 F.Trade.quote = function(...) quotes = quotes + 1; return quote(...) end
@@ -22,7 +22,7 @@ end
 class TooltipCacheTests(unittest.TestCase):
     def test_drawing_the_same_tooltip_again_works_nothing_out(self):
         run(HOVER + r'''local first = hover()
-        assert(first:find('AUCTION CODEX') and quotes == 1, quotes)
+        assert(first:find('FOREVER FLIP') and quotes == 1, quotes)
         local again = hover()
         assert(again == first and quotes == 1, 'the same lines without working them out: ' .. quotes)''')
 

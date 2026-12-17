@@ -135,7 +135,7 @@ class RestrictionTests(unittest.TestCase):
         F.Locale.apply('uk')
         F.Scan.last = nil
         local n = #printed
-        SlashCmdList.AUCTIONCODEX('diag')
+        SlashCmdList.FOREVERFLIP('diag')
         local output = table.concat(printed, ' ', n+1)
         assert(output:find('Під час виставлення', 1, true) and output:find('немає/Combat', 1, true), output)
         local report = F.Report.text()
@@ -184,7 +184,7 @@ class RestrictionTests(unittest.TestCase):
 
 class VendorProfitTests(unittest.TestCase):
     def test_profit_on_to_vendor_is_one_unit(self):
-        run(SETUP + """local F, UI, U = AuctionCodex, AuctionCodex.UI, AuctionCodex.Util
+        run(SETUP + """local F, UI, U = ForeverFlip, ForeverFlip.UI, ForeverFlip.Util
         fullScan()
         UI.show('deals:vendor'); UI.refresh()
         local checked = 0

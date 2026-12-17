@@ -6,7 +6,7 @@ from test_new_profile_preset import load
 
 
 BASE = SETUP + """
-local F=AuctionCodex
+local F=ForeverFlip
 local S,UI,D,V=F.Shopping,F.UI,F.Deals,F.Sellers
 local history=F.Data.market(F.db,F.Engine.scope()).history
 local function checkErrors()
@@ -54,12 +54,12 @@ local apiCalls=0
 AUCTIONATOR_SHOPPING_LISTS={{name="My list"},{name="temp",isTemporary=true}}
 Auctionator={API={v1={
     GetShoppingListItems=function(caller,name)
-        assert(caller=="AuctionCodex" and name=="My list")
+        assert(caller=="ForeverFlip" and name=="My list")
         apiCalls=apiCalls+1
         return {q}
     end,
     ConvertFromSearchString=function(caller,query)
-        assert(caller=="AuctionCodex" and query==q)
+        assert(caller=="ForeverFlip" and query==q)
         apiCalls=apiCalls+1
         return {searchString="Linen Cloth",isExact=true,maxPrice=12500,quantity=4,categoryKey=""}
     end
@@ -73,7 +73,7 @@ class AuctionatorTests(unittest.TestCase):
         addItem(10,"Linen Cloth",100,"commodity")
         fire("PLAYER_LOGIN")
         fire("PLAYER_ENTERING_WORLD",true,false)
-        local F=AuctionCodex
+        local F=ForeverFlip
         local UI,D=F.UI,F.Deals
         local key="c:10"
         local market=F.Data.market(F.db,F.Engine.scope())
@@ -193,11 +193,12 @@ class AuctionatorTests(unittest.TestCase):
         local w=UI.historyFrame
         assert(#w.chart.series.usual==1 and #w.chart.series.auctionator==13)
         assert(w.chart.legend:GetText():find("Auctionator") and not w.reference:GetText():find("Auctionator"))
-        assert(w.bars[14].price:IsShown() and not w.bars[13].price:IsShown())
+        local todayBar,yesterdayBar=w.bars[#w.bars],w.bars[#w.bars-1]
+        assert(todayBar.price:IsShown() and not yesterdayBar.price:IsShown())
         assert(not h.days and F.Market.usual(h)==345)
         h.days={{d=today,m=345,min=320,s=2}}
         UI.showHistory("c:10")
-        assert(w.bars[14].sold:IsShown() and not w.bars[13].sold:IsShown() and #h.days==1)
+        assert(todayBar.sold:IsShown() and not yesterdayBar.sold:IsShown() and #h.days==1)
         h.days[2]={d=today-1,m=360,min=310}
         assert(UI.chartHistory("c:10",h,now)==h)
         checkErrors()
@@ -301,7 +302,7 @@ class AuctionatorTests(unittest.TestCase):
         run(LISTS + """
         q='"Linen Cloth";;;;;;;;0.5;1.25;;#;;4'
         Auctionator.API.v1.ConvertFromSearchString=function(caller,term)
-            assert(caller=="AuctionCodex" and term==q)
+            assert(caller=="ForeverFlip" and term==q)
             return {searchString="Linen Cloth",isExact=true,minPrice=5000,maxPrice=12500,quantity=4}
         end
         local a=S.preview(nil,"My list")
@@ -321,7 +322,7 @@ class AuctionatorTests(unittest.TestCase):
         local old=S.saved("c:10")
         S.remove("c:10");S.block("c:10","Linen Cloth",old);S.unblock("c:10",true)
         assert(S.saved("c:10").min==5000)
-        S.import("ACX^Cloth;id=10;min=1;max=9000;qty=1")
+        S.import("Forever Flip^Cloth;id=10;min=1;max=9000;qty=1")
         assert(S.saved("c:10").min==5000 and S.saved("c:10").max==12500)
         S.remove("c:10"); assert(S.applyPreview(S.preview(text)).imported==1)
         assert(S.saved("c:10").min==5000)
@@ -337,7 +338,7 @@ class AuctionatorTests(unittest.TestCase):
             UI.previewShopping(p)
             local w=UI.shoppingDialog
             local title=w.rows[1].title:GetText()
-            local range=minimum~="" and "1g 0s 1c – 7g 55s 20c" or "7g 55s 20c"
+            local range=minimum~="" and "1.0001g – 7.552g" or "7.552g"
             assert(title:find("×22",1,true) and title:find(range,1,true),title)
             w.apply:Click()
             UI.refreshShop()
@@ -352,7 +353,7 @@ class AuctionatorTests(unittest.TestCase):
         run(LISTS + """
         local p=S.preview("List^Linen Cloth;;;;;;;;2;1^Linen Cloth;;;;;;;;-1;2^Linen Cloth;;;;;;;;.00001;2^Linen Cloth;;;;;;;;oops;2^Cloth;id=10;min=100;max=20^Cloth;id=10;min=bad;max=200")
         assert(S.applyPreview(p).skipped==6 and not S.saved("c:10"))
-        local n,skipped=S.import("ACX^Cloth;id=10;min=100;max=20^Cloth;id=10;min=bad;max=200")
+        local n,skipped=S.import("Forever Flip^Cloth;id=10;min=100;max=20^Cloth;id=10;min=bad;max=200")
         assert(n==0 and skipped==2)
         assert(not S.add("c:10",100,2,"Cloth",nil,nil,101))
         q='"Linen Cloth";;;;;;;;2;1;;#;;4'
@@ -372,7 +373,7 @@ class AuctionatorTests(unittest.TestCase):
 
     def test_percentage_caps_keep_floors_and_stop_when_the_market_falls_below_them(self):
         run(BASE + """
-        local p=S.preview("ACX^Cloth;id=10;min=500;max=80%;qty=4")
+        local p=S.preview("Forever Flip^Cloth;id=10;min=500;max=80%;qty=4")
         assert(S.applyPreview(p).imported==1)
         local h={scan={at=now,market=1000}}
         history["c:10"]=h
@@ -483,7 +484,7 @@ class AuctionatorTests(unittest.TestCase):
         F.Util.endingsChanged()
         q='"Sword of Healing";;;;;;;;;1.25;;#;;4'
         Auctionator.API.v1.ConvertFromSearchString=function(caller,term)
-            assert(caller=="AuctionCodex" and term==q)
+            assert(caller=="ForeverFlip" and term==q)
             return {searchString="Sword of Healing",isExact=true,maxPrice=12500,quantity=4}
         end
         local a=S.preview(nil,"My list").rows[1]

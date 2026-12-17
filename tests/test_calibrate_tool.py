@@ -16,7 +16,7 @@ select(2, ...).LoadData("AUCTIONDB_REGION_STAT","Forever-EU",[[return {downloadT
 fields={"itemString","regionMarketValue"},data={{789,1000000A},{2589,C8}}}]]) --<y>
 '''
 
-SAVE = '''AuctionCodexData = { markets = {
+SAVE = '''ForeverFlipData = { markets = {
   ["Realm-Alliance"] = { history = {
     ["c:2589"] = { scan = { at = 1000, market = 400, above = { 0, 0, 0, 0 }, low = 390 } },
     ["i:789"] = { scan = { at = 1000, market = 2000, above = { 0, 0, 0, 0 } },
@@ -39,7 +39,7 @@ class CalibrateToolTests(unittest.TestCase):
         self.cal = tool()
         self.tmp = tempfile.TemporaryDirectory()
         base = pathlib.Path(self.tmp.name)
-        self.tsm, self.save = base / 'AppData.lua', base / 'AuctionCodex.lua'
+        self.tsm, self.save = base / 'AppData.lua', base / 'ForeverFlip.lua'
         self.tsm.write_text(APPDATA, encoding='utf-8')
         self.save.write_text(SAVE, encoding='utf-8')
 
@@ -84,7 +84,7 @@ class CalibrateToolTests(unittest.TestCase):
     def test_whole_lots_smoothing_and_sure_use_the_original_observations(self):
         lua = self.cal.load_addon(self.save)
         lua.execute("""
-        local sales = AuctionCodexData.markets['Realm-Alliance'].history['i:789'].sales
+        local sales = ForeverFlipData.markets['Realm-Alliance'].history['i:789'].sales
         sales.watched = 30
         sales.bl = { [10]=4, [11]=1900 }
         """)
@@ -92,8 +92,8 @@ class CalibrateToolTests(unittest.TestCase):
         row = next(r for r in rows if r["key"] == "i:789")
         self.assertEqual((row["watched"], row["hours"], row["partial"], row["whole"]), (30, 20, 4, 4))
         self.assertEqual((row["localOnly"], row["wholeFull"], row["noPrior"]), (6, 8, 7.2))
-        h = lua.globals().AuctionCodexData.markets["Realm-Alliance"].history["i:789"]
-        sure, parts = lua.globals().AuctionCodex.Market.confidence(h, 2000, 1, 1000)
+        h = lua.globals().ForeverFlipData.markets["Realm-Alliance"].history["i:789"]
+        sure, parts = lua.globals().ForeverFlip.Market.confidence(h, 2000, 1, 1000)
         self.assertEqual((row["sureOne"], parts.real), (sure, 0.75))
         self.assertGreater(sure, 0)
 
@@ -170,7 +170,7 @@ class CalibrateToolTests(unittest.TestCase):
         lua = self.cal.load_addon(self.save)
         lua.execute("""
         local scope = 'EU Normal-Alliance'
-        AuctionCodexData.chars={one={journal={
+        ForeverFlipData.chars={one={journal={
           {at=500,kind='post',key='c:4',qty=3,amount=600,scope=scope},
           {at=510,kind='cancel',key='c:4',qty=3,scope=scope},
           {at=520,kind='post',key='c:4',qty=3,amount=300,scope=scope,perDay=5,sureOne=true,sure=.7,hours=2},
@@ -180,13 +180,13 @@ class CalibrateToolTests(unittest.TestCase):
           {at=7800,kind='expired',key='c:4',qty=2},
         },invoices={{at=89700,item='Cloth',qty=1,net=95,cut=5}}}}
         """)
-        actual, outcomes, counts = self.cal.own_sales(lua.globals().AuctionCodexData, "EU Normal-Alliance", 0)
+        actual, outcomes, counts = self.cal.own_sales(lua.globals().ForeverFlipData, "EU Normal-Alliance", 0)
         self.assertEqual(actual["c:4"], dict(own=1, earliest=520, latest=530, mailRead=89700))
         self.assertEqual((counts["cancelled"], len(outcomes)), (1, 1))
         self.assertTrue(outcomes[0]["hit"])
         self.assertEqual(outcomes[0]["sure"], 0.7)
-        self.assertFalse(self.cal.own_sales(lua.globals().AuctionCodexData, "EU Normal-Neutral", 0)[0])
-        self.assertFalse(self.cal.own_sales(lua.globals().AuctionCodexData, "EU Normal-Alliance", 1)[0])
+        self.assertFalse(self.cal.own_sales(lua.globals().ForeverFlipData, "EU Normal-Neutral", 0)[0])
+        self.assertFalse(self.cal.own_sales(lua.globals().ForeverFlipData, "EU Normal-Alliance", 1)[0])
 
     def test_one_invoice_cannot_prove_different_houses_posts_or_days(self):
         lua = self.cal.load_addon(self.save)

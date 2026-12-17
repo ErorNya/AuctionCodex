@@ -7,7 +7,7 @@ from test_addon import SETUP, run
 
 ITEM = SETUP + """
 enableTimeLeft()
-local F=AuctionCodex
+local F=ForeverFlip
 local B,D,V,T=F.Bids,F.Deals,F.Sellers,F.Trade
 local key="i:30"
 local good=addAuction(30,0,1,"Good")
@@ -44,7 +44,7 @@ end
 """
 
 COMMODITY = SETUP + """
-local F=AuctionCodex
+local F=ForeverFlip
 local V,D=F.Sellers,F.Deals
 addAuction(10,60,2,"Me")
 V.set("Seller",true)

@@ -3,7 +3,7 @@ import unittest
 
 from test_addon import run, runtime
 
-BASE = "local F = AuctionCodex; local UI = F.UI\n"
+BASE = "local F = ForeverFlip; local UI = F.UI\n"
 
 BUY = BASE + """
 addItem(71, "Copper Ore", 8, "commodity")
@@ -66,11 +66,12 @@ class WindowParityTests(unittest.TestCase):
                 local row = openBuy()
                 row:Click()
                 assert(inserted==link(71), "the chat line receives the item link")
-                assert(not visible("Check price") and not F.db.settings.favorites["c:71"])
+                assert(not visible("Back") and not F.db.settings.favorites["c:71"])
                 assert(visible("Right click items to favorite them · Shift click a row to link it"))
                 shifted, inserted = false, nil
                 row:Click()
-                assert(visible("Check price") and not inserted)
+                assert(visible("Back") and not inserted)
+                visible("Back"):Click()
                 row.scripts.OnClick(row, "RightButton")
                 assert(F.db.settings.favorites["c:71"] and not inserted)
                 """)
@@ -80,7 +81,8 @@ class WindowParityTests(unittest.TestCase):
         local row = openBuy()
         assert(visible("Right click items to favorite them"))
         row:Click()
-        assert(visible("Check price"))
+        assert(visible("Back"))
+        visible("Back"):Click()
         row.scripts.OnClick(row, "RightButton")
         assert(F.db.settings.favorites["c:71"])
         """)
@@ -89,7 +91,7 @@ class WindowParityTests(unittest.TestCase):
         run(BUY + """
         ChatFrameUtil = {InsertLink=function(text) inserted=text; return false end}
         openBuy():Click()
-        assert(inserted==link(71) and visible("Check price"))
+        assert(inserted==link(71) and visible("Back"))
         """)
 
     def test_inventory_helper_is_not_part_of_the_addon(self):
@@ -314,7 +316,7 @@ class WindowParityTests(unittest.TestCase):
         UI.merchant(true)
         assert(win.headerHeight == 56 and win.nameMore:IsShown())
         assert(win.name:GetText() .. " " .. win.nameMore:GetText() == npc)
-        local s = AuctionCodex.db.settings
+        local s = ForeverFlip.db.settings
         s.textSize = "large"
         UI.theme.applyPreferences()
         local tall = row.offerHeight
@@ -335,7 +337,7 @@ class WindowParityTests(unittest.TestCase):
         local view = UI.merchantView
         local stripe = view.sellRows[2]
         local rows = {}
-        AuctionCodex.Trade.vendorSellList = function() return rows end
+        ForeverFlip.Trade.vendorSellList = function() return rows end
         UI.merchant(true)
         assert(not stripe.material[1]:IsShown())
         local item = {id=71, key="c:71", count=1, price=50, link="Linen Cloth"}

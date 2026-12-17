@@ -5,7 +5,7 @@ from test_addon import run
 
 
 ROWS = """
-local F, UI = AuctionCodex, AuctionCodex.UI
+local F, UI = ForeverFlip, ForeverFlip.UI
 local D, T = F.Deals, F.Trade
 F.db.settings.autoVerify, F.db.settings.autoScan = false, false
 for id = 1, 60 do
@@ -125,7 +125,13 @@ class OptimizedListTests(unittest.TestCase):
         row.parent:GetScript('OnMouseWheel')(row.parent,-1)
         assert(row.entry.price == 4 and sorts == 0)
         row:Click()
-        assert(row.bg:IsShown() and sorts == 0)
+        assert(not row:IsVisible() and sorts == 0)
+        local back
+        for _,w in ipairs(widgets) do
+            if w:IsVisible() and w.scripts.OnClick and w:GetText()=='Back' then back=w;break end
+        end
+        assert(back):Click()
+        assert(row:IsVisible() and row.entry.price == 4 and sorts == 0)
         head:Click()
         assert(row.entry.price == 60 and sorts == 1)
         D.list[1].cost = 100

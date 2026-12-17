@@ -16,7 +16,7 @@ def clean(text):
     return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
-BASE = SETUP + '''local F, M, D, UI = AuctionCodex, AuctionCodex.Market, AuctionCodex.Deals, AuctionCodex.UI
+BASE = SETUP + '''local F, M, D, UI = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.UI
 local market = F.Data.market(F.db, F.Engine.scope())
 local today = math.floor(now / 86400)
 -- Item 10: usual price 1g on each of the last five days, and `pairs` scan pairs of sales at 1g.
@@ -140,7 +140,7 @@ class DealsTests(unittest.TestCase):
         run(DEALS + '''assert(F.db.settings.median == true and F.db.settings.medianShare == 0.5)''')
 
     def test_the_old_saved_defaults_move_to_the_new_ones_once(self):
-        run(SETUP + '''local D = AuctionCodex.Data
+        run(SETUP + '''local D = ForeverFlip.Data
         local db = D.open({ schemaVersion = 2, settings = { median = false, medianShare = 0.2 } })
         assert(db.settings.median == true and db.settings.medianShare == 0.5 and db.medianDefaults)
         local kept = D.open({ schemaVersion = 2, settings = { median = false, medianShare = 0.3 } })
@@ -196,7 +196,7 @@ class DealsTests(unittest.TestCase):
         local d = assert(D.evaluateMedian(g, h, now))
         return table.concat(UI.dealDetail(d, nil, h, now), ' ## ')'''))
         self.assertIn('usual price of 5 days', text)
-        self.assertIn('Market reset: every lot', text)
+        self.assertIn('Market reset buys every lot', text)
         self.assertIn('after the 5% cut', text)
         self.assertRegex(text, r'Risk Sure \d+%')
         self.assertNotIn('80%', text)
@@ -213,6 +213,7 @@ class DealsTests(unittest.TestCase):
             medianReasons = { no_median = 40, no_gap = 7, small = 2, off = 9, too_much = 3 } })'''))
         self.assertIn('3 have more under the price', text)
         self.assertIn('No sales measured yet', text)
+        self.assertIn('only one unit', text)
         self.assertLess(text.index('40 have no known price'), text.index('7 have no lot'))
         self.assertIn('2 would earn less', text)
         self.assertIn('Left to spend on this page today', text)
@@ -220,12 +221,21 @@ class DealsTests(unittest.TestCase):
         self.assertIn('no full scan has been read yet', empty)
         self.assertNotIn('No sales measured', empty)
 
-    def test_a_weak_find_says_few_sales_data(self):
+    def test_a_weak_find_explains_the_sales_limit(self):
         text = clean(run(BASE + '''rows = { { unit = 7000, qty = 1 } }
         local d = assert(judge(history(1)))
         d.key, d.kind, d.id = 'c:10', 'commodity', 10
         return table.concat(UI.dealDetail(d, nil, history(1), now), ' ## ')'''))
-        self.assertIn('Few sales data', text)
+        self.assertIn('one day of estimated sales', text)
+
+    def test_a_reset_without_demand_warns_about_the_speculative_unit(self):
+        text = clean(run(BASE + '''rows = { { unit = 7000, qty = 1 } }
+        local h = history(0)
+        local d = assert(judge(h))
+        d.key, d.kind, d.id = 'c:10', 'commodity', 10
+        return table.concat(UI.dealDetail(d, nil, h, now), ' ## ')'''))
+        self.assertIn('one-unit reset is speculative', text)
+        self.assertNotIn('one day of estimated sales', text)
 
 
 

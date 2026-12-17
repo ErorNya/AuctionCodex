@@ -2,10 +2,11 @@
 import unittest
 
 from test_addon import run
+from test_deal_display import TIP
 
 
 BUY = """
-local F = AuctionCodex
+local F = ForeverFlip
 local A, UI, T = F.AH, F.UI, F.Trade
 F.db.settings.autoScan = false
 F.db.settings.autoVerify = false
@@ -49,6 +50,9 @@ end
 UI.win.show('buy')
 local search = button('Search')
 local input = editBoxes(search.parent)
+local function quantityField()
+    return assert(editBoxes(label('QUANTITY').parent))
+end
 """
 
 ORE = BUY + """
@@ -65,10 +69,9 @@ local function more()
 end
 local function quoteCopper()
     label('Copper Ore').parent:Click()
-    local action=button('Check price')
-    action:Click()
+    assert(visible('Back') and not visible('Check price') and F.Deals.search)
     answer()
-    assert(action:GetText()=='Buy (2 clicks)')
+    local action=button('Buy (2 clicks)')
     action:Click()
     fire('COMMODITY_PRICE_UPDATED',16,16)
     assert(T.op and T.op.state=='quoted')
@@ -103,7 +106,334 @@ end
 """
 
 
+LISTINGS = BUY + """
+addItem(71,'Rusty Hatchet',18,'item')
+local cheap=addAuction(71,7900,1,'First')
+local second=addAuction(71,8000,1,'Second')
+second.minBid=4100
+local bidOnly=addAuction(71,0,1,'Third')
+bidOnly.minBid=3200
+addAuction(71,10,1,'Me')
+local get=C_AuctionHouse.GetItemSearchResultInfo
+C_AuctionHouse.GetItemSearchResultInfo=function(key,index)
+    local r=get(key,index)
+    if r then
+        r.timeLeft = r.auctionID==cheap.id and 2 or 3
+        if r.auctionID==second.id then r.bidAmount,r.bidIncrement=4200,100 end
+    end
+    return r
+end
+input:SetText('Hatchet')
+search:Click()
+browseAnswer()
+label('Rusty Hatchet').parent:Click()
+assert(not visible('Check price') and not lastCall('PlaceBid') and F.Deals.search)
+answer()
+local function lot(id)
+    for _,w in ipairs(widgets) do
+        local e=rawget(w,'entry')
+        if w:IsVisible() and e and e.lot and e.lot.auctionID==id then return w end
+    end
+end
+"""
+
+class ListingControls(unittest.TestCase):
+    def test_partial_pages_wait_for_throttle_and_do_not_create_partial_orders(self):
+        run(BUY + """
+        addItem(71,"Copper Ore",8,"commodity")
+        addAuction(71,101,2)
+        input:SetText("Ore")
+        search:Click()
+        browseAnswer()
+        label("Copper Ore").parent:Click()
+        local full,asked=false,0
+        C_AuctionHouse.HasFullCommoditySearchResults=function() return full end
+        C_AuctionHouse.RequestMoreCommoditySearchResults=function(id) assert(id==71) asked=asked+1 end
+        throttleReady=false
+        answer()
+        assert(F.Deals.search.waitPage and asked==0 and not F.Deals.browseOffer)
+        run(0.5)
+        assert(asked==0 and not lastCall("StartCommoditiesPurchase"))
+        throttleReady=true
+        run(0.5)
+        assert(asked==1 and not F.Deals.browseOffer)
+        answer()
+        assert(asked==1 and not F.Deals.browseOffer)
+        addAuction(71,110,4)
+        full=true
+        fire("COMMODITY_SEARCH_RESULTS_ADDED",71)
+        assert(not F.Deals.search and visible("6 available"))
+        quantityField():SetText("5")
+        assert(F.Deals.browseOffer.cost==532 and not lastCall("StartCommoditiesPurchase"))
+        """)
+
+    def test_missing_page_disables_trade_and_allows_refresh(self):
+        run(ORE + """
+        label("Copper Ore").parent:Click()
+        C_AuctionHouse.HasFullCommoditySearchResults=function() return false end
+        C_AuctionHouse.RequestMoreCommoditySearchResults=function() return false end
+        answer()
+        assert(not F.Deals.search and not F.Deals.browseOffer)
+        assert(visible("Incomplete results. Press Refresh to try again."))
+        assert(not button("Buy"):IsEnabled() and button("Refresh"):IsEnabled())
+        C_AuctionHouse.HasFullCommoditySearchResults=function() return true end
+        button("Refresh"):Click()
+        run(1)
+        answer()
+        assert(F.Deals.browseOffer.cost==16 and not T.op)
+        """)
+
+    def test_same_price_group_buys_and_books_one_auction(self):
+        run(LISTINGS.replace("input:SetText('Hatchet')", """
+        addAuction(71,7900,1,'First')
+        addAuction(71,7900,1,'First')
+        input:SetText('Hatchet')
+        """) + TIP + """
+        assert(visible('5 available') and lot(cheap.id).entry.count==3)
+        local row=lot(cheap.id)
+        row:GetScript('OnEnter')(row)
+        assert(read():find('Available = 3',1,true) and read():find('Buyout = 79s',1,true),read())
+        local other=lot(second.id)
+        other:GetScript('OnEnter')(other)
+        assert(read():find('Buyout = 80s',1,true) and read():find('Next bid = 43s',1,true),read())
+        assert(read():find('Seller = Second',1,true) and not read():find('79s',1,true),read())
+        row:Click()
+        assert(F.Deals.browseOffer.qty==1 and F.Deals.browseOffer.cost==7900)
+        button("Buyout"):Click()
+        assert(T.op.qty==1 and T.op.cost==7900 and T.op.auctionID==cheap.id)
+        T.onItemBought(cheap.id)
+        local j=F.Engine.char().journal
+        assert(j[#j].qty==1 and j[#j].amount==7900 and F.Engine.spent==7900)
+        """)
+
+    def test_hover_follows_quantity_and_changed_quote_without_extra_searches(self):
+        run(BUY + TIP + """
+        function GameTooltip:SetItemByID(id) self:SetHyperlink(link(id)) end
+        addItem(71,'Copper Ore',8,'commodity')
+        addAuction(71,101,2)
+        addAuction(71,110,4)
+        input:SetText('Ore')
+        search:Click()
+        browseAnswer()
+        label('Copper Ore').parent:Click()
+        answer()
+        local request=lastCall('SendSearchQuery')
+        local level
+        for _,w in ipairs(widgets) do
+            if w:IsVisible() and rawget(w,'entry') and w.entry.through==6 then level=w end
+        end
+        level:GetScript('OnEnter')(level)
+        assert(read():find('Price each = 1s 10c',1,true) and read():find('Running total = 6s 42c',1,true),read())
+        assert(not read():find('Your order',1,true),read())
+        quantityField():SetText('3')
+        assert(read():find('Estimated total = 3s 12c',1,true) and read():find('Quantity = 3',1,true),read())
+        button("Buy (2 clicks)"):Click()
+        fire("COMMODITY_PRICE_UPDATED",100,300)
+        UI.refreshHousePage()
+        assert(read():find("Final total = 3s",1,true) and read():find("Avg each = 1s",1,true),read())
+        assert(not read():find("3s 12c",1,true),read())
+        assert(request==lastCall('SendSearchQuery') and not lastCall('ConfirmCommoditiesPurchase'))
+        """)
+
+    def test_select_individual_buyout_and_return_to_search(self):
+        run(LISTINGS + """
+        assert(visible('3 available') and visible('Medium') and visible('Long'))
+        assert(lot(cheap.id) and lot(second.id) and lot(bidOnly.id) and not lot(4))
+        assert(F.Deals.browseOffer.cost==7900)
+        lot(second.id):Click()
+        assert(visible('Next bid 43s') and button('Bid'):IsEnabled())
+        local selected=F.Deals.browseOffer
+        assert(selected.cost==8000 and selected.lots[1].auctionID==second.id)
+        assert(not lastCall('PlaceBid'))
+        button('Buyout'):Click()
+        local purchase=assert(lastCall('PlaceBid'))
+        assert(purchase[2]==second.id and purchase[3]==8000)
+        assert(T.op.qty==1 and T.op.auctionID==second.id)
+        local request=lastCall('SendBrowseQuery')
+        button('Back'):Click()
+        assert(lastCall('SendBrowseQuery')==request and input:GetText()=='Hatchet')
+        assert(visible('Rusty Hatchet') and not visible('Back') and T.op.state=='awaiting')
+        """)
+
+    def test_bid_only_row_requires_explicit_bid_and_records_actual_amount(self):
+        run(LISTINGS+"""
+        lot(bidOnly.id):Click()
+        assert(not button('Buyout'):IsEnabled() and not F.Deals.browseOffer)
+        local bid=button('Bid')
+        local amount=editBoxes(bid.parent)
+        amount:SetText('31s')
+        assert(not bid:IsEnabled())
+        amount:SetText('34s 2c')
+        bid:Click()
+        assert(not lastCall('PlaceBid') and button('Confirm bid'))
+        amount:SetText('35s')
+        assert(button('Bid') and not lastCall('PlaceBid'))
+        bid:Click()
+        bid:Click()
+        local sent=assert(lastCall('PlaceBid'))
+        assert(sent[2]==bidOnly.id and sent[3]==3500)
+        assert(F.Engine.char().bids[sent[2]].amount==3500 and not T.op)
+        assert(not bid:IsEnabled() and not F.Deals.browseOffer)
+        """)
+
+    def test_invalid_money_and_expired_bid_confirmation_do_not_spend(self):
+        run(LISTINGS+"""
+        lot(bidOnly.id):Click()
+        local bid=button('Bid')
+        local amount=editBoxes(bid.parent)
+        for _,value in ipairs({'43s10s','32scc','41s 1g','0.35999g','4g1g','1 33s'}) do
+            amount:SetText(value)
+            assert(not bid:IsEnabled(),value)
+        end
+        amount:SetText('0.45g')
+        bid:Click()
+        assert(button('Confirm bid'))
+        now=now+11
+        bid:Click()
+        assert(not lastCall('PlaceBid') and button('Confirm bid'))
+        now=now+60
+        UI.refreshHousePage()
+        assert(not bid:IsEnabled() and not lastCall('PlaceBid') and button('Bid'))
+        """)
+
+    def test_changed_listing_and_invalid_bid_never_use_a_different_auction(self):
+        run(LISTINGS+"""
+        lot(second.id):Click()
+        local bid=button('Bid')
+        local amount=editBoxes(bid.parent)
+        amount:SetText('80s')
+        assert(not bid:IsEnabled())
+        amount:SetText('43s')
+        bid:Click()
+        second.buyout=8300
+        bid:Click()
+        button('Buyout'):Click()
+        assert(not lastCall('PlaceBid') and not T.op)
+        """)
+
+    def test_ignored_seller_and_replaced_search_disable_both_actions(self):
+        run(LISTINGS+"""
+        F.Sellers.set('Second',true)
+        lot(second.id):Click()
+        assert(not button('Bid'):IsEnabled() and not button('Buyout'):IsEnabled())
+        lot(cheap.id):Click()
+        assert(button('Buyout'):IsEnabled())
+        F.AH.noteItemSearch({itemID=12})
+        UI.refreshHousePage()
+        assert(not button('Buyout'):IsEnabled() and not F.Deals.browseOffer and not T.op)
+        """)
+
+    def test_quantity_levels_and_local_changes_preserve_search_and_sort(self):
+        run(BUY+"""
+        addItem(71,'Copper Ore',8,'commodity')
+        addAuction(71,101,2)
+        addAuction(71,110,4)
+        addAuction(71,110,3)
+        input:SetText('Ore')
+        search:Click()
+        browseAnswer()
+        label('Copper Ore').parent:Click()
+        answer()
+        local last=lastCall('SendSearchQuery')
+        assert(visible('9 available'))
+        local level
+        for _,w in ipairs(widgets) do
+            if w:IsVisible() and rawget(w,'entry') and w.entry.through==9 then level=w end
+        end
+        assert(level.entry.count==7)
+        level:Click()
+        assert(quantityField():GetText()=='9' and F.Deals.browseOffer.cost==972)
+        quantityField():SetText('3')
+        assert(F.Deals.browseOffer.cost==312 and F.Deals.browseOffer.maxUnit==110)
+        assert(last==lastCall('SendSearchQuery') and not lastCall('StartCommoditiesPurchase'))
+        now=now+F.Deals.FRESH+1
+        UI.refreshHousePage()
+        assert(not F.Deals.browseOffer and not button('Buy'):IsEnabled())
+        """)
+
 class BuyNavigationTests(unittest.TestCase):
+    def test_multiple_price_levels_purchase_with_private_order_and_no_automatic_confirmation(self):
+        run(BUY + """
+        addItem(71,'Copper Ore',8,'commodity')
+        addAuction(71,16,2)
+        addAuction(71,24,4)
+        local existing={qty=4,max=15,resell=90}
+        F.Shopping.orders['c:71']=existing
+        input:SetText('Ore')
+        search:Click()
+        browseAnswer()
+        label('Copper Ore').parent:Click()
+        answer()
+        local quantity=quantityField()
+        quantity:SetText('4')
+        local action=button('Buy (2 clicks)')
+        local deal=assert(F.Deals.forPurchase('c:71','browse'))
+        assert(deal.qty==4 and deal.cost==80 and deal.maxUnit==24 and #deal.lots==2)
+        assert(action:IsEnabled() and not lastCall('StartCommoditiesPurchase'))
+        action:Click()
+        fire('COMMODITY_PRICE_UPDATED',20,80)
+        UI.refreshHousePage()
+        assert(T.op.state=='quoted' and not action:IsEnabled())
+        action:Click()
+        assert(not lastCall('ConfirmCommoditiesPurchase'))
+        now=now+1
+        UI.refreshHousePage()
+        assert(action:IsEnabled())
+        action:Click()
+        assert(T.op.state=='awaiting' and lastCall('ConfirmCommoditiesPurchase')[3]==4)
+        fire('COMMODITY_PURCHASE_SUCCEEDED')
+        UI.refreshHousePage()
+        local e=F.Engine.char().journal
+        assert(not T.op and e[#e].qty==4 and e[#e].amount==80)
+        assert(F.Shopping.orders['c:71']==existing and existing.qty==4)
+        assert(not F.Deals.forPurchase('c:71','browse'))
+        """)
+
+    def test_malformed_or_raised_quote_never_confirms_or_leaves_an_order(self):
+        for total in ('0', '-1', '16.5', '20', '0/0'):
+            with self.subTest(total=total):
+                run(ORE + """
+                label('Copper Ore').parent:Click()
+                answer()
+                local action=button('Buy (2 clicks)')
+                action:Click()
+                fire('COMMODITY_PRICE_UPDATED',16,"""+total+""")
+                UI.refreshHousePage()
+                assert(not T.op and not next(F.Shopping.orders))
+                assert(lastCall('CancelCommoditiesPurchase') and not lastCall('ConfirmCommoditiesPurchase'))
+                assert(not F.Deals.searching() and not action:IsEnabled() and button('Refresh'):IsEnabled())
+                """)
+
+    def test_insufficient_gold_or_a_changed_spending_limit_cancels_the_quote(self):
+        for edit in ("money=10", "F.db.settings.spendLimit=1;F.Engine.spent=9990"):
+            with self.subTest(edit=edit):
+                run(ORE + """
+                local action=quoteCopper()
+                """ + edit + """
+                now=now+1
+                UI.refreshHousePage()
+                action:Click()
+                assert(not T.op and lastCall('CancelCommoditiesPurchase'))
+                assert(not lastCall('ConfirmCommoditiesPurchase'))
+                """)
+
+    def test_a_replaced_selection_or_quantity_cannot_reuse_a_delayed_check(self):
+        run(ORE + """
+        label('Copper Ore').parent:Click()
+        local quantity=quantityField()
+        assert(not quantity:IsEnabled())
+        quantity:SetText('2')
+        answer()
+        assert(F.Deals.browseOffer.qty==2 and F.Deals.browseOffer.cost==32)
+        now=now+1
+        button('Refresh'):Click()
+        assert(not F.Deals.browseOffer)
+        button('Back'):Click()
+        label('Iron Ore').parent:Click()
+        answer()
+        assert(not F.Deals.browseOffer and not T.op and visible('Loading auctions…'))
+        """)
+
     def test_theme_keeps_favorite_focus_and_validation_outlines(self):
         run(BUY + """
         local theme=UI.theme
@@ -259,10 +589,8 @@ class BuyNavigationTests(unittest.TestCase):
         search:Click()
         browseAnswer()
         buyRow(72):Click()
-        local action=button('Check price')
-        action:Click()
         answer()
-        assert(action:GetText()=='Buy (2 clicks)')
+        local action=button('Buy (2 clicks)')
         action:Click()
         fire('COMMODITY_PRICE_UPDATED',17,17)
         assert(T.op and T.op.state=='quoted')
@@ -539,13 +867,14 @@ class BuyNavigationTests(unittest.TestCase):
         assert(F.Shopping.order('c:71', 20, 2, 'Copper Ore'))
         local old=F.Shopping.orderEntry('c:71')
         label('Copper Ore').parent:Click()
-        local check=button('Check price')
-        check:Click()
-        assert(F.Deals.search and F.Shopping.orderEntry('c:71')~=old)
+        local check=button('Refresh')
+        assert(F.Deals.search and F.Shopping.orderEntry('c:71')==old)
+        button('Back'):Click()
         label('Iron Ore').parent:Click()
         assert(F.Shopping.orderEntry('c:71')==old)
         answer()
-        assert(check:IsVisible() and check:IsEnabled() and check:GetText()=='Check price')
+        assert(check:IsVisible() and not check:IsEnabled() and visible('Loading auctions…'))
+        assert(not F.Deals.browseOffer)
         assert(not T.op and not lastCall('StartCommoditiesPurchase') and not lastCall('PlaceBid'))
         """)
 
@@ -553,11 +882,10 @@ class BuyNavigationTests(unittest.TestCase):
         run(ORE + """
         more()
         label('Copper Ore').parent:Click()
-        local action=button('Check price')
-        action:Click()
-        local order=assert(F.Shopping.orderEntry('c:71'))
+        local action=button('Buy')
+        assert(not F.Shopping.orderEntry('c:71') and F.Deals.search)
         browseAnswer()
-        assert(action:IsVisible() and F.Shopping.orderEntry('c:71')==order)
+        assert(action:IsVisible() and not F.Shopping.orderEntry('c:71'))
         answer()
         assert(not F.Shopping.orderEntry('c:71'))
         assert(action:IsEnabled() and action:GetText()=='Buy (2 clicks)')
@@ -570,12 +898,12 @@ class BuyNavigationTests(unittest.TestCase):
         local action=quoteCopper()
         local quote=T.op
         browseAnswer()
-        assert(visible('Silver Ore') and action:IsVisible() and T.op==quote)
+        assert(not visible('Silver Ore') and action:IsVisible() and T.op==quote)
         assert(not lastCall('CancelCommoditiesPurchase'))
         fire('AUCTION_HOUSE_BROWSE_RESULTS_ADDED', {
             {itemKey={itemID=71,itemLevel=0,itemSuffix=0,battlePetSpeciesID=0},minPrice=14,totalQuantity=2}
         })
-        assert(not action:IsVisible() and not T.op and lastCall('CancelCommoditiesPurchase'))
+        assert(visible('Silver Ore') and not action:IsVisible() and not T.op and lastCall('CancelCommoditiesPurchase'))
         assert(not lastCall('ConfirmCommoditiesPurchase'))
         """)
 

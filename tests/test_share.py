@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP, run
 
-SHARE = SETUP + '''local F=AuctionCodex
+SHARE = SETUP + '''local F=ForeverFlip
 local Sh=F.Share
 sentMessages={}
 C_ChatInfo={RegisterAddonMessagePrefix=function() end,
@@ -46,6 +46,30 @@ class ShareTests(unittest.TestCase):
     def test_gear_names_with_separators_survive(self):
         run(SHARE + '''local snap={scope='Realm-Alliance',at=now,items={{key='g:20:odd, name;x|y%',m=1000,min=900,n=2}}}
         local back=Sh.decode(Sh.encode(snap));assert(back.items[1].key=='g:20:odd, name;x|y%')''')
+
+    def test_non_ascii_names_survive_without_admitting_control_bytes(self):
+        run(SHARE + r"""local U = F.Util
+        GetLocale = function() return 'ruRU' end
+        local key = 'g:10001:черное одеяние из магической ткани'
+        local text = 'FF1|Realm-Alliance|100|' .. key .. ',42e,42e,1b;g:2:bad%00name,1,1,1;g:3:bad%7Fname,1,1,1'
+        local back = Sh.decode(text)
+        assert(#back.items == 1 and back.items[1].key == key)
+        assert(Sh.decode(Sh.encode(back)).items[1].key == key)
+        assert(U.key('gear', 10001, 'черное одеяние из магической ткани') == key)
+        assert(U.key('gear', 527, 'Épée DE glace') == 'g:527:Épée de glace')
+        assert(not U.otherLanguage(key))
+        GetLocale = function() return 'enUS' end
+        assert(U.otherLanguage(key))""")
+
+    def test_sync_name_matches_the_learned_local_gear_ending(self):
+        run(SHARE + """local U = F.Util
+        GetLocale = function() return 'ruRU' end
+        F.Data.adoptEndings(F.db)
+        U.learnEnding(10001, 0, 'Черное одеяние из магической ткани')
+        F.Data.adoptEndings(F.db)
+        local text = 'FF1|Realm-Alliance|100|g:10001:черное одеяние из магической ткани,42e,42e,1b'
+        assert(Sh.decode(text).items[1].key == 'g:10001:#0')
+        assert(U.key('gear', 10001, 'Черное одеяние из магической ткани') == 'g:10001:#0')""")
 
     def test_sending_paces_messages_and_receiving_merges(self):
         run(SHARE + '''assert(Sh.send('GUILD'));local n=#Sh.outbox;assert(n>=1)
@@ -124,7 +148,7 @@ class ShareTests(unittest.TestCase):
 
 class KeyTests(unittest.TestCase):
     def test_key_is_captured_and_saved(self):
-        run(SETUP + '''local F=AuctionCodex;local UI=F.UI
+        run(SETUP + '''local F=ForeverFlip;local UI=F.UI
         bound={};saved=0
         function GetBindingKey(cmd) for k,c in pairs(bound) do if c==cmd then return k end end end
         function SetBinding(key,cmd) bound[key]=cmd end
@@ -141,7 +165,7 @@ class KeyTests(unittest.TestCase):
 
 class StatisticsDisplayTests(unittest.TestCase):
     def test_unsold_items_show_dashes(self):
-        run(SETUP + '''local F=AuctionCodex;local UI=F.UI;local c=F.Data.char(F.db,F.Engine.owner())
+        run(SETUP + '''local F=ForeverFlip;local UI=F.UI;local c=F.Data.char(F.db,F.Engine.owner())
         F.Data.addPosition(c,'i:30','Linen Bag',1,20000,'flip',29900,now)
         UI.show('stats');local r=UI.statsTable.rows[1]
         assert(r.cols[2]:GetText()=='-' and r.cols[4]:GetText()=='-' and r.cols[5]:GetText()=='-')''')
@@ -151,7 +175,7 @@ class StatisticsDisplayTests(unittest.TestCase):
 
 class ReceivingInFramesTests(unittest.TestCase):
     def test_a_large_scan_is_merged_a_slice_per_frame(self):
-        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
         F.db.settings.shareReceive=true
         local items={}
         local held={}
@@ -170,7 +194,7 @@ class ReceivingInFramesTests(unittest.TestCase):
 
 class HeldPriceTests(unittest.TestCase):
     def test_a_strangers_price_for_an_unscanned_item_waits_for_a_second_player(self):
-        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
         local scope=F.Engine.scope();local history=F.Data.market(F.db,scope).history
         local function offer(from,at,m) return Sh.merge({scope=scope,at=at,items={{key='i:777',m=m,min=m,n=3}}},from,'CHANNEL') end
         assert(offer('Evil-Realm',now-900,1)==0 and history['i:777']==nil,'one sender sets nothing')
@@ -180,14 +204,14 @@ class HeldPriceTests(unittest.TestCase):
         assert(F.db.sharedHeld[scope]['i:777']==nil,'the held price is dropped once vouched')''')
 
     def test_community_data_and_pasted_text_are_not_held(self):
-        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
         local scope=F.Engine.scope()
         local items={{key='i:778',m=40,min=40,n=3}}
         assert(Sh.merge({scope=scope,at=now-900,items=items},'community','community')==1)
         assert(Sh.merge({scope=scope,at=now-800,items={{key='i:779',m=40,min=40,n=3}}},'text','import')==1)''')
 
     def test_held_prices_are_forgotten_after_a_week(self):
-        run(SETUP + '''local F,Sh=AuctionCodex,AuctionCodex.Share
+        run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
         local scope=F.Engine.scope()
         F.db.sharedHeld={[scope]={['i:780']={m=5,from='Old-Realm',at=now-Sh.MAX_AGE-10}}}
         Sh.forgetHeld(now)

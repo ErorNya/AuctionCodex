@@ -1,7 +1,7 @@
 """Draws the addon's own windows without the game: the real Lua (UI.lua, UITheme.lua ...) runs against the
 simulated client of tests/mock.lua, whose widgets remember their anchors, sizes, textures and texts
 (render_patch.lua); this file lays them out like the game does and paints them with the real pictures
-(AuctionCodex/Media/Codex-*.tga). What it cannot show: the game's own windows and pictures (atlases),
+(ForeverFlip/Media/Codex-*.tga). What it cannot show: the game's own windows and pictures (atlases),
 its fonts, and anything that needs the client; those places stay empty here.
 
     python tools/render/render.py OUT.png [what]
@@ -9,6 +9,7 @@ its fonts, and anything that needs the client; those places stay empty here.
 what: expert (Deals, default), simple, details (export, history, tooltip and confirmation), merchant.
 """
 
+import math
 import pathlib
 import re
 import sys
@@ -18,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-ADDON = ROOT / "AuctionCodex"
+ADDON = ROOT / "ForeverFlip"
 TESTS = ROOT / "tests"
 # Arial stands in for the game's own fonts; where it is missing (Linux CI) the addon's Carlito does.
 FONT_FILE = "C:/Windows/Fonts/arial.ttf"
@@ -42,13 +43,13 @@ def load():
     measure = Layout(lua)
     lua.globals().RENDER_MEASURE = lambda w: measure.text_width(w)
     lua.execute("enableHooks()")
-    toc = (ADDON / "AuctionCodex.toc").read_text(encoding="utf-8")
+    toc = (ADDON / "ForeverFlip.toc").read_text(encoding="utf-8")
     for line in toc.splitlines():
         if line.strip().endswith(".lua") and not line.startswith("#"):
             lua.execute((ADDON / line.strip().replace("\\", "/")).read_text(encoding="utf-8"))
-    lua.execute("fire('ADDON_LOADED','AuctionCodex')")
-    lua.execute("local s=AuctionCodex.db.settings;s.sniper=false;s.mode='expert'")
-    lua.execute("AuctionCodex.db.introSeen=true")
+    lua.execute("fire('ADDON_LOADED','ForeverFlip')")
+    lua.execute("local s=ForeverFlip.db.settings;s.sniper=false;s.mode='expert'")
+    lua.execute("ForeverFlip.db.introSeen=true")
     return lua
 
 
@@ -99,7 +100,7 @@ class Layout:
     def pil_font(self, file, size):
         # The addon's own fonts (Inter, Cascadia Mono, Carlito) are drawn from their files in Media/.
         own_file = ADDON / "Media" / str(file).replace("/", "\\").split("\\")[-1]
-        if "AUCTIONCODEX\\MEDIA\\" in str(file).replace("/", "\\").upper() and own_file.is_file():
+        if "FOREVERFLIP\\MEDIA\\" in str(file).replace("/", "\\").upper() and own_file.is_file():
             k = (str(own_file), size)
             if k not in self.fonts:
                 self.fonts[k] = ImageFont.truetype(str(own_file), max(int(round(size)), 6))
@@ -255,6 +256,35 @@ def nine(src, margins, w, h, z):
     return out
 
 
+def rotated_texture(src, box, angle, canvas):
+    """Draw a centre-rotated texture directly from its texels, before rounding its screen position."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    if w <= 0 or h <= 0 or not math.isfinite(angle):
+        return None
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    c, s = math.cos(angle), math.sin(angle)
+    rx, ry = (abs(c) * w + abs(s) * h) / 2, (abs(s) * w + abs(c) * h) / 2
+    left, top = max(0, math.floor(cx - rx)), max(0, math.floor(cy - ry))
+    width = min(canvas[0], math.ceil(cx + rx)) - left
+    height = min(canvas[1], math.ceil(cy + ry)) - top
+    if width <= 0 or height <= 0:
+        return None
+    # Supersample small pieces (including horizontal ones) to cover fractional endpoints.
+    # Map each screen sample back to the original texture. Screen y grows down, WoW y grows up.
+    n = 4 if width * height <= 65536 else 1
+    dx, dy = left - cx, top - cy
+    u, v = src.width / w, src.height / h
+    matrix = (
+        c * u / n, -s * u / n, src.width / 2 + (c * dx - s * dy) * u,
+        s * v / n, c * v / n, src.height / 2 + (s * dx + c * dy) * v,
+    )
+    out = src.transform((width * n, height * n), Image.Transform.AFFINE, matrix, Image.Resampling.BILINEAR)
+    if n > 1:
+        out = out.resize((width, height), Image.Resampling.BOX)
+    return out, left, top
+
+
 class Painter:
     def __init__(self, lua, size, zoom=1.0):
         self.lay = Layout(lua)
@@ -330,8 +360,12 @@ class Painter:
         if get(r, "kind") == "FontString":
             self.draw_text(r, a)
             return
-        x0, y0, x1, y1 = (int(round(v)) for v in self.box(r))
+        box = self.box(r)
+        rotation = get(r, "rotation")
+        x0, y0, x1, y1 = (int(round(v)) for v in box)
         w, h = x1 - x0, y1 - y0
+        if rotation is not None:
+            w, h = max(1, w), max(1, h)
         if w <= 0 or h <= 0:
             return
         tex, colour, grad = get(r, "tex"), get(r, "color"), get(r, "gradient")
@@ -355,7 +389,12 @@ class Painter:
                 if top > bottom:
                     src = src.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
             slice_ = get(r, "slice")
-            piece = nine(src, slice_, w, h, self.z) if slice_ else src.resize((w, h), Image.LANCZOS)
+            if slice_:
+                piece = nine(src, slice_, w, h, self.z)
+            elif rotation is not None:
+                piece = src
+            else:
+                piece = src.resize((w, h), Image.LANCZOS)
             v = get(r, "vertex")
             if v:
                 piece = Image.merge(
@@ -378,6 +417,11 @@ class Painter:
             a *= colour[4]
         if piece is None:
             return
+        if rotation is not None:
+            rotated = rotated_texture(piece, box, rotation, self.img.size)
+            if rotated is None:
+                return
+            piece, x0, y0 = rotated
         if a < 1:
             piece.putalpha(piece.getchannel(3).point(lambda p: int(p * a)))
         self.img.alpha_composite(piece, (max(x0, 0), max(y0, 0))) if x0 >= 0 and y0 >= 0 else self.img.paste(piece, (x0, y0), piece)
@@ -456,7 +500,7 @@ class Painter:
                 cur = colour
             elif p.startswith("|T"):
                 rule = re.search(r"Codex-tooltip-rule:2:(\d+)\|t", p)
-                icon = re.search(r"Codex-icons:(\d+):\d+:0:0:512:512:(\d+):(\d+):(\d+):(\d+):(\d+):(\d+):(\d+)\|t$", p)
+                icon = re.search(r"Codex-icons:(\d+):\d+:0:(-?\d+):512:512:(\d+):(\d+):(\d+):(\d+):(\d+):(\d+):(\d+)\|t$", p)
                 if rule:
                     runs.append(("rule", int(rule[1])))
                 elif icon:
@@ -502,16 +546,17 @@ class Painter:
         d = ImageDraw.Draw(self.img)
         for t, c in runs:
             if t == "rule":
-                image = texture_file("AuctionCodex/Media/Codex-tooltip-rule.tga").resize((max(1, round(c * self.z)), 2), Image.LANCZOS)
+                image = texture_file("ForeverFlip/Media/Codex-tooltip-rule.tga").resize((max(1, round(c * self.z)), 2), Image.LANCZOS)
                 self.img.alpha_composite(image, (round(x), round(y + size * 0.62)))
                 x += c * self.z
                 continue
             if t == "icon":
-                side, l, r, top, b, cr, cg, cb = c
+                side, offset_y, l, r, top, b, cr, cg, cb = c
                 px = max(1, round(side * self.z))
-                image = texture_file("AuctionCodex/Media/Codex-icons.tga").crop((l, top, r, b)).resize((px, px), Image.LANCZOS)
+                image = texture_file("ForeverFlip/Media/Codex-icons.tga").crop((l, top, r, b)).resize((px, px), Image.LANCZOS)
                 image = Image.merge("RGBA", [image.getchannel(i).point(lambda v, f=f: v * f // 255) for i, f in enumerate((cr, cg, cb))] + [image.getchannel(3)])
-                self.img.alpha_composite(image, (max(0, round(x)), max(0, round(y + size * 0.55 - px / 2))))
+                centre_y = y + font.getmetrics()[0] - size * 0.3 - offset_y * self.z
+                self.img.alpha_composite(image, (max(0, round(x)), max(0, round(centre_y - px / 2))))
                 x += px
                 continue
             if t == "coin":
@@ -528,7 +573,7 @@ class Painter:
 
 # Auctions for the simulated house: cheap commodities, some gear: a full scan finds deals in them.
 DATA = """
-local s=AuctionCodex.db.settings
+local s=ForeverFlip.db.settings
 s.autoVerify=false;s.autoScan=false;s.vendorMinDeal=0;s.vendorMinROI=0
 local goods={{'Raw Tooth',695,13,28},{'Rich Oil',13,498,898},{'Garden Stone',10,1566,1999},
  {'Copper Slime',21,100,159},{'Magnetite',173,106,124},{'Swiftthistle',4,345,939},{'Minor Potion',138,68,88},
@@ -551,7 +596,7 @@ putBag(0,1,301,6);putBag(0,2,302,40);putBag(0,3,108,8)
 owned={{auctionID=901,itemKey={itemID=302},itemLink=link(302),quantity=20,buyoutAmount=70,status=0,timeLeftSeconds=43200},
     {auctionID=902,itemKey={itemID=303},itemLink=link(303),quantity=10,buyoutAmount=400,status=0,timeLeftSeconds=86400}}
 fullScan()
-local F,M,D=AuctionCodex,AuctionCodex.Market,AuctionCodex.Deals
+local F,M,D=ForeverFlip,ForeverFlip.Market,ForeverFlip.Deals
 local history=F.Data.market(F.db,F.Engine.scope()).history
 local list={}
 for _,d in ipairs(D.list) do list[#list+1]=d end
@@ -571,7 +616,7 @@ fire('OWNED_AUCTIONS_UPDATED');fire('BAG_UPDATE_DELAYED')
 """
 
 DETAILS = """
-local F, ui = AuctionCodex, AuctionCodex.UI
+local F, ui = ForeverFlip, ForeverFlip.UI
 ui.tooltips()
 F.db.settings.tooltipPrices = true
 local function place(frame, x, y)
@@ -597,7 +642,7 @@ dialog.HookScript = dialog.SetScript
 place(dialog, 700, 668)
 local label = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 label:SetPoint("TOP", dialog, "TOP", 0, -25)
-label:SetText("Reset all Auction Codex data?")
+label:SetText("Reset all Forever Flip data?")
 dialog.Buttons = {}
 for i, text in ipairs({ "Reset", "Cancel" }) do
     local button = CreateFrame("Button", nil, dialog)
@@ -637,7 +682,7 @@ tip:SetHeight(22 + line * 16)
 """
 
 MERCHANT = """
-local ui = AuctionCodex.UI
+local ui = ForeverFlip.UI
 MerchantFrame:SetSize(400, 530)
 MerchantFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 18, -20)
 local title = MerchantFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -670,27 +715,27 @@ def build(lua, what):
     lua.execute("AuctionHouseFrame.width, AuctionHouseFrame.height = 800, 538")
     lua.execute("AuctionHouseFrame.points = {{point='TOPLEFT', rel=UIParent, relPoint='TOPLEFT', x=20, y=-20}}")
     if what == "simple":
-        lua.execute("AuctionCodex.db.settings.mode='simple'")
+        lua.execute("ForeverFlip.db.settings.mode='simple'")
     lua.execute("fire('AUCTION_HOUSE_SHOW')")
     if what == "simple":
         # The auction house opens on the big window; the header's mode button switches to the small one.
-        lua.execute("AuctionCodex.UI.setMode('simple')")
+        lua.execute("ForeverFlip.UI.setMode('simple')")
     if what != "simple":
-        lua.execute("AuctionCodex.UI.frame:Show()")
-    lua.execute("AuctionCodex.UI.refresh()")
+        lua.execute("ForeverFlip.UI.frame:Show()")
+    lua.execute("ForeverFlip.UI.refresh()")
     # The mock knows no frame heights: the menu panel is given the height the layout works out, so
     # the summary under the menu keeps only the lines that fit, as in the game.
-    left = lua.eval("AuctionCodex.UI.leftPanel")
+    left = lua.eval("ForeverFlip.UI.leftPanel")
     if left is not None and what != "simple":
         x0, y0, x1, y1 = Layout(lua).rect(left)
-        lua.execute("local h = ...; AuctionCodex.UI.leftPanel.GetHeight = function() return h end", abs(y1 - y0))
-        lua.execute("AuctionCodex.UI.refresh()")
+        lua.execute("local h = ...; ForeverFlip.UI.leftPanel.GetHeight = function() return h end", abs(y1 - y0))
+        lua.execute("ForeverFlip.UI.refresh()")
     # The mock knows no sizes that come from anchors alone: every frame laid out by its two sides is
     # given the size the layout works out, and what measures its parent (the figure tiles, the chips)
     # is laid out again with it, as the game does on OnSizeChanged.
     if what != "simple":
         if page:
-            lua.execute("AuctionCodex.UI.show(...)", page)
+            lua.execute("ForeverFlip.UI.show(...)", page)
         settle(lua)
 
 
@@ -720,7 +765,7 @@ def settle(lua):
     for c in (get(lua.globals().UIParent, "children") or {}).values():
         walk(c)
     lua.execute(
-        "local UI = AuctionCodex.UI "
+        "local UI = ForeverFlip.UI "
         "if UI.kpis and UI.kpis.place then UI.kpis.place() end "
         "if UI.menuGroup then UI.layoutMenu(UI.menuGroup, UI.menuId) end "
         "UI.refresh()"
@@ -731,7 +776,7 @@ def main(out, what="expert"):
     build(lua, what)
     what = what.partition(":")[0] if what.startswith("expert") else what
     g = lua.globals()
-    # Expert mode is Auction Codex's own window (1180 x 740 where the player left it); the game's frame
+    # Expert mode is Forever Flip's own window (1180 x 740 where the player left it); the game's frame
     # is out of sight under it, so it is not drawn.
     sizes = {"merchant": (900, 900), "details": (1460, 830), "expert": (1260, 900), "simple": (1640, 900)}
     # The simple window is drawn at the UI scale of a 1080p screen (1.2), as it looks in the game.

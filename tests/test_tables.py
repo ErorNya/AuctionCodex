@@ -4,7 +4,7 @@ from test_addon import runtime
 
 
 DEALS = '''
-local F = AuctionCodex
+local F = ForeverFlip
 local D, UI = F.Deals, F.UI
 F.db.settings.autoVerify=false;F.db.settings.autoScan=false
 addItem(10,'Zulu',500,'commodity');addItem(20,'Alpha',500,'commodity');addItem(30,'beta',500,'commodity')
@@ -80,7 +80,7 @@ class TableTests(unittest.TestCase):
 
     def test_strategy_explanation_adjusts_at_the_same_width_without_stale_line_breaks(self):
         runtime().execute("""
-        local UI=AuctionCodex.UI
+        local UI=ForeverFlip.UI
         UI.show('deals:disenchant')
         local t=UI.dealTable
         local fs=t.empty
@@ -105,7 +105,7 @@ class TableTests(unittest.TestCase):
 
     def test_sell_table_swaps_the_empty_rule_for_live_price_rows(self):
         runtime().execute("""
-        local F = AuctionCodex
+        local F = ForeverFlip
         local UI, A, T = F.UI, F.AH, F.Trade
         local place, head, empty, final = UI.theme.tableRule
         function UI.theme.tableRule(rule, anchor, origin, depth, style, ...)
@@ -191,9 +191,9 @@ class TableTests(unittest.TestCase):
         flip:SetChecked(true);flip:Click()
         UI.allFilters[2]:SetText("0.02")
         UI.allFilters[1]:SetText("100")
-        UI.advancedSettings:Click()
+        UI.show("settings:safety")
         assert(UI.saveButton:IsEnabled() and UI.allFilters[2]:GetText()=="0.02")
-        UI.advancedSettings:Click()
+        UI.show("settings")
         assert(#UI.dealsForView("all")==3 and s.allMaxGold==nil)
         UI.saveButton:Click()
         assert(s.allMaxGold==0.02 and s.allMinSure==0.9 and not UI.saveButton:IsEnabled())
@@ -251,8 +251,8 @@ class TableTests(unittest.TestCase):
         runtime().execute(DEALS + '''
         click('Name');assert(keys()=='c:20,c:30,c:10',keys())
         click('Name');assert(keys()=='c:10,c:30,c:20',keys())
-        click('Buy at');assert(keys()=='c:30,c:20,c:10',keys())
-        click('Buy at');assert(keys()=='c:10,c:20,c:30',keys())
+        click('Avg each');assert(keys()=='c:30,c:20,c:10',keys())
+        click('Avg each');assert(keys()=='c:10,c:20,c:30',keys())
         click('Qty');assert(keys()=='c:10,c:20,c:30',keys())
         click('Qty');assert(keys()=='c:20,c:30,c:10',keys())
         click('Sells at');assert(keys()=='c:30,c:20,c:10',keys()) -- per unit: 75, 250, 400
@@ -265,7 +265,7 @@ class TableTests(unittest.TestCase):
 
     def test_sort_survives_refresh_filter_switches_and_live_data_changes(self):
         runtime().execute(DEALS + '''
-        click('Buy at');UI.refresh();assert(keys()=='c:30,c:20,c:10')
+        click('Avg each');UI.refresh();assert(keys()=='c:30,c:20,c:10')
         UI.show('deals:vendor');assert(keys()=='c:30,c:10')
         UI.show('deals:flip');assert(keys()=='c:20')
         UI.show('deals:all');assert(keys()=='c:30,c:20,c:10')
@@ -289,8 +289,8 @@ class TableTests(unittest.TestCase):
             if page<pages then assert(UI.dealTable.bar.thumb:IsShown());UI.dealTable.offset=UI.dealTable.offset+step;UI.refresh() end
         end
         local count=0;for _ in pairs(seen) do count=count+1 end;assert(count==30)
-        click('Buy at');assert(UI.dealTable.offset==0 and UI.dealTable.rows[1].key=='c:10','a new sort starts at the top')
-        click('Buy at');assert(UI.dealTable.rows[1].key=='c:39')
+        click('Avg each');assert(UI.dealTable.offset==0 and UI.dealTable.rows[1].key=='c:10','a new sort starts at the top')
+        click('Avg each');assert(UI.dealTable.rows[1].key=='c:39')
         click('Profit');assert(UI.dealTable.rows[1].key=='c:10')
         click('Profit');assert(UI.dealTable.rows[1].key=='c:10')
         ''')
@@ -321,7 +321,7 @@ class TableTests(unittest.TestCase):
 class SniperControlTests(unittest.TestCase):
     def test_top_toggle_and_settings_checkbox_stay_synchronized_during_scan(self):
         runtime().execute('''
-        local F,UI=AuctionCodex,AuctionCodex.UI
+        local F,UI=ForeverFlip,ForeverFlip.UI
         assert(type(UI.sniperButton)=='table','missing top sniper toggle')
         assert(not F.db.settings.sniper,'a new player has no sniper running')
         F.Deals.setSniper(true);UI.refresh()
@@ -359,7 +359,7 @@ class SniperControlTests(unittest.TestCase):
 
     def test_sell_price_check_queues_behind_another_background_search(self):
         runtime().execute('''
-        local F,UI=AuctionCodex,AuctionCodex.UI
+        local F,UI=ForeverFlip,ForeverFlip.UI
         F.db.settings.autoVerify=false;F.db.settings.autoScan=false
         addItem(10,'Linen Cloth',100,'commodity');putBag(0,1,10,5)
         UI.show('sell');UI.sellSelected=F.AH.bagItems()[1]

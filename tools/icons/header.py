@@ -2,8 +2,8 @@
 
 Run python tools/icons/header.py after changing the vectors or window material.
 Requires the make_kit dependencies plus Playwright with Chromium installed.
-Only the vector painter uses Chromium. The wordmark is drawn at build time
-with the system display face. No page capture or font file is packaged here.
+Only the vector painter uses Chromium. The wordmark uses the paths from wordmark.svg.
+No page capture or font file is packaged here.
 """
 import argparse
 import json
@@ -59,7 +59,7 @@ def sources(sidebar=False):
                  f'fill="none" stroke="currentColor" {stroke}>{body}</svg>'
            for name, body in paths.items()},
         "brand": emblem,
-        "mark": emblem,
+        "mark": (HERE / "emblem-mini.svg").read_text(encoding="utf-8"),
     }
 
 
@@ -99,39 +99,22 @@ def isolated_ink(base, painted):
     return Image.fromarray(np.concatenate((ink, alpha), axis=2).astype(np.uint8))
 
 
-def wordmark(page, source):
-    """Draw the two-colour logotype on the same material as the emblem."""
-    tile = source.crop((64, 12, 294, 56)).convert("RGBA")
+def wordmark(page):
+    """Draw the two-colour logotype at four times its output size."""
+    svg = (HERE / "wordmark.svg").read_text(encoding="utf-8")
+    svg = svg.replace("currentColor", "#f6f5fb").replace("var(--spot, #965105)", "#ffd277")
     pixels = page.evaluate("""
-        ([w, h, data]) => {
-            // Transparent targets use grayscale coverage, so the lettering
-            // has no LCD colour fringing when moved or scaled in game.
-            const ctx = new OffscreenCanvas(w, h).getContext("2d", {alpha: true});
-            ctx.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
-            ctx.font = '800 21px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
-            ctx.letterSpacing = "2.1px";
-            const first = "AUCTION ", last = "CODEX";
-            const start = 11, baseline = 30;
-            const split = start + Math.min(ctx.measureText(first).width, 121);
-            ctx.fillStyle = "#eeeeee";
-            ctx.fillText(first, start, baseline, 121);
-            const gradient = ctx.createLinearGradient(split, 0, split + 82, 0);
-            gradient.addColorStop(0, "#5149c8");
-            gradient.addColorStop(1, "#a5a3ff");
-            ctx.fillStyle = gradient;
-            ctx.fillText(last, split, baseline, 83);
-            return Array.from(ctx.getImageData(0, 0, w, h).data);
+        async svg => {
+            const image = new Image();
+            image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+            await image.decode();
+            const ctx = new OffscreenCanvas(696, 84).getContext("2d");
+            ctx.drawImage(image, 12, 8, 672, 68);
+            return Array.from(ctx.getImageData(0, 0, 696, 84).data);
         }
-    """, [*tile.size, np.asarray(tile).ravel().tolist()])
-    ink = Image.fromarray(np.array(pixels, "uint8").reshape((tile.height, tile.width, 4)))
-    painted = source.copy()
-    painted.paste(ink.convert("RGB"), (64, 12))
-    box = (58 * 1440 / 1180, 18 * 960 / 787, 232 * 1440 / 1180, 39 * 960 / 787)
-
-    def project(image):
-        return image.resize((174, 21), Image.Resampling.LANCZOS, box=box)
-
-    return isolated_ink(project(source), project(painted))
+    """, svg)
+    ink = Image.fromarray(np.array(pixels, "uint8").reshape((84, 696, 4)))
+    return ink.resize((174, 21), Image.Resampling.LANCZOS)
 
 
 def chip_glyphs(page, sidebar, nav):
@@ -181,9 +164,9 @@ def glyph_atlases(page):
         # the same order used to project the window material.
         source = Image.fromarray(surface[:350].astype(np.uint8))
         if not selected:
-            logo = wordmark(page, source)
-            atlas.paste(logo.crop((0, 0, 98, 21)), (132, 4))
-            atlas.paste(logo.crop((98, 0, 174, 21)), (132, 36))
+            logo = wordmark(page)
+            atlas.paste(logo.crop((0, 0, 117, 21)), (132, 4))
+            atlas.paste(logo.crop((117, 0, 174, 21)), (132, 36))
         for name, side, x, y, u, v in GLYPHS:
             if selected and v == 4:
                 continue  # only tabs have a selected state

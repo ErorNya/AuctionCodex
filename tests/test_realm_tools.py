@@ -6,7 +6,7 @@ from test_addon import ADDON, SETUP, run, runtime
 
 
 BASE = SETUP + '''
-local F, D, A, UI = AuctionCodex, AuctionCodex.Data, AuctionCodex.Analytics, AuctionCodex.UI
+local F, D, A, UI = ForeverFlip, ForeverFlip.Data, ForeverFlip.Analytics, ForeverFlip.UI
 local me, alt = F.Engine.char(), D.char(F.db, 'Realm-Alt')
 local function buy(char, key, at, n, amount, side)
     D.addPosition(char, key, 'Linen Cloth', n, amount, 'flip', 150, at)
@@ -283,15 +283,15 @@ class BrokerTests(unittest.TestCase):
             if 'LibAHTab' not in path.parts:
                 lua.execute(path.read_text(encoding='utf-8'))
         lua.execute('''
-        local F, UI = AuctionCodex, AuctionCodex.UI
+        local F, UI = ForeverFlip, ForeverFlip.UI
         local lib = LibStub:GetLibrary("LibDataBroker-1.1")
         money=30000
         UI.enteredWorld()
-        local broker=lib:GetDataObjectByName("Auction Codex")
+        local broker=lib:GetDataObjectByName("Forever Flip")
         assert(broker and broker.type=="data source" and broker.gold==30000)
         UI.enteredWorld(); assert(UI.broker==broker)
         local seen
-        lib.RegisterCallback({}, "LibDataBroker_AttributeChanged_Auction Codex_text", function(_,name,k,v) seen=v end)
+        lib.RegisterCallback({}, "LibDataBroker_AttributeChanged_Forever Flip_text", function(_,name,k,v) seen=v end)
         money=50000; F.Deals.list={{},{}}; F.Scan.last={at=now-120}
         UI.updateBroker()
         assert(seen==broker.text and seen:find("2 deals") and seen:find("2 min ago") and broker.gold==50000,seen)

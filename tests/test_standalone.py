@@ -1,4 +1,4 @@
-"""Auction Codex runs alone. Only Compat reads the optional Auctionator integration."""
+"""Forever Flip runs alone. Only Compat reads the optional Auctionator integration."""
 
 import pathlib
 import re
@@ -21,7 +21,7 @@ def code_lines(path: pathlib.Path):
 
 class StandaloneTests(unittest.TestCase):
     def test_the_toc_requires_no_other_addon(self):
-        toc = (ADDON / 'AuctionCodex.toc').read_text(encoding='utf-8')
+        toc = (ADDON / 'ForeverFlip.toc').read_text(encoding='utf-8')
         self.assertNotRegex(toc, r'(?im)^##\s*(RequiredDeps|Dependencies|Dep\w*)\s*:')
 
     def test_only_compat_reads_optional_auctionator_data(self):
@@ -35,10 +35,10 @@ class StandaloneTests(unittest.TestCase):
         G = lua.globals()
         self.assertIsNone(G.LibStub)
         self.assertIsNone(G.Auctionator)
-        self.assertIsNone(G.AuctionCodex.Compat.auctionatorList('missing'))
-        self.assertEqual(len(G.AuctionCodex.Compat.auctionatorLists()), 0)
+        self.assertIsNone(G.ForeverFlip.Compat.auctionatorList('missing'))
+        self.assertEqual(len(G.ForeverFlip.Compat.auctionatorLists()), 0)
         lua.execute("fire('AUCTION_HOUSE_SHOW')")
-        self.assertTrue(G.AuctionCodex.UI.frame)
+        self.assertTrue(G.ForeverFlip.UI.frame)
 
 
 if __name__ == '__main__':

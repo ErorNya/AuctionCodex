@@ -37,11 +37,12 @@ class PostLabelTests(unittest.TestCase):
         T.undercutsPerHour=function() return 3.1 end
         T.depositFor=function(_,q,d) return ({7,26,79})[d] end
         UI.refreshSell()
-        assert(UI.sellQtyGhost:GetText()=='7' and auto:GetText()=='Auto · 2')
+        assert(UI.sellQtyGhost:GetText()=='7' and auto:GetText()=='Auto')
         for i,v in ipairs({'0','01','49'}) do assert(UI.sellCoins[i].ghost:GetText()==v) end
         tooltipLines={}
         auto:GetScript('OnEnter')(auto)
         assert(table.concat(tooltipLines):find('176.7 h',1,true))
+        assert(table.concat(tooltipLines):find('Auto will post for 2 hours.',1,true))
         assert(#calls==0 and not F.Deals.search and #F.Deals.requests==0)
         assert(T.held['c:12'] and not T.held['c:13'] and not T.held['c:14'])
         UI.postNext:Click()

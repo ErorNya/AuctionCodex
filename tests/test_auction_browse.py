@@ -6,7 +6,7 @@ from test_addon import run
 
 
 BROWSE = '''
-local A, AH = AuctionCodex.AH, C_AuctionHouse
+local A, AH = ForeverFlip.AH, C_AuctionHouse
 enableBrowse()
 Enum.AuctionHouseFilter = {
   UncollectedOnly=1, UsableOnly=2, PoorQuality=6, CommonQuality=7,

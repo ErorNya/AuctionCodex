@@ -10,11 +10,11 @@
 
 ## What counts as a security problem
 
-- The **Auction Codex Sync** helper (`AuctionCodexSync.exe`, [its repository](https://github.com/ErorNya/AuctionCodexSync)) leaking or misusing your GitHub
-  token; writing outside the game's `Interface/AddOns`, `%APPDATA%\AuctionCodexSync`, its own
+- The **Forever Flip Sync** helper (`ForeverFlipSync.exe`, [its repository](https://github.com/ErorNya/AuctionCodexSync)) leaking or misusing your GitHub
+  token; writing outside the game's `Interface/AddOns`, `%APPDATA%\ForeverFlipSync`, its own
   executable (when you accept its update) and its own startup entry (**Start with Windows**); or
   running anything it downloads other than that update, checked against the SHA-256 GitHub publishes.
-- The community data pipeline ([AuctionCodex-Data](https://github.com/ErorNya/AuctionCodex-Data))
+- The community data pipeline ([ForeverFlip-Data](https://github.com/ErorNya/AuctionCodex-Data))
   accepting a scan it should refuse, or letting an upload change other players' data.
 - The addon sending your data anywhere except the addon messages you chose (guild, group, whisper,
   the realm channel), or trading without a click or key press.
@@ -33,7 +33,7 @@ week. Once a fix is released, the advisory is published, with credit to you if y
 
 ## Good to know
 
-- Download Auction Codex only from the
+- Download Forever Flip only from the
   [releases page](https://github.com/ErorNya/AuctionCodex/releases) and compare the SHA-256 GitHub
   shows there.
 - The Sync helper needs a GitHub sign-in only to upload scans (see

@@ -4,10 +4,10 @@ import re
 import unittest
 from pathlib import Path
 
-from test_addon import SETUP, run
+from test_addon import SETUP, run, runtime
 
 # UI.lua and its page files (UI*.lua): the window's whole source.
-ADDON = Path(__file__).resolve().parent.parent / 'AuctionCodex'
+ADDON = Path(__file__).resolve().parent.parent / 'ForeverFlip'
 UI = ''.join(path.read_text(encoding='utf-8') for path in sorted((ADDON / 'UI').glob('*.lua')))
 PAGE_MODEL = 640
 
@@ -17,9 +17,58 @@ def rows_of(name):
 
 
 class CompactListTests(unittest.TestCase):
+    def test_strategy_charts_use_the_same_width_and_center_four_metrics(self):
+        runtime(False).execute("""
+        local UI=ForeverFlip.UI
+        local mt=getmetatable(CreateFrame('Frame'))
+        local fallback=mt.__index
+        mt.__index=function(w,key)
+            if key=='SetPoint' then
+                return function(self,point,anchor,rp,x,y)
+                    local offsets=rawget(self,"offsets") or {}
+                    offsets[point]={anchor,rp,x,y}
+                    self.offsets=offsets
+                end
+            end
+            if key=='SetFontObject' then
+                return function(self,obj) self.chosenFont=obj end
+            end
+            return fallback(w,key)
+        end
+        local font=UI.theme.text
+        UI.theme.text=function(key,...)
+            if key=='CodexStrategyHint' then return key end
+            return font(key,...)
+        end
+        fire('AUCTION_HOUSE_SHOW')
+        for _,id in ipairs({'deals:all','bids','transfer','crafting','levelling','sell:sale','shop','auctions','mybids'}) do
+            UI.show(id)
+        end
+        local detail=UI.DEAL_DETAIL-12
+        assert(#UI.insights>=9)
+        for _,view in ipairs(UI.insights) do
+            local edges=view.frame.offsets
+            assert(edges.BOTTOMLEFT[3]==0 and edges.BOTTOMRIGHT[3]==-UI.STAT_CARD-10)
+            assert(#view.captions==4 and #view.metrics==4)
+            for i,caption in ipairs(view.captions) do
+                local point=caption.offsets.LEFT
+                local icon=point[1]
+                local center=icon.offsets.LEFT
+                assert(point[4]==0 and center[2]=='TOPLEFT' and -center[4]==(i-.5)*detail/4)
+                assert(view.metrics[i].offsets.LEFT[1]==caption and view.metrics[i].offsets.LEFT[4]==0)
+            end
+        end
+        local left=UI.dealBox.rowTexts[1]
+        local right=UI.transferState.help
+        assert(right.chosenFont=='CodexStrategyHint' and left.chosenFont==right.chosenFont)
+        for _,hint in ipairs({left,right}) do
+            assert(hint.offsets.BOTTOMLEFT[3]==5 and hint.offsets.BOTTOMLEFT[4]==10)
+        end
+        """)
+
     def test_packed_rows_reclaim_only_padding_for_the_hint(self):
         run(SETUP + '''
-        local F, UI = AuctionCodex, AuctionCodex.UI
+        local F, UI = ForeverFlip, ForeverFlip.UI
         local entries = {}
         for i = 1, 21 do entries[i] = i end
         for _, t in ipairs({UI.dealTable, UI.vendorTable}) do
@@ -60,7 +109,7 @@ class CompactListTests(unittest.TestCase):
     def test_stats_fit_between_the_expanded_market_and_the_weekly_summary(self):
         run(SETUP + '''
         fullScan()
-        local F, UI = AuctionCodex, AuctionCodex.UI
+        local F, UI = ForeverFlip, ForeverFlip.UI
         UI.show("stats")
         local entries, market = {}
         for i = 1, 21 do entries[i] = i end
@@ -108,7 +157,7 @@ class CompactListTests(unittest.TestCase):
         # Exercise the actual table in both densities. Mock just the space
         # allocated by frame anchors, which the unit-test client does not solve.
         run(SETUP + '''
-        local F, UI = AuctionCodex, AuctionCodex.UI
+        local F, UI = ForeverFlip, ForeverFlip.UI
         local entries = {}
         for i = 1, 25 do entries[i] = i end
         local function check(t, room)
@@ -127,25 +176,26 @@ class CompactListTests(unittest.TestCase):
         end
         ''')
 
-    def test_strategy_footer_reflows_before_the_list_is_laid_out(self):
+    def test_crafting_help_leaves_the_entire_table_in_place(self):
         run(SETUP + '''
-        local UI = AuctionCodex.UI
+        local UI = ForeverFlip.UI
         local room = 0
         local list = UI.craftTable.frame.parent
         function list:SetPoint(point, other, relative, x, y)
             if point == 'BOTTOMRIGHT' then room = 625 - UI.KPI_HEIGHT - 10 - y end
         end
         function list:GetHeight() return room end
-        for _, open in ipairs({true, false, true, false}) do
-            UI.craftProfOpen = open
+        UI.refreshCrafting()
+        for i=1,3 do
+            UI.craftHelp:Click()
             UI.refreshCrafting()
-            assert(room == (open and 309 or 353), room)
-            assert(UI.craftTable.size == (open and 7 or 9), UI.craftTable.size)
+            assert(room == 353, room)
+            assert(UI.craftTable.size == 9, UI.craftTable.size)
         end
         ''')
 
     def test_the_tables_have_the_rows(self):
-        run(SETUP + '''local UI = AuctionCodex.UI
+        run(SETUP + '''local UI = ForeverFlip.UI
         assert(#UI.shopTable.rows == 10, #UI.shopTable.rows)
         assert(#UI.bidTable.rows == 15 and #UI.myBidTable.rows == 11, #UI.bidTable.rows)''')
 

@@ -6,7 +6,7 @@ import unittest
 from test_addon import SETUP, run
 from test_hidden_items import HIDE
 
-BASE = SETUP + r'''local F, D, T, UI = AuctionCodex, AuctionCodex.Deals, AuctionCodex.Trade, AuctionCodex.UI
+BASE = SETUP + r'''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
 F.db.settings.autoVerify = false; F.db.settings.sniper = false
 local function count(name)
     local n = 0
@@ -151,6 +151,9 @@ class TableTests(unittest.TestCase):
         UI.show('undercuts')
         local t = UI.undercutTable
         assert(t.headers[1]:GetText() == 'Name', 'the model names the column only: ' .. t.headers[1]:GetText())
+        local list = UI.fightList
+        function list:GetHeight() return 7 * t.rowHeight + UI.PAGE_SIZE.head + 2 end
+        UI.refreshUndercuts()
         assert(t.size == 7 and #shownRows(t) == 7, 'seven rows of thirteen')
         local seen = {}
         for _, r in ipairs(shownRows(t)) do seen[r.plan.auction.auctionID] = true end
@@ -160,6 +163,26 @@ class TableTests(unittest.TestCase):
         for n = 1, 13 do assert(seen[100 + n], 'plan ' .. n .. ' reachable') end
         t.offset = 0; t.headers[1]:Click(); t.headers[1]:Click() -- Name, Z..A
         assert(shownName(t.rows[1]) == 'Item 13', t.rows[1].name:GetText())''')
+
+    def test_opening_the_last_undercut_keeps_it_visible_when_details_expand(self):
+        run(UNDERCUTS + r'''for n = 1, 13 do undercut(n, 500 + n, string.format('Item %02d', n)) end
+        fire('OWNED_AUCTIONS_UPDATED')
+        UI.show('undercuts')
+        local t, list, card = UI.undercutTable, UI.fightList, UI.fightCard
+        function list:GetHeight()
+            return (card.prompt:IsShown() and 13 or 7) * t.rowHeight + UI.PAGE_SIZE.head + 2
+        end
+        UI.refreshUndercuts()
+        assert(t.size == 13 and card.prompt:IsShown())
+        local id = t.rows[13].plan.auction.auctionID
+        t.rows[13]:Click()
+        assert(UI.fightSelected == id and not card.prompt:IsShown() and t.size == 7)
+        assert(t.offset == 6 and t.rows[7].plan.auction.auctionID == id)
+        assert(card.close:IsShown())
+        card.close:Click()
+        assert(not card.close:IsShown())
+        assert(not UI.fightSelected and not UI.fightButtons.wait:IsEnabled())
+        assert(t.size == 13 and t.offset == 0 and card.prompt:IsShown())''')
 
     def test_statistics_count_every_stale_item(self):
         run(BASE + r'''local c = F.Data.char(F.db, F.Engine.owner())
@@ -275,7 +298,7 @@ class MenuAndStatusTests(unittest.TestCase):
             end
             return table.concat(out, ',')
         end
-        UI.show('settings:keys'); assert(lit() == 'settings:display', 'its tab: ' .. lit())
+        UI.show('settings:keys'); assert(lit() == 'settings:keys', 'its tab: ' .. lit())
         UI.show('journal:flip'); assert(lit() == 'journal', 'a view opens its page: ' .. lit())''')
 
     def test_the_run_checking_reason_is_shown_as_text(self):
@@ -295,20 +318,33 @@ class MenuAndStatusTests(unittest.TestCase):
         assert(D.batch and D.batch.scope == 'undercuts')
         assert(UI.status:GetText():find(F.Locale.text('Undercuts'), 1, true), UI.status:GetText())''')
 
-    def test_native_row_look_is_found_behind_a_texture(self):
+    def test_browse_results_cannot_change_codex_row_fonts_or_stripes(self):
         run(BASE + r'''local function tex(name)
             return { GetObjectType = function() return 'Texture' end, GetTexture = function() return name end,
                 GetAtlas = function() return name end }
         end
         local text = { GetObjectType = function() return 'FontString' end,
             GetFont = function() return 'Fonts/ARIALN.TTF', 13, '' end, GetText = function() return 'Linen Cloth' end }
-        local row = { NormalTexture = tex('stripe') }
+        local row = { NormalTexture = tex('stripe'), HighlightTexture = tex('native-highlight') }
         row.GetRegions = function() return tex('stripe'), text end -- the text is the second region
         AuctionHouseFrame.BrowseResultsFrame = { ItemList = { ScrollBox = { ScrollTarget = {
             GetChildren = function() return row end } } } }
-        UI.nativeRows, UI.tables = nil, {}
-        assert(UI.copyNativeRows() and UI.nativeRows)
-        local a = { GetObjectType = function() return 'Frame' end, Alpha = {} }
+        local r = UI.dealTable.rows[2]
+        local function guard(self, file)
+            if file == 'Fonts/ARIALN.TTF' then self.changed=true end
+        end
+        r.name.SetFont, r.cols[1].SetFont = guard,guard
+        UI.refresh()
+        UI.show('deals:flip')
+        UI.refresh()
+        assert(not rawget(r.name,'changed') and not rawget(r.cols[1],'changed'))
+        assert(r.stripe:IsShown() and r.hl:GetAtlas()~='native-highlight')
+        assert(not rawget(r,'back'))
+        assert(row.NormalTexture:GetAtlas()=='stripe' and text:GetFont()=='Fonts/ARIALN.TTF')
+        ''')
+
+    def test_look_report_lists_native_children_without_button_textures(self):
+        run(BASE + r'''local a = { GetObjectType = function() return 'Frame' end, Alpha = {} }
         local b = { GetObjectType = function() return 'Button' end, Beta = {} }
         AuctionHouseFrame.CategoriesList = { ScrollBox = { ScrollTarget = {
             GetChildren = function() return a, b end } } }

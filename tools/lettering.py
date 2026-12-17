@@ -4,47 +4,47 @@ The game has no letter-spacing control. Keep the labels as FontStrings for
 translation, colour changes and text measurement. All faces use Inter-OFL.txt.
 The advances.json inputs are the advances from measure_shared.py in 2048 units per em.
 """
+from copy import deepcopy
 from pathlib import Path
 from ctypes import byref
 import freetype
 from fontTools import subset
-from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 
-MEDIA = Path(__file__).resolve().parents[1] / "AuctionCodex" / "Media"
+MEDIA = Path(__file__).resolve().parents[1] / "ForeverFlip" / "Media"
 SOURCE = MEDIA / "Inter-SemiBold.ttf"
 
 
-def display_c(bowl, units):
-    """Open the finished O on the right, retaining its exact stroke and overshoot."""
-    from fontTools.misc.bezierTools import splitQuadratic
-    from fontTools.pens.basePen import decomposeQuadraticSegment
+def legible_l(font, source):
+    glyphs = font["glyf"]
+    name = font.getBestCmap()[ord("l")]
+    original = glyphs[name]
+    alternate = deepcopy(TTFont(source, recalcTimestamp=False)["glyf"]["l.ss02"])
+    alternate.removeHinting()
+    stem = original.xMax - original.xMin
+    sx = max(1.05, stem / (alternate.coordinates[5][0] - alternate.xMin))
+    sy = original.yMax / alternate.yMax
+    ink = round((alternate.xMax - alternate.xMin) * sx)
+    width = max(font["hmtx"][name][0], ink + 234)
+    left = round((width - ink) * .59)
+    alternate.coordinates = GlyphCoordinates([
+        (round((x - alternate.xMin) * sx) + left, round(y * sy)) for x, y in alternate.coordinates
+    ])
+    alternate.recalcBounds(glyphs)
+    glyphs[name] = alternate
+    font["hmtx"][name] = width, left
 
-    # Inter's two contours start at the bottom and wind in opposite
-    # directions. Trace each from its rightmost point, clipping only
-    # the first and last quadratic to leave a 3.6 px gap at 17 px.
-    assert bowl.endPtsOfContours == [15, 27]
-    mid = (bowl.yMin + bowl.yMax) / 2
-    gap = units * 1.8 / 17
-    pen = TTGlyphPen(None)
-    for start, stop, right, sign in ((0, 16, 12, -1), (16, 28, 19, 1)):
-        points = list(bowl.coordinates[right:stop]) + list(bowl.coordinates[start:right+1])
-        step = (stop - start) // 4
-        arc = []
-        prev = points[0]
-        for i in range(0, len(points) - 1, step):
-            for control, end in decomposeQuadraticSegment(points[i+1:i+step+1]):
-                arc.append((prev, control, end))
-                prev = end
-        arc[0] = splitQuadratic(*arc[0], mid + sign * gap, True)[-1]
-        arc[-1] = splitQuadratic(*arc[-1], mid - sign * gap, True)[0]
-        (pen.lineTo if start else pen.moveTo)(arc[0][0])
-        for _, control, end in arc:
-            pen.qCurveTo(control, end)
-    pen.closePath()
-    return pen.glyph()
+
+def text_face(weight):
+    source = MEDIA / ("Inter-" + weight + ".ttf")
+    font = TTFont(source, recalcTimestamp=False)
+    family = "Codex " + weight
+    for key, value in {1: family, 2: "Regular", 3: family+" 1.0", 4: family, 6: family.replace(" ", ""), 16: family, 17: "Regular"}.items():
+        font["name"].setName(value, key, 3, 1, 0x409)
+    legible_l(font, source)
+    font.save(MEDIA / ("Codex-" + weight + ".ttf"))
 
 
 def build(brand):
@@ -57,7 +57,7 @@ def build(brand):
     opt.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
     tool = subset.Subsetter(options=opt)
     if brand:
-        tool.populate(text=" AUCTIONCODEX")
+        tool.populate(text=" FOREVERFLIP")
     else:
         tool.populate(unicodes=[c for c in font.getBestCmap() if c < 0x530 or 0x1e00 <= c < 0x2300])
     tool.subset(font)
@@ -71,17 +71,13 @@ def build(brand):
     metrics = font["hmtx"].metrics
     face = freetype.Face(str(SOURCE))
     if brand:
-        # Project the DOM character advances (including .1em tracking)
-        # to a 17-unit line. Distribute rounding across the two words so
-        # that the C starts at the same place after grid fitting.
+        # Match the spacing of the Forever Flip outline in tools/icons/wordmark.svg.
         grid_metrics(font)
-        # Advance, ink width and optical centre in the same design units.
-        # C is derived from the completed O below, including its spacing.
+        # Advance, ink width and optical centre in 17-unit design space.
         display = {
-            " ": (6.4, 0, 0), "A": (15, 13.5, 7.95),
-            "D": (15, 11.4, 8), "E": (11, 7.5, 5.8), "I": (7.8, 4, 3.8),
-            "N": (15, 12, 7.45), "O": (15, 12.6, 7.5), "T": (13, 10.7, 6.6),
-            "U": (14, 11.3, 7.5), "X": (14, 12.3, 7.3),
+            " ": (6.4, 0, 0), "F": (13, 10.8, 6.5), "O": (16, 13.5, 8),
+            "R": (15, 12.3, 7.5), "E": (13, 10.5, 6.5), "V": (15, 13.6, 7.5),
+            "L": (12, 10, 6), "I": (6, 3.5, 3), "P": (14, 11.6, 7),
         }
         # Heavy display faces carry more weight in the stems than in
         # their crossbars. Keep the cap line independent of that weight.
@@ -92,8 +88,6 @@ def build(brand):
             continue
         glyph = glyphs[name]
         old, left = metrics[name]
-        if brand and code == ord("C"):
-            continue
         if brand:
             advance, ink, center = display[chr(code)]
         width = round(units * advance / 17) if brand else round(units * .719)
@@ -120,12 +114,8 @@ def build(brand):
         glyph.coordinates = GlyphCoordinates([(round(x*sx+dx), round(y*sy+dy)) for x,y in points])
         glyph.recalcBounds(glyphs)
         metrics[name] = width, glyph.xMin
-    if brand:
-        cmap = font.getBestCmap()
-        c, o = cmap[ord("C")], cmap[ord("O")]
-        glyphs[c] = display_c(glyphs[o], units)
-        glyphs[c].recalcBounds(glyphs)
-        metrics[c] = metrics[o]
+    if not brand:
+        legible_l(font, SOURCE)
     font.save(MEDIA / (family.replace(" ", "-") + ".ttf"))
 
 
@@ -235,10 +225,13 @@ def body(file, ratio, weight, height=1.0, grid=False):
         glyph.coordinates = GlyphCoordinates([(round(x*sx+dx), round(y*height)) for x,y in points])
         glyph.recalcBounds(glyphs)
         metrics[name] = width, glyph.xMin
+    legible_l(font, source)
     font.save(MEDIA / ("Codex-"+file+".ttf"))
 
 
 if __name__ == "__main__":
+    text_face('Regular')
+    text_face('SemiBold')
     build(True)
     build(False)
     caption()

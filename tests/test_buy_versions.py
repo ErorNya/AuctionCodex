@@ -82,6 +82,50 @@ end
 
 
 class BuyVersions(unittest.TestCase):
+    def test_bid_only_gear_opens_its_exact_level_and_never_uses_a_buyout(self):
+        run(GEAR + """
+        F.db.itemKeys={}
+        local C=C_AuctionHouse
+        C.GetItemKeySampleLink=function(k) return link(20,healing) end
+        local bid=addAuction(20,0,1,'Third',healing)
+        bid.minBid=3200
+        C.GetNumItemSearchResults=function() return 1 end
+        C.GetItemSearchResultInfo=function(k,i)
+            assert(k.itemLevel==42 and k.itemSuffix==123)
+            return {auctionID=bid.id,quantity=1,itemLink=link(20,healing),minBid=3200,owners={'Third'}}
+        end
+        show({gear(42,123,0,1)})
+        assert(row(healing).price==0)
+        label(healing).parent:Click()
+        assert(F.Deals.search and F.Deals.search.phase=='keys')
+        answer()
+        assert(visible('CURRENT BID') and not button('Buyout'):IsEnabled())
+        local found=false
+        for _,w in ipairs(widgets) do
+            local e=rawget(w,'entry')
+            if w:IsVisible() and e and e.lot and e.lot.auctionID==bid.id then found=true end
+        end
+        assert(found,'missing bid-only gear')
+        noPurchase()
+        """)
+
+    def test_gear_name_lookup_keeps_bid_only_level_alongside_buyouts(self):
+        run(GEAR + """
+        F.db.itemKeys={}
+        local C=C_AuctionHouse
+        local key=F.Util.key('gear',20,healing)
+        C.HasFullBrowseResults=function() return true end
+        C.GetBrowseResults=function() return {gear(11,101,900,1),gear(12,102,0,1)} end
+        local ids={}
+        C.SendSearchQuery=function(k) ids[#ids+1]=k.itemLevel end
+        local complete
+        assert(F.Deals.enqueue(key,function(_,rows,done) complete=done end,nil,nil,nil,nil,true))
+        fire('AUCTION_HOUSE_BROWSE_RESULTS_UPDATED')
+        answer()
+        assert(complete and #ids==2 and ids[1]==11 and ids[2]==12)
+        noPurchase()
+        """)
+
     def test_expansion_keeps_level_bounds_separate_from_price_checks(self):
         run(INSPECT + """
         expand('19','25')
@@ -89,7 +133,7 @@ class BuyVersions(unittest.TestCase):
         answer()
         assert(not visible(healing) and row(nature).price==800)
         label(nature).parent:Click()
-        button('Check price'):Click()
+        assert(button('Back') and not visible('Check price','Button'))
         run(2)
         assert(#requests==2 and #requests[2]==3)
         answer()
@@ -262,7 +306,7 @@ class BuyVersions(unittest.TestCase):
         assert(row(healing).key==F.Util.key('gear',20,healing))
         assert(row(nature).price==810 and row(healing).price==410)
         fire('AUCTION_HOUSE_BROWSE_RESULTS_ADDED',{gear(19,11,410,3),gear(20,11,450,4)})
-        assert(row(healing).count==5 and row(nature).count==1)
+        assert(row(healing).count==9 and row(nature).count==1 and row(healing).price==410)
         local star=label(nature).parent
         star.scripts.OnClick(star,'RightButton')
         assert(F.db.settings.favorites[F.Util.key('gear',20,nature)])
@@ -301,12 +345,13 @@ class BuyVersions(unittest.TestCase):
         assert(lastCall('SendSearchQuery')[2]==20)
         assert(not visible('Check price','Button') and not next(F.Shopping.orders))
         answer()
-        assert(row(healing).price==400 and row(healing).count==1)
-        assert(row(nature).price==800 and row(nature).count==1)
+        assert(row(healing).price==400 and row(healing).count==2)
+        assert(row(nature).price==800 and row(nature).count==2)
         assert(not visible('Northern Shortsword · View variants'))
         label(nature).parent:Click()
-        assert(button('Check price'):IsEnabled() and not next(F.Shopping.orders))
-        assert(not visible('QUANTITY') and visible('TOTAL'))
+        assert(visible('Back') and not next(F.Shopping.orders))
+        assert(not visible('QUANTITY') and visible('CURRENT BID'))
+        assert(not button('Buyout'):IsEnabled())
         assert(not visible('Buy','Button'))
         noPurchase()
         """)
@@ -314,24 +359,24 @@ class BuyVersions(unittest.TestCase):
     def test_quantity_total_follows_price_verification_and_discounted_server_quote(self):
         run(ORE + """
         label('Copper Ore').parent:Click()
-        local _,quantity=editBoxes(search.parent)
+        local quantity=quantityField()
         assert(visible('QUANTITY') and visible('TOTAL'))
-        quantity:SetText('3')
-        assert(not button('Check price'):IsEnabled())
-        quantity:SetText('2')
-        local action=button('Check price')
-        local total=label(F.Util.money(32))
-        assert(action:IsEnabled())
-        action:Click()
         answer()
-        assert(action:GetText()=='Buy (2 clicks)')
+        quantity:SetText('3')
+        assert(not button('Buy'):IsEnabled() and not F.Deals.browseOffer)
+        quantity:SetText('2')
+        local action=button('Buy (2 clicks)')
+        local total=label(F.Util.exactMoney(32,true))
+        assert(action:IsEnabled())
+        assert(not F.Deals.search)
         action:Click()
         fire('COMMODITY_PRICE_UPDATED',15,30)
         UI.refreshHousePage()
-        assert(T.op.state=='quoted' and total:GetText()==F.Util.money(30))
-        assert(action:GetText()=='Confirm '..F.Util.money(30))
+        assert(T.op.state=='quoted' and total:GetText()==F.Util.exactMoney(30,true))
+        assert(action:GetText()=='Confirm '..F.Util.tradeMoney(30))
+        assert(visible(UI.quoteText(T.op)))
         quantity:SetText('1')
-        assert(total:GetText()==F.Util.money(16) and not T.op)
+        assert(total:GetText()==F.Util.exactMoney(16,true) and not T.op)
         assert(lastCall('CancelCommoditiesPurchase') and not lastCall('ConfirmCommoditiesPurchase'))
         """)
 

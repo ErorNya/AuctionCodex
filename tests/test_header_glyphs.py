@@ -8,7 +8,7 @@ from test_addon import ADDON, run, runtime
 class HeaderGlyphTests(unittest.TestCase):
     def test_fractional_fonts_keep_their_source_sizes_and_independent_parents(self):
         run("""
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             local T = UI.theme
             local ratio = 1296/1180
             GetPhysicalScreenSize = function() return 1920, 1080 end
@@ -45,7 +45,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_fractional_buttons_and_rules_switch_back_to_the_original_material(self):
         run("""
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             local T, b = UI.theme, UI.scanButton
             local ratio = 1
             GetPhysicalScreenSize = function() return 1920, 1080 end
@@ -72,7 +72,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_sidebar_uses_one_accent_and_restores_the_live_bar_on_scrolled_rows(self):
         run("""
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             UI.show("deals:all")
             local T, row = UI.theme, UI.categories[1]
             local wash, bar = row.selected, row.codexBar
@@ -100,7 +100,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_tab_ink_changes_with_selection_and_keeps_the_native_fallback(self):
         run("""
-            local F = AuctionCodex
+            local F = ForeverFlip
             local W, T = F.UI.win, F.UI.theme
             local pressed = false
             local b = W.headerTab(W.head, "buy", "Buy", function() pressed = true end, false, true, 245.86)
@@ -136,7 +136,7 @@ class HeaderGlyphTests(unittest.TestCase):
             local create = CreateFrame
             CreateFrame = function(kind, name, ...)
                 local frame = create(kind, name, ...)
-                if name == "AuctionCodexWindow" then
+                if name == "ForeverFlipWindow" then
                     function frame:GetWidth() return self.width end
                     function frame:GetHeight() return self.height end
                 end
@@ -144,7 +144,7 @@ class HeaderGlyphTests(unittest.TestCase):
             end
             fire("AUCTION_HOUSE_SHOW")
             CreateFrame = create
-            local F = AuctionCodex
+            local F = ForeverFlip
             local W, T = F.UI.win, F.UI.theme
             local parts = {}
             for _, w in ipairs(widgets) do
@@ -153,7 +153,7 @@ class HeaderGlyphTests(unittest.TestCase):
                 end
             end
             local function check(art)
-                assert(parts[98]:IsShown() == art and parts[76]:IsShown() == art)
+                assert(parts[117]:IsShown() == art and parts[57]:IsShown() == art)
                 assert(W.mark:IsShown() == not art)
                 if not art then assert(W.mark:GetText() == T.wordmark()) end
             end
@@ -189,7 +189,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_one_pixel_rules_follow_physical_height_and_page_scale(self):
         run("""
-            local T = AuctionCodex.UI.theme
+            local T = ForeverFlip.UI.theme
             local f, scale = CreateFrame("Frame", nil, UIParent), .8
             local height = 1200
             function GetPhysicalScreenSize() return 1920, height end
@@ -212,7 +212,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_card_edges_use_child_coordinates_even_after_dragging(self):
         run("""
-            local UI = AuctionCodex.UI
+            local UI = ForeverFlip.UI
             local win, t = UI.win.frame, UI.theme
             local card = CreateFrame("Frame", nil, UI.frame)
             local scale, x, y = .9, 120, 900
@@ -238,9 +238,9 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_shifted_tabs_use_the_scalable_art_and_more_keeps_its_arrow(self):
         run("""
-            local W, T = AuctionCodex.UI.win, AuctionCodex.UI.theme
+            local W, T = ForeverFlip.UI.win, ForeverFlip.UI.theme
             local b = W.headerTab(W.head, "sell", "Sell", function() end, false, true, 336)
-            local merchant = W.headerTab(W.head, "codex", "Auction Codex", function() end, true)
+            local merchant = W.headerTab(W.head, "codex", "Forever Flip", function() end, true)
             local more = W.more
             for _, on in ipairs({true, false}) do
                 b:select(on)
@@ -254,7 +254,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_sidebar_switches_ink_and_preserves_chip_icons_and_hover(self):
         run("""
-            local F, UI = AuctionCodex, AuctionCodex.UI
+            local F, UI = ForeverFlip, ForeverFlip.UI
             local T = UI.theme
             UI.show("deals:all")
             for i, row in ipairs(UI.categories) do
@@ -278,11 +278,12 @@ class HeaderGlyphTests(unittest.TestCase):
             assert(icon.width == T.metrics.nav.icon)
             F.db.settings.accent = "violet"
             T.applyPreferences()
-            F.db.settings.windowScale = 1.1
-            UI.applyScale()
+            local ratio = T.pixelRatio
+            T.pixelRatio = function() return 1.1 end
+            UI.applyUIScale()
             assert(icon.width == T.metrics.nav.icon)
-            F.db.settings.windowScale = 1
-            UI.applyScale()
+            T.pixelRatio = ratio
+            UI.applyUIScale()
             assert(icon.path == T.PATH .. "sidebar" and icon.width == 22)
             UI.menuMaxOffset = 1
             row.selected:Hide()
@@ -292,7 +293,7 @@ class HeaderGlyphTests(unittest.TestCase):
 
     def test_tab_icons_follow_the_real_border_and_revert_on_scale_or_palette_changes(self):
         run("""
-            local F, UI = AuctionCodex, AuctionCodex.UI
+            local F, UI = ForeverFlip, ForeverFlip.UI
             local T = UI.theme
             UI.show("deals:all")
             local row = UI.chips[1].row
@@ -325,9 +326,10 @@ class HeaderGlyphTests(unittest.TestCase):
             F.db.settings.accent = "violet"
             T.applyPreferences()
             assert(icon.width == 18)
-            UI.shownScale = 1.1
+            local ratio = T.pixelRatio
+            T.pixelRatio = function() return 1.1 end
             fallback()
-            UI.shownScale = 1
+            T.pixelRatio = ratio
             T.refreshChipInk()
             assert(icon.width == 18)
             rules.first = 175
@@ -349,7 +351,7 @@ class HeaderGlyphTests(unittest.TestCase):
             GameFontNormalSmall, GameFontNormal = {}, {}
             enableHooks()
             fire("AUCTION_HOUSE_SHOW")
-            local F, UI = AuctionCodex, AuctionCodex.UI
+            local F, UI = ForeverFlip, ForeverFlip.UI
             local T = UI.theme
             UI.show("deals:all")
             local scan, sniper, bulk = UI.scanButton, UI.sniperButton, UI.bulkButton
@@ -404,11 +406,12 @@ class HeaderGlyphTests(unittest.TestCase):
             F.db.settings.accent = "violet"
             T.applyPreferences()
             assert(search.width == 22)
-            F.db.settings.windowScale = 1.1
-            UI.applyScale()
+            local ratio = T.pixelRatio
+            T.pixelRatio = function() return 1.1 end
+            T.refreshEdges()
             assert(search.width == 16 and cross.width == 16 and check.width == 16)
-            F.db.settings.windowScale = 1
-            UI.applyScale()
+            T.pixelRatio = ratio
+            T.refreshEdges()
             assert(search.width == 22 and cross.width == 22 and check.width == 22)
             F.db.settings.textSize = "large"
             T.applyPreferences()
@@ -447,7 +450,7 @@ class HeaderGlyphTests(unittest.TestCase):
         for v in (54, 86):
             cells.extend((u, v, 19, 19) for u in (4, 36, 68))
             cells.append((100, v, 24, 24))
-        cells.extend([(132, 4, 98, 21), (132, 36, 76, 21)])
+        cells.extend([(132, 4, 117, 21), (132, 36, 57, 21)])
         cells.extend((u, 68, 22, 22) for u in (132, 164, 196))
         self.check_cells("Codex-header.tga", 256, 128, cells)
         sidebar = [(u, v, 22, 22) for v in (4, 36, 68, 100) for u in (4, 36, 68)]

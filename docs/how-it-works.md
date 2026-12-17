@@ -1,4 +1,4 @@
-# How Auction Codex works
+# How Forever Flip works
 
 This document explains where the numbers come from: scanning, the usual price, sales estimates,
 deal maths, the money limits and the safety rules. Constants are given with the file that defines
@@ -12,7 +12,9 @@ them, so you can check them in the code.
 - [Deal evaluation](#deal-evaluation)
 - [Money limits](#money-limits)
 - [Live verification](#live-verification)
+  - [Check all](#check-all)
 - [Sniper](#sniper)
+  - [Quick Scan](#quick-scan)
 - [Selling](#selling)
 - [Accounting](#accounting)
 - [Time-of-week pattern](#time-of-week-pattern)
@@ -47,47 +49,54 @@ Price steps: every item is priced to the copper on WoW Forever, and in **whole s
 
 ## Full scan
 
-`Scan.lua`. `C_AuctionHouse.ReplicateItems` returns every auction of the house. The server allows
-this **once per 15 minutes per account** (`S.COOLDOWN = 900`).
+`Scan.lua` requests all auctions with `C_AuctionHouse.ReplicateItems`. The server allows one call
+per account every 15 minutes. Forever Flip waits **15 minutes 20 seconds** from the last call
+(`S.COOLDOWN = 920`). Each "no answer" adds 5 minutes, up to 30 minutes total (`S.window`).
+A successful read or a confirmed empty list resets the extra delay.
 
-1. **Request.** The scan job is created before the request, because the answer may arrive during
-   the call itself. WoW Forever does not always send `REPLICATE_ITEM_LIST_UPDATE`, so the job also
-   polls the number of replicated auctions once a second. The scan counts as arrived when that
-   number has changed and has stopped growing. Since launch the answer can take minutes, so the
-   job waits up to 10 minutes (`S.ANSWER_WAIT`), showing the seconds; with no answer it gives up,
-   and the next attempt waits 15 minutes and 20 seconds from that call (`S.COOLDOWN`), 5 minutes more
-   for each call left unanswered in a row, up to 30 minutes (`S.window`; an answer resets it): the server
-   counts its 15 minutes from every call, answered or not, so an earlier retry starts them again
-   (seen in game: three unanswered calls in a row, each sooner than 15 minutes after the one
-   before). Searches and the sniper wait for the answer: when
-   they went on meanwhile, the answer did not come in game.
-2. **Reading.** Rows are read in portions under a time budget per frame. Bid-only auctions and your
-   own auctions are skipped. Rows whose item is not in the game cache are deferred, kept per item in
-   scan order; the item data is requested up to 100 items every 0.1 seconds while fewer than 400 are
-   unanswered (`AH.lua`, `A.ITEM_BATCH`, `A.ITEM_IN_FLIGHT`): the pace follows how fast the game answers. An item's rows
-   are read again only once its data has arrived, so a list where most rows wait (210 000 rows of
-   a few hundred commodities) is not read again row by row. The wait ends 30 seconds after the last
-   item came in (`S.RECOVER`), 5 minutes at most (`S.RECOVER_MAX`); rows still waiting then are
-   left unread, and their items are not counted as unlisted or sold. Rows of an item whose data
-   load failed (`ITEM_DATA_LOAD_RESULT` with success false) and that `C_Item.DoesItemExistByID`
-   does not know either are given up at once instead (`S.missing`, believed for 15 minutes,
-   `S.MISSING_AGE`): the server no longer has the item, and waiting for it held the end of the scan
-   back by 30 seconds. Those items count as unread too. While the answer is still awaited (step 1),
-   the data of every item this house listed before is already requested, `S.PREFETCH` ids a frame
-   through the same paced queue (no auction house messages), so most rows are readable when the
-   list arrives.
-3. **Grouping.** Rows are grouped per item key. For each item Auction Codex keeps:
+1. **Request.** When the house is ready, a click sends the request immediately. If a background
+   query is in flight, the click stays queued for up to 20 seconds and can be cancelled. The request
+   goes out as soon as the query clears. The job starts before the API call so it can catch an
+   immediate reply. The status shows elapsed time while waiting for the server, followed by the
+   number of rows received, reading progress and evaluation progress. **Settings → Developer**
+   shows how long each phase took in the last scan. While the server answers, bulk
+   checks and background queries pause. A direct click can still request an individual check.
+   The addon also preloads item data from this house's history, scanning up to 400 keys in 2 ms
+   per frame. The item queue sends up to 100 requests every 0.1 seconds with a 4 ms budget and
+   400 outstanding slots. These requests use the item cache, leaving the auction channel free.
+
+   **Completeness.** A complete `REPLICATE_ITEM_LIST_UPDATE` starts reading immediately. WoW
+   Forever sometimes omits the event, so the addon also polls once a second. Polling requires
+   a changed list that has stayed stable for 5 seconds. An empty event gets 60 seconds for rows
+   to arrive. Both paths reject multiples of 1,024 auctions and lists below 75% of the last
+   complete scan within 3 hours. Without a recent scan the cutoff is half the largest complete
+   list in the last 24 hours. The usual 10-minute wait extends to 15 minutes while the list
+   keeps changing. An incomplete list leaves the last complete scan's deals and sales intact.
+2. **Reading and recovery.** Reading gets 12 ms per frame, 6 ms during input or an individual
+   check, and 2 ms during a trade. Without a profiler it reads up to 800 rows per frame. Buyout
+   groups exclude your auctions and bid-only lots. When an item needs data, its remaining rows
+   wait together in scan order. Recovery resumes from the saved item and row positions in 4 ms
+   slices. A failed load for an ID that `C_Item.DoesItemExistByID` also rejects counts as unread
+   immediately. The addon remembers that failure for 15 minutes.
+
+   Recovery ends after 30 seconds without progress, or 5 seconds with at most 100 rows left,
+   with a 5-minute overall limit. If any row for an item remains unread, the previous complete
+   history stays in place. The partial result cannot establish sales, absence or a posting price.
+   This also holds after a reload. If no new deal is found for that item, its previous deal
+   keeps its original timestamp and still needs a live check before purchase.
+3. **Grouping.** Rows are grouped per item key. For each item Forever Flip keeps:
    - the **40 cheapest auctions** (`S.ROWS`);
    - a **price histogram** of every listed unit;
    - when the client reports each auction's time left (`GetReplicateItemTimeLeft`), the **lot
      sequence** in scan order (up to 300 lots, `M.LOTS`) for [lot-by-lot sales](#sales-tracked-lot-by-lot).
 
    Auctions with a bid that end within 2 hours become [bid candidates](#bids).
-4. **Evaluation.** Each item is evaluated in portions per frame: usual price, sales between scans,
-   daily records, time-of-week pattern. Then come the deals ([Deal evaluation](#deal-evaluation)):
-   vendor, resale, shopping list and disenchant. Items with an unknown vendor price are kept aside
+4. **Evaluation.** The finishing pass uses 6 ms slices to calculate usual prices, sales between
+   scans, daily records and time-of-week patterns. It then [evaluates deals](#deal-evaluation)
+   for vendor sales, resale, shopping lists and disenchanting. Items with an unknown vendor price are kept aside
    (up to 6000) and evaluated again when their data loads. Items that vanished from the house since
-   the last scan have all their lots compared too: a sold-out item counts its sales.
+   the last scan also go through lot comparison. Bid ranking shares the finishing budget and
+   publishes the best 100 candidates together once the scan is complete.
 5. **Saving.** The scan statistics, the deals, the items still waiting for a vendor price and the
    sniper list are put into the saved data on logout and `/reload` (when the game writes it) and
    when another auction house opens, so they survive a `/reload`.
@@ -107,7 +116,7 @@ Other large passes work the same way: a scan another player shares is decoded an
 worked out a slice per frame (`Analytics.step`), showing the previous lists until the new ones are
 ready.
 
-If another addon requests a full scan, Auction Codex reads the same result and treats the 15-minute
+If another addon requests a full scan, Forever Flip reads the same result and treats the 15-minute
 window as used. The call itself is watched (`C_AuctionHouse.ReplicateItems` is hooked), because the
 event that announces the answer is not always sent.
 
@@ -144,7 +153,7 @@ Sales measured before 1.2.0-beta.4 counted reposts as sales; they are dropped on
 
 ## Sales estimate
 
-`Market.recordFlow`, `Market.demandAt`. The auction house API does not report sales, so Auction Codex
+`Market.recordFlow`, `Market.demandAt`. The auction house API does not report sales, so Forever Flip
 measures them from the listings that disappear between two full scans.
 
 For four price levels (60%, 75%, 90% and 105% of the usual price, `M.LEVELS`), each scan stores how
@@ -172,20 +181,47 @@ hours decay with a **2-day half-life**, so recent behaviour counts most.
 scan pairs. With 0 pairs there is no estimate yet: the item is still *collecting*. When lot-by-lot
 data exists (below), it is used instead of the level method.
 
+### Demand from Sync
+
+Sync adds observations of **listed units** from the website. A decrease may be a purchase,
+cancellation or expiry. New listings can hide purchases. After at least two observed hours,
+the addon uses the following estimate in units per day (`Deals.communityRate`).
+
+```
+site = 0.5 × units lost × 24 / hours watched
+at a price above the usual price, multiply site by usual price / asking price
+```
+
+For example, eight fewer units over 24 hours give an estimate of four units a day. At twice
+the usual price the estimate is two. **Sells in** divides the selected quantity by that rate.
+This measures how fast the market could absorb the units. Other sellers may be ahead in the queue.
+
+- **Site** supplies an estimate when there is no usable local rate. The snapshot must match the
+  item, auction house and timestamp. The same seven-day limit and ten-minute clock tolerance
+  apply as for the price import. A missing or zero decline leaves demand unknown.
+- **FF + Site** supplements a small local sample when no suitable peer estimate is available.
+  The four smoothing hours contribute `site × 4 / (local hours + 4)` to the local smoothed rate.
+  Both the site rate and the result are capped at the upper end of the local 80% interval
+  (`Market.rateRange`). A reliable local sample takes precedence, including a measured zero.
+  A site observation older than three hours cannot supplement a fresh local measurement.
+- **Est./day** marks a site estimate with `~` in orange. Estimates over three hours old appear
+  in grey. Hover over **Sells in** to check the source and age of a website observation.
+  Website movement alone gives no **Sure** score, confirmed sale price or permission to buy.
+
 ### Sales calibration on 14 December 2026
 
-Use a trusted local SavedVariables file, the matching `AuctionCodex_Official/Data.lua` and a copy of
+Use a trusted local SavedVariables file, the matching `ForeverFlip_Official/Data.lua` and a copy of
 the collector's price database. The tool reads the pack as text, opens SQLite read-only and runs
 the addon's own Lua in the test client. Keep these inputs and the CSV on this machine.
 
 ```sh
-python tools/calibrate.py --save AuctionCodex.lua --scope "EU Normal-Alliance" --official Data.lua --prices prices.db --csv same-day.csv
-python tools/calibrate.py --save AuctionCodex.lua --scope "EU Normal-Alliance" --prices prices.db --forward --csv following-day.csv
+python tools/calibrate.py --save ForeverFlip.lua --scope "EU Normal-Alliance" --official Data.lua --prices prices.db --csv same-day.csv
+python tools/calibrate.py --save ForeverFlip.lua --scope "EU Normal-Alliance" --prices prices.db --forward --csv following-day.csv
 ```
 
 With no file arguments the tool looks for the first installed save and the official pack. If the
-installation moved, set `ACX_GAME` to the current `_forever_` folder for the terminal session before
-running either `tools/calibrate.py` or `tools/check_savedata.py`. This overrides any old `acx.game` path.
+installation moved, set `FF_GAME` to the current `_forever_` folder for the terminal session before
+running either `tools/calibrate.py` or `tools/check_savedata.py`. This overrides any old `ff.game` path.
 The optional `--tsm AppData.lua` accepts only a matching UTC download date and region. The tool
 infers the region from the auction house prefix and rejects a conflicting `--region`. The available
 November download was excluded. TSM's regional averages do not identify a sale on this auction house.
@@ -273,7 +309,7 @@ together with the observed hours. Units per day at or above 85% of a price use t
 prior of 4 hours. This removes the main error of the level method: expired and cancelled auctions no
 longer count as sales.
 
-Auction Codex's [learning from searches](#learning-from-the-players-searches) also lowers today's
+Forever Flip's [learning from searches](#learning-from-the-players-searches) also lowers today's
 cheapest price of a commodity between scans (never from your own lots).
 
 ### Sales seen between searches
@@ -301,12 +337,13 @@ none.
 
 Take every unit priced below the vendor sell price, within budget. Profit is
 `qty × vendor price − cost`. There is no auction cut, no deposit and no waiting: the units are sold
-to any merchant right away. Only lots whose every unit earns at least **Minimum profit of a vendor deal, per unit** are taken,
-and the whole deal must bring at least 10 silver and 5% of its cost.
+to any merchant right away. Every unit must meet the per-unit profit floor. The whole deal must
+also meet **Total profit per deal** and **Minimum return, %** under **Settings → Limits**. These default to 10 silver and 5% of cost. The **Below vendor** count
+includes items that miss these thresholds. **Settings → Developer** shows the rejection counts.
 
 The vendor price is the game's item data, the same figure as the game's own Sell Price line: of 115
 items sold by hand and read back from the buyback list, 113 were paid exactly that, and the other two
-were worn gear. For deals it is less the safety margin (Settings → General) if you set one (0% by default; 20% removed
+were worn gear. For deals it is less the safety margin (Settings → Limits) if you set one (0% by default; 20% removed
 nearly all vendor deals). When a merchant pays a different price for a non-gear item (buyback list),
 that price is used for it from then on; gear keeps the item data's price, since worn gear pays less.
 With **Cheap units left for other buyers** set, the priciest of the cheap units are not bought.
@@ -337,7 +374,7 @@ Try every prefix of the cheapest listings, up to 40 auctions. For a prefix that 
      anti-undercut plan) comes from one function, `Market.postDeposit`, for the duration the item's
      post would go for: the Duration setting, or under Auto the item's own choice (the deposits
      expected lost before it sells, the longer duration when two are close, 24 hours while its
-     sales are not known). A cancel of a post Auction Codex did not make counts it as an 8-hour post.
+     sales are not known). A cancel of a post Forever Flip did not make counts it as an 8-hour post.
 3. **Demand.** The sales estimate at the exit price, multiplied by the item's
    [trust factor](#accounting).
    - With no scan pair yet, the item is still collecting data and gets no resale.
@@ -354,11 +391,40 @@ Try every prefix of the cheapest listings, up to 40 auctions. For a prefix that 
    wins. A peak passes, and the long price is where the market comes back to. A dip changes no
    deal: the tooltip only says so.
 
-The prefix with the highest profit wins. If both a vendor deal and a resale exist, the one with the
-higher profit is shown.
+Each strategy keeps its own qualifying lots, quantity, costs and expected proceeds. The best
+profitable prefix wins within that strategy. A single item can appear under Resale, To vendor,
+Market reset, Shopping and Disenchant. **All** shows the item once, using an eligible alternative
+when its filters exclude the first choice. Buying uses the strategy shown on the selected row.
 
-When there is no deal, the reason is one of: no price gap, budget, profit too small, still
-collecting sales data, not selling, enough stock already held, or an ignored item.
+If the deposit is unknown, the route waits for item data before verification. A late
+deposit adjustment can remove one unprofitable route while keeping other routes for
+the same item. A live check is still required before a purchase.
+
+### Offers for review
+
+A first scan can identify a resale lead with up to five units at the lowest price,
+additional support near the next price, and a positive margin after the cut and deposit.
+The lead must meet the spending, stock, price and return checks. It has no measured
+sales rate or Sure score. A positive vendor offer that misses only the total profit
+or return test can also appear for review.
+
+These rows are kept separately by strategy. They never enter check batches, spending,
+profit totals or Buy. When a recent older scan has no review data, the addon can
+reconstruct leads from complete local lots. It skips purchases, incomplete data and
+unknown sellers if seller exclusions apply.
+
+### Market reset
+
+A reset buys every listing below the target so your relist can be the cheapest. An ordinary
+resale needs evidence of demand. With too little sales history, a reset can still qualify for
+one unit even if no sale has been measured. A reliable sample with zero demand rules it out.
+This difference can produce many speculative resets for gear with rare endings.
+
+**Profit** assumes every unit sells. **Expected** takes the chance of a sale and the loss on
+failure into account. A `~` marks an estimate from other gear endings or similarly priced gear.
+The coverage count shows how many deals had a usable estimate. Expected excludes the rest.
+**Minimum Sure** and **Hide resales with limited data** narrow **All** while the
+dedicated **Market reset** list keeps the full set.
 
 ### Sure: how sure a resale is to pay back
 
@@ -398,7 +464,7 @@ red below.
 for items it has seen, so an unknown name is searched on the auction house: the item of exactly that
 name, or the only one containing it.
 
-If the item has no vendor deal or resale, Shopping takes units within the saved
+Shopping evaluates the same listings independently. It takes units within the saved
 price range, including both endpoints, up to the requested quantity and budget.
 For items and gear it selects one eligible auction by ID. For commodities the
 server fills orders from the cheapest stack, so a stack below the minimum stops
@@ -406,9 +472,9 @@ the order. A changed multi-unit quote requires a fresh check when a minimum appl
 Its "profit" is the saving against the maximum. Bought units are booked with mode
 `shop` and are kept out of Post next bought.
 
-**Import.** Review pasted Auction Codex, Goldwright and Auctionator lists or select a
+**Import.** Review pasted Forever Flip, Goldwright and Auctionator lists or select a
 list in **From Auctionator**. Text fields 9 and 10 hold the minimum and maximum in
-gold. The API returns both prices in copper. Auction Codex exports a floor as
+gold. The API returns both prices in copper. Forever Flip exports a floor as
 `min=5000` for 50 silver and a cap as `max=12500` for 1 gold 25 silver.
 The review keeps exact variants, quantities and percentage rules.
 Resolve unknown names with **Search**, choose a variant, or enter a missing maximum.
@@ -417,7 +483,7 @@ last review this session. Import leaves existing rules and ignored items alone.
 The limits are 500 entries and 100,000 bytes of text.
 
 **Ignored sellers.** In Deals or Rivals, choose **Ignore seller** and select a
-name. **Settings → Ignored sellers** lists and restores names for this auction
+name. **Settings → Data → Ignored sellers** lists and restores names for this auction
 house. Ignoring every known owner excludes the lot when the list is complete.
 With mixed or unknown owners the auction house may choose the seller. The list
 includes sellers at the same price beyond the scan's 40 retained lots. Commodity
@@ -494,40 +560,27 @@ with them, using the same rules.
   is reported and the deal is checked again; the wallet is still watched 3 minutes (`T.late`), and
   a purchase the server takes that late is booked then: only when one change of the money equals the
   lot's price exactly and no other purchase is under way. A new purchase, bid or post ends the watch.
-- **The full scan answer comes in parts** (1024, 2048, 24576 ... auctions, with pauses of seconds
-  between them). It is read once the list has not changed for 5 seconds (`S.SETTLE`) and is
-  complete. A list that is a whole number of 1024-auction parts, or under 75% of the last
-  complete scan of the last 3 hours (after a longer break: under half of the day's largest), is a part and is never read, however quiet: the rest is waited for. A
-  list still growing at the end of the 10-minute wait gets more time, up to 15 minutes
-  (`S.GROW_WAIT`). A part left at the end is not used at all (`scan_partial`): its missing lots
-  would read as bought and its items as gone, so the deals and sales of the last complete scan
-  stay. A part of another addon's scan is waited for the same way. Reading after one quiet second read a part in game (1024 of 300 000 auctions).
-- An item search with no answer in 10 seconds is tried again at once by name (a browse lists its
-  exact item keys, then each is searched, as for gear), and that item is searched by name from then
-  on (`Deals.byName`).
 - An item purchase is confirmed by the first of: the purchase event, the chat line "You won an
   auction" (hidden from addons on newer clients) or its price leaving the wallet (`PLAYER_MONEY`). A
   purchase the server throws away (`AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED` right after it) is
   reported at once.
-- A check is valid for **5 minutes** (`D.FRESH`). After that, Buy requires a new check. A lot
-  bought by someone meanwhile only makes the purchase fail, for nothing. Background searches and
-  Check all wait 3 seconds (`D.SELECTED_HOLD`) while a freshly checked deal is selected, and as long
-  as the pointer stays on Buy. 15 seconds stopped Check all at every click on a row.
-- Unchecked scan deals remain leads until refreshed or removed; buying still requires a fresh exact check.
-- Searches run **one at a time**. Requests from your clicks form a first-in, first-out queue and are
-  accepted even while the server is throttling. Background work (automatic checks, sniper) only uses
-  an idle slot and never replaces a request of yours.
-- A search with no answer in 10 seconds is abandoned (`D.ANSWER_WAIT`); a search of Check all after
-  5 seconds (`D.FAST_WAIT`), and it is sent once more at the end of the batch. Answers come within
-  a second or two, and WoW Forever never answers a search of an item nobody else sells. A dropped
-  request (`AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED`) is retried.
-- Gear is searched in two steps, because the sell search is never answered on WoW Forever: a browse
-  by the item's name lists its item-key versions, then each version is searched and the rows are
-  merged and filtered by the full item name. A complete browse without the item means nobody sells
-  it, known at once. (Without browse queries the sell search is still tried.) A browse somebody else
-  sent (the game's Buy tab, another addon) during the search, or less than 10 seconds before it, may
-  answer in its place: then the result is "unknown", not "nobody sells it", and the versions found
-  are not taken as all of them.
+- A check is valid for **5 minutes** (`D.FRESH`). After that, Buy requires a new check. Background
+  searches and Check all give you 3 seconds (`D.SELECTED_HOLD`) to buy a newly checked or selected
+  deal. Hovering over Buy extends the pause. The selected item's own check can still proceed.
+- Searches run **one at a time**. Individual clicks take priority over batches. Repeated requests
+  for the same key share the search. New searches are limited to 200 starts per rolling minute.
+  Minimum spacing is 0.2 seconds for manual and fast checks, 0.4 seconds for new sniper candidates
+  and 1 second for ordinary background checks. The server throttle can delay any of them.
+- An unanswered step times out after 10 seconds, or 5 seconds for fast checks such as Check all.
+  A plain item may retry by name (`Deals.byName`). A later gear version can retry once while
+  keeping the rows already read. A dropped search waits 2 seconds before retrying, up to three
+  attempts. Total reply time is limited to 30 seconds per search, 12 seconds for bag batches.
+  Deliberate pauses between versions do not use that budget.
+- Searches reuse item keys learned from owned auctions and browse results. For gear with unknown
+  keys, a browse by name lists its versions. The addon searches the relevant versions, merges
+  their lots and filters by full name. Only a complete, uncontested browse can establish that
+  nobody sells the item. A competing browse during the search or in the preceding 10 seconds
+  can make the answer ambiguous. Without browse support the addon tries the sell search.
 - **Each version learns its ending.** Gear with a random ending ("of the Owl") has one item-key
   version per ending and level, and a check searched every version of the item: 15 searches and
   more for one deal. The lots of each version searched name its ending (`AH.versionRows`, kept as
@@ -537,24 +590,73 @@ with them, using the same rules.
   read to its end, answers the queued checks of the item's other endings from the same lots at once
   (`Deals.shareSweep`). An ending with no lot there keeps its own search: the versions remembered
   may be out of date.
-- Check all asks the client for every item's auction house data when it starts. A search of an
-  item without it waits up to 2 seconds for it; one item after the other, that added up.
 - The throttle check (`IsThrottledMessageSystemReady`) can stay "not ready" for good after a message
   the server never answered. It is watched every frame; after 5 seconds of "not ready" one message
   goes through.
 - **Automatic checks** (setting off by default): when nothing else runs, the best deal that has not
   been checked in 5 minutes is checked. The same deal is not retried within 2 minutes. Automatic
   checks pause while the selected deal is freshly checked, to leave you time to click Buy.
-- **Check all** captures the whole current page before sending anything, so it is not
-  affected by paging or later updates. Each item gets exactly one result: checked, gone, timed out
-  or cancelled.
+- A separate idle check (`D.quickCheck`) periodically removes stale deals using browse prices.
+  It becomes due after 2 minutes and yields to [Quick Scan](#quick-scan).
 
 When a check confirms a deal, it is re-added with the live numbers and may raise an
 [alert](user-guide.md#alerts). When it no longer holds, the deal is removed.
 
+### Check all
+
+Check all captures the sorted list of distinct keys. Sorting or changing pages afterwards leaves
+the batch intact. Only a complete reply for the requested items and auction house can prove absence.
+
+**Price screening** runs on Deals lists of at least 40 distinct keys when the client supports
+`SearchForItemKeys`. Each group requests up to 100 distinct auction keys. Numbered gear
+endings use their cached item level or the item's known level when available. Oversized
+groups split after five extra pages. An unavailable or malformed row with a known ID
+leaves the other prices usable. A foreign reply, truncated page set or four seconds
+without progress leaves the affected items unresolved.
+
+For commodities, the lowest unit price can rule out individual strategies. A shopping
+maximum is inclusive. A stack price cannot establish a unit price for ordinary items. A
+missing or expensive gear version goes to a listing check because another level may still
+qualify. If a group returns no usable prices with 40 or more offers remaining, or at least
+40 offers still need prices at the end, one auction-house browse can recover prices in bulk.
+Missing entries in that browse never prove that an item is unavailable.
+
+The button then requests exact listings for unresolved offers and up to 10 leading
+survivors. Offers with a positive expected return take priority over unknown or negative
+estimates. The summary distinguishes verified offers, price-only results, removals and
+unanswered searches. **Price only** retains the earlier quantity and profit estimates.
+Selecting one requests exact listings. A price screen alone can never authorize a purchase.
+
+**Shift-click Check all** to request exact verification for the whole list. Smaller lists and
+clients without group searches use this mode automatically. Exact mode checks each surviving
+offer, including groups where the preliminary reply failed. A complete search for one gear item
+can also settle its other endings. Ambiguous versions require live item links. Eligible failed
+checks get one retry. A direct player check takes priority and its result supersedes the batch.
+
 ## Sniper
 
 `Sniper.lua`, `Deals.snipe`.
+
+### Quick Scan
+
+Quick Scan runs one full browse round, even during the Full Scan cooldown or on a client with
+browse support alone. An existing sniper round can finish first. Quick Scan leaves the sniper
+setting unchanged.
+
+The addon can request one page ahead while evaluating the current page. Further requests wait
+until processing reaches the prefetched page. The server throttle, player searches and trades
+still take priority. Opening the game's Buy or Sell page pauses the scan. A displaced browse
+restarts without counting the other query's reply as completion. If a page contains unreadable
+results, Quick Scan keeps the usable prices and checks its candidates, then reports an incomplete scan.
+
+Deals can show provisional finds immediately. If a gear price could belong to several endings,
+only a vendor deal can appear before verification. Once the last page arrives and all rows have
+been evaluated, the addon checks up to 200 highest-ranked candidates by exact search. A better
+score moves a key up the queue without duplicating it. Buying still requires a fresh exact check.
+
+The scan finishes when candidates, queued searches, active checks and background retries have
+cleared. Browsing and verification each have a 3-minute limit, excluding player pauses shown in
+the status line. Stopping early keeps the finds already listed.
 
 ### Fast sniper (browse rounds)
 
@@ -579,25 +681,25 @@ in one request.
    names them.
 
    A price at or below the threshold is a candidate, scored by how far below it is. An unchanged
-   price is not judged again for 2 minutes (`S.REJUDGE`), and a deal checked in the last minute at
-   the same price is skipped.
-4. **Exact check.** Candidates are checked one by one with an exact search at the faster pace (0.4
-   seconds) and evaluated with the full deal rules. No new browse page is asked for while
-   candidates wait, and no browse request is sent while your own requests, a scan or a purchase are
-   running.
+   price is not judged again for 2 minutes (`S.REJUDGE`). A deal verified within 5 minutes
+   stays ready unless the price drops.
+4. **Exact check.** Between pages, eligible checks get up to 10 seconds before the next page
+   takes priority. Checks needing their own browse, including gear, wait for the round to end.
+   After 30 seconds between rounds, new checks yield to the next round. The current search can
+   finish first.
 
 Gear keys are told apart only by the exact search, so a cheap gear item ID makes every known ending
 of that ID a candidate.
 
 Browse results that come while the sniper has no query of its own, such as the player browsing the
-game's Buy tab or another addon's search, are judged the same way. Only their new rows are read, for
-3 ms per frame, so another addon browsing the whole house does not freeze the game. A gear check needs
-the browse too: the round in flight gives way and starts again after the pause.
+game's Buy tab or another addon's search, are judged the same way. All browse rounds process new
+rows in 3 ms slices, reduced to 2 ms during input, a single-item check or a trade. Without a
+profiler the limit is 300 rows per frame.
 
 ### Fallback: the hot list
 
 Without browse queries, the sniper re-reads the hot list one item per second. While evaluating a
-scan, Auction Codex scores every item that is *near* a deal (`S.HOT = 150`):
+scan, Forever Flip scores every item that is *near* a deal (`S.HOT = 150`):
 
 - it has a deal;
 - its cheapest lot is below 125% of the vendor price;
@@ -610,7 +712,7 @@ skipped.
 ### Learning from the player's searches
 
 `Deals.learn`. When the player searches an item in the game's Buy tab (`COMMODITY_SEARCH_RESULTS_UPDATED`,
-`ITEM_SEARCH_RESULTS_UPDATED` for an item Auction Codex is not searching itself), the listings are
+`ITEM_SEARCH_RESULTS_UPDATED` for an item Forever Flip is not searching itself), the listings are
 evaluated like an exact check: a deal is added as freshly checked, or a listed deal that no longer
 holds is removed. Gear is evaluated for every known ending of the item ID.
 
@@ -643,11 +745,14 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
     (`Data.addCost`), so reposts never hide a loss;
   - the rule's `min`;
   - `minPricePercent` × the usual price.
-- **Posting queues** (`postFirst`):
-  - **Post next bought:** positions bought for resale, oldest first.
-  - **Post all:** every sellable bag item except vendor-deal, shopping and disenchant stock, ignored
-    items, items hidden on the Sell page (`F.db.hiddenSell`) and the units of a `keep` rule.
-    Post next bought skips hidden items too.
+- **Selling preference.** Close decisions favor the original Deals strategy. A fresh, reliable
+  market check can redirect a purchase when its intended sale no longer pays or the alternative
+  has a clear advantage. Choosing **AH** or **Vendor** overrides that preference until **Reset**.
+- **Posting queues** (`postFirst`)
+  - **Post next bought** handles purchased stock directed to the auction house, oldest first.
+  - **Post all** also considers other sellable bag items. Both queues respect shopping stock,
+    vendor decisions, active transfers, hidden items and the units of a `keep` rule.
+    Disenchant stock needs an explicit auction choice before it can enter a posting queue.
   - Each click either reads a missing price or posts one item. Below the floor, an item is posted at
     the floor (`belowMin = "min"`) or skipped for the session (`"hold"`).
 - **Duration** (`T.durationFor`): 2, 8 or 24 hours from the setting. With **Auto**, the expected
@@ -688,8 +793,8 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
 
 `Data.lua`, separately for each character:
 
-- **Positions:** units bought and not yet sold, at **average cost**, with how they were bought
-  (vendor or resale), the planned exit price and the purchase time.
+- **Positions** track outstanding units at **average cost**, the purchase strategy, the planned
+  exit price and the purchase time.
 - **Sales** take units out of the position at average cost. Profit = money received after the cut
   − cost of those units.
 - **Item statistics:** bought, spent, sold, earned, profit, unit-days held, last sale.
@@ -705,12 +810,12 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
   snapshotted at `MAIL_INBOX_UPDATE`, so a mail is never read twice.
   - **Seller invoice** (`GetInboxInvoiceInfo`): the sale price, the cut and the units.
     - The units are booked against an open listing of the item if one exists.
-    - If no listing of the item was posted through Auction Codex in the last 3 days, the units are
+    - If no listing of the item was posted through Forever Flip in the last 3 days, the units are
       booked against the stock.
     - Units already booked from the own-auction list are not booked again: both paths reduce the
       same open quantity of the listing.
   - **Buyer invoice** (an item bought on the auction house): a won bid closes the bid; a purchase
-    Auction Codex made is only matched (it was booked when bought); any other purchase, through the
+    Forever Flip made is only matched (it was booked when bought); any other purchase, through the
     game's Buy tab or another addon, is booked as stock **bought elsewhere** at the price of the
     invoice. Such stock is counted in statistics but never posted by Post next bought.
   - **Expired and cancelled mails** count as failed posts.
@@ -799,7 +904,7 @@ Every merchant price seen is remembered (`F.db.merchantPrices`) as a material pr
    once at most every 2 seconds, and half a second after the last event of a burst), every recipe is read through `C_TradeSkillUI.GetRecipeSchematic`: the
    product, units made and required materials. The recipes are saved per character.
 2. **Material cost.** Each material costs the cheapest of:
-   - its usual auction price (for a material Auction Codex has not seen, the usual price from
+   - its usual auction price (for a material Forever Flip has not seen, the usual price from
      `AuxForeverAPI` if auxForever is installed);
    - the price a merchant asked, or for listed reagents (`Crafting.VENDOR_REAGENTS`) not seen yet
      four times what a merchant pays;
@@ -840,13 +945,14 @@ player's own realm on import; prices from unrelated realms are rejected.
 `Share.lua`.
 
 - **Snapshot.** Every item seen in the player's last full scan, with its usual price, the day's
-  cheapest price and the units listed (`S.snapshot`).
+  cheapest price and the units listed (`S.snapshot`). Exports use the player's own prices and
+  daily counts. They omit days observed only by the website or another player.
 - **Text form.** `FF1|<scope>|<time>|key,usual,cheapest,units;...`, with numbers in base 36 and the
   separators `%`, `,`, `;`, `|` in item keys escaped as `%XX`. The same text is used for export and
   import. `FF3` adds the daily records `o.cheapest.usual.units.sold`; `FF2` has the same form, but
   its sales were counted before the repost protection, so only its prices are read.
 - **Transport.**
-  - Addon messages with the prefix `ForeverFlip` (the old name, kept so players on old and new versions still share) (`C_ChatInfo.SendAddonMessage`) to GUILD, PARTY,
+  - Addon messages with the prefix `ForeverFlip` (shared by all compatible versions) (`C_ChatInfo.SendAddonMessage`) to GUILD, PARTY,
     RAID or WHISPER.
   - The text is cut into pieces of 240 characters, each sent as `id:part:total:payload`, one every
     second (`S.PACE`, the client's allowance per prefix). A part the client refuses for its throttle is
@@ -868,10 +974,15 @@ player's own realm on import; prices from unrelated realms are rejected.
      and the records stay in day order; a cheapest price or a usual price more than 10 times off the
      usual price known is dropped, and the units sold are capped at 96 times the units listed;
   3. the time-of-week pattern, for items with 10 or more units listed.
+- **Overlapping sales.** A daily chart shows the larger of the local and shared counts.
+  The addon tracks those counts separately when they overlap. If the site shows three units
+  and two local scans each add two units, the displayed count progresses from three to three
+  to four. Reimporting the snapshot, rebuilding local history or undoing a rebuild preserves
+  the separation. Old mixed records with an unknown local share stay out of exported sales.
 - **Usual price** (`Market.usual`): the newer of the player's own scan and the shared one. It is used
   for posting prices, crafting, disenchant values, bids, merchant offers, the sniper threshold,
-  tooltips and `AuctionCodexAPI.GetPrice`. Sales estimates, lot tracking and deals use only the
-  player's own scans.
+  tooltips and `ForeverFlipAPI.GetPrice`. Lot tracking and the sales evidence for Sure require
+  local scans. See [Demand from Sync](#demand-from-sync) for display estimates.
 - **Retention:** history entries known only from shared scans are pruned like the others, 14 days
   after the item was last seen.
 
@@ -886,12 +997,12 @@ player's own realm on import; prices from unrelated realms are rejected.
 - **Stale quotes are refreshed.** A quote older than 25 seconds, or with less than 2 seconds left
   (`GetQuoteDurationRemaining`), is cancelled and asked again in the same click instead of being
   confirmed.
-- **Server limits are respected:**
-  - one full scan per 15 minutes;
-  - one exact search at a time with pacing, at most 100 per minute;
-  - browse queries only when nothing else waits and the game's throttle is ready;
-  - item data: at most 400 requests unanswered at a time, up to 100 every 0.1 seconds;
-  - mail actions every 0.4 seconds.
+- **Requests are paced.**
+  - Full Scan calls are spaced at least 15 minutes 20 seconds apart.
+  - Exact searches run one at a time with at most 200 starts per rolling minute.
+  - Sniper browse queries yield to manual requests, trades and the game's throttle.
+  - Item data requests use 400 outstanding slots and start up to 100 every 0.1 seconds.
+  - Mail actions run every 0.4 seconds.
 - **Errors are isolated.** Event and frame handlers run under `xpcall`. An error is reported once
   per distinct message and saved (latest 20), and never repeats every frame.
 
@@ -916,8 +1027,8 @@ Facts other Forever addons recorded on the live server, used since 1.2 (sources 
   a `SendSearchQuery` per item-key version.
 - The throttle check can stay "not ready" for good after a message the server never answered
   (ForeverForge). After 5 seconds of "not ready" one message goes through.
-- Since launch the answer to a full scan can take more than 5 minutes (auxForever); Auction Codex waits
-  up to 10. A full scan refused by the 15-minute account limit is never
+- A full scan reply can take more than 5 minutes (auxForever). Forever Flip waits up to 10
+  minutes, extended to 15 while the list changes. A full scan refused by the account limit is never
   answered (Price Scanner).
 - Until mid-November 2026 gear and single items were listed in whole silver only (auxForever,
   ForeverForge); since then the server takes copper on them too: 78,145 of 119,769 gear buyouts in a

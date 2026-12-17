@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      sync_ref:
+        description: Optional matching Sync commit or branch for cross-repository tests
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -21,6 +26,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check out the matching Sync revision
+        if: inputs.sync_ref != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.SYNC_REPOSITORY || 'ErorNya/AuctionCodexSync' }}
+          ref: ${{ inputs.sync_ref }}
+          path: sync
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:
@@ -46,26 +60,39 @@ jobs:
           echo "$RUNNER_TEMP/stylua" >> "$GITHUB_PATH"
 
       - name: Check formatting
-        run: stylua --check AuctionCodex
+        run: stylua --check ForeverFlip
 
       - name: Check the Python (unused imports, undefined names)
         run: python -m pyflakes tools tests
+
+      - name: Preview the release notes and bilingual announcement
+        if: inputs.sync_ref != ''
+        run: python tools/preview_release.py --check
 
       - name: Run tests and package
         run: python tools/build.py --output dist
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AuctionCodex-${{ matrix.os }}
+          name: ForeverFlip-${{ matrix.os }}
           path: dist/
 
   catalogs:
     name: Package for the addon sites (dry run)
     # The release uploads with the BigWigs packager; this checks, without uploading, that it still
-    # builds AuctionCodex/AuctionCodex.toc from what tools/build.py packages.
+    # builds ForeverFlip/ForeverFlip.toc from what tools/build.py packages.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Check out the matching Sync revision
+        if: inputs.sync_ref != ''
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.SYNC_REPOSITORY || 'ErorNya/AuctionCodexSync' }}
+          ref: ${{ inputs.sync_ref }}
+          path: sync
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:
@@ -76,7 +103,7 @@ jobs:
         run: |
           python tools/build.py --output dist --skip-tests
           echo "Dry run: no notes are published." > "$RUNNER_TEMP/notes.md"
-          top=$(python tools/catalog_stage.py --zip dist/AuctionCodex-*.zip --notes "$RUNNER_TEMP/notes.md" \
+          top=$(python tools/catalog_stage.py --zip dist/ForeverFlip-*.zip --notes "$RUNNER_TEMP/notes.md" \
             --out "$RUNNER_TEMP/stage" --no-tag)
           echo "top=$top" >> "$GITHUB_OUTPUT"
 
@@ -86,6 +113,5 @@ jobs:
 
       - name: Check the package
         run: |
-          unzip -l ${{ steps.stage.outputs.top }}/.release/AuctionCodex-*.zip > "$RUNNER_TEMP/files.txt"
-          grep -q ' AuctionCodex/AuctionCodex.toc$' "$RUNNER_TEMP/files.txt"
-          grep -q ' ForeverFlip/ForeverFlip.toc$' "$RUNNER_TEMP/files.txt"  # the old name's folder, beside it
+          unzip -l ${{ steps.stage.outputs.top }}/.release/ForeverFlip-*.zip > "$RUNNER_TEMP/files.txt"
+          grep -q ' ForeverFlip/ForeverFlip.toc$' "$RUNNER_TEMP/files.txt"

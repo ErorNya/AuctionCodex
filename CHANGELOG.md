@@ -7,25 +7,45 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-**Auction Codex 0x36b and Sync 0xADb** (3.6.0-beta.1). Close the game and Sync first.
+**Forever Flip 0x36b and Sync 0xADb** (3.6.0-beta.1). Close the game and Sync first.
 Back up the addon folders and SavedVariables. Update Sync before installing the addon,
-then start the game again. Use `/acx diag` to check the loaded version.
+then start the game again. Use `/ff diag` to check the loaded version.
 
 ### Added
 
-- View up to 14 days of local Auctionator 359 prices while Auction Codex builds its history.
+- Choose **Modern** or **Classic 3.5** under **Settings → Interface** for all addon windows.
+  In Classic, the switch is in **Settings → Display**. Reload to apply the choice.
+  Sync has its own **Classic appearance** switch.
+- **Price history**, **Best time to buy** and **Best time to sell** offer hourly prices
+  for **24 H** or daily prices for **7 D** and **30 D**. Missing observations stay blank.
+  The history window shows the observed low and high for the selected period separately
+  from the **Best time to post** forecast.
+- Sync checks character folders and saved data for each region, mode and faction, including
+  the matching neutral market. Website prices and forecasts are separate from GitHub community
+  scans. A fresh personal scan takes priority. Buying and posting still require a live check.
+
+- Open the standard auction window for this visit from Settings → Interface → Opening.
+  Select the Forever Flip tab to return.
+- Review promising first-scan listings under Resale and smaller positive margins under
+  To vendor. These rows stay out of Buy, Check all and profit totals. Settings → Deals
+  controls their visibility.
+- Open **?** on Crafting for recipe import steps and the number saved on this character.
+- See the same offer in every qualifying Deals category. Selling remembers the strategy chosen
+  at purchase and lets you override it. Empty Resale and To vendor lists explain exclusions.
+- Open Settings → Developer for scan timings, slow searches and optional DEV tracing.
+- View up to 14 days of local Auctionator 359 prices while Forever Flip builds its history.
   Review an Auctionator shopping list from the addon, pasted text or item IDs.
 - Ignore sellers from Deals and Rivals. The selling price still accounts for their listings.
 - Switch Journal and Analytics between this character and all characters on the realm. Export
   the owner in CSV and total selected rows in Journal, Selling and Analytics with Ctrl and Shift.
 - Show gold, deals and scan age on a LibDataBroker display.
 - Store private active buyouts by auction house for opt-in undercut alerts through Sync.
-- See the last posting restriction of the session in `/acx diag` and `/acx bug`, including
+- See the last posting restriction of the session in `/ff diag` and `/ff bug`, including
   combat lockdown and client restrictions when sending the request and receiving the reply.
 - Compare Est./day and posted Sure offline with the official pack, hourly snapshots and
   invoice-backed sales. See [the measured differences](docs/how-it-works.md#sales-calibration-on-14-december-2026).
 
-- **Plans you make on aucodex.duckdns.org come into the game.** Sign in to the site from Sync's
+- **Plans you make on the [Forever Flip site](https://aucodex.duckdns.org) come into the game.** Sign in to the site from Sync's
   sharing panel once; after that every Sync pass brings your active plans for this realm and sends
   your journal back, so the site can show what each plan has bought and earned. A plan's buy rows
   show up on the Shopping list with its price limit and the quantity still to buy, your own rule for
@@ -37,41 +57,58 @@ then start the game again. Use `/acx diag` to check the loaded version.
 
 ### Changed
 
+- Forever Flip holds less memory. A daily price record with one source saves that source's prices once, which takes about 45 MB off a 55 MB saved file once loaded, from the second login after the update. Joining a full scan's lines for the Sync helper leaves about half the throwaway text it did, some 40 MB less for the game to collect after each full scan. With ignored sellers, a scan reads each seller's name once instead of once per auction and copies an item's lots only when one of them is left out.
+
+- Website forecasts now share the addon's `Sure` and `Est./day` definitions. Approximate and thin histories stay labelled, and every deal strategy remains independently visible when an offer qualifies for more than one route.
+
+- Forever Flip opens first with a redesigned mode chooser. The game auction window
+  retains its own appearance. The scan summary includes empty counters after a reset.
+- Settings panels follow the size of their contents across all eight tabs. Manual sizing
+  and Pixel Perfect share one scale control.
+- Pixel Perfect aligns icons, tab borders and switches to the screen grid. Larger labels
+  use hinted type without shadows. Deals tabs adapt to long names and wide counters.
+- The window background stays inside the top-left corner at fractional UI scales.
+- The dedicated chat tab now uses the name Forever Flip. General and channel 1 stay in place.
+- Aligned coins, clarified lowercase l, unified price charts and moved the Between houses
+  direction controls to the footer. Hover Auto to see the duration of a proposed post.
+- Late item data updates deposit costs. Offers that fail the player's limits are removed.
+  Changing trading limits cancels open purchase quotes and requires a fresh check.
+- Check all screens large lists and checks every remaining offer against live listings.
+  Fast check or Ctrl-click screens all prices and checks the ten leading offers and
+  unresolved prices. Shift-click requests an exact pass from the start. Selecting a
+  screened offer checks it before you can buy it.
+- Read site prices downloaded by Sync, including Hardcore houses. Only current, matching
+  price packs contribute sales estimates. The addon still verifies purchases in game.
+- Vendor deals count all commodity units at the last retained price and can stop before
+  expensive lots push the return below your minimum. Resale and Market Reset estimates
+  account for the listings removed by the proposed purchase.
+- Full scan distinguishes queued requests from time waiting on the server. Full scan and Quick
+  scan do less repeated work. Coin icons and the ignored sellers window have been updated.
 - When both price packs are enabled, the community pack loads first, then the official prices
-  for your auction houses. Both are available when Auction Codex starts its login import.
+  for your auction houses. Both are available when Forever Flip starts its login import.
 - **A price shared by one player no longer counts for an item you have never scanned.** With nothing
   of yours to compare it with, one player could set any price for it on the whole realm. Such a price
   now waits until a second player shares one within 10 times of it, and is dropped after a week.
   Prices you paste, the community data from Sync and your own scans count as before.
 - **Sync installs an addon update only when GitHub publishes its SHA-256,** as it already did for
   its own update, because the file size alone cannot tell a changed file.
-- **Auction Codex has a new look and a window of its own.** It opens in its own window, which you
+- **Forever Flip has a new look and a window of its own.** It opens in its own window, which you
   drag by its header and which stays where you leave it. Buy, Sell and Auctions in its header are now
-  Auction Codex pages too, with the same purchase confirmation and posting rules as the rest of the
-  addon, and More opens other addons' tabs. The look is the Auction Codex
+  Forever Flip pages too, with the same purchase confirmation and posting rules as the rest of the
+  addon, and More opens other addons' tabs. The look is the Forever Flip
   site's: dark grey panels with cut corners and a violet accent. Pages open from the groups on the
   left and the chips above each page; deals have tiles on top, a bar beside every Sure percentage and
-  a price chart over 24 hours, 7 days or 31 days. Sell offers a Quick or a Patient price, typed in
-  gold, silver and copper, and Settings has three tabs. The merchant gets a window of ours too: the
+  a price chart over 24 hours, 7 days or 30 days. Sell offers a Quick or a Patient price, typed in
+  gold, silver and copper, and Settings groups related controls by task. The merchant gets a window of ours too: the
   game's own stays open behind it, and Game window brings it back. A full game restart is needed
   once, because the pictures and fonts are new files. ElvUI and EllesmereUI still style our widgets
   when they run.
-- **ForeverFlip is now Auction Codex, on disk too: folder `AuctionCodex`, saved data
-  `AuctionCodexData` and `AuctionCodexRaw`.** On the first login Auction Codex takes over everything
-  ForeverFlip saved (settings, journal, prices, scans), so nothing is lost. The chat tab is now named
-  Auction Codex: the old ForeverFlip tab can be closed. The release carries a `ForeverFlip` folder
-  with only a TOC in it: unpacked over an old install it replaces the old code, and it keeps the old
-  saved file readable until the data has moved. Install over the old one, never beside a full copy of
-  it. The chat commands are `/acx` and `/auctioncodex`; `/ff` and `/foreverflip` still work, key
-  bindings are kept, other addons may still call `ForeverFlipAPI`, and prices are still shared with
-  players on older versions (the addon message names stay). **Sync users: update Sync first.** The
-  new helper reads both names, moves its settings, its Windows autostart entry and the shared-data
-  addon (`AuctionCodex_Shared`) over, and replaces the old addon folder with the TOC, keeping a
-  backup. Older helpers find the update as `ForeverFlipSync.exe` on the same release. The old
-  `ForeverFlipSync` settings folder is removed at every start, even when an old helper wrote it
-  again beside the new one: what the new folder lacks is copied over first, nothing is lost.
-- **The Sync helper is Auction Codex Sync**, in the dark Absolute Error look or the light Porcelain
-  one, following Windows' app mode (`ACX_SYNC_THEME=dark` or `light` forces one).
+- **Forever Flip is back.** Install both folders from the zip with the game closed.
+  Look for the gold F coin with a violet trail. **Forever Flip (data migration)** contains only a TOC
+  for loading previous settings, journal, prices and scans if there is no Forever Flip profile.
+  Use `/ff` or `/foreverflip`. Existing key bindings and slash commands still work.
+- **The Sync helper is Forever Flip Sync**, in the dark Absolute Error look or the light Porcelain
+  one, following Windows' app mode (`FF_SYNC_THEME=dark` or `light` forces one).
 - **The auction house tab always uses LibAHTab.** The library (MIT) and LibStub now ship inside the
   addon, so the tab is made the same way Auctionator and TradeSkillMaster make theirs, with or
   without them installed. The hand-built tab stays only as a fallback if the library fails to load.
@@ -89,6 +126,29 @@ then start the game again. Use `/acx diag` to check the loaded version.
   now trims a tenth at a time. The sniper's list of gear after a new scan is built about twice as fast.
 
 ### Fixed
+
+- More reopens the menu from an external auction tab, including Auctionator, and picks up tabs
+  added after the auction house opens.
+- Commission and break-even prices use the same copper rounding as the website, including
+  neutral sales. Disenchant estimates use the same expected material values.
+- Full scans keep gear names and item types that arrive during item loading. Saved rows
+  retain their original order, quantities and prices. Rebuilding history can now distinguish
+  those equipment variants.
+- Toolbar and navigation icons now use artwork sized for the display scale. Small coins
+  keep their edges and align with the prices in lists and text.
+- Crafting shows the selected product as soon as the list opens and clears the preview
+  and queue action when the recipe disappears.
+- Sell keeps your quantity and price when the auction house asks for confirmation. Changing the
+  order or leaving the page clears that confirmation. A changed or locked bag slot blocks the post.
+- The Bids tab stays empty when no bids are available. Auctions without a buyout show a dash.
+  On Retail, Sell offers the correct durations and accepts prices in whole silver.
+- Community scans keep Cyrillic gear names on Windows. The addon matches the same ending by
+  name or number even when Sync writes the name in lower case.
+- Sync's `--download-only` leaves your journal, listings and scans on this computer. Signing out
+  clears site plans from your configured game folders. A community outage no longer prevents
+  Sync from checking the site for prices and plans.
+- Sync ignores duplicate scans and prices for another auction house. A late scan outside the
+  published window no longer makes old prices look recent.
 
 - **Errors in the addon's own code are no longer swallowed.** A failure while booking taken mail,
   after a scan, in the Buy tab marks, in a price check or in the saved-data size check at logout was
@@ -115,10 +175,10 @@ then start the game again. Use `/acx diag` to check the loaded version.
 - Five browse queries share one helper, Mail uses the shared message pattern, and unused code, three
   translations of removed texts and comments left above the wrong functions are cleaned up.
 - The Market reset's unused boxes on the Deals page and other code with no effect are removed.
-- `tools/savedata.py` honours `git config acx.backups` like `devflow.py`, and the release messages name
+- `tools/savedata.py` honours `git config ff.backups` like `devflow.py`, and the release messages name
   every file a stopped release leaves changed.
-- The developer tools read only the `ACX_*` variables and `acx.*` git settings; Sync still reads the
-  `FF_*` ones players may have set. Sync's scan format module is `acxscan.py` (it was `ffscan.py`).
+- Developer tools prefer `FF_*` and `ff.*` and still accept previous settings.
+  Sync's scan format module is now `ffscan.py`.
 - `devflow.py commit --help` shows the help; it used to commit and push with "--help" as the message.
 - The guides name the real menu and settings pages, scan waits and files a release writes.
 - The Sync spinner test no longer fails at random on a fast machine.

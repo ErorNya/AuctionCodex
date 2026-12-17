@@ -7,7 +7,7 @@ from test_addon import run
 class MarketWorkTests(unittest.TestCase):
     def test_journal_snapshot_expires_before_the_next_slice_and_live_trade(self):
         run('''
-        local F = AuctionCodex
+        local F = ForeverFlip
         local S, D = F.Scan, F.Deals
         local c, settings = F.Engine.char(), F.db.settings
         settings.median, settings.medianDayGold, settings.medianShare = true, 10, 1
@@ -39,7 +39,7 @@ class MarketWorkTests(unittest.TestCase):
 
     def test_bids_buyouts_packed_lots_and_retained_rows(self):
         run('''
-        local F = AuctionCodex
+        local F = ForeverFlip
         C_AuctionHouse.GetReplicateItemTimeLeft = function() return 1 end
         addItem(40,'Ring',500,'item')
         for i=50,1,-1 do addAuction(40, i, 1).minBid=1 end
@@ -64,7 +64,7 @@ class MarketWorkTests(unittest.TestCase):
 
     def test_single_row_and_unsorted_deals_match_full_sort_and_emit_once(self):
         run('''
-        local F = AuctionCodex
+        local F = ForeverFlip
         local D, scope = F.Deals, F.Engine.scope()
         D.replace({}, scope)
         local original, sorts = table.sort, 0
@@ -96,7 +96,7 @@ class MarketWorkTests(unittest.TestCase):
 
     def test_daily_boundaries_and_weighted_sale_percentiles(self):
         run('''
-        local M = AuctionCodex.Market
+        local M = ForeverFlip.Market
         local day=math.floor(now/86400)
         local h={sales={b={}},days={
             {d=day,m=600},{d=day-1,m=700},{d=day-M.MEDIAN_DAYS,m=1},{d=day+1,m=2}

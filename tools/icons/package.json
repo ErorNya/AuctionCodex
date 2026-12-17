@@ -1,7 +1,7 @@
 {
-  "name": "auctioncodex-icons",
+  "name": "foreverflip-icons",
   "private": true,
-  "description": "Draws the Auction Codex line icons from the Lucide SVGs in svg/",
+  "description": "Draws the Forever Flip line icons from the Lucide SVGs in svg/",
   "type": "module",
   "scripts": {
     "render": "node render.mjs"

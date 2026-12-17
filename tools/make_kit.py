@@ -1,4 +1,4 @@
-"""Draws the shapes every Auction Codex surface is cut from. The game cannot cut a corner off a flat
+"""Draws the shapes every Forever Flip surface is cut from. The game cannot cut a corner off a flat
 colour, so each block (window, panel, button, field, menu entry, tooltip) is one of these, white, sliced
 by the client (SetTextureSliceMargins) and tinted with SetVertexColor. The corners are the site's
 Terminal cut: the top left and bottom right corners cut off at 45 degrees, the other two square.
@@ -11,7 +11,7 @@ Terminal cut: the top left and bottom right corners cut off at 45 degrees, the o
     Codex-glow.tga        a soft horizontal line with a bright core
 
 The layers of the web model's window surface and controls, in their own colours (not tinted), each a
-CSS layer of studio/addon/sketches/auction_codex_web.html drawn as the browser draws it:
+CSS layer of studio/addon/sketches/forever_flip_web.html drawn as the browser draws it:
 
     Codex-window-light.tga  the window's light: violet glows at the top left and the bottom right, the
                             lit top edge, the inner top highlight and the inner shade (sliced 20 px)
@@ -34,7 +34,7 @@ CSS layer of studio/addon/sketches/auction_codex_web.html drawn as the browser d
     Codex-orb.tga           tile corner glows, icon wells and a tintable fallback
     Codex-tooltip-rule.tga  the item tooltip's rules: a thin pale-gold line fading out at both ends
 
-    python tools/make_kit.py      writes them to AuctionCodex/Media (32-bit TGA, alpha, origin top left)
+    python tools/make_kit.py      writes them to ForeverFlip/Media (32-bit TGA, alpha, origin top left)
 
 Run node tools/icons/render.mjs first when rebuilding from scratch or changing emblem.svg.
 The header uses its Codex-emblem.tga output.
@@ -47,7 +47,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MEDIA = ROOT / "AuctionCodex" / "Media"
+MEDIA = ROOT / "ForeverFlip" / "Media"
 S = 8  # drawn this many times larger, then shrunk, for smooth edges
 SIDE, CUT = 32, 7  # cards, buttons and fields: sliced 8 px in UITheme.lua
 FRAME, FRAME_CUT = 64, 18  # windows: sliced 20 px
@@ -345,12 +345,14 @@ def header_marks(atlas, compact=False):
     # transparent so the tab can still be selected, hovered and recoloured.
     with Image.open(MEDIA / "Codex-emblem.tga") as source:
         emblem = source.convert("RGBA")
+    with Image.open(MEDIA / "LogoMini.tga") as source:
+        mini = source.convert("RGBA")
     sx, sy = (400 / 392, 599 / 591) if compact else (1180 / 1440, 787 / 960)
     pad = 6
     marks = ((34, 15, 13, 436),) if compact else ((40, 23, 14, 936), (22, 661, 22, 984))
     for side, x, y, u in marks:
         src = Image.new("RGBA", (side + 2 * pad, side + 2 * pad))
-        src.paste(emblem.resize((side, side), Image.Resampling.LANCZOS), (pad, pad))
+        src.paste((mini if side <= 22 else emblem).resize((side, side), Image.Resampling.LANCZOS), (pad, pad))
         width, height = round(side * sx), round(side * sy)
         left, top = pad + round(x * sx) / sx - x, pad + round(y * sy) / sy - y
         box = (left, top, left + width / sx, top + height / sy)

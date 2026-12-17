@@ -1,4 +1,4 @@
-"""T31: Auction Codex's tooltip block needs auction scan data of the last 24 hours.
+"""T31: Forever Flip's tooltip block needs auction scan data of the last 24 hours.
 
 Either way of getting them is enough: a complete Full scan in the game, or a scan of the house
 brought by the Sync helper. Sync is optional. Older or no data: the block gives way to one warning
@@ -33,42 +33,42 @@ class FullScanTests(unittest.TestCase):
         self.assertNotIn('out of date', text)
 
     def test_a_scan_a_day_old_shows_only_the_warning_with_both_ways(self):
-        text = tip("""fullScan(); local F = AuctionCodex
+        text = tip("""fullScan(); local F = ForeverFlip
         F.Data.market(F.db, F.Engine.scope()).scannedAt = F.Engine.clock() - 24 * 3600""")
         self.assertIn('data out of date, not shown', text)
         self.assertIn('Last auction scan data: 24 h ago.', text)
-        self.assertIn('Run a Full scan, or Auction Codex Sync and then /reload.', text)
+        self.assertIn('Run a Full scan, or Forever Flip Sync and then /reload.', text)
         for gone in ('Median AH price', 'Sure', 'Recommendation', 'Lowest AH price', 'Deal lots'):
             self.assertNotIn(gone, text)
         self.assertIn('Linen Cloth from the game', text)
 
     def test_one_second_short_of_a_day_still_shows_the_prices(self):
-        text = tip("""fullScan(); local F = AuctionCodex
+        text = tip("""fullScan(); local F = ForeverFlip
         F.Data.market(F.db, F.Engine.scope()).scannedAt = F.Engine.clock() - 24 * 3600 + 1""")
         self.assertNotIn('out of date', text)
 
     def test_no_scan_data_at_all_says_to_get_them(self):
-        text = tip("""local F = AuctionCodex
+        text = tip("""local F = ForeverFlip
         local c = F.Data.char(F.db, F.Engine.owner())
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 1, 50, 'other', nil, now)""")
         self.assertIn('No auction scan data of this house yet.', text)
-        self.assertIn('Run a Full scan, or Auction Codex Sync and then /reload.', text)
+        self.assertIn('Run a Full scan, or Forever Flip Sync and then /reload.', text)
         self.assertNotIn('You hold', text)
 
     def test_a_new_scan_lifts_the_block(self):
-        text = tip("""local F = AuctionCodex; fullScan()
+        text = tip("""local F = ForeverFlip; fullScan()
         F.Data.market(F.db, F.Engine.scope()).scannedAt = F.Engine.clock() - 3 * 86400
         F.db.lastScan = 0; fullScan()""")
         self.assertIn('Median AH price', text)
 
     def test_without_the_sync_helper_a_fresh_scan_is_enough(self):
-        text = tip("fullScan(); AuctionCodexShared = nil")
+        text = tip("fullScan(); ForeverFlipShared = nil")
         self.assertIn('Median AH price', text)
 
 
 class OneSureTests(unittest.TestCase):
     def test_the_deal_line_says_the_price_of_one_unit_and_no_second_sure(self):
-        text = tip("""fullScan(); local F = AuctionCodex
+        text = tip("""fullScan(); local F = ForeverFlip
         F.Deals.get = function()
             return { key = 'c:10', mode = 'flip', qty = 12, cost = 36, maxUnit = 4, exit = 75, profit = 180 }
         end""")

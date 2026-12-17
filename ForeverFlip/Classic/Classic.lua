@@ -1,0 +1,101 @@
+-- Saved variables only become available at ADDON_LOADED. At this point no window has
+-- been attached yet. Keep one set of engine listeners, controller events and skin hooks.
+local F = ForeverFlip
+local UI = F.UI
+local windows = {}
+local listeners = {}
+for event, list in pairs(F.Engine.listeners) do
+    listeners[event] = #list
+end
+
+function F.classicWindow(create)
+    windows[#windows + 1] = create
+end
+
+-- Save the choice immediately, but never interrupt a trade or scan by silently reloading.
+function F.interfaceOptions(parent, button)
+    local L = F.Locale.text
+    local function sync()
+        local classic = F.db.settings.classicUI == true
+        UI.modernButton:SetEnabled(classic)
+        UI.classicButton:SetEnabled(not classic)
+        if UI.theme then
+            UI.theme.variant(UI.modernButton, classic and "cell" or "cell-on", true)
+            UI.theme.variant(UI.classicButton, classic and "cell-on" or "cell", true)
+        end
+    end
+    local function selectStyle(classic)
+        F.db.settings.classicUI = classic or nil
+        sync()
+        if classic == (UI.classic == true) then
+            return
+        end
+        if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
+            F.Engine.notify(L("Applies after /reload"))
+            return
+        end
+        StaticPopupDialogs.FOREVERFLIP_INTERFACE = {
+            text = L("Interface saved for all Forever Flip windows. Reload now to apply it?"),
+            button1 = L("Reload now"),
+            button2 = L("Later"),
+            OnAccept = function()
+                ReloadUI()
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+        }
+        StaticPopup_Show("FOREVERFLIP_INTERFACE")
+    end
+    UI.modernButton = button(parent, "Modern", 90, function()
+        selectStyle(false)
+    end)
+    UI.classicButton = button(parent, "Classic 3.5", 105, function()
+        selectStyle(true)
+    end)
+    UI.modernButton:SetPoint("RIGHT", UI.classicButton, "LEFT", -4, 0)
+    sync()
+    return sync
+end
+
+function F.selectInterface()
+    F.selectInterface, F.classicWindow = nil, nil
+    if F.db.settings.classicUI ~= true then
+        return
+    end
+    for event, count in pairs(listeners) do
+        local list = F.Engine.listeners[event]
+        for i = count, 1, -1 do
+            table.remove(list, i)
+        end
+    end
+    -- Keep the controller, skin hooks and item tooltip layout. Classic supplies
+    -- its own colours, section contents and separators on the shared renderer.
+    local keep = {
+        pad = true,
+        padWindow = true,
+        padList = true,
+        padBox = true,
+        skin = true,
+        tipRecorder = true,
+        tipTextWidth = true,
+        tipBlock = true,
+        tipSkew = true,
+        learnTipSkew = true,
+        TIP_SKEW_MAX = true,
+        TIP_WIDTH_MAX = true,
+        TIP_PAIR_GAP = true,
+    }
+    for k in pairs(UI) do
+        if not keep[k] then
+            UI[k] = nil
+        end
+    end
+    UI.classic = true
+    function UI.tipShow(tip)
+        tip:Show()
+    end
+    for _, create in ipairs(windows) do
+        create()
+    end
+end
