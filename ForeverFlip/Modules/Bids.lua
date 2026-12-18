@@ -626,7 +626,7 @@ function B.step()
         and F.AH.ready()
     then
         B.liveDue = F.Engine.clock() + B.LIVE_EVERY
-        pcall(F.AH.queryBids)
+        F.Engine.try("AH.queryBids", F.AH.queryBids)
     end
 end
 

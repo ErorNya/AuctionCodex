@@ -633,7 +633,7 @@ local function missingItem(id)
         S.missing[id] = nil
         return false
     end
-    local exists = C_Item and C_Item.DoesItemExistByID
+    local exists = C_Item.DoesItemExistByID
     if exists then
         local ok, yes = pcall(exists, id)
         if ok and yes then
@@ -685,7 +685,7 @@ end
 
 -- True when the game holds the item's data (else it is asked for, paced by F.AH.requestItem).
 local function dataLoaded(id)
-    local cached = C_Item and C_Item.IsItemDataCachedByID
+    local cached = C_Item.IsItemDataCachedByID
     if not cached then
         return true -- no way to tell: its first waiting row is read again to see
     end

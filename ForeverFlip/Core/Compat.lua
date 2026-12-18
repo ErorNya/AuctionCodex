@@ -550,6 +550,7 @@ end
 -- The game's calendar loads its events after OpenCalendar; nothing without C_Calendar.
 function C.openCalendar()
     if C_Calendar and C_Calendar.OpenCalendar then
+        -- Only asks the game to load its calendar: a failure leaves the holiday check without it, nothing more.
         pcall(C_Calendar.OpenCalendar)
     end
 end

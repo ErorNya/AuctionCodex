@@ -291,6 +291,7 @@ function UI.attach()
     end
     b:SetPoint("TOPLEFT", root, "TOPLEFT", 3, 0)
     if PanelTemplates_DeselectTab then
+        -- The game's template helper expects its own tab layout; the plain fallback button may lack it.
         pcall(PanelTemplates_DeselectTab, b)
     end
     b:SetScript("OnClick", openWindow)

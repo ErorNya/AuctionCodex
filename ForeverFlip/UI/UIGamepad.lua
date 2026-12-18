@@ -311,6 +311,7 @@ if P.available() then
         "PLAYER_REGEN_ENABLED",
         "INPUT_DEVICE_INTERFACE_TRANSITION",
     }) do
+        -- An event this client does not have raises; the others still register.
         pcall(events.RegisterEvent, events, event)
     end
     events:SetScript("OnEvent", function(_, event, arg)

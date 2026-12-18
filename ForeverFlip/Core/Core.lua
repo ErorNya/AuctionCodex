@@ -555,6 +555,7 @@ local events = {
     "ADDON_ACTION_FORBIDDEN",
     "ADDON_ACTION_BLOCKED",
 }
+-- RegisterEvent raises on an event this client does not have; the others still register.
 for _, event in ipairs(events) do
     pcall(frame.RegisterEvent, frame, event)
 end
@@ -1094,6 +1095,16 @@ local function report(err)
     end
 end
 E.report = report
+
+-- For a call whose failure must not stop its caller (a quote to cancel, a tooltip's look): the
+-- error is reported once instead of raised, and the caller learns whether it ran.
+function E.try(name, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        E.report(name .. ": " .. tostring(err))
+    end
+    return ok
+end
 local function trace(err)
     return tostring(err) .. (debugstack and (" | " .. debugstack(2, 6, 0)) or "")
 end

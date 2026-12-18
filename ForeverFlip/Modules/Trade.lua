@@ -313,7 +313,7 @@ function T.onQuote(unit, total)
         op.quotedAt = GetTime and GetTime() or nil
         F.Engine.notify("quote_ready")
     else
-        pcall(F.AH.cancelQuote)
+        F.Engine.try("AH.cancelQuote", F.AH.cancelQuote)
         T.op = nil
         op.result = "price_changed"
         F.Engine.notify(op.result)
@@ -373,7 +373,7 @@ function T.confirm()
     -- quote in the same click instead; the next click confirms it.
     local left = F.AH.quoteRemaining()
     if clock() - op.at > 25 or (left and left < 2) then
-        pcall(F.AH.cancelQuote)
+        F.Engine.try("AH.cancelQuote", F.AH.cancelQuote)
         op.state, op.at = "quote", clock()
         local why = "requote"
         if not pcall(F.AH.quote, op.id, op.qty) then
@@ -396,7 +396,7 @@ end
 function T.cancel()
     local op = T.op
     if op and (op.state == "quote" or op.state == "quoted") then
-        pcall(F.AH.cancelQuote)
+        F.Engine.try("AH.cancelQuote", F.AH.cancelQuote)
         T.op = nil
         F.Engine.changed()
     end
@@ -984,7 +984,7 @@ function T.step()
         F.Engine.notify("price_changed")
         F.Engine.changed()
     elseif op and op.state == "quoted" and clock() - op.at > 60 then
-        pcall(F.AH.cancelQuote)
+        F.Engine.try("AH.cancelQuote", F.AH.cancelQuote)
         T.op = nil
         F.Engine.notify("quote_expired")
         F.Engine.changed()
@@ -4243,7 +4243,7 @@ local function currentGuid(v, info)
             location = value
         end
     end
-    if C_Item and C_Item.GetItemGUID and location then
+    if C_Item.GetItemGUID and location then
         local ok, value = pcall(C_Item.GetItemGUID, location)
         if ok and type(value) == "string" and value ~= "" then
             return value

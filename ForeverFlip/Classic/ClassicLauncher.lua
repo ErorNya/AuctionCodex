@@ -40,6 +40,7 @@ ForeverFlip.classicWindow(function()
     function UI.openFromButton(mouse)
         if mouse ~= "RightButton" and F.AH.isOpen() and UI.tab then
             if UI.tabLib then
+                -- LibAHTab is another addon's library: its error must not stop the button.
                 pcall(UI.tabLib.SetSelected, UI.tabLib, "ForeverFlip")
             elseif UI.tab.Click then
                 UI.tab:Click()

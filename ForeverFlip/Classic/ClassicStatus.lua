@@ -441,10 +441,10 @@ ForeverFlip.classicWindow(function()
         end
         F.Engine.urgent, F.Engine.dirty = false, false
         if not UI.nativeLook then
-            pcall(UI.copyNativeLook)
+            F.Engine.try("UI.copyNativeLook", UI.copyNativeLook)
         end
         if not UI.nativeRows then
-            pcall(UI.copyNativeRows)
+            F.Engine.try("UI.copyNativeRows", UI.copyNativeRows)
         end
         UI.refreshStatus()
         UI.refreshSummary()

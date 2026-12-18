@@ -34,6 +34,25 @@ class ErrorReportTests(unittest.TestCase):
         run(1)
         assert(reportedAs('UI.highlightBrowse'))''')
 
+    def test_a_failing_quote_cancel_is_reported_and_the_purchase_still_ends(self):
+        run(BROKEN + '''F.AH.cancelQuote=broken
+        F.Trade.op={state='quoted', id=2589, qty=1, at=0}
+        F.Trade.cancel()
+        assert(F.Trade.op == nil, 'the purchase ends even when the game refuses the cancel')
+        assert(reportedAs('AH.cancelQuote'))''')
+
+    def test_a_failing_theme_is_reported_and_the_tooltip_still_shows(self):
+        run(BROKEN + '''F.UI.theme.tooltip=broken
+        F.UI.tipShow(GameTooltip)
+        assert(GameTooltip:IsShown())
+        assert(reportedAs('theme.tooltip'))''')
+
+    def test_a_failing_skin_is_reported_and_the_frame_kept(self):
+        run(BROKEN + '''F.UI.theme.skin=broken
+        local frame = CreateFrame('Button')
+        assert(F.UI.skin('button', frame) == frame)
+        assert(reportedAs('theme.skin'))''')
+
 
 if __name__ == "__main__":
     unittest.main()

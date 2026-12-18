@@ -86,7 +86,7 @@ local function read(p)
                 return finish(nil, nil, "incomplete")
             end
             p.pages, p.answered, p.at = p.pages + 1, false, F.Engine.clock()
-            pcall(F.AH.browseMore)
+            F.Engine.try("AH.browseMore", F.AH.browseMore)
             return
         end
         return finish(rows)
@@ -110,7 +110,7 @@ local function read(p)
     end
     if not F.AH.browseFull() and p.pages < S.LOOKUP_PAGES then
         p.pages, p.answered, p.at = p.pages + 1, false, F.Engine.clock()
-        pcall(F.AH.browseMore)
+        F.Engine.try("AH.browseMore", F.AH.browseMore)
     elseif count == 1 then
         finish(U.key(first.kind, first.id, first.name), first.name)
     elseif count > 1 then

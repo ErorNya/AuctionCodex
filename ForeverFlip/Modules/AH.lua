@@ -238,17 +238,17 @@ local ACCOUNT_BINDS = { [7] = true, [8] = true, [9] = true } -- heirloom and war
 -- "warband until equipped" piece stops being one once worn, so with its bag slot (loc) the piece
 -- itself is asked; the item type answers only without one.
 local function accountBound(id, loc)
-    if C_Item and C_Item.IsItemBindToAccount and C_Item.IsItemBindToAccount(id) then
+    if C_Item.IsItemBindToAccount and C_Item.IsItemBindToAccount(id) then
         return true
     end
     local bind = select(14, U.itemInfo(id))
-    if loc and C_Item and C_Item.IsBoundToAccountUntilEquip then
+    if loc and C_Item.IsBoundToAccountUntilEquip then
         local ok, untilEquip = pcall(C_Item.IsBoundToAccountUntilEquip, loc)
         if ok then
             return untilEquip == true or (bind ~= 9 and ACCOUNT_BINDS[bind] == true)
         end
     end
-    if C_Item and C_Item.IsItemBindToAccountUntilEquip and C_Item.IsItemBindToAccountUntilEquip(id) then
+    if C_Item.IsItemBindToAccountUntilEquip and C_Item.IsItemBindToAccountUntilEquip(id) then
         return true
     end
     return ACCOUNT_BINDS[bind] == true
@@ -257,7 +257,7 @@ end
 -- false when the piece carries a main stat some specialization of the class uses, or none at all;
 -- true only when every main stat on it is one no specialization of the class uses.
 local function wrongMainStat(link, class)
-    local read = C_Item and C_Item.GetItemStats or (not C_Item and GetItemStats)
+    local read = C_Item.GetItemStats
     local wanted = MAIN_STATS[class]
     if not link or not read or not wanted then
         return false
@@ -288,7 +288,7 @@ end
 -- Retail a piece whose main stat no specialization of the class uses counts too (link needed), and
 -- gear bound to the account never does: an alt can wear it. loc: the piece's ItemLocation, if known.
 function A.unusableGear(id, link, loc)
-    local info = C_Item and C_Item.GetItemInfoInstant
+    local info = C_Item.GetItemInfoInstant
     if not info then
         return nil
     end
@@ -363,7 +363,7 @@ function A.requestItem(id)
     if sentAt[id] and t - sentAt[id] < 5 then
         return -- asked for a moment ago: its answer is on the way
     end
-    if C_Item and C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id) then
+    if C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id) then
         return
     end
     queued[id] = true
@@ -397,7 +397,8 @@ function A.pump(now)
             inFlight = inFlight + 1
         end
         sentAt[id] = now
-        if C_Item and C_Item.RequestLoadItemDataByID then
+        if C_Item.RequestLoadItemDataByID then
+            -- Only a request: if the game refuses it, the item stays unnamed until the next scan.
             pcall(C_Item.RequestLoadItemDataByID, id)
         end
     end
@@ -529,6 +530,7 @@ end
 -- Closes the auction house, as the game's close button does (Forever Flip's window has its own).
 function A.close()
     if C_AuctionHouse and C_AuctionHouse.CloseAuctionHouse then
+        -- Called on the way out of the house: a failure there must not stop the rest of the close.
         pcall(C_AuctionHouse.CloseAuctionHouse)
     end
 end
@@ -1482,7 +1484,7 @@ local function matchCategory(id, spec, class, sub)
                     return true
                 end
                 if inventory == nil then
-                    local ok, slot = pcall(C_Item and C_Item.GetItemInventoryTypeByID, id)
+                    local ok, slot = pcall(C_Item.GetItemInventoryTypeByID, id)
                     inventory = ok and U.finite(slot) and slot or false
                 end
                 if not inventory then
@@ -1502,7 +1504,7 @@ end
 -- The same immutable classification is used for sidebar counts and live rows.
 -- Do not trigger an item-data download just to draw a category count.
 function A.browseClass(id)
-    if C_Item and C_Item.GetItemInfoInstant then
+    if C_Item.GetItemInfoInstant then
         local _, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id)
         if U.finite(class) and U.finite(sub) then
             return class, sub
@@ -1511,7 +1513,7 @@ function A.browseClass(id)
             return class
         end
     end
-    if not (C_Item and C_Item.IsItemDataCachedByID) or C_Item.IsItemDataCachedByID(id) then
+    if not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(id) then
         local class, sub = select(12, U.itemInfo(id))
         return class, sub
     end
@@ -1520,7 +1522,7 @@ end
 local function localBrowse(id, spec)
     -- Check the inexpensive category first, before loading names and links for unrelated rows.
     local checkClass = spec.class ~= nil or spec.sub
-    if checkClass and C_Item and C_Item.GetItemInfoInstant then
+    if checkClass and C_Item.GetItemInfoInstant then
         local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
         if ok then
             local match = matchCategory(id, spec, class, sub)
@@ -1534,7 +1536,7 @@ local function localBrowse(id, spec)
     local level = low > 0 or high > 0
     if level or spec.rarities or checkClass then
         -- Avoid GetItemInfo's own server request for every uncached row in a full scan.
-        if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
+        if C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
             A.requestItem(id)
             return nil
         end
@@ -1588,7 +1590,7 @@ local function browseRequiredLevel(id, key)
         end
         return -- zero, hidden and unavailable levels do not contradict a server result
     end
-    if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
+    if C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
         return
     end
     local sample
@@ -2158,7 +2160,7 @@ local function kindOfBagItem(id, loc)
     if status == Enum.ItemCommodityStatus.Commodity then
         return "commodity"
     elseif status == Enum.ItemCommodityStatus.Item then
-        local classID = C_Item and C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
+        local classID = C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
         return (classID == 2 or classID == 4) and "gear" or "item"
     end
 end
@@ -2173,7 +2175,7 @@ end
 -- game refused the take or the purchase with the other bags full. A client that tells no family
 -- counts every bag.
 function A.freeBagSlots()
-    local get = C_Container and C_Container.GetContainerNumFreeSlots
+    local get = C_Container.GetContainerNumFreeSlots
     if not get then
         return 0
     end
@@ -2338,7 +2340,7 @@ function A.readBags(merchant)
                 end
                 if valid and key then
                     local guid = info.itemGUID
-                    if not guid and C_Item and C_Item.GetItemGUID then
+                    if not guid and C_Item.GetItemGUID then
                         local ok, value = pcall(C_Item.GetItemGUID, loc)
                         if ok and type(value) == "string" and value ~= "" then
                             guid = value
@@ -2406,7 +2408,7 @@ function A.postItemReady(item)
     if type(item) ~= "table" or not item.bag or not item.slot or not item.id or not item.key then
         return false, "values"
     end
-    local info = C_Container and C_Container.GetContainerItemInfo(item.bag, item.slot)
+    local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
     if not info or info.itemID ~= item.id then
         return false, "bag_changed"
     end
@@ -2427,7 +2429,7 @@ function A.postItemReady(item)
         return false, "bag_changed"
     end
     local currentGuid = info.itemGUID
-    if not currentGuid and C_Item and C_Item.GetItemGUID then
+    if not currentGuid and C_Item.GetItemGUID then
         local ok, value = pcall(C_Item.GetItemGUID, loc)
         if ok and type(value) == "string" and value ~= "" then
             currentGuid = value

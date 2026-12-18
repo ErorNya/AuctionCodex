@@ -5458,6 +5458,7 @@ function D.alert(d)
         if s.alertSound ~= false then
             F.Log.sound("deal")
             if FlashClientIcon then
+                -- The flash only draws the eye: a failure must not stop the deal notice.
                 pcall(FlashClientIcon)
             end
         end

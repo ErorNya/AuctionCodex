@@ -222,6 +222,7 @@ ForeverFlip.classicWindow(function()
             tab:SetPoint("TOPLEFT", MerchantFrame, "BOTTOMLEFT", 180, 2)
         end
         if PanelTemplates_TabResize then
+            -- The game's template helper expects its own tab layout: if that changes, the tab keeps its size.
             pcall(PanelTemplates_TabResize, tab, 0)
         end
         if PanelTemplates_DeselectTab then

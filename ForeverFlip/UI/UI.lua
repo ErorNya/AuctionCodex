@@ -11,7 +11,7 @@ local UI = {}
 -- The tooltip keeps the game's item data and text layout.
 function UI.tipShow(tip, item)
     if UI.theme then
-        pcall(UI.theme.tooltip, tip, item)
+        F.Engine.try("theme.tooltip", UI.theme.tooltip, tip, item)
     end
     tip:Show()
 end

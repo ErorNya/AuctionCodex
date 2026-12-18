@@ -466,7 +466,7 @@ function DE.queue()
                                 location = value
                             end
                         end
-                        if C_Item and C_Item.GetItemGUID and location then
+                        if C_Item.GetItemGUID and location then
                             local ok, value = pcall(C_Item.GetItemGUID, location)
                             if ok and type(value) == "string" and value ~= "" then
                                 guid = value

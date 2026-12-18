@@ -59,7 +59,7 @@ function UI.skin(kind, frame, background, label)
             background:Hide()
         end
     elseif frame and UI.theme then
-        pcall(UI.theme.skin, kind, frame, background, label)
+        ForeverFlip.Engine.try("theme.skin", UI.theme.skin, kind, frame, background, label)
     end
     return frame
 end

@@ -733,6 +733,7 @@ end
 
 function S.register()
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        -- A refused prefix leaves sharing silent; it must not stop the rest of login.
         pcall(C_ChatInfo.RegisterAddonMessagePrefix, S.PREFIX)
     end
 end

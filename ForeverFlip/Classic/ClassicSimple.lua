@@ -107,6 +107,7 @@ ForeverFlip.classicWindow(function()
         local house = AuctionHouseFrame
         local tab = house and rawget(house, "BuyTab")
         if tab and F.AH.isOpen() then
+            -- Other addons hook the Buy tab's click: their error must not stop the switch.
             pcall(tab.Click, tab)
         end
     end

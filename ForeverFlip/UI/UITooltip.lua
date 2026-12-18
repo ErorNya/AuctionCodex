@@ -403,6 +403,7 @@ local function sameLines(previous, calls)
 end
 
 function UI.tipBlock(tooltip, calls, house, colour)
+    -- A restricted tooltip raises on NumLines and GetName: the block then keeps the last font.
     pcall(useFontOf, tooltip)
     local heading = not (F.db and F.db.settings.tooltipHeading == false)
     local layout = UI.tipRules
@@ -474,7 +475,7 @@ local function staleWarning(tooltip, at, imported)
         tipLine(tooltip, "  " .. L("Auctionator median low"), U.money(imported.reference), 0.85, 0.85, 0.85)
     end
     if UI.theme then
-        pcall(UI.theme.tooltip, tooltip, true)
+        F.Engine.try("theme.tooltip", UI.theme.tooltip, tooltip, true)
     end
 end
 

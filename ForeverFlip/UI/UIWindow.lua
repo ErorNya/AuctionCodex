@@ -484,6 +484,7 @@ local function showMoreMenu(list)
             end
         end)
         menu:SetScript("OnShow", function(self)
+            -- Without GLOBAL_MOUSE_DOWN on this client the menu still closes from its own buttons.
             pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN")
         end)
         menu:SetScript("OnHide", function(self)
@@ -1077,6 +1078,7 @@ function W.show(view, tab)
     -- Addons measure their page and position attached windows in their click handlers.
     W.placeHouse()
     if W.view == "other" and type(tab) == "table" and tab.Click then
+        -- Another addon's tab runs that addon's code on click: its error must not stop our switch.
         pcall(tab.Click, tab)
         -- Some tab handlers raise the native frame while activating their page.
         if W.view == "other" and AuctionHouseFrame and AuctionHouseFrame:GetFrameStrata() ~= "HIGH" then
