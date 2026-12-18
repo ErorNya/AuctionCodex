@@ -35,7 +35,7 @@ the LuaLS adapter signatures honest, and makes the site's and Studio's text and 
 failures observable. The addon suite passes 2,378 tests, Sync passes 345, the site passes 302, and
 Studio passes 20. StyLua, pyflakes, the package checks, and the temporary slop analyzers pass.
 The verified package is `ForeverFlip-3.6.0-beta.2.zip`, 165 entries, SHA-256
-`E5A31DEB497735ADC8A848CD42947E4D662C273B085D03F3FAB32DCD1DCA2F05`.
+`7E290829B3562A821F51879792FB838BE139624B151D14B03F6B6ABD494BF6AC`.
 The temporary PyPI and GitHub analyzers and luacheck were run without adding project dependencies.
 
 ## UI verification
