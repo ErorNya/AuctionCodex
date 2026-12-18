@@ -8,7 +8,7 @@ import pathlib
 import re
 import unittest
 
-from test_addon import SETUP, run, runtime
+from test_addon import SETUP, SNIPE, run, runtime
 from test_hidden_items import HIDE
 from test_locale import unescape
 
@@ -802,6 +802,29 @@ class MessageTests(unittest.TestCase):
         uk = runtime().eval('ForeverFlip.Locale.uk')
         missing = sorted(key for key, text in messages.items() if uk[unescape(text)] is None)
         self.assertEqual(missing, [])
+
+
+
+class ItemPanelTests(unittest.TestCase):
+    def test_short_captions_leave_room_for_the_weekday(self):
+        run(SETUP + '''local L = ForeverFlip.Locale.text
+        local seen = {}
+        for _, w in ipairs(widgets) do
+            local t = rawget(w, 'text')
+            if t then seen[t] = true end
+        end
+        assert(seen[L('Buy on')] and seen[L('Sell on')], 'short captions on the stat card')
+        assert(not seen[L('Best time to buy')], 'the long caption is only the hover title')''')
+
+class DealNoticeTests(unittest.TestCase):
+    def test_a_commodity_deal_notice_names_the_item_not_its_key(self):
+        run(SNIPE + '''fullScan();ForeverFlip.db.settings.autoVerify=true;ForeverFlip.db.settings.sniper=true
+        addAuction(40,200,4)
+        run(1.1);answer()
+        local banner=ForeverFlip.UI.dealNotice
+        local caption=banner.caption:GetText()
+        assert(banner:IsShown() and caption~='c:40' and not caption:find('^c:'), caption)
+        assert(caption==ForeverFlip.Util.itemInfo(40), caption)''')
 
 
 if __name__ == '__main__':

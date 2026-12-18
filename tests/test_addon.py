@@ -1,4 +1,5 @@
 import pathlib
+import re
 import unittest
 
 import lupa.lua51 as lupa
@@ -70,6 +71,11 @@ def run(code):
     return runtime().execute(code)
 
 
+def clean(text):
+    """`text` without the game's colour codes (|cAARRGGBB and |r)."""
+    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
+
+
 class MarketTests(unittest.TestCase):
     def test_money_helpers(self):
         run('''local U=ForeverFlip.Util
@@ -130,6 +136,16 @@ addAuction(20,400,1,'Seller','Northern Shortsword of Healing')
 addAuction(20,5000,1,'Seller','Northern Shortsword of Healing')
 addAuction(20,700,1,'Me','Northern Shortsword of Healing')
 addAuction(30,30000,1)
+'''
+
+# SETUP with the automatic checks and the sniper off: a test then sends only its own queries.
+QUIET_SETUP = SETUP + '''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
+F.db.settings.autoVerify = false; F.db.settings.sniper = false
+'''
+
+# A merchant's axe (no stack), for merchant purchases; axeOffer(qty) is the offer to buy it.
+AXE = '''addItem(70, 'Weighted Throwing Axe', 50, 'item'); merchantItems = { { id = 70, price = 270 } }
+local function axeOffer(qty) return { index = 1, key = 'i:70', link = link(70), unit = 270, qty = qty, exit = 900 } end
 '''
 
 

@@ -7,7 +7,7 @@ player's own lots in browse rows."""
 import unittest
 
 from test_addon import SETUP, run, runtime
-from test_audit import AXE
+from test_addon import AXE
 
 
 BASE = SETUP + '''local F, T = ForeverFlip, ForeverFlip.Trade

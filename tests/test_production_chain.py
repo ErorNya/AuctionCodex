@@ -5,15 +5,10 @@ Sure), a vendor, disenchanting it into materials and crafting it into a learned 
 The best route is marked and the others follow in one short line each; with no figure for any
 route the tooltip says so. The comparison is kept per item until new scan data come."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 from test_crafting import CRAFT
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 PURE = SETUP + '''local M = ForeverFlip.Market

@@ -4,10 +4,9 @@ all takes it although it is bound."""
 
 import unittest
 
-from test_addon import SETUP, run
-import test_audit
+from test_addon import QUIET_SETUP, SETUP, run
 
-CARDS = test_audit.BASE + '''local T = F.Trade
+CARDS = QUIET_SETUP + '''local T = F.Trade
 F.db.settings.vendorMargin = 0
 addItem(194829, 'Fated Fortune Card', 230000, 'item'); addItem(199118, 'Fated Fortune Card', 10000, 'item')
 addItem(199132, 'Fated Fortune Card', 10000, 'item'); addItem(91, 'Bound Trinket', 5000, 'item')

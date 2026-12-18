@@ -6,15 +6,10 @@ checked: Sells at, Profit, Est./day and Sure are recomputed at it, the market da
 Reset brings the deal's own figures back, and the check stays through a sort and a refresh. When
 too few sales were seen, the result says so."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 from test_independent_routes import DEALS
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 # DEALS: c:10, a resale (2 at 8c, the next lot at 50s, 30 sold a day just below 50s).

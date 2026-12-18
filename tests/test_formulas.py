@@ -1,8 +1,9 @@
-"""The formula audit of 13 November 2026: each confirmed defect, fixed."""
+"""The money formulas: sale chances, deposits, bid returns, lot matching, Sure, sweep rates,
+lost deposits, craft counts and Analytics days."""
 import unittest
 
 from test_addon import SETUP, run
-from test_audit import AntiUndercutTests
+from test_selling_flow import AntiUndercutTests
 
 
 class SaleChancesTests(unittest.TestCase):

@@ -132,5 +132,50 @@ class LevellingTests(unittest.TestCase):
         UI.refreshLevelling()""")
 
 
+
+class LevellingPageTests(unittest.TestCase):
+    PLAN = SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+    local P, state = F.Levelling, UI.levelling
+    addItem(2589, 'Linen Cloth', 10, 'commodity')
+    for _ = 1, 4 do addAuction(2589, 120, 50) end
+    fullScan()
+    P.have = function() return 0 end
+    UI.show('levelling')
+    state.line = 129
+    UI.levelFrom:SetText('1'); UI.levelTo:SetText('30')
+    UI.levelPlan:Click()
+    '''
+
+    def test_shop_materials_buys_on_the_levelling_page(self):
+        run(self.PLAN + '''assert(UI.levelShop:IsEnabled())
+        UI.levelShop:Click()
+        assert(UI.section == 'levelling' and UI.materialRun and UI.materialRun.owner == 'level', 'it stays on Levelling')
+        assert(F.Shopping.saved('c:2589'), 'Linen Cloth is on the list at its usual cost')
+        UI.refresh()
+        assert(UI.levelShop:GetText():find('Linen Cloth', 1, true) and UI.levelStop:IsShown() and not UI.levelPlan:IsShown())
+        UI.levelStop:Click(); UI.refresh()
+        assert(not UI.materialRun and UI.levelPlan:IsShown())''')
+
+    def test_the_route_shows_where_a_product_sells(self):
+        run(self.PLAN + '''local t = UI.levelTable
+        assert(#t.headers >= 7 or t.headers[7], 'Sells at, Est./day and Sure columns')
+        local r = t.rows[1]
+        assert(r.cols[5]:GetText() and r.cols[6]:GetText() and r.cols[7]:GetText())''')
+
+    def test_the_materials_hover_is_one_row_each_dearest_first_and_capped(self):
+        run(self.PLAN + '''local lines = { 'Training 1g' }
+        for i = 1, 30 do
+            UI.materialLine(lines, 'Buy ' .. i .. ' x Cloth Have 0 Need ' .. i .. ' Each 1s Cost ' .. i .. 's',
+                2589, i .. ' x Cloth', 'Have 0', 'Each 1s', 'Cost ' .. i .. 's', i, i * 100, i .. 's')
+        end
+        state.detail.lines.set(lines, 'hover')
+        tooltipLines = {}
+        state.detail.scripts.OnEnter(state.detail)
+        local all = table.concat(tooltipLines, '|')
+        assert(not all:find('Have 0', 1, true), 'no Have/Need/Each per line: ' .. all)
+        assert(#tooltipLines <= UI.MATERIAL_TIP_ROWS + 2, #tooltipLines)
+        assert(all:find('30 x Cloth', 1, true) and all:find('and 18 more', 1, true), all)''')
+
+
 if __name__ == "__main__":
     unittest.main()

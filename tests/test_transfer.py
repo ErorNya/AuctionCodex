@@ -107,5 +107,23 @@ class TransferTests(unittest.TestCase):
         UI.refresh()""")
 
 
+
+class BetweenHousesTests(unittest.TestCase):
+    def test_est_day_and_sure_are_those_of_the_house_sold_in(self):
+        run(SETUP + TWO_HOUSES + '''local D = F.Deals
+        local there = F.Data.market(F.db, neutral)
+        there.history['c:100'] = { days = { { d = math.floor(now / 86400), m = 260, min = 260, n = 50 } },
+            community = { s = 40, h = 24 } }
+        local here = F.Data.market(F.db, home)
+        here.history['c:100'] = { days = { { d = math.floor(now / 86400), m = 100, min = 100, n = 50 } } }
+        local perDay, sure, site = D.houseSales(neutral, 'c:100', 260, now)
+        assert(perDay and perDay > 0 and site, 'the selling house has a site rate')
+        assert(D.houseSales(home, 'c:100', 100, now) == nil, 'the buying house has no sales figure')
+        UI.show('transfer'); UI.refresh()
+        local r = UI.transferState.table.rows[1]
+        assert(r.cols[5]:GetText():find(string.format('%.1f', perDay), 1, true), r.cols[5]:GetText())
+        assert(sure == nil or r.cols[6]:GetText() ~= '-', 'Sure is shown when the selling house has one')''')
+
+
 if __name__ == "__main__":
     unittest.main()

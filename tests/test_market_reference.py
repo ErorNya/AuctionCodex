@@ -7,10 +7,9 @@ mean per source, the trend over 3, 7 and 14 days with its sample size, and an un
 is never raised from too few days, unreliable sales data or sources that disagree. The tooltip and
 the history window show it for the open house only."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 
 BASE = SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
 local today = math.floor(now / 86400)
@@ -30,10 +29,6 @@ local function days(n, price, own, shared)
     return out
 end
 '''
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 class StatsTests(unittest.TestCase):

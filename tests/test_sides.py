@@ -5,7 +5,7 @@ server house. Each keeps its own prices, cut and tooltip header."""
 import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 
 TIP = """
     tooltipLines = {}
@@ -15,10 +15,6 @@ TIP = """
 
 # Retail: no Forever experience presets, so one house serves both factions.
 RETAIL = "Enum.ForeverExperiencePreset = nil; C_GameRules = nil\n"
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 def tip(code):

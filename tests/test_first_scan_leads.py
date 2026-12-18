@@ -21,7 +21,7 @@ local k='c:500'
 """
 
 
-class ReviewRows(unittest.TestCase):
+class FirstScanLeadTests(unittest.TestCase):
     def test_explicit_vendor_approval_requires_a_second_exact_check_and_a_separate_buy_click(self):
         run(COLD + """
         UI.show('deals:vendor')

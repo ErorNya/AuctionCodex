@@ -2,20 +2,15 @@
 a thousand units in the queue, the tooltip asks it for the units to sell as every page does, and a
 route that is unlikely to sell is never the recommendation."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 
 TIP = """
     tooltipLines = {}
     GameTooltip.itemLink = link(10)
     for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
     return table.concat(tooltipLines, ' ## ')"""
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 # A busy ore: 110 units sold at 6s in 4 hours, but rivals undercut eight times an hour.

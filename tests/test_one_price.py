@@ -2,20 +2,15 @@
 suggestion and the Resale exit follow the same rule and say the same reason, so a player never sees
 three different prices for one item."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 
 TIP = """
     tooltipLines = {}
     GameTooltip.itemLink = link(10)
     for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
     return table.concat(tooltipLines, ' ## ')"""
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 class PostPriceTests(unittest.TestCase):

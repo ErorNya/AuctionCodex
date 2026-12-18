@@ -2,7 +2,7 @@
 
 Review fixes in Trade.lua: merchant sales, anti-undercut marks, posting quantities and own auctions."""
 
-import test_audit
+import test_selling_flow
 import unittest
 
 from test_addon import SETUP, run
@@ -414,8 +414,8 @@ bags[0][1] = nil -- the answer to the first try comes now
 '''
 
 
-# Gear a druid cannot use (test_audit.GearSellTests), and twenty more axes.
-GEAR = test_audit.GearSellTests.GEAR + '''local instant = C_Item.GetItemInfoInstant
+# Gear a druid cannot use (test_selling_flow.GearSellTests), and twenty more axes.
+GEAR = test_selling_flow.GearSellTests.GEAR + '''local instant = C_Item.GetItemInfoInstant
 C_Item.GetItemInfoInstant = function(id)
     if id > 100 then return id, '', '', 'INVTYPE_2HWEAPON', 0, 2, 1 end
     return instant(id)
@@ -508,7 +508,7 @@ class GearSaleTests(unittest.TestCase):
     """V4-d, V4-e: Gear I can't use keeps kept items and sells through the paced merchant job."""
 
     def test_eligible_gear_is_not_blocked_by_a_removed_rule(self):
-        run(test_audit.GearSellTests.GEAR + '''local found = false
+        run(test_selling_flow.GearSellTests.GEAR + '''local found = false
         for _, v in ipairs(T.unusableGearList()) do found = found or v.id == 81 end
         assert(found, 'eligible gear is listed without a per-item Rule')''')
 
@@ -624,7 +624,7 @@ class UndercutCountTests(unittest.TestCase):
     """V24-c: the Undercuts page counts the plans it built instead of building them again."""
 
     def test_the_plans_given_are_counted(self):
-        run(test_audit.AntiUndercutTests.PLAN + '''local built, fightPlans = 0, T.fightPlans
+        run(test_selling_flow.AntiUndercutTests.PLAN + '''local built, fightPlans = 0, T.fightPlans
         T.fightPlans = function() built = built + 1; return fightPlans() end
         local plans = fightPlans()
         assert(#plans == 1 and T.fightCount(plans) == 1 and built == 0, 'built again: ' .. built)''')

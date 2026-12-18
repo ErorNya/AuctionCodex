@@ -2,14 +2,9 @@
 "No reliable data" and the reason below the thresholds, the prediction kept on a post, the Sure
 check on Analytics, the log defaults, /ff stats rollback and the Scan button during a rebuild."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
+from test_addon import SETUP, clean, run
 
 
 BASE = SETUP + '''local F, M, D, UI = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.UI

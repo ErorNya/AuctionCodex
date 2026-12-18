@@ -5,10 +5,9 @@ brought by the Sync helper. Sync is optional. Older or no data: the block gives 
 that offers both. Lines of the game and of other addons stay. Scans brought by Sync are tested in
 the Sync repository (test_sync_stale_tooltip.py)."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 
 TIP = """
     tooltipLines = {}
@@ -16,10 +15,6 @@ TIP = """
     GameTooltip.itemLink = link(10)
     for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
     return table.concat(tooltipLines, ' ## ')"""
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 def tip(code):

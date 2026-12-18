@@ -4,7 +4,7 @@ cancels and the anti-undercut plan (Market.postDeposit)."""
 import unittest
 
 from test_addon import SETUP, run
-import test_audit
+import test_selling_flow
 
 BASE = SETUP + '''local F = ForeverFlip
 local M, T = F.Market, F.Trade
@@ -79,7 +79,7 @@ class FightPlanDepositTests(unittest.TestCase):
     """V15-c: the plan gives up on a cancel what the cancel books."""
 
     def test_the_plans_cancel_is_what_the_cancel_books(self):
-        run(test_audit.AntiUndercutTests.PLAN + '''local plan = T.fightPlans()[1]
+        run(test_selling_flow.AntiUndercutTests.PLAN + '''local plan = T.fightPlans()[1]
         local a
         for _, o in ipairs(T.owned) do if o.auctionID == 6 then a = o end end
         assert(T.cancelAuction(a))

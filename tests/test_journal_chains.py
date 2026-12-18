@@ -4,15 +4,10 @@ Held units made into other items leave their lots at the position's cost; the pr
 of their own that carry that cost, the journal logs the craft or disenchant with its chain, and the
 lot history shows what the chain earned. Older entries and lots have no chain (no migration)."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 from test_crafting import CRAFT
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 BASE = SETUP + '''local F, D = ForeverFlip, ForeverFlip.Data

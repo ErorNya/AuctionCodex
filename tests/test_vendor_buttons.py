@@ -3,8 +3,8 @@
 import unittest
 
 from test_addon import SETUP
-from test_audit import AXE
-from test_review_trade import GEAR, SLOW, run
+from test_addon import AXE
+from test_trade_bookings import GEAR, SLOW, run
 
 
 class GearButtonTests(unittest.TestCase):

@@ -5,15 +5,10 @@ Est./day, Sell to). Now it has the Forever Flip header, a Materials section (eac
 price for the craft and where it is bought), a Product section (what it sells for, how fast) and
 the profit of one craft, money through U.money, each figure once."""
 
-import re
 import unittest
 
-from test_addon import run
+from test_addon import clean, run
 from test_crafting import CRAFT
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 HOVER = CRAFT + '''fire('TRADE_SKILL_SHOW');local UI=F.UI;UI.show('crafting')

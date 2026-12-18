@@ -6,14 +6,9 @@ own money limits (per item, per day, share of the money on hand), takes at most 
 (a day with few sales data) and RESET_MAX_LOTS lots, says why its page is empty, and shows the profit
 after the cut and the deposits with the risk (Sure and its limits)."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
+from test_addon import SETUP, clean, run
 
 
 BASE = SETUP + '''local F, M, D, UI = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.UI
@@ -266,6 +261,33 @@ class TwoStrategiesTests(unittest.TestCase):
         F.Trade.prices['c:10'] = { rows = { { unit = 12000, qty = 10 } }, at = F.Engine.clock() }
         local price, _, _, why = F.Trade.suggest({ key = 'c:10', id = 10, kind = 'commodity' })
         assert(price <= 10000 and price > 9000 and why == 'median', tostring(price) .. ' ' .. tostring(why))''')
+
+
+class SiteSalesTests(unittest.TestCase):
+    def test_resale_without_own_sales_takes_est_day_and_sure_from_the_site(self):
+        run(BASE + '''local h = { days = {} }
+        for i = 1, 5 do h.days[i] = { d = today - (5 - i), m = 10000, min = 10000, n = 10 } end
+        local ctx = { kind = 'commodity', history = h, now = now, budget = 10000000, itemBudget = 10000000,
+            deposit = function() return 0 end, settings = { minProfit = 100, minROI = 0.01 } }
+        local d, why = M.evaluate(rows, ctx)
+        assert(not d and why == 'collecting', 'no sales of its own, no site: still learned ' .. tostring(why))
+        ctx.siteDemand = function(price) return { pairs = 2, perDay = 12, sold = 12, hours = 24, site = true } end
+        ctx.siteSure = function() return 0.7 end
+        d = assert(M.evaluate(rows, ctx), 'the site sales make it a deal')
+        assert(d.mode == 'flip' and d.siteSales and d.perDay == 12, tostring(d.perDay))
+        assert(d.review == nil, 'a deal, not a review row')''')
+
+    def test_site_demand_reads_the_community_rate_of_the_current_house(self):
+        run(BASE + '''local h = { days = {}, community = { s = 24, h = 24 } }
+        for i = 1, 5 do h.days[i] = { d = today - (5 - i), m = 10000, min = 10000, n = 10 } end
+        market.history['c:10'] = h
+        local site = assert(D.siteDemand('c:10', h, 10000, now))
+        assert(site.site and site.pairs == 2 and math.abs(site.perDay - 24 * D.COMMUNITY_SHARE) < 1e-9)
+        h.community.h = 4
+        assert(D.siteDemand('c:10', h, 10000, now).pairs == 1, 'four hours of site data count as one pair')
+        h.community = nil
+        assert(D.siteDemand('c:10', h, 10000, now) == nil)''')
+
 
 if __name__ == '__main__':
     unittest.main()

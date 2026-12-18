@@ -639,5 +639,21 @@ class RealmNameTests(unittest.TestCase):
         GetRealmName = real''')
 
 
+
+class AdvisorLayoutTests(unittest.TestCase):
+    def test_the_rivals_note_stays_above_ignore_seller(self):
+        run(ADVISOR + '''
+        local UI = F.UI
+        F.db.rivals = { [F.Engine.scope()] = { Bob = { under = 6, cheapest = 6, items = { ['c:10'] = true }, at = now } } }
+        local bottom
+        UI.show('advisor:plan'); UI.refresh()
+        UI.advisorNote.SetPoint = function(_, point, _, _, _, y)
+            if point == 'BOTTOMLEFT' then bottom = y end
+        end
+        UI.show('advisor:rivals'); UI.refresh()
+        assert(UI.advisorButtons.sellers:IsShown() and UI.advisorNote:IsShown())
+        assert(bottom and bottom >= UI.PAGE_ROW, 'the note sits above the button row: ' .. tostring(bottom))''')
+
+
 if __name__ == '__main__':
     unittest.main()

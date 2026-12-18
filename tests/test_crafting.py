@@ -490,5 +490,47 @@ class CraftPlanTests(unittest.TestCase):
         assert(not UI.materialRun)""")
 
 
+
+class CraftingPageTests(unittest.TestCase):
+    def test_shop_materials_buys_on_the_crafting_page(self):
+        run(CRAFT + '''local UI, T, Sh = F.UI, F.Trade, F.Shopping
+        fire('TRADE_SKILL_SHOW')
+        UI.show('crafting'); UI.craftTable.rows[1]:Click(); UI.refresh()
+        UI.craftCount:SetText('1'); UI.refreshCrafting()
+        UI.craftShop:Click()
+        assert(UI.materialRun, 'a run starts')
+        assert(UI.section == 'crafting' and Sh.saved('c:10'), 'the material is on the list, the page stays')
+        -- The product's own check (the row click) goes first, then the material's.
+        while F.Deals.search do answer(); run(1) end
+        UI.refresh()
+        UI.craftShop:Click()
+        assert(T.op and T.op.key == 'c:10' and T.op.route == 'shop', 'the second click asks the price')
+        fire('COMMODITY_PRICE_UPDATED', 2, T.op.cost); UI.refresh()
+        assert(UI.craftShop:GetText() == F.Locale.text('Confirm purchase'), UI.craftShop:GetText())
+        now = now + 1; UI.craftShop:Click()
+        assert(lastCall('ConfirmCommoditiesPurchase'), 'the third click confirms')''')
+
+    def test_a_material_made_of_a_made_material_is_costed_three_steps_down(self):
+        run(SETUP + '''local F, C = ForeverFlip, ForeverFlip.Crafting
+        -- Ore (61) makes a bar (62), the bar a part (63), the part a frame (64), the frame goes into a
+        -- product: only the ore is cheap to buy.
+        for id, p in pairs({ [61] = 10, [62] = 100000, [63] = 100000, [64] = 100000 }) do
+            addItem(id, 'Item ' .. id, 1, 'commodity')
+            for _ = 1, 4 do addAuction(id, p, 5) end
+        end
+        fullScan()
+        local history = F.Data.market(F.db, F.Engine.scope()).history
+        F.Engine.char().recipes = {
+            [100] = { name = 'Bar', out = 62, n = 1, r = { { 61, 2 } }, learned = true },
+            [101] = { name = 'Part', out = 63, n = 1, r = { { 62, 2 } }, learned = true },
+            [102] = { name = 'Frame', out = 64, n = 1, r = { { 63, 2 } }, learned = true },
+        }
+        local ctx = C.context()
+        local unit, source = C.materialCost(history, 64, ctx, 99)
+        assert(source == 'craft' and unit == 2 * 2 * 2 * 10, 'frame from parts from bars from ore: ' .. tostring(unit))
+        local out = C.expand({ [64] = 1 }, history, ctx)
+        assert(out[61] == 8 and not out[62] and not out[63], 'one frame takes eight ore and nothing dear')''')
+
+
 if __name__ == '__main__':
     unittest.main()

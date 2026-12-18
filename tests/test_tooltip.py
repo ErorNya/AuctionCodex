@@ -16,10 +16,9 @@ item link in a dungeon showed:
 On WoW Forever a recipe's or manual's tooltip hands out the link of the item it makes, while the
 tooltip data's id is the recipe itself (issue #15): the tooltip describes the recipe."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run, runtime
+from test_addon import SETUP, clean, run, runtime
 
 
 HOVER = SETUP + r'''fullScan()
@@ -86,10 +85,6 @@ TIP = """
     GameTooltip.itemLink = link(10)
     for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
     return table.concat(tooltipLines, ' ## ')"""
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 def tip(code):
@@ -497,6 +492,13 @@ class RecipeTooltipTests(unittest.TestCase):
         F.AH.keyFor = keyFor
         assert(asked == 20, 'the recipe is looked up: ' .. tostring(asked))''')
         clean(lua)
+
+
+
+class TooltipDefaultTests(unittest.TestCase):
+    def test_tooltip_lines_show_without_shift_on_a_new_profile(self):
+        run(SETUP + '''assert(ForeverFlip.Data.DEFAULTS.tooltipShift == false)
+        assert(ForeverFlip.db.settings.tooltipShift == false)''')
 
 
 if __name__ == '__main__':

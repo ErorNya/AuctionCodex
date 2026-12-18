@@ -5,9 +5,9 @@ warband pieces) never counts, since an alt can wear it."""
 import unittest
 
 from test_addon import run
-import test_audit
+import test_selling_flow
 
-RETAIL = test_audit.GearSellTests.GEAR + '''GetBuildInfo = function() return '12.0.1', '1', 'Nov 1 2026', 120001 end
+RETAIL = test_selling_flow.GearSellTests.GEAR + '''GetBuildInfo = function() return '12.0.1', '1', 'Nov 1 2026', 120001 end
 local instant = C_Item.GetItemInfoInstant
 C_Item.GetItemInfoInstant = function(id)
     local kinds = { [85] = { 'INVTYPE_POLEARM', 2, 6 }, [86] = { 'INVTYPE_CHEST', 4, 2 },
@@ -62,7 +62,7 @@ class RetailUnusableGearTests(unittest.TestCase):
             'worn once it is soulbound plate a druid cannot use')''')
 
     def test_heirlooms_are_kept_on_forever_too(self):
-        run(test_audit.GearSellTests.GEAR + '''local info = F.Util.itemInfo
+        run(test_selling_flow.GearSellTests.GEAR + '''local info = F.Util.itemInfo
         F.Util.itemInfo = function(id)
             if id == 84 then return 'Chain Vest', nil, 7, 1, 1, '', '', 1, '', 0, 900, 4, 3, 7 end
             return info(id)

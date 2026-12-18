@@ -1,4 +1,4 @@
-"""Review fixes: analytics (stock, market lists, lost most), crafting and disenchant learning."""
+"""Analytics (stock, market lists, lost most), and what Crafting and Disenchant learn."""
 
 import unittest
 
@@ -22,7 +22,7 @@ fullScan();fire('TRADE_SKILL_SHOW')
 '''
 
 
-class CraftingReviewTests(unittest.TestCase):
+class CraftingLearningTests(unittest.TestCase):
     def test_professions_after_an_unlearned_slot_are_listed(self):
         run('''local names={[171]='Alchemy',[164]='Blacksmithing',[356]='Fishing',[185]='Cooking',[129]='First Aid'}
         GetProfessionInfo=function(id) return names[id],nil,100,300 end
@@ -71,7 +71,7 @@ class CraftingReviewTests(unittest.TestCase):
         assert(e.qty==20 and e.max==math.floor(unit),'the materials can be bought at their current cost')''')
 
 
-class DisenchantReviewTests(unittest.TestCase):
+class DisenchantLearningTests(unittest.TestCase):
     CASE = '''local F=ForeverFlip
     local DE=F.Disenchant
     local info=F.Util.itemInfo
@@ -107,7 +107,7 @@ class DisenchantReviewTests(unittest.TestCase):
         self.assertEqual(self.learned(''), '2:w:25=1')
 
 
-class AnalyticsReviewTests(unittest.TestCase):
+class AnalyticsListTests(unittest.TestCase):
     def test_shopping_and_disenchant_purchases_are_not_stock_to_sell(self):
         run(SETUP + '''local F=ForeverFlip;local c=F.Data.char(F.db,F.Engine.owner());local day=86400
         F.Data.addPosition(c,'c:10','Linen Cloth',20,2000,'shop',100,now-4*day,nil,'addon')

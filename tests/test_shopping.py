@@ -395,5 +395,74 @@ class SniperGearTests(unittest.TestCase):
         assert(#S.candidates==1 and S.candidates[1].key=='c:8170')''')
 
 
+
+class ShoppingListRemoveAllTests(unittest.TestCase):
+    def test_remove_all_asks_then_empties_the_list_and_keeps_orders(self):
+        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        StaticPopupDialogs = {}
+        local shown
+        StaticPopup_Show = function(which) shown = which end
+        assert(F.Shopping.add('c:10', 500, 20, 'Linen Cloth'))
+        assert(F.Shopping.add('c:20', 900, 5, 'Wool Cloth'))
+        assert(F.Shopping.order('c:30', 100, 1, 'Silk'))
+        UI.show('shop'); UI.refresh()
+        assert(UI.shopRemoveAll:IsShown() and UI.shopRemoveAll:IsEnabled())
+        UI.shopRemoveAll:Click()
+        assert(shown == 'FOREVERFLIP_SHOP_CLEAR' and #F.Shopping.keys() == 2, 'asked first, nothing removed yet')
+        StaticPopupDialogs.FOREVERFLIP_SHOP_CLEAR.OnAccept()
+        assert(#F.Shopping.keys() == 0 and F.Shopping.orderEntry('c:30'), 'the list is empty, the order stays')
+        UI.refresh()
+        assert(not UI.shopRemoveAll:IsEnabled())''')
+
+class PurchasePlannerTests(unittest.TestCase):
+    def test_an_entry_outside_its_hours_or_budget_is_no_deal(self):
+        run(SETUP + '''local F = ForeverFlip
+        local Sh = F.Shopping
+        assert(Sh.add('c:10', 500, 20, 'Linen Cloth'))
+        local hour = date('*t', now).hour
+        Sh.setPlan('c:10', { from = (hour + 2) % 24, to = (hour + 4) % 24 })
+        local why, opens = Sh.waiting('c:10')
+        assert(why == 'hours' and opens == (hour + 2) % 24 and Sh.entry('c:10') == nil, 'outside its hours')
+        Sh.setPlan('c:10', { from = hour, to = (hour + 1) % 24 })
+        assert(Sh.waiting('c:10') == nil and Sh.entry('c:10').qty == 20, 'inside its hours')
+        Sh.setPlan('c:10', { budget = 2000 })
+        assert(Sh.entry('c:10').qty == 4, 'the budget buys four at 500')
+        local rule = Sh.saved('c:10')
+        Sh.bought('c:10', 4, 'shop', { shoppingRule = rule, cost = 2000 })
+        assert(Sh.waiting('c:10') == 'budget' and Sh.entry('c:10') == nil, 'the budget is spent')
+        Sh.add('c:10', 600, 10, 'Linen Cloth')
+        assert(Sh.saved('c:10').plan and Sh.saved('c:10').plan.spent == 2000, 'an edit keeps the plan')
+        -- The budget's buy of today counts: two buys a day leave one.
+        Sh.setPlan('c:10', { perDay = 2 })
+        assert(Sh.waiting('c:10') == nil, tostring(Sh.waiting('c:10')))
+        Sh.bought('c:10', 1, 'shop', { shoppingRule = Sh.saved('c:10'), cost = 600 })
+        assert(Sh.waiting('c:10') == 'today', 'two buys a day')
+        now = now + 86400
+        assert(Sh.waiting('c:10') == nil, 'a new day')
+        Sh.setPlan('c:10', nil)
+        assert(Sh.saved('c:10').plan == nil)''')
+
+    def test_the_planner_panel_saves_and_the_row_says_what_it_waits_for(self):
+        run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
+        local Sh = F.Shopping
+        assert(Sh.add('c:10', 500, 20, 'Linen Cloth'))
+        UI.show('shop'); UI.refresh()
+        UI.selectShopping('c:10'); UI.refresh()
+        assert(UI.shopPlanButton:IsShown() and UI.shopPlanButton:IsEnabled())
+        UI.shopPlanButton:Click()
+        local f = UI.shopPlanner
+        assert(f:IsShown(), 'the planner opens over the chart')
+        local hour = date('*t', now).hour
+        f.from:SetText(tostring((hour + 3) % 24)); f.to:SetText(tostring((hour + 5) % 24))
+        f.budget:SetText('1g')
+        f.save:Click(); UI.refresh()
+        local p = Sh.saved('c:10').plan
+        assert(p.from == (hour + 3) % 24 and p.budget == 10000 and not f:IsShown())
+        local row
+        for _, r in ipairs(UI.shopTable.rows) do if r:IsShown() and r.key == 'c:10' then row = r end end
+        row = row or UI.shopTable.rows[1]
+        assert(row.cols[4]:GetText():find('waits until', 1, true), row.cols[4]:GetText())''')
+
+
 if __name__ == '__main__':
     unittest.main()

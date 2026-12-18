@@ -1,4 +1,4 @@
-"""Fixes from in-game checks: own auctions without competitors, sniper summary, Buy tab marks."""
+"""Own auctions without competitors, the sniper summary and the marks in the game's Buy tab."""
 
 import unittest
 

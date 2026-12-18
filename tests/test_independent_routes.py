@@ -6,10 +6,9 @@ Now the other route rides along as `alt`, each list shows its own route, and the
 To vendor page buys the vendor route. Selling -> My items says "AH / V" when held stock passes the
 thresholds of both routes, and the hover explains each."""
 
-import re
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, clean, run
 
 # Two cloth at 8c (a vendor pays 10c), the next lot at 50s, and 30 sold a day just below 50s.
 ROUTES = '''local F=ForeverFlip;local M=F.Market
@@ -23,10 +22,6 @@ local function judge(vendor, extra)
     return M.evaluate(rows,ctx)
 end
 '''
-
-
-def clean(text):
-    return re.sub(r'\|c[0-9a-fA-F]{8}|\|r', '', text)
 
 
 class MarketTests(unittest.TestCase):
