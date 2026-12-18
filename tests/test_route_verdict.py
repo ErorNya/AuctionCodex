@@ -25,6 +25,13 @@ class RouteVerdictTests(unittest.TestCase):
         local v=M.routeVerdict(r,{sure=0.95,reliable=true})
         assert(v.way=='vendor' and v.why=='vendor_more', v.why)''')
 
+    def test_a_vendor_paying_exactly_as_much_wins(self):
+        # "At least the auction house's profit": a tie is the vendor's, money at once.
+        run(VERDICT + '''local r={both=true,vendor={revenue=760,cost=0,cut=0,lost=0,profit=760},
+            auction={revenue=800,cost=0,cut=40,lost=0,profit=760}}
+        local v=M.routeVerdict(r,{sure=0.95,reliable=true})
+        assert(v.way=='vendor' and v.why=='vendor_more', v.why)''')
+
     def test_a_small_gain_is_not_worth_the_wait(self):
         run(VERDICT + '''local v=M.routeVerdict(routes(1000,1150),{sure=0.95,reliable=true})
         assert(v.way=='vendor' and v.why=='small_gain', v.why)
