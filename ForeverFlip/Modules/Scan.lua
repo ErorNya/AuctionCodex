@@ -894,7 +894,7 @@ local function finish(j, done)
                 soldToday, confirmed = S.trackLots(h, g.seq or {}, now, g.owners, key, j.scope, slice)
             end
             M.recordFlow(h, g.buckets, value, now, confirmed)
-            -- T24: the cheapest unit of this scan, the market reference's "now" (own lots left out).
+            -- The cheapest unit of this scan, the market reference's "now" (own lots left out).
             h.scan.low = low
             h.units = g.units
             -- Weekly pattern only for items traded often enough to have one.
@@ -925,7 +925,7 @@ local function finish(j, done)
                 last.n = g.units
                 last.o = sellers
                 F.Data.addDaySales(last, soldToday)
-                -- T24: the day's prices from own scans alone (shared scans write cm/cmin).
+                -- The day's prices from own scans alone (shared scans write cm/cmin).
                 if low and (not last.lmin or low < last.lmin) then
                     last.lmin = low
                 end
@@ -1597,7 +1597,7 @@ local function recover(j, now)
     return (j.waitLeft or 0) <= 0
 end
 
--- Rebuild of the derived sales statistics (T32)
+-- Rebuild of the derived sales statistics
 -- When a house's statistics were built by older formulas (F.Data.STATS_VERSION), the raw full scans
 -- still kept for it (ForeverFlipRaw, F.Raw.scansFor) are replayed, oldest first, through the same
 -- lot comparison as a live scan (S.trackLots, M.recordFlow) into separate tables per item; once the
@@ -1637,7 +1637,6 @@ function S.planRebuild(now)
     end
 end
 
--- The next house, or the end of the job.
 local function nextHouse(job)
     job.at = job.at + 1
     local scope = job.scopes[job.at]
@@ -2135,7 +2134,7 @@ function S.step()
         -- The largest complete list of the last day: a smaller one never lowers it (each part
         -- read as complete lowered the bar for the next, 185 344 down to 36 864 in game).
         local market = F.Data.market(F.db, j.scope)
-        -- When this house last had a complete full scan: item tooltips go quiet a day later (T31).
+        -- When this house last had a complete full scan: item tooltips go quiet a day later.
         market.scannedAt = j.finishAt
         -- Held: the helper brings this scan back once uploaded, and it is not merged again.
         F.Share.hold(j.scope, j.finishAt)

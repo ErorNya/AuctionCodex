@@ -961,7 +961,7 @@ function UI.checkBatch(scope, keys, verifyDeals, pricesOnly)
     -- On a large list the quick check is the default: one price query for every item, then the
     -- exact listings of the D.BULK_LIVE leading offers. Checking each listing one by one took
     -- minutes (110 listings at the throttle's pace); Shift-click still checks every listing, and a
-    -- purchase always checks its own lots first. The `checkAllListings` setting brings back the old way.
+    -- purchase always checks its own lots first. The `checkAllListings` setting checks every listing.
     local quick = not F.db.settings.checkAllListings or IsControlKeyDown and IsControlKeyDown()
     local fast = bulk and (pricesOnly or quick)
     local started =
@@ -1132,7 +1132,7 @@ local function refreshSell(slice)
     function way(item)
         local w = ways[item.key]
         if not w then
-            -- Each route judged apart (T11): "AH / V" (undecided) when the two both pass their
+            -- Each route judged apart: "AH / V" (undecided) when the two both pass their
             -- thresholds and the player has not chosen one.
             local name, value, quote, routes, chosen, strategy = F.Trade.sellWay(item.key, item.id, item.count, slice)
             local p = item.position
@@ -1618,7 +1618,7 @@ function UI.createAuctions(p)
         UI.refreshAuctions()
     end)
     -- A real search of the selected auction's item: Check all answers an item nobody else sold at
-    -- the last scan from that scan (T10), this asks the server now.
+    -- the last scan from that scan, this asks the server now.
     UI.searchOwned = button(p, "Search", 90, function()
         for _, a in ipairs(F.Trade.owned or {}) do
             if a.auctionID == UI.ownedSelected and a.key and not a.sold then
@@ -2292,7 +2292,7 @@ local function refreshAuctions()
             local status, cheapest, asOf = F.Trade.ownedStatus(a)
             r.cols[3]:SetText(cheapest and S.rowMoney(cheapest) or "-")
             if asOf and status == "alone" then
-                -- From the full scan, not a search (T10): marked, and said under the table.
+                -- From the full scan, not a search: marked, and said under the table.
                 status = "alone_scan"
             end
             if status == "sold" then

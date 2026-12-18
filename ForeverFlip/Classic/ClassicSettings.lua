@@ -1190,7 +1190,7 @@ ForeverFlip.classicWindow(function()
         hardcore = "Hardcore",
         vendorHunter = "Vendor hunter",
     }
-    -- The values live in Data (D.PRESETS): a new profile starts on Careful (T27).
+    -- The values live in Data (D.PRESETS): a new profile starts on Careful.
     UI.PRESETS = F.Data.PRESETS
     -- A preset writes its eight thresholds and reloads only their boxes: what is typed in the others
     -- stays as a draft for Save.

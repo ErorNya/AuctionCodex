@@ -765,7 +765,7 @@ function R.official(scope)
     end
 end
 
--- Reading the raw scans back (T32: the derived sales statistics are rebuilt from them)
+-- Reading the raw scans back (the derived sales statistics are rebuilt from them)
 -- The raw scans of one auction house, oldest first: a scan saved twice (same time) once, scans of
 -- other houses never, entries without rows or time left out.
 function R.scansFor(scope)
@@ -841,7 +841,7 @@ local function eachLot(text, id, name, fn)
     end
 end
 
--- T07: the cheapest unit price of item `id` in each raw full scan of `scope`, oldest first:
+-- The cheapest unit price of item `id` in each raw full scan of `scope`, oldest first:
 -- { { at, unit, n = units listed }, ... }.
 function R.pricePoints(scope, id, name)
     local out = {}

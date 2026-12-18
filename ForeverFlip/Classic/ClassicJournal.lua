@@ -217,7 +217,7 @@ ForeverFlip.classicWindow(function()
         return lines
     end
 
-    -- T21: one line on a chain purchase -> craft or disenchant -> sale: what the materials cost, what
+    -- One line on a chain purchase -> craft or disenchant -> sale: what the materials cost, what
     -- the products brought so far and the profit (final once every product is sold).
     function UI.chainSummary(char, id)
         local p = F.Data.chainProfit(char, id)
@@ -242,7 +242,7 @@ ForeverFlip.classicWindow(function()
     function UI.lotRow(lot)
         local soldEach = lot.sold > 0 and math.floor(lot.received / lot.sold + 0.5) or nil
         local closed = lot.left <= 0
-        -- Units made into other items (T21) took their cost along to the chain's products.
+        -- Units made into other items took their cost along to the chain's products.
         local profit = closed and (lot.received + (lot.convertedCost or 0) - lot.cost - (lot.lost or 0)) or nil
         return {
             sold = string.format("%d/%d", lot.sold, lot.qty),
@@ -254,7 +254,7 @@ ForeverFlip.classicWindow(function()
     end
 
     -- The way a lot came and is dealt, as the Journal's views name it: "craft" or "disenchant" (the
-    -- products of a chain, T21, or stock bought to disenchant), "bid" (won with a bid), "median" (a
+    -- products of a chain, or stock bought to disenchant), "bid" (won with a bid), "median" (a
     -- market reset), "vendor" (bought for a merchant) or "flip" (bought for resale; also purchases
     -- made elsewhere).
     function UI.lotKind(lot)

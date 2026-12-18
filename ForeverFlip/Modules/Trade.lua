@@ -145,9 +145,8 @@ function T.readyToBuy(deal)
         and lotReady(deal)
 end
 
--- The same test without its side effect. Buttons use T.wayShown: pressing one several times did
--- nothing in game ("the auction house is busy") before a refused click made background work rest
--- (T.wayFree); now the click after it goes through.
+-- The same test without its side effect. Buttons use T.wayShown: a refused click ("the auction
+-- house is busy") makes background work rest (T.wayFree), so the click after it goes through.
 -- `peek` false (a click): the throttle watchdog is kept up to date (AH.ready).
 function T.wayReady(peek)
     return F.AH.isOpen()
@@ -216,7 +215,7 @@ function T.buy(key, mode)
     if T.overLimit(cost) then
         return false, "spend_limit"
     end
-    -- T25: a resale below the median keeps to its own limits as well (a day's spending, a share
+    -- A resale below the median keeps to its own limits as well (a day's spending, a share
     -- of the money on hand).
     if deal.strategy == "median" and cost > F.Deals.medianRoom() then
         return false, "spend_limit"
@@ -260,7 +259,7 @@ function T.buy(key, mode)
         op.shopMin = deal.shopMin
         op.sellerLots = deal.sellerLots
         op.state, op.qty, op.cost, op.estimate = "quote", deal.qty, deal.cost, deal.cost
-        -- Подія ціни може надійти ще до повернення з виклику аукціону.
+        -- The price event can arrive before the quote call returns: the operation is set first.
         T.op = op
         if not pcall(F.AH.quote, deal.id, deal.qty) then
             if T.op == op then
@@ -1846,7 +1845,7 @@ function T.post(item, qty, price, duration)
         hours = T.DURATION_HOURS[duration], -- what the post went for (T.ownOutcomes)
         scope = F.Engine.scope(), -- the house whose own-auction list holds its auctions (T.onOwned)
     }
-    -- T32: the prediction at posting time, kept on the journal entry so Analytics can set it
+    -- The prediction at posting time, kept on the journal entry so Analytics can set it
     -- against what sold (Sure of the price in 2 days, Est./day at the price). `sureOne` marks that
     -- Sure as one of the price alone: older entries predicted the whole quantity.
     local okSure, sure = pcall(F.Deals.sureAt, item.key, price, qty, listing.at)
@@ -3274,7 +3273,7 @@ end
 
 local function rememberOwnedPrice(key, rows)
     -- Silence on a search of an item the player sells is WoW Forever's answer for "nobody else
-    -- sells it" (T10): the auction is shown as the only one, never as "no answer".
+    -- sells it": the auction is shown as the only one, never as "no answer".
     if rows == nil then
         F.Log.trace("owned.silent", "%s: no answer, taken as nobody else selling", tostring(key))
     end
@@ -3334,7 +3333,7 @@ function T.ownedStatus(a)
     end
     local cheapest = T.priceLevel(a.key, check.rows)
     if not cheapest then
-        -- asOf: answered from the full scan of that moment, not a search (Deals.startBatch, T10).
+        -- asOf: answered from the full scan of that moment, not a search (Deals.startBatch).
         return "alone", nil, check.asOf
     end
     if a.price and cheapest < a.price then

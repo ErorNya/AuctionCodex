@@ -238,7 +238,7 @@ ForeverFlip.classicWindow(function()
         local chart = CreateFrame("Frame", nil, top)
         chart:SetPoint("TOPLEFT", top, "TOPLEFT", 20 + LEFT_W, -50)
         chart:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -8, 22)
-        -- T32: how well Sure foretold the player's own posts (Analytics.calibration), under the chart.
+        -- How well Sure foretold the player's own posts (Analytics.calibration), under the chart.
         UI.calibrationText = text(top, "GameFontDisableSmall")
         UI.calibrationText:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 20 + LEFT_W, 6)
         UI.calibrationText:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -8, 6)

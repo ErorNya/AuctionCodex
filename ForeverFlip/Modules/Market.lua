@@ -759,7 +759,7 @@ end
 -- true when there was one. A lot of an unknown seller that vanished while a new lot of the same
 -- count appeared was most likely repriced (cancelled and posted again), not bought. Without seller
 -- names (raw scans, a list that does not name them) this is the only sign of it, and counting such
--- a lot as sold read every undercut as a sale (T32). It errs towards fewer sales.
+-- a lot as sold read every undercut as a sale. It errs towards fewer sales.
 local function takeCount(fresh, count)
     local tail = ":" .. count
     for key, n in pairs(fresh) do
@@ -1365,7 +1365,7 @@ M.soldAbove = soldAbove
 
 -- A whole lot that vanished is no purchase seen: it may be a cancel the next scan did not expose
 -- (posted again later, elsewhere, or by a seller the list does not name), or another reseller.
--- It counts as this share of a sale in Est./day and Sure alike (T32; Sure counted it half already,
+-- It counts as this share of a sale in Est./day and Sure alike (Sure counted it half already,
 -- Est./day counted it whole).
 M.LOT_WEIGHT = 0.5
 
@@ -1779,7 +1779,7 @@ function M.undercutRate(h)
     return { perHour = cuts / (s.hours + M.PRIOR_HOURS), cuts = cuts, hours = s.hours }
 end
 
--- Sample quality and confidence limits (T32)
+-- Sample quality and confidence limits
 -- What an Est./day or a Sure rests on, so a page can show "no reliable data" instead of a number
 -- made of one scan pair, and limits around the number otherwise. See docs/analytics-model.md.
 M.RELIABLE_PAIRS = 4 -- scan pairs compared lot by lot (an hour of 15-minute scans)
@@ -2097,7 +2097,7 @@ function M.advice(id, key, h, post, slice)
     return out.best and out or nil
 end
 
--- Held stock judged on each route apart (T11): the auction house and a vendor are two separate
+-- Held stock judged on each route apart: the auction house and a vendor are two separate
 -- tests, so a lot that passes one is not dropped from the other. `q` is a sell quote (F.Trade.quote:
 -- post, net, lost, tries, perDay, vendor, vendorHow, cost, guess, belowFloor and its market*
 -- fields), `count` the units, `s` the settings. Each route reads, for all `count` units:
@@ -2293,7 +2293,7 @@ function M.unitDeposit(id, kind, d, key, price)
     return v
 end
 
--- T07: the price of an item over time, for the chart of the price history window. Built from the
+-- The price of an item over time, for the chart of the price history window. Built from the
 -- daily history (`days`: { d = UTC day, m = usual price, min = cheapest }) and the raw full scans
 -- (`scans`: { { at, unit = cheapest unit price, n = units listed }, ... }, Raw.pricePoints).
 -- Returns { from, to, usual = { {t, v} }, cheap = { {t, v} }, scans = { {t, v, n} },
@@ -2423,7 +2423,7 @@ function M.seriesJoined(series, a, b)
     return true
 end
 
--- T31: the production chain of one unit of an item, for its tooltip. Four routes compared:
+-- The production chain of one unit of an item, for its tooltip. Four routes compared:
 --   auction     net after the cut and the deposits expected lost (M.advice), with Sure
 --   vendor      what a merchant pays
 --   disenchant  the expected value of the materials after the cut (Disenchant.value)
@@ -2535,7 +2535,7 @@ function M.breakEven(cost, qty, kind)
     return price
 end
 
--- T25: resale below the median ("Below median" on the Deals page, opt-in). Lots priced under the
+-- Resale below the median ("Below median" on the Deals page, opt-in). Lots priced under the
 -- item's median of the last M.MEDIAN_DAYS daily usual prices are bought and relisted at that
 -- median. It is a strategy of its own, with its own money limits. An item whose sales sample is
 -- not reliable (M.quality) is offered `weak` (greyed in Deals, "few sales data"): at most a day of
@@ -2783,7 +2783,7 @@ function M.evaluateMedian(rows, ctx)
     if not U.finite(exit) or exit <= 0 then
         return nil, "no_median"
     end
-    -- T24: own scans and shared scans far apart: the combined median mixes two different pictures.
+    -- Own scans and shared scans far apart: the combined median mixes two different pictures.
     if M.sourcesDisagree(h, now) then
         return nil, "sources_disagree"
     end
@@ -2877,7 +2877,7 @@ function M.evaluateMedian(rows, ctx)
     return best
 end
 
--- T24: market reference
+-- Market reference
 -- What an item's price has been, by source, for its tooltip and its history window. Only the
 -- history of the open house is read (it is kept per house and faction), so houses never mix:
 --   own        the player's own full scans; the only source of what was listed at a scan (the
@@ -3197,7 +3197,7 @@ function M.sourceGap(own, community)
 end
 
 -- True (and the gap) when the item's own and community prices of the last M.REF_DAYS disagree by
--- more than M.REF_DISAGREE: the combined median is then no target to buy below (T25 risk).
+-- more than M.REF_DISAGREE: the combined median is then no target to buy below.
 function M.sourcesDisagree(h, now)
     local days = type(h) == "table" and h.days or nil
     if type(days) ~= "table" or #days < M.REF_SPLIT_DAYS then

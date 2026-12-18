@@ -2142,7 +2142,7 @@ ForeverFlip.classicWindow(function()
         enough_stock = "%d: you already hold a day of their sales",
         blocked = "%d are on your ignore list",
     }
-    -- T25: why the Market reset page is empty: off, no sales measured yet, or what the last scan
+    -- Why the Market reset page is empty: off, no sales measured yet, or what the last scan
     -- turned its items down for, the most common first, each with what would change it (the old text
     -- named the rules but never which one stopped this house's items).
     local NO_MEDIAN = {

@@ -745,7 +745,7 @@ ForeverFlip.classicWindow(function()
         function way(item)
             local w = ways[item.key]
             if not w then
-                -- Each route judged apart (T11): "AH / V" (undecided) when the two both pass their
+                -- Each route judged apart: "AH / V" (undecided) when the two both pass their
                 -- thresholds and the player has not chosen one.
                 local name, value, quote, routes, chosen, strategy = F.Trade.sellWay(item.key, item.id, item.count)
                 local p = item.position
@@ -1146,7 +1146,7 @@ ForeverFlip.classicWindow(function()
         end)
         UI.checkOwned:SetPoint("LEFT", UI.refreshOwned, "RIGHT", 4, 0)
         -- A real search of the selected auction's item: Check all answers an item nobody else sold at
-        -- the last scan from that scan (T10), this asks the server now.
+        -- the last scan from that scan, this asks the server now.
         UI.searchOwned = button(bar, "Search", 80, function()
             for _, a in ipairs(F.Trade.owned or {}) do
                 if a.auctionID == UI.ownedSelected and a.key and not a.sold then
@@ -1615,7 +1615,7 @@ ForeverFlip.classicWindow(function()
                 local status, cheapest, asOf = F.Trade.ownedStatus(a)
                 r.cols[3]:SetText(cheapest and U.money(cheapest) or "-")
                 if asOf and status == "alone" then
-                    -- From the full scan, not a search (T10): marked, and said under the table.
+                    -- From the full scan, not a search: marked, and said under the table.
                     status = "alone_scan"
                 end
                 if status == "sold" then

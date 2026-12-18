@@ -1184,12 +1184,11 @@ end
 -- The game's own Buy, Sell or Auctions page is shown: the player works there, and a search sent
 -- now would replace what that page shows. Background searches wait meanwhile.
 --
--- That check alone was not enough: it looks only at the moment a query is sent. A query sent a
--- moment before the player opened the Buy tab took the player's own browse answer for its own and
--- asked for its next pages, and nothing knew the player had searched. Now the player's searches are
--- heard too (A.hookBrowse): for A.PLAYER_IDLE seconds after one, background work waits, unless
--- Forever Flip's own page is shown or the game's pages read as left. Pages are only read through the
--- widget API (IsShown); nothing is called on or written into them.
+-- That check looks only at the moment a query is sent: a query sent just before the player opens
+-- the Buy tab would take the player's browse answer for its own and ask for its next pages. So
+-- the player's searches are heard too (A.hookBrowse): for A.PLAYER_IDLE seconds after one,
+-- background work waits, unless Forever Flip's own page is shown or the game's pages read as left.
+-- Pages are only read through the widget API (IsShown); nothing is called on or written into them.
 A.PLAYER_IDLE = 60
 local PURCHASE = { "ItemBuyFrame", "CommoditiesBuyFrame", "BuyDialog" }
 local SELL = { "ItemSellFrame", "CommoditiesSellFrame" }
@@ -1283,7 +1282,7 @@ function A.gearKeys(id, name, results)
     end
     return out, not skipped
 end
--- Step 2: one exact version, and its next page.
+-- One exact version of an item, and its next page.
 function A.searchKey(key, inspect)
     A.noteItemSearch(key)
     if inspect and (inspect.minLevel > 0 or inspect.maxLevel > 0) then

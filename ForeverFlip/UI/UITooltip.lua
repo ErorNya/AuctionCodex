@@ -1267,7 +1267,7 @@ local function tooltipLines(tooltip, data)
         local at = view and view.exit or chainAdvice and chainAdvice.net and chainAdvice.post or usual
         if at and not view then
             local s = F.Deals.rateOf(key, h, at, now, sellQty)
-            -- T32: the sample behind Est./day and Sure; below the thresholds the reason, not a number.
+            -- The sample behind Est./day and Sure; below the thresholds the reason, not a number.
             local q = F.Market.quality(h, at, now)
             -- The same number as the Deals column (UI.perDayText); "~" and the reason while it rests
             -- on too few scans.

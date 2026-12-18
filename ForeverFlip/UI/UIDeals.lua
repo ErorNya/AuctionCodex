@@ -2698,7 +2698,7 @@ function UI.sureText(sure)
     return color .. pct .. "%|r"
 end
 
--- Sample quality (T32, F.Market.quality): what an Est./day or a Sure rests on. Below the
+-- Sample quality (F.Market.quality): what an Est./day or a Sure rests on. Below the
 -- thresholds the pages show "No reliable data" and the reason instead of the number.
 local QUALITY_REASONS = {
     no_data = "no lots compared yet: two full scans are needed",
@@ -2724,7 +2724,8 @@ local function rate(v)
 end
 
 -- Est./day as every page shows it: the same number (F.Deals.saleability at the price, one
--- formula; thin gear data leans on similar gear), the same format, and "~" before it while the sample is below the T32 thresholds
+-- formula; thin gear data leans on similar gear), the same format, and "~" before it while the
+-- sample is below the thresholds
 -- (UI.noReliable says why). A thin sample still gives the best estimate there is (sales over the
 -- hours watched plus M.PRIOR_HOURS, which pulls a few early sales towards 0); hiding it on one page
 -- and showing it on another made two answers to one question.
@@ -2978,7 +2979,7 @@ end
 -- The lines of a Check Sure (F.Deals.checkAt): what the price gives, and a plain warning when too
 -- few sales were seen to judge it, instead of a figure that reads as certain.
 function UI.checkLines(c)
-    -- T32: below the sample thresholds the figures are not shown as numbers.
+    -- Below the sample thresholds the figures are not shown as numbers.
     local q = c.quality
     local unreliable = q and not q.reliable
     local perDay = c.sale and c.sale.known and UI.perDayText(c.sale.perDay, q, c.sale) or "-"
@@ -3058,7 +3059,7 @@ function UI.expectedLine(d, perDay, expected, approx)
     return line
 end
 
--- T25: a resale below the median: what it buys, the median it relists at, the profit after the
+-- A resale below the median: what it buys, the median it relists at, the profit after the
 -- cut and the deposits, and its risk (Sure with its limits, the sales sample behind them).
 function UI.medianDetail(d, roi, each, estimate, now)
     local lines = {
@@ -3308,7 +3309,7 @@ function UI.dealDetail(d, estimate, h, now)
         lines[#lines + 1] = why
     end
     local floor = U.finite(d.exit) and math.floor(0.85 * d.exit) or nil
-    -- T32: the sample behind Demand and Sure. Below the thresholds the same numbers as the columns,
+    -- The sample behind Demand and Sure. Below the thresholds the same numbers as the columns,
     -- Demand marked "~" (Sure "?"), and the reason under them.
     local q = U.finite(d.exit) and F.Market.quality(h, d.exit, now) or nil
     local thin = q and not q.reliable and (q.reason ~= "no_data" or (estimate and estimate.known))

@@ -125,7 +125,7 @@ ForeverFlip.classicWindow(function()
             return true -- Stop scan
         end
         local cooldown = math.floor(F.Scan.cooldown())
-        -- T06/T08: pressable only when the scan would be sent (S.canStart runs Scan.start's checks).
+        -- Pressable only when the scan would be sent (S.canStart runs Scan.start's checks).
         return (
             quickOffered(cooldown)
             or F.Sniper.quick ~= nil
@@ -146,8 +146,8 @@ ForeverFlip.classicWindow(function()
             UI.bulkButton:SetText(L("Stop"))
             UI.bulkButton:SetEnabled(true)
         else
-            -- During a full scan this reads Check all (pressable: the checks wait for the scan) rather
-            -- than Stop, which used to end the scan the player was waiting for.
+            -- During a full scan this reads Check all (pressable: the checks wait for the scan):
+            -- Stop would end the scan the player is waiting for.
             UI.bulkButton:SetText(L("Check all"))
             UI.bulkButton:SetEnabled(
                 scope ~= nil and #keys > 0 and F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking()
@@ -551,8 +551,8 @@ ForeverFlip.classicWindow(function()
     -- The marks in the game's Buy tab must leave its code untouched: the game blames an addon for any
     -- protected action (a purchase) whose code read a value the addon wrote or made. Calling the list's
     -- own Lua methods (ForEachFrame, GetElementData, GetItemID) or writing a field into its rows did
-    -- both, twice a second, and a new player buying in the Buy tab saw "ForeverFlip has been blocked
-    -- from an action only available to the Blizzard UI". Now the rows come from the game's own method
+    -- both, and the player buying in the Buy tab sees "ForeverFlip has been blocked from an action
+    -- only available to the Blizzard UI". So the rows come from the game's own method
     -- ScrollBox:GetFrames() (the view's list; the widget is not a Lua table, so not ScrollTarget),
     -- their data is only read (rawget), and the marks are kept here (in `marks`, above highlightBrowse).
 
@@ -636,7 +636,7 @@ ForeverFlip.classicWindow(function()
     -- Price history window -------------------------------------------------------------------------------
     local HISTORY_DAYS = F.Market.MONTH_KEPT
 
-    -- T24: the market reference of the window, one row a line; with the house's scan data a day old
+    -- The market reference of the window, one row a line; with the house's scan data a day old
     -- (UI.staleData), only that.
     function UI.referenceText(key, h, now)
         local lines = { UI.C.head .. L("Market reference (14 days)") .. "|r" }
@@ -807,7 +807,7 @@ ForeverFlip.classicWindow(function()
             w.timing:SetMaxLines(2)
             w.timing:SetJustifyH("CENTER")
 
-            -- T24: the market reference, under the title.
+            -- The market reference, under the title.
             w.reference = text(w, "GameFontHighlightSmall")
             w.reference:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -32)
             w.reference:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -32)
@@ -853,7 +853,7 @@ ForeverFlip.classicWindow(function()
         w:Show()
     end
 
-    -- T07: the price over time above the bars, drawn with plain textures: the usual price of each
+    -- The price over time above the bars, drawn with plain textures: the usual price of each
     -- hour or day as a yellow line, the cheapest unit of each raw full scan as blue dots, and grey bands where
     -- no data came (no scan ran). F.Market.priceSeries makes the points.
     UI.CHART = { x = 14, y = 240, width = 492, height = 120, dot = 3 }

@@ -638,7 +638,7 @@ function C.computeProfits(countUnlearned, now, history)
     return out, unlearned
 end
 
--- T21: a saved recipe was cast (a recipe's ID is its spell's). Materials the player holds as
+-- A saved recipe was cast (a recipe's ID is its spell's). Materials the player holds as
 -- positions (bought on the auction house) carry their cost to the product as a chain
 -- (F.Data.convert); materials not held are not counted. Nothing when no material is held.
 C.pending = C.pending or {}

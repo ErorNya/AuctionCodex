@@ -276,7 +276,7 @@ function A.results(days, now, scope, hourFilter)
 end
 
 -- The way a lot came and is dealt (F.STRATEGIES ids), as the Journal and the strategy results name
--- it: "craft" or "disenchant" (the products of a chain, T21, or stock bought to disenchant), "bid"
+-- it: "craft" or "disenchant" (the products of a chain, or stock bought to disenchant), "bid"
 -- (won with a bid), "median" (a market reset), "vendor" (bought for a merchant) or "flip" (bought
 -- for resale; also purchases made elsewhere).
 function A.lotKind(lot)
@@ -414,8 +414,8 @@ local function rowOf(key, h, b)
     end
 end
 
--- A bounded worst-first heap keeps only the fifty rows the page can show. Sorting the whole
--- history in six different ways used to make the final, unsliced build step the most expensive.
+-- A bounded worst-first heap keeps only the fifty rows the page can show: sorting the whole
+-- history six ways would make the final, unsliced build step the most expensive.
 local VIEWS = { "liquid", "gaps", "falling", "rising", "cheapNow", "sellNow" }
 local function better(a, b)
     return a.value > b.value or a.value == b.value and a.row.key < b.row.key
@@ -720,7 +720,7 @@ function A.realm(back, now)
     return out
 end
 
--- T32: Sure against what happened. Every post the journal holds with its Sure (Trade.post keeps it)
+-- Sure against what happened. Every post the journal holds with its Sure (Trade.post keeps it)
 -- whose horizon (M.SURE_HOURS) has passed is a record: did sales of the item, booked by invoice,
 -- reach the posted units within it? Sales of the item count for each post they follow, so posts of
 -- one item close together share them. Returns M.calibration's result plus `predicted` and

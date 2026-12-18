@@ -52,7 +52,7 @@ D.DEFAULTS = {
     vendorMargin = 0,
     spendLimit = 0, -- gold one auction house visit may spend on deals (0 = no limit)
     leaveLots = 0, -- cheap lots (or commodity units) of a deal left for other buyers
-    -- T25: the market reset (Deals -> Market reset, internal id "median"): every lot under the
+    -- The market reset (Deals -> Market reset, internal id "median"): every lot under the
     -- usual price bought to relist alone. Always on (0 in medianShare or medianDayGold is off); its
     -- own money limits come on top of the ordinary ones.
     median = true,
@@ -437,7 +437,7 @@ function D.addDaySales(d, sold)
     D.setDaySales(d, (own or 0) + sold, shared)
 end
 
--- Derived sales statistics (T32). What is observed and what is inferred are kept apart:
+-- Derived sales statistics. What is observed and what is inferred are kept apart:
 --   observed  per item h.scan (usual price, listed units by level), h.days[].d/min/m/n, h.t, h.units,
 --             h.lots/lotsAt/lotOwners (the last scan's lots), the full scans in ForeverFlipRaw, and
 --             the journals, invoices and settings of every character (never touched here);
@@ -1303,7 +1303,7 @@ local function lotKind(mode, bid)
 end
 
 -- Only purchases of the same kind join the item's last lot. The products of a craft or a
--- disenchant (T21: `chain`) are a lot of their own, and nothing joins them.
+-- disenchant (`chain`) are a lot of their own, and nothing joins them.
 local function lotToJoin(lots, key, at, mode, bid, chain, strategy)
     if chain then
         return nil
@@ -1801,7 +1801,7 @@ function D.recount(char, deposit)
 end
 
 -- Positions: what was bought and not yet sold, with its cost (average price).
--- `chain` (T21): the units are the products of a craft or a disenchant (D.convert), not a purchase:
+-- `chain`: the units are the products of a craft or a disenchant (D.convert), not a purchase:
 -- their cost was spent on the materials, so the item's bought/spent totals are left alone.
 -- `strategy` (Deals): "median" for a market reset; it keeps its own lots, and the position
 -- remembers the way it was bought for (p.strategy, p.bought) so Selling keeps it (Trade.sellWay).
@@ -1912,7 +1912,7 @@ function D.takePosition(char, key, qty)
     return cost
 end
 
--- T21: chains. Held units made into other items: `op` "disenchant" or "craft", `inputs` and
+-- Chains. Held units made into other items: `op` "disenchant" or "craft", `inputs` and
 -- `outputs` { { key, name, qty }, ... } (an output may carry `value`, its unit price, to share the
 -- cost by worth; else by units). The inputs leave their positions and their oldest lots at the
 -- positions' cost (lot.converted, lot.convertedCost and a movement of kind `op`); the outputs become

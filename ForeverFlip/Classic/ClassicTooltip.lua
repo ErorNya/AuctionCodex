@@ -113,7 +113,7 @@ ForeverFlip.classicWindow(function()
         return units, price
     end
 
-    -- T31: ForeverFlip's tooltip block is replaced by a short warning once the house's scan data
+    -- ForeverFlip's tooltip block is replaced by a short warning once the house's scan data
     -- are a day old. Fresh data come either way, and either is enough: a complete full scan in the
     -- game (scannedAt; older saved data: peak.at) or a scan of the house brought by the Sync helper
     -- (syncScanAt, Raw.importCommunity). Sync is optional. Prices, Sure, Est/day, analytics and advice
@@ -207,7 +207,7 @@ ForeverFlip.classicWindow(function()
         orange(L("Run a Full scan, or ForeverFlip Sync and then /reload."))
     end
 
-    -- T31: the production chain of the item: sell it on the auction house, to a vendor, disenchant it
+    -- The production chain of the item: sell it on the auction house, to a vendor, disenchant it
     -- or craft it into something (F.Market.chainRoutes). Kept per item until the next scan data (or
     -- UI.CHAIN_KEEP seconds: a merchant's price or a recipe can come meanwhile).
     UI.CHAIN_KEEP = 300
@@ -355,7 +355,7 @@ ForeverFlip.classicWindow(function()
         return label
     end
 
-    -- T24: the market reference of an item (F.Market.marketReference): its prices of the last 14 days
+    -- The market reference of an item (F.Market.marketReference): its prices of the last 14 days
     -- from the player's own scans and from shared (community) scans, apart, with the cheapest of the
     -- last own scan. Only the open house's history is read. Kept per item until the house's scan data,
     -- the item's last scans or the day change, or UI.REFERENCE_KEEP seconds pass (the age of the last
@@ -820,7 +820,7 @@ ForeverFlip.classicWindow(function()
             local at = chainAdvice and chainAdvice.net and chainAdvice.post or usual
             if at then
                 local s = F.Deals.rateOf(key, h, at, now, sellQty)
-                -- T32: the sample behind Est./day and Sure; below the thresholds the reason, not a number.
+                -- The sample behind Est./day and Sure; below the thresholds the reason, not a number.
                 local q = F.Market.quality(h, at, now)
                 -- The same number as the Deals column (UI.perDayText); "~" and the reason while it rests
                 -- on too few scans.

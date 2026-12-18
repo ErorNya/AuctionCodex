@@ -739,8 +739,8 @@ function D.sellQty(d, key)
 end
 
 -- Sure of an item at a price: the chance a lot listed at that price sells within M.SURE_HOURS. One
--- number for an item and a price on every page, whatever the quantity (a stack of 37 and one of 11
--- used to read 26% at 8s98c beside 41% at 9s57c); how many sell is Est./day's to say. Kept
+-- number for an item and a price on every page, whatever the quantity: how many sell is Est./day's
+-- to say. Kept
 -- D.SURE_KEEP seconds; it changes with the sales data and with the lots of the last scan, which are
 -- the queue in front of the price (Market.listedBelow). D.sureRange reads the same entry.
 function D.sureAt(key, price, now)
@@ -805,7 +805,7 @@ function D.sureAt(key, price, now)
     return sure, parts
 end
 
--- T32: Sure with its 80% limits (Market.sureLimits), kept in the same entry as the Sure of that
+-- Sure with its 80% limits (Market.sureLimits), kept in the same entry as the Sure of that
 -- price. Returns sure, low, high; nil when there is no Sure.
 function D.sureRange(key, price, now)
     now = now or clock()
@@ -1308,7 +1308,7 @@ function D.sellPriceOf(key, history)
     return price, h
 end
 
--- T32: how good the sales sample of an item is at `price` (Market.quality).
+-- How good the sales sample of an item is at `price` (Market.quality).
 function D.qualityAt(key, price, now)
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
     return F.Market.quality(h, price, now or clock())
@@ -1335,7 +1335,7 @@ function D.checkAt(key, price, qty, cost, risk, now)
         out.roi = cost > 0 and out.profit / cost or nil
     end
     out.thin = not U.finite(sure) or not sale.known or (sale.pairs or 0) < 2
-    -- T32: the sample behind the figures and their 80% limits.
+    -- The sample behind the figures and their 80% limits.
     out.quality = D.qualityAt(key, price, now)
     if U.finite(sure) then
         local _, low, high = D.sureRange(key, price, now)
@@ -2719,7 +2719,7 @@ local function onlyYours(key)
 end
 D.onlyYours = onlyYours
 
--- T10: an item the player has listed whose search went unanswered, and that the last full scan (of
+-- An item the player has listed whose search went unanswered, and that the last full scan (of
 -- any age) saw no other seller of. On WoW Forever that silence is the usual answer for "nobody else
 -- sells it"; sending it once more in the same batch only doubled the wait (30 items: 6 minutes).
 -- Such a key is reported once as "no answer" instead of retried. It is never taken as "cheapest".
@@ -3921,7 +3921,7 @@ function D.startBatch(scope, keys, mode, bulk, liveLimit)
             end)
             return
         end
-        -- T10: Check all on My auctions. An item of the player's that the last full scan (up to
+        -- Check all on My auctions. An item of the player's that the last full scan (up to
         -- D.ALONE_AGE old) saw no other seller of, and no check since saw one of: its search would
         -- wait D.FAST_WAIT for an answer WoW Forever never sends. Answered at once as "only
         -- yours as of the scan" (asOf); the page says how old that is and a Search button sends a

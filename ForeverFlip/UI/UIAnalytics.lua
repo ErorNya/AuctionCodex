@@ -400,7 +400,7 @@ function UI.createAnalytics(p)
     chart:SetPoint("TOPLEFT", top, "TOPLEFT", 34 + LEFT_W, -50)
     chart:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -8, 22)
     UI.theme.editor(chart)
-    -- T32: how well Sure foretold the player's own posts (Analytics.calibration), under the chart.
+    -- How well Sure foretold the player's own posts (Analytics.calibration), under the chart.
     UI.calibrationText = text(top, "GameFontDisableSmall")
     UI.calibrationText:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 34 + LEFT_W, 6)
     UI.calibrationText:SetPoint("BOTTOMRIGHT", top, "BOTTOMRIGHT", -8, 6)
@@ -610,7 +610,6 @@ function UI.buildOverview(p, head)
     local gap = UI.PAGE_GAP or 10
     local o = { counts = {} }
     UI.overview = o
-    -- Where your gold is.
     local gold = overviewCard(p, L("Where your gold is"))
     o.gold = gold
     local anchor

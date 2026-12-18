@@ -257,7 +257,7 @@ function UI.lotHistory(lot)
     return lines
 end
 
--- T21: one line on a chain purchase -> craft or disenchant -> sale: what the materials cost, what
+-- One line on a chain purchase -> craft or disenchant -> sale: what the materials cost, what
 -- the products brought so far and the profit (final once every product is sold).
 function UI.chainSummary(char, id, lots)
     local p = F.Data.chainProfit(char, id, lots)

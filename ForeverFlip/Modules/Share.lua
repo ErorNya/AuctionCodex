@@ -690,7 +690,7 @@ function S.mergeDay(h, day, it, own, site)
             end
             d.m = d.m or it.m
             d.n = d.n or it.n
-            -- T24: the day's prices from shared scans alone (own scans write lm/lmin).
+            -- The day's prices from shared scans alone (own scans write lm/lmin).
             if it.min and (not d[fmin] or it.min < d[fmin]) then
                 d[fmin] = it.min
             end

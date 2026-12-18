@@ -621,7 +621,7 @@ function DE.observedRange(id)
     end
 end
 
--- T21: an item bought for disenchanting (a held position) and disenchanted: the materials carry
+-- An item bought for disenchanting (a held position) and disenchanted: the materials carry
 -- its cost as a chain (F.Data.convert), shared by their prices. Nothing for an item not held.
 function DE.chain(c, got)
     local key = F.AH.keyFor(c.id, c.link)

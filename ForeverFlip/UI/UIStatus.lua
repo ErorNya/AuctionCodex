@@ -169,7 +169,7 @@ function UI.scanReady()
         return true -- Stop scan
     end
     local cooldown = math.floor(F.Scan.cooldown())
-    -- T06/T08: pressable only when the scan would be sent (S.canStart runs Scan.start's checks).
+    -- Pressable only when the scan would be sent (S.canStart runs Scan.start's checks).
     return (
         quickOffered(cooldown)
         or F.Sniper.quick ~= nil
@@ -214,8 +214,8 @@ function UI.refreshStatus()
         UI.bulkButton:SetText(L("Stop"))
         UI.bulkButton:SetEnabled(true)
     else
-        -- During a full scan this reads Check all (pressable: the checks wait for the scan) rather
-        -- than Stop, which used to end the scan the player was waiting for.
+        -- During a full scan this reads Check all (pressable: the checks wait for the scan):
+        -- Stop would end the scan the player is waiting for.
         UI.bulkButton:SetText(L("Check all"))
         UI.bulkButton:SetEnabled(
             F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking() and UI.hasStatusTargets()
@@ -583,8 +583,8 @@ end
 -- The marks in the game's Buy tab must leave its code untouched: the game blames an addon for any
 -- protected action (a purchase) whose code read a value the addon wrote or made. Calling the list's
 -- own Lua methods (ForEachFrame, GetElementData, GetItemID) or writing a field into its rows did
--- both, twice a second, and a new player buying in the Buy tab saw "Forever Flip has been blocked
--- from an action only available to the Blizzard UI". Now the rows come from the game's own method
+-- both, and the player buying in the Buy tab sees "Forever Flip has been blocked from an action
+-- only available to the Blizzard UI". So the rows come from the game's own method
 -- ScrollBox:GetFrames() (the view's list; the widget is not a Lua table, so not ScrollTarget),
 -- their data is only read (rawget), and the marks are kept here (in `marks`, above highlightBrowse).
 
@@ -1180,7 +1180,7 @@ function UI.showHistory(key, link)
     w:Show()
 end
 
--- T07: the price over time above the bars, drawn with plain textures: the usual price of each
+-- The price over time above the bars, drawn with plain textures: the usual price of each
 -- hour or day as a yellow line, the cheapest unit of each raw full scan as blue dots, and grey bands where
 -- no data came (no scan ran). F.Market.priceSeries makes the points.
 UI.CHART = { x = 14, y = 240, width = 492, height = 120, dot = 3 }
