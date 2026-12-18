@@ -8,7 +8,7 @@
 
 This audit combines the local addon mirrors in `references/addons/`, public GitHub issue/PR/discussion records, Blizzard API documentation and a fresh Lua 5.1 mock run. It does not claim that every addon in the ecosystem was exhaustively reviewed. It covers the locally mirrored Forever addons and the public repositories that repeatedly expose the same API, auction-state, tooltip, mail and accounting failure modes.
 
-The new diagnostic runner is [`tools/midnight_qa_probes.py`](../../tools/midnight_qa_probes.py). It runs each case in a fresh mocked client and deliberately reports unsafe current behaviour instead of treating it as a passing test.
+The new diagnostic runner is `tools/midnight_qa_probes.py`. It runs each case in a fresh mocked client and deliberately reports unsafe current behaviour instead of treating it as a passing test. It was removed on 2026-12-18 because nothing ran it; it stays in Git history (last at `4a1d2d1`).
 
 | Result | Meaning | Count |
 |---|---|---:|
@@ -146,7 +146,7 @@ Those controls do **not** close the new cases in this report. In particular, exi
 
 ## QA matrix and release gate
 
-### Automated probes now in the repository
+### Automated probes (removed since)
 
 Run from the repository root:
 
