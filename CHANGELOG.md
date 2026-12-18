@@ -15,7 +15,8 @@ All notable changes are listed here. The format follows
   automatic scan). The auction window stays hidden until the setup ends, so the first choices
   come before the first page. **Skip setup** keeps the defaults; after an update the window opens once
   on the notes, and **Next** walks through the setup again. Window size offers **Pixel Perfect**
-  beside 80% to 110%, and each helper has an on/off switch.
+  beside 80% to 110%, and each helper has an on/off switch. Pointing at a trading preset lists its
+  thresholds in plain words, and the step explains ROI: the profit as a share of what you pay.
 - **A click on the deal banner opens that deal.** Deals opens on All with the deal selected,
   scrolled into view and checked, so Buy is the next click. Pointing at the banner keeps it on
   screen; a right-click closes it. A shopping-list find opens the Shopping list.

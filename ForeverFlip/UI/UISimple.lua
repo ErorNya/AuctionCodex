@@ -158,6 +158,49 @@ local PRESET_NOTES = {
     hardcore = { "wallet", "Keep more gold" },
     vendorHunter = { "shopping-bag", "Small vendor profits" },
 }
+-- Who each preset is for, the first line of its tooltip on the Trading step.
+local PRESET_WHO = {
+    careful = "For a start: only clear deals with a high margin, so fewer of them and little at risk.",
+    balanced = "The usual choice: a fair margin, and most of your gold may go into deals.",
+    aggressive = "More deals with thinner margins, and nearly all your gold may go out at once.",
+    hardcore = "For a hardcore realm, where a death loses the gold you carry: clear deals, less gold out at once.",
+    vendorHunter = "Small, safe profits: items a merchant pays more for than they cost on the auction house.",
+}
+
+-- A preset's eight thresholds in plain words, for a player who has never seen them.
+local function presetTip(name)
+    local p = UI.PRESETS[name]
+    local pct = function(v)
+        return math.floor(v * 100 + 0.5)
+    end
+    return L(PRESET_WHO[name] or "")
+        .. "\n\n"
+        .. string.format(
+            L("Resale: a deal needs at least %s profit and %d%% ROI."),
+            U.money(p.minProfit),
+            pct(p.minROI)
+        )
+        .. "\n"
+        .. string.format(
+            L("To vendor: at least %s profit an item and %s a deal, %d%% ROI."),
+            U.money(p.vendorMinProfit),
+            U.money(p.vendorMinDeal),
+            pct(p.vendorMinROI)
+        )
+        .. "\n"
+        .. string.format(
+            L("One deal may use %d%% of your gold; one item may hold %d%% of it."),
+            pct(p.spendShare),
+            pct(p.itemShare)
+        )
+        .. "\n"
+        .. string.format(L("Deal banner from %s profit."), U.money(p.alertMinProfit))
+        .. "\n\n"
+        .. L(
+            "ROI (return on investment): the profit as a share of what you pay. 20% ROI is 2g profit on a 10g purchase."
+        )
+end
+
 local SHARES = { 0.25, 0.4, 0.65, 0.8, 0.95 }
 local SCALES = { 80, 90, 100, 110 }
 local HELPERS = {
@@ -532,11 +575,21 @@ local function buildWelcome()
             w.refreshPage()
         end)
         card.line:SetText(detail)
+        UI.tip(card, UI.PRESET_LABELS[name], presetTip(name), "ANCHOR_RIGHT")
         local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
         card:SetPoint("TOPLEFT", trade, "TOPLEFT", col * (third + 12), -62 - row * 102)
         card.preset = name
         w.presetCards[#w.presetCards + 1] = card
     end
+    -- What the two numbers on each card mean, for a first visit.
+    local roi = fs(trade, sub, nil)
+    roi:SetPoint("TOPLEFT", trade, "TOPLEFT", 0, -62 - 2 * 102 - 4)
+    roi:SetPoint("RIGHT", trade, "RIGHT", 0, 0)
+    roi:SetText(
+        L("ROI is the profit as a share of what you pay: 20% ROI is 2g profit on a 10g purchase.")
+            .. "\n"
+            .. L("Per deal: the most of your gold one purchase may use. Point at a profile for all its numbers.")
+    )
 
     -- 4. Limits: what a visit may spend and what one deal may take of the money on hand.
     local limits = page(4, "Spending limits", "Forever Flip never buys above these, whatever the deal.")

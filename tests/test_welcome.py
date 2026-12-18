@@ -49,6 +49,21 @@ class WelcomeTests(unittest.TestCase):
         w.nextButton:Click()
         assert(not w:IsShown() and F.db.settings.spendLimit == 250)""")
 
+    def test_every_preset_explains_its_numbers_and_roi(self):
+        run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
+        UI.showWelcome()
+        local shown = {}
+        GameTooltip = {SetOwner=function() end, Show=function() end, Hide=function() end,
+            SetText=function(_, t) shown[#shown+1]=t end, AddLine=function(_, t) shown[#shown+1]=t end,
+            NumLines=function() return 0 end}
+        UI.tipShow = function() end
+        for _, card in ipairs(UI.welcomeFrame.presetCards) do
+            shown = {}
+            card:GetScript('OnEnter')(card)
+            local body = table.concat(shown, ' ')
+            assert(body:find('ROI', 1, true) and body:find('Resale', 1, true) and body:find('To vendor', 1, true), body)
+        end""")
+
     def test_the_deal_banner_opens_its_deal(self):
         run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI
         UI.showDealNotice('Test', 500, 'i:30')
