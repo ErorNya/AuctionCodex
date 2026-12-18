@@ -231,7 +231,8 @@ function UI.attach()
     if not AuctionHouseFrame then
         return
     end
-    if UI.win.frame and UI.win.frame:IsShown() then
+    -- Shown, or hidden behind the first setup (UI.win.veiled): the game's frame stays out of sight.
+    if UI.win.frame and (UI.win.frame:IsShown() or UI.win.veiled) then
         UI.win.placeHouse()
     end
     local page = CreateFrame("Frame", nil, AuctionHouseFrame)

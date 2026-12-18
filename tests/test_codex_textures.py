@@ -281,8 +281,8 @@ class CodexTextureTests(unittest.TestCase):
         local tab = house.Tabs[1]
         tab.SetDisabledFontObject, tab.SetPoint = changed, changed
         fire("AUCTION_HOUSE_SHOW")
-        assert(UI.win.frame:IsShown() and UI.frame:IsShown() and UI.welcomeFrame:IsShown())
-        assert(UI.win.view=="codex" and alpha==0 and scale==.85)
+        assert(not UI.win.frame:IsShown() and UI.win.veiled and UI.welcomeFrame:IsShown())
+        assert(UI.win.view=="codex" and alpha==0 and scale==.85, 'the game frame stays hidden behind the setup')
         assert(#points==1 and points[1][1]=="TOPLEFT" and points[1][2]==UIParent
             and points[1][3]=="TOPRIGHT" and points[1][4] > 0)
         assert(not rawget(house,"codexBg") and not rawget(house,"codexMoney") and not styled)

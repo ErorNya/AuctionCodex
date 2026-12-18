@@ -34,8 +34,9 @@ class WindowTests(unittest.TestCase):
                     F.db.introSeen = false
                     fire('AUCTION_HOUSE_SHOW')
                     local frame = ui.frame
-                    assert(ui.awaitingHouse and ui.win.view == 'codex' and frame:IsVisible())
-                    assert(ui.welcomeFrame:IsShown() and not ui.tab)
+                    assert(ui.awaitingHouse and ui.win.view == 'codex' and ui.win.veiled)
+                    assert(ui.welcomeFrame:IsShown() and not ui.tab and not ui.win.frame:IsShown(),
+                        'the first setup shows alone')
                     AuctionHouseFrame = house
                 """ + event + """
                     assert(ui.tab and frame == ui.frame and not ui.awaitingHouse)

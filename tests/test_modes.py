@@ -25,10 +25,15 @@ class ModeTests(unittest.TestCase):
     def test_the_welcome_page_shows_once_and_picks_the_mode(self):
         run(SIMPLE + """F.db.introSeen = nil
         UI.auctionHouseShown()
-        assert(UI.welcomeFrame:IsShown() and F.db.introSeen)
+        assert(UI.welcomeFrame:IsShown() and not F.db.introSeen and not UI.win.frame:IsShown())
+        fire('AUCTION_HOUSE_CLOSED')
+        assert(not F.db.introSeen, 'closing the house before the end keeps the setup for next time')
+        fire('AUCTION_HOUSE_SHOW')
+        assert(UI.welcomeFrame:IsShown() and not UI.win.frame:IsShown())
         UI.welcomeFrame.expertChoice:Click()
         UI.welcomeFrame.skip:Click()
-        assert(not UI.welcomeFrame:IsShown() and F.db.settings.mode == 'expert')
+        assert(not UI.welcomeFrame:IsShown() and F.db.settings.mode == 'expert' and F.db.introSeen)
+        assert(UI.win.frame:IsShown() and UI.frame:IsShown(), 'the window opens once the setup ends')
         UI.auctionHouseShown()
         assert(not UI.welcomeFrame:IsShown() and not (UI.simple and UI.simple:IsShown()))""")
 

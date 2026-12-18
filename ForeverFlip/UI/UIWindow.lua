@@ -137,7 +137,7 @@ function W.placeHouse()
     end
     W.placing = true
     local ok, err = pcall(function()
-        if not win:IsShown() then
+        if not win:IsShown() and not W.veiled then
             local saved = W.nativeHouse
             if saved and saved.frame == house then
                 house:SetAlpha(saved.alpha)
@@ -1029,6 +1029,7 @@ end
 -- another addon's tab to click.
 W.view = "codex"
 function W.show(view, tab)
+    W.veiled = nil
     local win = W.create()
     W.view = view or W.view or "codex"
     if W.view ~= "codex" and F.Trade.op and (F.Trade.op.state == "quote" or F.Trade.op.state == "quoted") then
@@ -1094,7 +1095,18 @@ function W.raiseHeader()
     head:Show()
 end
 
+-- The first setup (UI.showWelcome) hides the window until it is done: the window is laid out and
+-- the game's frame kept off screen as when it shows, but only the setup is on screen.
+function W.veil()
+    local win = W.frame
+    if win and win:IsShown() then
+        W.veiled = true
+        win:Hide()
+    end
+end
+
 function W.hide()
+    W.veiled = nil
     if W.menu then
         W.menu:Hide()
     end

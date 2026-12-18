@@ -71,8 +71,8 @@ history, because the listings are separate, and counts the 15% cut.
 
 ## Simple and expert mode
 
-The first time you open the auction house, the welcome window walks through a short setup in five
-steps: **Welcome** (what is new), **Look** (Modern or Classic 3.5, simple or expert mode, window size),
+The first time you open the auction house, the welcome window walks through a short setup before
+the auction window shows, in five steps: **Welcome** (what is new), **Look** (Modern or Classic 3.5, simple or expert mode, window size or Pixel Perfect),
 **Trading** (one of the five presets), **Limits** (gold per visit and the share one deal may use) and
 **Helpers** (sniper, deal banner and sound, prices in tooltips, automatic scan). A preset, limit or
 helper applies at once; the mode on **Finish**, and Classic 3.5 after a reload. **Skip setup** keeps

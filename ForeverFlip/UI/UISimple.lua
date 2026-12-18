@@ -168,45 +168,66 @@ local HELPERS = {
     { "autoScan", "Automatic full scan", "A full scan every 15 minutes while the auction house is open." },
 }
 
--- A selectable card: a panel with an icon, a title and a line under it, tinted when chosen.
-local function welcomeCard(parent, th, iconName, title, detail, width, height, onClick)
+-- A selectable card: a panel with an icon, a title and up to two lines under it. A choice is marked
+-- by a tint and a bar down its left edge; a helper (`toggle`) has an on/off switch at the right, so
+-- neither runs under the text as the old bottom bar did.
+local function welcomeCard(parent, th, iconName, title, detail, width, height, onClick, toggle)
     local c = th.rgb
     local card = CreateFrame("Button", nil, parent)
     card:SetSize(width, height)
     th.panel(card, c.ink, c.line)
-    local hover = th.rect(card, "HIGHLIGHT", 0, c.white, 0.05)
+    local hover = th.rect(card, "HIGHLIGHT", 0, c.white, 0.04)
     hover:SetAllPoints(card)
-    local tint = th.rect(card, "ARTWORK", 0, c.blue, 0.14)
+    local tint = th.rect(card, "ARTWORK", 0, c.blue, 0.12)
     tint:SetAllPoints(card)
     local edge = th.rect(card, "ARTWORK", 1, c.blue)
+    edge:SetPoint("TOPLEFT", 1, -1)
     edge:SetPoint("BOTTOMLEFT", 1, 1)
-    edge:SetPoint("BOTTOMRIGHT", -1, 1)
-    edge:SetHeight(2)
+    edge:SetWidth(3)
+    local right = -12
+    local track, knob
+    if toggle then
+        track = th.rect(card, "ARTWORK", 2, c.panel2)
+        track:SetSize(34, 18)
+        track:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -12)
+        knob = th.rect(card, "OVERLAY", 3, c.muted)
+        knob:SetSize(12, 12)
+        right = -56
+    end
     local picture = card:CreateTexture(nil, "OVERLAY")
     th.asset(picture, "icon-" .. iconName, 16, 16)
     picture:SetSize(16, 16)
-    picture:SetPoint("TOPLEFT", 12, -12)
+    picture:SetPoint("TOPLEFT", 14, -13)
     local name = card:CreateFontString(nil, "OVERLAY")
     name:SetFontObject(th.strong("CodexWelcomeCardName", 13, c.white))
-    name:SetPoint("TOPLEFT", 36, -11)
-    name:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+    name:SetPoint("TOPLEFT", 38, -13)
+    name:SetPoint("RIGHT", card, "RIGHT", right, 0)
+    name:SetHeight(16)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(false)
     name:SetText(L(title))
     local line = card:CreateFontString(nil, "OVERLAY")
     line:SetFontObject(th.text("CodexWelcomeCardLine", 11, c.muted))
-    line:SetPoint("TOPLEFT", 12, -36)
-    line:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+    line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -38)
+    line:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 8)
     line:SetJustifyH("LEFT")
     line:SetJustifyV("TOP")
     line:SetText(L(detail))
     card.line = line
     function card.select(on)
-        tint:SetShown(on)
-        edge:SetShown(on)
+        tint:SetShown(on and not toggle)
+        edge:SetShown(on and not toggle)
         local color = on and c.word or c.white
         picture:SetVertexColor(color[1], color[2], color[3])
         name:SetTextColor(color[1], color[2], color[3])
+        if toggle then
+            local t = on and c.blue or c.panel2
+            track:SetColorTexture(t[1], t[2], t[3], 1)
+            local k = on and c.white or c.muted
+            knob:SetColorTexture(k[1], k[2], k[3], 1)
+            knob:ClearAllPoints()
+            knob:SetPoint(on and "RIGHT" or "LEFT", track, on and "RIGHT" or "LEFT", on and -3 or 3, 0)
+        end
     end
     card:SetScript("OnClick", function(self)
         F.Engine.input()
@@ -263,6 +284,12 @@ local function buildWelcome()
     local c = th.rgb
     local w = window("ForeverFlipWelcome", WELCOME_W, WELCOME_H, U.name)
     UI.scaleWindow(w, WELCOME_W, WELCOME_H)
+    -- The header's violet line from the rail's edge across, not from the middle of the header (252
+    -- is where the main window's wordmark ends).
+    local headerPlace = rawget(w, "codexHeaderPlace")
+    if headerPlace then
+        headerPlace(-44, 16, 16)
+    end
     w:SetFrameStrata("DIALOG")
     w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     w.choice = {}
@@ -415,7 +442,7 @@ local function buildWelcome()
         "Modern",
         "The dark Forever Flip window with charts and tiles.",
         half,
-        78,
+        80,
         function()
             w.choice.classic = false
             w.refreshPage()
@@ -429,7 +456,7 @@ local function buildWelcome()
         "Classic 3.5",
         "The game's own frames and colours. Applies after a reload.",
         half,
-        78,
+        80,
         function()
             w.choice.classic = true
             w.refreshPage()
@@ -445,7 +472,7 @@ local function buildWelcome()
         "Simple mode",
         "A compact list beside Buy for quick purchases and sales.",
         half,
-        78,
+        80,
         function()
             w.choice.mode = "simple"
             w.refreshPage()
@@ -459,7 +486,7 @@ local function buildWelcome()
         "Expert mode",
         "All strategies, price charts and detailed trading controls.",
         half,
-        78,
+        80,
         function()
             w.choice.mode = "expert"
             w.refreshPage()
@@ -482,6 +509,13 @@ local function buildWelcome()
         end
     )
     w.scaleChips[1]:SetPoint("TOPLEFT", sizeHead, "BOTTOMLEFT", 0, -8)
+    -- Pixel Perfect, as in Settings -> Interface: the size that draws every line on whole pixels.
+    w.pixel = button(look, "Pixel Perfect", 127, function()
+        UI.setPixelPerfect(true)
+        w.refreshPage()
+    end)
+    w.pixel:SetHeight(28)
+    w.pixel:SetPoint("LEFT", w.scaleChips[#w.scaleChips], "RIGHT", 12, 0)
 
     -- 3. Trading: the five presets of Settings -> Presets.
     local trade =
@@ -493,13 +527,13 @@ local function buildWelcome()
         local detail = L(note[2])
             .. "\n"
             .. string.format(L("%d%% ROI · %d%% per deal"), spec.minROI * 100, spec.spendShare * 100)
-        local card = welcomeCard(trade, th, note[1], UI.PRESET_LABELS[name], detail, third, 86, function()
+        local card = welcomeCard(trade, th, note[1], UI.PRESET_LABELS[name], detail, third, 90, function()
             UI.applyPreset(name)
             w.refreshPage()
         end)
         card.line:SetText(detail)
         local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-        card:SetPoint("TOPLEFT", trade, "TOPLEFT", col * (third + 12), -62 - row * 98)
+        card:SetPoint("TOPLEFT", trade, "TOPLEFT", col * (third + 12), -62 - row * 102)
         card.preset = name
         w.presetCards[#w.presetCards + 1] = card
     end
@@ -562,14 +596,15 @@ local function buildWelcome()
             h[2],
             h[3],
             half,
-            62,
+            76,
             function()
                 UI.optionSet(h[1], not UI.optionChecked(h[1]))
                 w.refreshPage()
-            end
+            end,
+            true
         )
         local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-        card:SetPoint("TOPLEFT", helpers, "TOPLEFT", col * (half + 12), -62 - row * 72)
+        card:SetPoint("TOPLEFT", helpers, "TOPLEFT", col * (half + 12), -62 - row * 88)
         card.setting = h[1]
         w.helperCards[i] = card
     end
@@ -596,8 +631,10 @@ local function buildWelcome()
         w.go(w.step - 1)
     end)
     w.back:SetPoint("RIGHT", w.nextButton, "LEFT", -8, 0)
-    w.dots = fs(w, th.text("CodexWelcomeDots", 11, c.dim), nil, "CENTER")
-    w.dots:SetPoint("BOTTOM", w, "BOTTOM", RAIL_W / 2, 26)
+    w.dots = fs(w, th.text("CodexWelcomeDots", 11, c.dim), nil, "RIGHT")
+    w.dots:SetSize(110, 20)
+    w.dots:SetPoint("RIGHT", w.back, "LEFT", -16, 0)
+    w.dots:SetJustifyV("MIDDLE")
 
     function w.refreshPage()
         local s = F.db.settings
@@ -617,7 +654,9 @@ local function buildWelcome()
         w.simpleCard.select(mode == "simple")
         w.expertCard.select(mode == "expert")
         local scale = UI.uiScalePercent and UI.uiScalePercent() or 100
-        w.scaleChips.select(scale)
+        local exact = s.pixelPerfect == true
+        w.scaleChips.select(not exact and scale or nil)
+        th.variant(w.pixel, exact and "cell-on" or "cell", true)
         local active = UI.currentPreset and UI.currentPreset()
         for _, card in ipairs(w.presetCards) do
             card.select(card.preset == active)
@@ -645,11 +684,15 @@ local function buildWelcome()
         end
         saveVisit(w.visit)
         F.db.introSeen, F.db.seenVersion = true, F.version
-        w:Hide()
         local mode = w.choice.mode
         if mode then
             s.openSimple = mode == "simple"
             s.startTab = "codex"
+        end
+        local first = UI.win and UI.win.veiled
+        w:Hide()
+        w.release() -- the first setup's window opens in the chosen workspace
+        if mode and not first then
             UI.setMode(mode)
         end
         local classic = w.choice.classic
@@ -661,8 +704,23 @@ local function buildWelcome()
     end
     -- The two workspace cards stand for the old page's two choices (simpleChoice, expertChoice).
     w.simpleChoice, w.expertChoice = w.simpleCard, w.expertCard
-    w:HookScript("OnHide", function()
+    -- The end of the first setup, by Finish, Skip or the close button: the auction window it kept
+    -- hidden opens as a later visit would. The auction house closing first (UI.auctionHouseClosed
+    -- lifts the veil before this) leaves the setup to come again.
+    function w.release()
         F.db.seenVersion = F.version
+        if UI.win and UI.win.veiled then
+            UI.win.veiled = nil
+            F.db.introSeen = true
+            if F.AH.isOpen() then
+                UI.auctionHouseShown()
+            end
+        end
+    end
+    w:HookScript("OnHide", w.release)
+    w.close:SetScript("OnClick", function()
+        w:Hide()
+        w.release()
     end)
     return w
 end
@@ -741,8 +799,9 @@ function UI.auctionHouseShown()
         UI.show(s.openPage)
     end
     if first then
-        F.db.introSeen = true
+        -- Until the first setup is done only the setup shows (UI.win.veil); its end opens the window.
         UI.showWelcome()
+        UI.win.veil()
     else
         newsAfterUpdate()
     end

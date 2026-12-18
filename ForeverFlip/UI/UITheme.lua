@@ -2302,7 +2302,7 @@ function T.window(w, background)
         caption:SetText(name)
     end
     header(w, 22, 14, -8)
-    headerLine(w, -44, 252)
+    w.codexHeaderPlace = headerLine(w, -44, 252)
     footerAccent(w)
     local close = rawget(w, "CloseButton") or rawget(w, "close")
     if close then
