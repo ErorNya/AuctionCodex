@@ -320,6 +320,46 @@ ForeverFlip.classicWindow(function()
 
     local percent = UI.common.percent
 
+    local function refreshProfitChart(series)
+        -- The zero line splits gains and losses so the bars use the available height.
+        local up, down = 0, 0
+        for _, d in ipairs(series) do
+            up, down = math.max(up, d.profit), math.max(down, -d.profit)
+        end
+        local height = (UI.chart.GetHeight and UI.chart:GetHeight() or 0)
+        height = height > 20 and height or 140
+        local range = math.max(1, up + down)
+        local zeroY = math.floor(height * down / range + 0.5)
+        UI.chartZero:ClearAllPoints()
+        UI.chartZero:SetPoint("BOTTOMLEFT", UI.chart, "BOTTOMLEFT", 0, zeroY)
+        UI.chartZero:SetPoint("BOTTOMRIGHT", UI.chart, "BOTTOMRIGHT", 0, zeroY)
+        local chartWidth = (UI.chart.GetWidth and UI.chart:GetWidth() or 0)
+        chartWidth = chartWidth > 20 and chartWidth or 300
+        local width = math.floor(chartWidth / #series)
+        for i, d in ipairs(series) do
+            local bar = UI.bars[i]
+            if not bar then
+                bar = UI.chart:CreateTexture(nil, "ARTWORK")
+                UI.bars[i] = bar
+            end
+            local h = math.max(1, math.floor(math.abs(d.profit) / range * height))
+            bar:ClearAllPoints()
+            bar:SetWidth(math.max(2, width - 2))
+            bar:SetHeight(h)
+            if d.profit >= 0 then
+                bar:SetColorTexture(0.25, 0.85, 0.35, 0.9)
+                bar:SetPoint("BOTTOMLEFT", UI.chart, "BOTTOMLEFT", (i - 1) * width, zeroY)
+            else
+                bar:SetColorTexture(0.9, 0.3, 0.3, 0.9)
+                bar:SetPoint("TOPLEFT", UI.chart, "BOTTOMLEFT", (i - 1) * width, zeroY)
+            end
+            bar:Show()
+        end
+        for i = #series + 1, #UI.bars do
+            UI.bars[i]:Hide()
+        end
+    end
+
     function UI.refreshAnalytics()
         local days = UI.analyticsDays or 7
         for n, b in pairs(UI.periodButtons) do
@@ -438,50 +478,11 @@ ForeverFlip.classicWindow(function()
             pair.label:SetText(pairsText[id][1])
             UI.fitText(pair.value, pairsText[id][2], W - 100, 2, nil, true)
         end
-        -- Chart.
         UI.chartTitle:SetText(
             days == 1 and L("Profit today, by hour") or string.format(L("Profit a day, last %d days"), days)
         )
-        -- Today: a bar an hour (one bar for the whole day filled the chart); longer periods: a bar a day.
         local series = days == 1 and r.hours or r.days
-        -- The zero line sits where the gains and losses of the period split the height, so the bars
-        -- use all of it.
-        local up, down = 0, 0
-        for _, d in ipairs(series) do
-            up, down = math.max(up, d.profit), math.max(down, -d.profit)
-        end
-        local height = (UI.chart.GetHeight and UI.chart:GetHeight() or 0)
-        height = height > 20 and height or 140
-        local range = math.max(1, up + down)
-        local zeroY = math.floor(height * down / range + 0.5)
-        UI.chartZero:ClearAllPoints()
-        UI.chartZero:SetPoint("BOTTOMLEFT", UI.chart, "BOTTOMLEFT", 0, zeroY)
-        UI.chartZero:SetPoint("BOTTOMRIGHT", UI.chart, "BOTTOMRIGHT", 0, zeroY)
-        local chartWidth = (UI.chart.GetWidth and UI.chart:GetWidth() or 0)
-        chartWidth = chartWidth > 20 and chartWidth or 300
-        local width = math.floor(chartWidth / #series)
-        for i, d in ipairs(series) do
-            local bar = UI.bars[i]
-            if not bar then
-                bar = UI.chart:CreateTexture(nil, "ARTWORK")
-                UI.bars[i] = bar
-            end
-            local h = math.max(1, math.floor(math.abs(d.profit) / range * height))
-            bar:ClearAllPoints()
-            bar:SetWidth(math.max(2, width - 2))
-            bar:SetHeight(h)
-            if d.profit >= 0 then
-                bar:SetColorTexture(0.25, 0.85, 0.35, 0.9)
-                bar:SetPoint("BOTTOMLEFT", UI.chart, "BOTTOMLEFT", (i - 1) * width, zeroY)
-            else
-                bar:SetColorTexture(0.9, 0.3, 0.3, 0.9)
-                bar:SetPoint("TOPLEFT", UI.chart, "BOTTOMLEFT", (i - 1) * width, zeroY)
-            end
-            bar:Show()
-        end
-        for i = #series + 1, #UI.bars do
-            UI.bars[i]:Hide()
-        end
+        refreshProfitChart(series)
         -- Market lists.
         for id, b in pairs(UI.viewButtons) do
             b:SetEnabled(id ~= UI.marketView)
