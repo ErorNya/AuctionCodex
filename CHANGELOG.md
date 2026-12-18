@@ -7,6 +7,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+**Forever Flip 0x36b2 and Sync 0xADb2** (3.6.0-beta.2). Close the game and Sync first.
+Back up the addon folders and SavedVariables. Update Sync before installing the addon,
+then start the game again. Use `/ff diag` to check the loaded version.
+
 ### Added
 
 - **Sure uses the site's sales when your own scans have not measured an item yet.** Before, Sure read
