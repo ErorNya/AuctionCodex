@@ -625,16 +625,7 @@ ForeverFlip.classicWindow(function()
 
     local refreshProgress = UI.common.refreshProgress
 
-    function UI.refreshSimple()
-        local w = UI.simple
-        if not (w and w:IsShown()) then
-            return
-        end
-        -- The Sell tab's items, read from the bags once for the whole refresh.
-        local list = state.tab == "sell" and F.Trade.toPostAll(true) or nil
-        readSellPrices(list)
-        local tab = tabOf(state.tab)
-        local rows = list and sellRows(list) or tab.rows()
+    local function refreshRows(w, rows)
         state.offset = math.max(0, math.min(state.offset, #rows - ROWS))
         local found = false
         for _, e in ipairs(rows) do
@@ -642,14 +633,6 @@ ForeverFlip.classicWindow(function()
         end
         if state.selected and not found then
             select_(nil)
-        end
-        w.say:SetText(advice(#rows))
-        w.sub:SetText(UI.houseName())
-        refreshProgress(w)
-        w.scan:SetText(F.Scan.busy() and L("Stop scan") or F.Scan.cooldown() > 0 and L("Quick scan") or L("Full scan"))
-        w.scan:SetEnabled(UI.scanReady())
-        for _, t in ipairs(TABS) do
-            w.tabs[t.id].selected:SetShown(t.id == state.tab)
         end
         for i, r in ipairs(w.rows) do
             local e = rows[i + state.offset]
@@ -679,16 +662,9 @@ ForeverFlip.classicWindow(function()
                     )
                 or L("Item")
         )
-        w.amount:SetText(L(tab.amount))
-        w.empty:SetText(L(tab.empty))
-        w.empty:SetShown(#rows == 0)
-        local message = F.Engine.message
-        if message and F.Engine.clock() - (F.Engine.messageAt or 0) < 20 then
-            w.message:SetText(L(MESSAGES[message] or message))
-        else
-            w.message:SetText("")
-        end
+    end
 
+    local function refreshActions(w, rows, list)
         local stop = F.Deals.stoppingWork()
         w.second:SetText(L(stop and "Stop" or "Check all"))
         w.second:SetEnabled(
@@ -710,5 +686,37 @@ ForeverFlip.classicWindow(function()
             w.main:SetText(string.format(L("Cancel undercut (%d)"), n))
             w.main:SetEnabled(n > 0)
         end
+    end
+
+    function UI.refreshSimple()
+        local w = UI.simple
+        if not (w and w:IsShown()) then
+            return
+        end
+        -- The Sell tab's items, read from the bags once for the whole refresh.
+        local list = state.tab == "sell" and F.Trade.toPostAll(true) or nil
+        readSellPrices(list)
+        local tab = tabOf(state.tab)
+        local rows = list and sellRows(list) or tab.rows()
+        w.say:SetText(advice(#rows))
+        w.sub:SetText(UI.houseName())
+        refreshProgress(w)
+        w.scan:SetText(F.Scan.busy() and L("Stop scan") or F.Scan.cooldown() > 0 and L("Quick scan") or L("Full scan"))
+        w.scan:SetEnabled(UI.scanReady())
+        for _, t in ipairs(TABS) do
+            w.tabs[t.id].selected:SetShown(t.id == state.tab)
+        end
+        refreshRows(w, rows)
+        w.amount:SetText(L(tab.amount))
+        w.empty:SetText(L(tab.empty))
+        w.empty:SetShown(#rows == 0)
+        local message = F.Engine.message
+        if message and F.Engine.clock() - (F.Engine.messageAt or 0) < 20 then
+            w.message:SetText(L(MESSAGES[message] or message))
+        else
+            w.message:SetText("")
+        end
+
+        refreshActions(w, rows, list)
     end
 end)
