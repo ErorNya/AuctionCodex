@@ -30,7 +30,8 @@ private journal entries and opted-in listings directly from Sync. Auctionator an
 
 The 18 December cleanup round is implemented in the four working repositories. The Modern and Classic
 renders were compared across the main pages, and the 3.6.0-beta.2 archive contains every TOC path.
-The follow-up cleanup shares the remaining safe Classic advisor, analytics and tooltip helpers, keeps
+The follow-up cleanup shares the remaining safe Classic advisor, analytics and tooltip helpers, extracts
+Classic status, simple-mode rows/actions and journal row rendering into local helpers, and keeps
 the LuaLS adapter signatures honest, and makes the site's and Studio's text and external-delivery
 failures observable. The addon suite passes 2,378 tests, Sync passes 345, the site passes 302, and
 Studio passes 20. StyLua, pyflakes, the package checks, and the temporary slop analyzers pass.
