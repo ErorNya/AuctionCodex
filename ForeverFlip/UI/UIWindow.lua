@@ -41,11 +41,31 @@ local function spot()
     return s
 end
 
+-- The spot is kept without the shift of simple mode (W.shiftFor), so the window comes back to it.
 local function savePlace(win)
     local point, _, relPoint, x, y = win:GetPoint(1)
     if point and x and y and F.db and F.db.settings then
+        x = x + (W.simpleShift or 0)
         F.db.settings.windowPos = { point, relPoint or point, math.floor(x + 0.5), math.floor(y + 0.5) }
     end
+end
+
+-- Simple mode's window docks at the right of ours (`dock` wide, in our window's units): ours moves
+-- left by half of it, so the pair is centred where our window alone was. 0 moves it back.
+function W.shiftFor(dock)
+    local win = W.frame
+    local want = (dock or 0) / 2
+    local shift = want - (W.simpleShift or 0)
+    if not win or shift == 0 then
+        return
+    end
+    local point, rel, relPoint, x, y = win:GetPoint(1)
+    if not point then
+        return
+    end
+    win:ClearAllPoints()
+    win:SetPoint(point, rel or UIParent, relPoint or point, (x or 0) - shift, y or 0)
+    W.simpleShift = want
 end
 
 local function edgeDockEnabled()

@@ -132,6 +132,7 @@ function UI.setMode(mode)
     end
     if UI.simple then
         UI.simple:Hide()
+        UI.win.shiftFor(0)
     end
     if F.AH.isOpen() then
         UI.win.show("codex")
@@ -841,6 +842,7 @@ function UI.auctionHouseShown()
     s.mode = "expert"
     if UI.simple then
         UI.simple:Hide()
+        UI.win.shiftFor(0)
     end
     if not first and s.startTab == "buy" then
         UI.win.show("buy")
@@ -865,6 +867,7 @@ function UI.auctionHouseClosed()
     UI.win.hide()
     if UI.simple then
         UI.simple:Hide()
+        UI.win.shiftFor(0)
     end
     if UI.welcomeFrame then
         UI.welcomeFrame:Hide()
@@ -1523,6 +1526,10 @@ end
 local function createSimple()
     local w = window("ForeverFlipSimple", WIDTH, HEIGHT, "Forever Flip")
     w.remember = "simpleAt"
+    -- Gone (expert mode, the house closed, its close button): our window moves back.
+    w:HookScript("OnHide", function()
+        UI.win.shiftFor(0)
+    end)
     local page = CreateFrame("Frame", nil, w)
     page:SetAllPoints(w)
     local th = UI.theme
@@ -1738,6 +1745,7 @@ end
 function UI.showSimple()
     local w = UI.simple or createSimple()
     place(w)
+    UI.win.shiftFor(w.dockWidth)
     w:Show()
     UI.win.fitSimple()
     if UI.houseBags and UI.win and UI.win.frame:IsShown() then

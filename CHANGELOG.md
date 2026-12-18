@@ -28,6 +28,9 @@ All notable changes are listed here. The format follows
 - **Check all on a large Deals list checks every price in one query and the listings of the 10
   leading offers,** as the guide says. It checked each of 110 listings one by one, which took minutes.
   Shift-click still checks every listing, and buying always checks its own lots first.
+- **Simple mode moves the main window left by half the small window's width,** so the two sit
+  centred together where the main window was; Expert mode moves it back. A small window you dragged
+  elsewhere leaves the main window in place.
 - **Neutral, Alliance and Horde auction houses have their colours** on Between houses' route line.
 - **Post, Cancel and Bid stay pressable while Check all or the sniper search in the background,**
   because they blinked on and off with every search. A click while the server is busy makes the

@@ -37,6 +37,22 @@ class ModeTests(unittest.TestCase):
         UI.auctionHouseShown()
         assert(not UI.welcomeFrame:IsShown() and not (UI.simple and UI.simple:IsShown()))""")
 
+    def test_simple_mode_centres_the_pair_and_expert_moves_back(self):
+        run(SIMPLE + """F.db.settings.simpleAt = nil
+        UI.auctionHouseShown()
+        local win, at = UI.win.frame, {"TOP", UIParent, "TOP", -26, -75}
+        function win:GetPoint() return unpack(at) end
+        function win:SetPoint(...) at = {...} end
+        local function x() return at[4] end
+        local alone = x()
+        UI.setMode('simple')
+        assert(UI.simple:IsShown() and UI.simple.dockWidth > 0)
+        assert(math.abs(x() - (alone - UI.simple.dockWidth / 2)) < 0.01, 'half the small window to the left')
+        UI.setMode('simple')
+        assert(math.abs(x() - (alone - UI.simple.dockWidth / 2)) < 0.01, 'not twice')
+        UI.setMode('expert')
+        assert(math.abs(x() - alone) < 0.01, 'back where it was')""")
+
     def test_the_house_opens_on_our_window_and_simple_mode_is_a_choice(self):
         run(SIMPLE + """UI.auctionHouseShown()
         assert(UI.win.frame:IsShown() and UI.frame:IsShown(), 'our window, not the game frame')
