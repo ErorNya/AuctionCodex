@@ -7,6 +7,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Development
+
+- A release attaches only the addon zip and `ForeverFlipSync.exe`. The two source archives and
+  `SHA256SUMS.txt` repeated what GitHub already gives: the tag's source archives, the Sync source at
+  the exact commit (linked in the notes) and each file's SHA-256 on the release page.
+
 ## [3.6.0-beta.2] - 2026-12-18
 
 **Forever Flip 0x36b2 and Sync 0xADb2** (3.6.0-beta.2). Close the game and Sync first.
@@ -62,9 +68,6 @@ then start the game again. Use `/ff diag` to check the loaded version.
   message. A release no longer runs the suite a third time in its build check, and the release
   workflow packages without running it again.
 - CI checks StyLua and pyflakes once, on Linux, and still runs the tests on Linux and Windows.
-- A release attaches only the addon zip and `ForeverFlipSync.exe`. The two source archives and
-  `SHA256SUMS.txt` repeated what GitHub already gives: the tag's source archives, the Sync source at
-  the exact commit (linked in the notes) and each file's SHA-256 on the release page.
 
 ## [3.6.0-beta.1] - 2026-12-17
 
