@@ -2,15 +2,15 @@
 
 import unittest
 
-from test_addon import HERE, SETUP, lupa, toc_files
+from test_addon import HERE, SETUP, load_lua, lupa, toc_files
 from test_site_demand import SITE
 
 
 def classic(language="en", welcome=False):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute((HERE / "mock.lua").read_text(encoding="utf-8"))
+    load_lua(lua, HERE / "mock.lua")
     for path in toc_files():
-        lua.execute(path.read_text(encoding="utf-8"), name=path.name)
+        load_lua(lua, path)
     lua.globals().savedLanguage = language
     lua.globals().showWelcome = welcome
     lua.execute("""

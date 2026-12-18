@@ -8,7 +8,7 @@ import pathlib
 import time
 import unittest
 
-from test_addon import runtime
+from test_addon import load_lua, runtime
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -75,7 +75,7 @@ summary = string.format('deals seen %%d, bought %%d units in %%d buys, posted %%
 
 def session(seed, ticks=10, commodities=15, items=8, gear=6, start=500, per_tick=80, buyers=60, chaos=0):
     lua = runtime()
-    lua.execute((HERE / 'sim.lua').read_text(encoding='utf-8'))
+    load_lua(lua, HERE / 'sim.lua')
     began = time.perf_counter()
     lua.execute(SESSION % dict(seed=seed, ticks=ticks, commodities=commodities, items=items, gear=gear,
                                start=start, perTick=per_tick, buyers=buyers, chaos=chaos))
@@ -89,9 +89,9 @@ def session(seed, ticks=10, commodities=15, items=8, gear=6, start=500, per_tick
 class SimulationTests(unittest.TestCase):
     def run_seed(self, seed, **kw):
         problems, reported, summary, took = session(seed, **kw)
-        print(f'\nseed {seed}: {summary} ({took:.1f} s)')
-        self.assertEqual(reported, [], 'errors the addon caught and reported')
-        self.assertEqual(problems, [], 'broken invariants')
+        said = f'seed {seed}: {summary} ({took:.1f} s)'
+        self.assertEqual(reported, [], f'errors the addon caught and reported; {said}')
+        self.assertEqual(problems, [], f'broken invariants; {said}')
         return summary
 
     def test_session_seed_1(self):
@@ -114,13 +114,13 @@ def fresh_runtime(saved_lua=None, open_ah=True):
     import lupa.lua51 as lupa
     from test_addon import toc_files
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
+    load_lua(lua, HERE / 'mock.lua')
     for path in toc_files():
-        lua.execute(path.read_text(encoding='utf-8'))
+        load_lua(lua, path)
     if saved_lua:
         lua.execute(saved_lua)
     lua.execute("fire('ADDON_LOADED','ForeverFlip')")
-    lua.execute((HERE / 'sim.lua').read_text(encoding='utf-8'))
+    load_lua(lua, HERE / 'sim.lua')
     if open_ah:
         lua.execute("fire('AUCTION_HOUSE_SHOW');ForeverFlip.UI.frame:Show()")
     return lua
@@ -148,7 +148,7 @@ def saved_variables(lua):
 class ReloadAndHouseTests(unittest.TestCase):
     def test_a_reload_keeps_scan_deals_stock_and_journal(self):
         lua = runtime()
-        lua.execute((HERE / 'sim.lua').read_text(encoding='utf-8'))
+        load_lua(lua, HERE / 'sim.lua')
         lua.execute(SESSION % dict(seed=4, ticks=5, commodities=12, items=6, gear=4, start=400, perTick=80, buyers=60, chaos=0))
         lua.execute("fire('PLAYER_LOGOUT')")
         before = lua.eval("""(function()
@@ -172,7 +172,7 @@ class ReloadAndHouseTests(unittest.TestCase):
 
     def test_switching_houses_keeps_each_house_apart(self):
         lua = runtime()
-        lua.execute((HERE / 'sim.lua').read_text(encoding='utf-8'))
+        load_lua(lua, HERE / 'sim.lua')
         lua.execute(SESSION % dict(seed=5, ticks=3, commodities=10, items=5, gear=3, start=300, perTick=60, buyers=40, chaos=0))
         result = lua.eval("""(function()
             local F = ForeverFlip

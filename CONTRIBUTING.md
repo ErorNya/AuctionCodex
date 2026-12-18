@@ -61,7 +61,6 @@ Then every commit runs the hooks in [.githooks](.githooks) and [`tools/devflow.p
 
 | Hook | What it does |
 |---|---|
-| `prepare-commit-msg` | When the message is empty, writes one from what is staged (the areas that moved and the files), so `Commit` with nothing typed still leaves a readable history. A typed message is never touched. |
 | `pre-commit` | When code changed (`ForeverFlip/`, `tests/`, `tools/`): StyLua check, `pyflakes` and the whole test suite. A failure stops the commit. |
 | `post-commit` | Copies the installed addon and its `ForeverFlip*.lua` saved data to `..\backups\auto-install-<time>` (the last five are kept; `FF_BACKUPS` moves them), installs `ForeverFlip/` into the game's `Interface/AddOns` (a `/reload` in game picks it up; a full restart when a file was added or removed), then pushes `main` to GitHub. |
 
@@ -128,7 +127,7 @@ release must include the dated changelog section in the tagged commit.
    ```
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
-   pending (documentation too; `-m "text"` gives that commit its message), writes the version into
+   pending (documentation too) with the `-m "text"` message, writes the version into
    `ForeverFlip/ForeverFlip.toc`, `ForeverFlip/Core/Util.lua`, Sync's `foreverflip_sync.py` and the
    documents that name the current version, turns the `Unreleased` notes into
    a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,

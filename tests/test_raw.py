@@ -1,8 +1,21 @@
-"""Scans the Sync helper shared: dropped at login and told on the Sharing page (Raw.prune, UI.refreshShare)."""
+"""Only a few full scans are kept in the saved file.
+
+Scans the Sync helper shared: dropped at login and told on the Sharing page (Raw.prune, UI.refreshShare)."""
 
 import unittest
 
 from test_addon import SETUP, run
+
+
+class KeptScanTests(unittest.TestCase):
+    def test_scans_over_the_limit_go_at_login_unless_a_rebuild_needs_them(self):
+        run(SETUP + '''local F=ForeverFlip
+        local function fill() ForeverFlipRaw={scans={}};for i=1,8 do ForeverFlipRaw.scans[i]={scope='x',at=100-i} end end
+        F.db.markets={x={history={},statsVersion=0}}
+        fill();assert(F.Raw.prune()==0 and #ForeverFlipRaw.scans==8)
+        F.db.markets.x.statsVersion=F.Data.STATS_VERSION
+        assert(F.Raw.prune()==5 and #ForeverFlipRaw.scans==3 and ForeverFlipRaw.scans[1].at==99)''')
+
 
 BASE = SETUP + '''local F, R, UI = ForeverFlip, ForeverFlip.Raw, ForeverFlip.UI
 F.db.settings.rawScans = true
@@ -35,5 +48,5 @@ class SharedScanTests(unittest.TestCase):
         assert(UI.shareStatus:find('all are shared', 1, true), UI.shareStatus)''')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

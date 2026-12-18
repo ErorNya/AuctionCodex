@@ -45,7 +45,9 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install -r requirements-dev.txt
 
+      # Formatting and pyflakes read the same files on every system: Linux checks them once.
       - name: Install StyLua
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           case "$RUNNER_OS" in
@@ -60,9 +62,11 @@ jobs:
           echo "$RUNNER_TEMP/stylua" >> "$GITHUB_PATH"
 
       - name: Check formatting
+        if: runner.os == 'Linux'
         run: stylua --check ForeverFlip
 
       - name: Check the Python (unused imports, undefined names)
+        if: runner.os == 'Linux'
         run: python -m pyflakes tools tests
 
       - name: Preview the release notes and bilingual announcement

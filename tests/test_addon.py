@@ -21,11 +21,33 @@ def source(name):
     return found[0]
 
 
+_COMPILER = None
+_CHUNKS = {}
+
+
+def load_lua(lua, path):
+    """Runs a Lua file in `lua`. Compiling the addon took 0.11 s of the 0.14 s every runtime cost, so
+    each file is compiled once per process and its bytecode is loaded in every later runtime."""
+    global _COMPILER
+    path = pathlib.Path(path)
+    chunk = _CHUNKS.get(path)
+    if chunk is None:
+        if _COMPILER is None:
+            _COMPILER = lupa.LuaRuntime(encoding=None).eval(
+                'function(s, n) return string.dump(assert(loadstring(s, n))) end')
+        chunk = _CHUNKS[path] = _COMPILER(path.read_bytes(), path.name.encode())
+    loader = lua.globals().__ff_load
+    if loader is None:
+        loader = lua.eval('function(b) return assert(loadstring(b))() end')
+        lua.globals().__ff_load = loader
+    return loader(chunk)
+
+
 def runtime(open_ah=True):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
+    load_lua(lua, HERE / 'mock.lua')
     for path in toc_files():
-        lua.execute(path.read_text(encoding='utf-8'))
+        load_lua(lua, path)
     lua.execute("fire('ADDON_LOADED','ForeverFlip')")
     # Vendor prices in the tests are what merchants really pay; the safety margin for unconfirmed
     # prices has its own tests (test_forever12.py).

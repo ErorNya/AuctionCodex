@@ -252,9 +252,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install test dependencies
-        run: python -m pip install -r requirements-dev.txt
-
       - name: Check that the tag matches the addon version
         run: |
           version=$(sed -n 's/^## Version: *//p' ForeverFlip/ForeverFlip.toc | tr -d '\r')
@@ -263,8 +260,9 @@ jobs:
             exit 1
           fi
 
-      - name: Run tests and package
-        run: python tools/build.py --output dist
+      # The tagged commit is tested already: by the commit hook of devflow.py release and by CI on main.
+      - name: Package
+        run: python tools/build.py --output dist --skip-tests
 
       - name: Extract release notes from CHANGELOG.md
         run: |

@@ -11,19 +11,15 @@ Other commands:
     python tools/devflow.py test [word]  the fast loop: the tests whose name matches `word`
                                       (a module or a test name, e.g. `test_bids` or `mark`),
                                       the whole suite when no word is given
-    python tools/devflow.py commit [text]  one step: stage everything, write a message when none was
-                                      given, commit, install into the game and push (what the hooks
-                                      do, in one command a key binding can run)
-    python tools/devflow.py prepare-message  only say what the message would be: writes it into the
-                                      commit template the editor reads and puts it in the clipboard
+    python tools/devflow.py commit text  one step: stage everything, commit with that message,
+                                      install into the game and push (what the hooks do, in one
+                                      command)
     python tools/devflow.py install   copy ForeverFlip/ into Interface/AddOns of WoW Forever and of
                                       Retail (each one that is found)
     python tools/devflow.py push      push main when it is ahead of GitHub
-    python tools/devflow.py stop      for an AI assistant's "stop" hook: refuses to stop while
-                                      changes are not committed, pushes what is not pushed yet
 
     python tools/devflow.py release X.Y.Z [-m text] [--yes] [--no-ci]  a release in one step: commits
-                                      what is pending (documentation too; -m gives its message),
+                                      what is pending (documentation too) with the -m message,
                                       waits for GitHub CI to pass on it (Linux too), writes
                                       the version into the TOC, Core/Util.lua and CHANGELOG.md
                                       (the [Unreleased] notes become the version's section),
@@ -35,9 +31,9 @@ Other commands:
 
 Only `release` pushes a tag, and only after the version is typed again; commits and hooks never do.
 
-The whole suite takes about a minute, so the hooks and a quick loop run `test` the same way: one
-process per module in parallel (FF_JOBS, default: the processors, at most 8). A module that fails
-is then run again alone, so its output is readable and not mixed with the others.
+The hooks, the build and a quick loop run `test` the same way: one process per module in parallel,
+the largest first (FF_JOBS, default: the processors, at most 8). A module that fails is then run
+again alone, so its output is readable and not mixed with the others.
 
 Settings (environment variables or `git config`):
 
@@ -130,18 +126,10 @@ def stylua() -> str | None:
 # The modules the suite is split into. `unittest discover` would find them too, but one process per
 # module is what makes the run parallel and its failures readable.
 def test_modules(word: str = "") -> list[str]:
-    found = []
-    for path in sorted((ROOT / "tests").glob("test_*.py")):
-        name = path.stem
-        # an empty word means the whole suite; otherwise a module or any test name in it
-        if not word or word in name:
-            found.append(name)
-    return found
-
-
-# Modules that measure how long a frame takes: run alone, after the others, or the processors they
-# share with their neighbours are what the number shows, not the addon.
-TIMED = {"test_simulation"}
+    """The modules whose name contains `word` (all of them for none), largest first: started last,
+    a long module kept the others' processors idle while it ran alone."""
+    paths = [p for p in (ROOT / "tests").glob("test_*.py") if not word or word in p.stem]
+    return [p.stem for p in sorted(paths, key=lambda p: (-p.stat().st_size, p.stem))]
 
 
 def jobs() -> int:
@@ -157,43 +145,20 @@ def one_module(name: str) -> subprocess.CompletedProcess[str]:
 
 
 def run_tests(word: str = "", verbose: bool = False) -> int:
-    """`test`: one module at a time and in the open when verbose (the way a debugger needs them),
-    otherwise every module in parallel with one readable report per failing module."""
-    return debug(word + ".py" if word else "test_*.py") if verbose else run_tests_parallel(word)
-
-
-def debug(pattern: str = "test_*.py") -> int:
-    """The same discovery a debugger needs, one module at a time and in the open: the entry point
-    of a debugger's own test discovery (use the editor's local configuration).
-
-        python tools/devflow.py test -v             every module of the suite
-        python tools/devflow.py test test_bids -v   one module
-    """
-    if not pattern.endswith(".py"):
-        pattern += ".py"
-    return subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", pattern, "-v"],
-        cwd=ROOT,
-    ).returncode
-
-
-def run_tests_parallel(word: str = "") -> int:
+    """`test [word] [-v]`: every matching module in parallel with one readable report per failing
+    module; with -v one module at a time and in the open, the way a debugger needs them."""
+    if verbose:
+        pattern = (word if word.endswith(".py") else word + ".py") if word else "test_*.py"
+        return subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", pattern,
+                               "-v"], cwd=ROOT).returncode
     from concurrent.futures import ThreadPoolExecutor
 
     modules = test_modules(word)
     if not modules:
         say(f"no test module matches {word!r}")
         return 2
-    alone = [m for m in modules if m in TIMED]
-    together = [m for m in modules if m not in TIMED]
     with ThreadPoolExecutor(max_workers=jobs()) as pool:
-        results = list(pool.map(one_module, together))
-    # The timed modules wait for the others to finish: a frame measured next to seven busy
-    # neighbours is not the frame the addon draws.
-    results += [one_module(m) for m in alone]
-    ordered = dict(zip(together + alone, results))
-    modules = [m for m in modules if m in ordered]
-    results = [ordered[m] for m in modules]
+        results = list(pool.map(one_module, modules))
     failures = [(m, r) for m, r in zip(modules, results) if r.returncode != 0]
     total = 0
     for result in results:
@@ -407,42 +372,19 @@ def publish() -> int:
 
 # commit
 
-def message(index: bool) -> str:
-    """A message from what is staged (or working tree), the same shape the prepare-commit-msg hook
-    writes: the areas that moved on the subject, the files under it."""
-    names = git("diff", "--cached" if index else "HEAD", "--name-only", check=False).splitlines()
-    if not names:
-        return ""
-
-    def area(name: str) -> str:
-        for prefix, label in (("ForeverFlip/", "the addon"), ("tests/", "tests"), ("tools/", "tools"),
-                              (".github/", "the build and the hooks"),
-                              (".githooks/", "the build and the hooks")):
-            if name.startswith(prefix):
-                return label
-        return "the documentation" if name.endswith(".md") or name.startswith("docs/") else "the project"
-
-    groups: dict[str, int] = {}
-    for name in names:
-        groups[area(name)] = groups.get(area(name), 0) + 1
-    parts = ", ".join(f"{label} ({count})" for label, count in groups.items())
-    subject = f"Change {len(names)} file(s) -- {parts}"
-    return subject + "\n\nChanged:\n" + "\n".join(f"- {n}" for n in names)
-
-
 def commit(text: str = "") -> int:
-    """`commit [text]`: stage everything, write a message when none was given, commit, install and
-    push. What one button does: the hooks still run (style, pyflakes, the tests), and a failure
-    stops it before anything is committed."""
+    """`commit text`: stage everything, commit with `text`, install and push. The hooks still run
+    (style, pyflakes, the tests), and a failure stops it before anything is committed. There is no
+    written-for-you message: one listing the changed files says nothing a reader of the history
+    needs."""
+    text = text.strip()
+    if not text:
+        say("write the message: devflow.py commit \"what changed and why\"")
+        return 2
     subprocess.run(["git", "add", "-A"], cwd=ROOT, check=True)
-    staged = git("diff", "--cached", "--name-only", check=False)
-    if not staged:
+    if not git("diff", "--cached", "--name-only", check=False):
         say("nothing to commit")
         return 0
-    text = text.strip() or message(index=True)
-    if not text:
-        say("no message and nothing staged to describe")
-        return 2
     first = text.splitlines()[0]
     result = subprocess.run(["git", "commit", "-F", "-"], cwd=ROOT, input=text, text=True,
                             capture_output=True)
@@ -674,6 +616,8 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     if any(line.strip() for line in came):
         problems.append(f"{len(came)} addon file change(s) came from the VPS studio: read them in git diff, "
                         f"then delete {from_vps}")
+    if git("status", "--porcelain", check=False) and not note.strip():
+        problems.append("there are uncommitted changes: give their commit message with -m")
     changelog = CHANGELOG.read_text(encoding="utf-8")
     if not unreleased(changelog):
         problems.append("CHANGELOG.md has nothing under ## [Unreleased]: write the notes first")
@@ -693,8 +637,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     say(f"release {previous} -> {version}"
         + (" (a beta, published as a prerelease)" if "-" in version else ""))
     if pending:
-        say(f"first the pending changes are committed ({len(pending.splitlines())} files)"
-            + (f": {note}" if note else ", with a message written from them"))
+        say(f"first the pending changes are committed ({len(pending.splitlines())} files): {note}")
     say("then: the version in the TOC, Core/Util.lua, the Sync helper and the guides, the CHANGELOG section, "
         f"a build check, commit 'Release {version}', tag v{version}, push main and the tag")
     if not yes:
@@ -736,7 +679,9 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
             f"{SYNC}, README.md, docs/testing.md and docs/current-work.md")
         return 1
 
-    build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist"],
+    # The tests already ran on this code here and on GitHub CI, and the commit's hook runs them on the
+    # version change: the build only has to show the package can be made.
+    build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist", "--skip-tests"],
                            cwd=ROOT, capture_output=True, text=True)
     if build.returncode != 0:
         sys.stdout.write(build.stdout[-2000:] + build.stderr[-2000:])
@@ -808,67 +753,8 @@ def release_sync(version: str) -> bool:
     return True
 
 
-# prepare-message
-
-TEMPLATE = ROOT / ".git" / "ff-commit-message.txt"
-
-
-def prepare_message(copy: bool = True) -> int:
-    """`prepare-message`: write the message for what is staged into the commit template, and put it
-    into the clipboard. The editor fills its Commit box from that template (the Git extension's
-    command "Restore Commit Template"), so one key gives both the box and the clipboard.
-
-    Nothing is committed: this only says what the message would be.
-    """
-    subprocess.run(["git", "add", "-A"], cwd=ROOT, check=False)
-    text = message(index=True)
-    if not text:
-        say("nothing to describe: the working tree is clean")
-        return 0
-    TEMPLATE.parent.mkdir(parents=True, exist_ok=True)
-    TEMPLATE.write_text(text + "\n", encoding="utf-8")
-    subject = text.splitlines()[0]
-    if copy and not clipboard(subject):
-        say(f"the template is written; copy it by hand: {subject}")
-        return 0
-    say(f"in the clipboard: {subject}")
-    return 0
-
-
-def clipboard(text: str) -> bool:
-    """The system clipboard, on Windows through clip.exe (no extra package)."""
-    try:
-        out = subprocess.run(["clip.exe"], input=text, text=True, timeout=15, check=False)
-        return out.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-# stop hook
-
-def stop() -> int:
-    """Claude Code Stop hook: the turn may not end with uncommitted work."""
-    try:
-        data = json.loads(sys.stdin.read() or "{}")
-    except ValueError:
-        data = {}
-    if data.get("stop_hook_active"):
-        return 0  # already asked once in this turn: never loop
-    changes = git("status", "--porcelain", check=False)
-    if changes:
-        reason = ("The working tree has uncommitted changes:\n" + changes[:1500] +
-                  "\nIf the work is finished and checked, commit it on main with a clear message "
-                  "(the hooks test, install into the game and push). If it is not finished, say so "
-                  "to the user instead.")
-        print(json.dumps({"decision": "block", "reason": reason}))
-        return 0
-    push()
-    return 0
-
-
-COMMANDS = {"check": check, "test": run_tests, "commit": commit, "prepare-message": prepare_message,
-            "install": install, "push": push, "publish": publish, "stop": stop,
-            "release": release}
+COMMANDS = {"check": check, "test": run_tests, "commit": commit, "install": install, "push": push,
+            "publish": publish, "release": release}
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -891,6 +777,4 @@ if __name__ == "__main__":
             text = args[args.index("-m") + 1]
         version = next((a for a in args if not a.startswith("-") and a != text), "")
         sys.exit(release(version, text, yes="--yes" in args, ci="--no-ci" not in args))
-    if command == "prepare-message":
-        sys.exit(prepare_message(copy="--no-copy" not in args))
     sys.exit(COMMANDS[command]())

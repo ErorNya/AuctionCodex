@@ -1,9 +1,15 @@
-"""Shopping list, ignored items, learning from the player's searches, key bindings."""
+"""Shopping list, ignored items, learning from the player's searches, key bindings.
+
+Shopping lists: a price as a percentage of the normal one, text export and import, and the line
+at login.
+
+Items are found for the shopping list by name, ID or Shift-click; the sniper can skip equipment."""
 
 import pathlib
 import unittest
 
 from test_addon import SETUP, run
+
 
 SHOP = SETUP + '''local F=ForeverFlip
 local Sh,D,T=F.Shopping,F.Deals,F.Trade
@@ -278,6 +284,113 @@ class BindingTests(unittest.TestCase):
         run(SHOP + '''fullScan();local UI=F.UI;UI.show('deals:all');UI.selectDeal('c:10');answer()
         F.Engine.keyBuy();assert(lastCall('StartCommoditiesPurchase'))
         fire('COMMODITY_PRICE_UPDATED',60,900);F.Engine.keyBuy();assert(lastCall('ConfirmCommoditiesPurchase'))''')
+
+
+class ShoppingListTests(unittest.TestCase):
+    def test_a_percentage_follows_the_normal_price(self):
+        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Shopping
+        local max, percent = S.parseMax(' 80% ')
+        assert(max == nil and percent == 80 and S.parseMax('0%') == nil and S.parseMax('2s') == 200)
+        local key = 'c:100'
+        assert(S.add(key, nil, 5, 'Cloth', nil, 80))
+        local history = F.Data.market(F.db, F.Engine.scope()).history
+        history[key] = nil
+        assert(S.entry(key).max == 0, 'no normal price: nothing is bought')
+        assert(S.evaluate({ { unit = 1, qty = 5 } }, key, 1e6) == nil)
+        local usual = F.Market.usual
+        F.Market.usual = function() return 1000 end
+        history[key] = { days = { { d = math.floor(F.Engine.clock() / 86400), min = 700 } } }
+        assert(S.entry(key).max == 800 and S.maxPrice(key) == 800)
+        assert(S.evaluate({ { unit = 700, qty = 9 } }, key, 1e6).qty == 5)
+        assert(S.loginCheck():find('1', 1, true))
+        history[key].days[1].min = 900
+        assert(S.loginCheck() == nil)
+        F.Market.usual = usual""")
+
+    def test_export_and_import(self):
+        run(SETUP + """local F, S = ForeverFlip, ForeverFlip.Shopping
+        F.db.shopping = {}
+        items[100] = items[100] or { name = 'Cloth', vendor = 1, commodity = true, cached = true }
+        S.add('c:100', 250, 20, 'Cloth^;|x')
+        S.add('g:527:#14307', nil, nil, 'blade of the tiger', nil, 75)
+        local text = S.export()
+        assert(text:find('max=250;qty=20', 1, true) and text:find('s=14307;max=75%', 1, true), text)
+        assert(not text:find('|', 1, true))
+        F.db.shopping = {}
+        F.AH.kindOf = function(id) return id == 527 and 'gear' or 'commodity' end
+        local taken, skipped = S.import(text .. '^No id;max=5')
+        assert(taken == 2 and skipped == 1, taken .. ' ' .. skipped)
+        assert(F.db.shopping['c:100'].max == 250 and F.db.shopping['c:100'].qty == 20)
+        assert(F.db.shopping['g:527:#14307'].percent == 75)
+        -- An item the game does not know yet waits, and is given up after a while.
+        F.AH.kindOf = function() return nil end
+        assert(S.import('x^A;id=100;max=1s') == 1 and S.importing)
+        F.AH.kindOf = function() return 'commodity' end
+        S.step()
+        assert(not S.importing and F.db.shopping['c:100'].max == 100)""")
+
+
+LOOKUP = SETUP + '''local F=ForeverFlip
+local Sh,S=F.Shopping,F.Sniper
+enableBrowse()
+addItem(8170,'Rugged Leather',0,'commodity');addAuction(8170,500,20)
+addItem(8171,'Rugged Hide',0,'commodity');addAuction(8171,900,5)
+local got
+local function find(text) got=nil;Sh.find(text,function(key,name,message) got={key=key,name=name,message=message} end) end
+local function lookup(text) find(text);Sh.step();browseAnswer() end
+'''
+
+
+class LookupTests(unittest.TestCase):
+    def test_a_name_the_game_does_not_know_is_searched_on_the_auction_house(self):
+        run(LOOKUP + '''lookup('rugged leather')
+        assert(got and got.key=='c:8170' and got.name=='Rugged Leather',got and got.message)''')
+
+    def test_a_part_of_one_name_is_enough(self):
+        run(LOOKUP + '''lookup('d leath');assert(got.key=='c:8170')''')
+
+    def test_several_matches_are_named(self):
+        run(LOOKUP + '''lookup('rugged');assert(not got.key and got.message:find('Rugged Hide',1,true),got.message)''')
+
+    def test_nothing_listed_says_so(self):
+        run(LOOKUP + '''lookup('Dreamfoil');assert(got.message=='not_listed')''')
+
+    def test_an_item_id_works(self):
+        run(LOOKUP + '''find('8170');if not got then Sh.step() end;assert(got.key=='c:8170')''')
+
+    def test_the_add_button_saves_what_the_lookup_finds(self):
+        run(LOOKUP + '''local UI=F.UI;UI.show('shop')
+        UI.shopItem:SetText('Rugged Leather');UI.shopMax:SetText('3s');UI.shopAdd:Click()
+        Sh.step();browseAnswer();assert(Sh.entry('c:8170') and Sh.entry('c:8170').max==300)''')
+
+    def test_an_item_can_be_ignored_by_name(self):
+        run(LOOKUP + '''local UI=F.UI;UI.show('shop')
+        UI.shopItem:SetText('Rugged Leather');UI.shopIgnore:Click()
+        Sh.step();browseAnswer();assert(Sh.blocked('c:8170') and not Sh.entry('c:8170'))''')
+
+    def test_shift_click_fills_the_item_box(self):
+        run(SETUP + '''enableHooks();ChatFrameUtil={InsertLink=function() return false end}
+        local F=ForeverFlip;local UI=F.UI;UI.frame=nil;local p=CreateFrame('Frame');UI.createShop(p)
+        UI.shopItem.HasFocus=function() return true end
+        ChatFrameUtil.InsertLink(link(30));assert(UI.shopItem:GetText()==link(30))''')
+
+    def test_names_compare_without_case_beyond_ascii(self):
+        run(SETUP + r'''local U=ForeverFlip.Util
+        assert(U.fold('\195\137toffe')==U.fold('\195\169toffe'))
+        assert(U.fold('\208\160\208\163')=='\209\128\209\131')''')
+
+
+class SniperGearTests(unittest.TestCase):
+    def test_equipment_is_left_out_unless_on_the_shopping_list(self):
+        run(LOOKUP + '''local key='g:900:test blade';F.db.settings.sniperNoGear=true
+        S.threshold=function() return 1000 end
+        assert(not S.judge(key,900,10,{}));assert(S.judge('c:8170',8170,10,{}))
+        Sh.add(key,500);assert(S.judge(key,900,10,{}))''')
+
+    def test_waiting_equipment_is_dropped_when_switched_on(self):
+        run(LOOKUP + '''S.candidates={{key='g:900:test blade',score=1},{key='c:8170',score=1}}
+        F.db.settings.sniperNoGear=true;S.dropSkipped()
+        assert(#S.candidates==1 and S.candidates[1].key=='c:8170')''')
 
 
 if __name__ == '__main__':

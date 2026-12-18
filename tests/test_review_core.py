@@ -4,17 +4,17 @@ import unittest
 
 import lupa.lua51 as lupa
 
-from test_addon import HERE, SETUP, runtime, toc_files
+from test_addon import HERE, SETUP, load_lua, runtime, toc_files
 
 
 def load(before=''):
     """The addon in a fresh client; `before` runs after the fake client, before the addon files."""
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
+    load_lua(lua, HERE / 'mock.lua')
     if before:
         lua.execute(before)
     for path in toc_files():
-        lua.execute(path.read_text(encoding='utf-8'))
+        load_lua(lua, path)
     return lua
 
 

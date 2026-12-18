@@ -4,7 +4,7 @@ import unittest
 
 from test_addon import SETUP
 from test_audit import AXE
-from test_review_trade_b import GEAR, SLOW, run
+from test_review_trade import GEAR, SLOW, run
 
 
 class GearButtonTests(unittest.TestCase):

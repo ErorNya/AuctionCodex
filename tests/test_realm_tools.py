@@ -2,7 +2,7 @@
 import unittest
 import xml.etree.ElementTree as ET
 
-from test_addon import ADDON, SETUP, run, runtime
+from test_addon import ADDON, SETUP, load_lua, run, runtime
 
 
 BASE = SETUP + '''
@@ -281,7 +281,7 @@ class BrokerTests(unittest.TestCase):
         for script in ET.parse(root / 'Libs.xml').getroot():
             path = root / script.attrib['file'].replace('\\', '/')
             if 'LibAHTab' not in path.parts:
-                lua.execute(path.read_text(encoding='utf-8'))
+                load_lua(lua, path)
         lua.execute('''
         local F, UI = ForeverFlip, ForeverFlip.UI
         local lib = LibStub:GetLibrary("LibDataBroker-1.1")

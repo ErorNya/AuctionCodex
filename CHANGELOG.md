@@ -44,6 +44,19 @@ All notable changes are listed here. The format follows
   repository's answer, such as a GitHub account younger than 7 days, so a refused upload no
   longer looks like a broken download (#14).
 
+### Development
+
+- The tests load the addon's compiled Lua once per process instead of compiling it for every test,
+  which took 0.11 s of each test's 0.14 s: the suite needs half the processor time, and
+  `tools/build.py` runs it in parallel like the hooks (38 s here instead of several minutes).
+- Twelve small test modules joined their neighbours (raw scans, tooltips, shopping, the window, the
+  review pairs); all 2325 tests stay.
+- `devflow.py` lost `stop`, `prepare-message` and the `prepare-commit-msg` hook, whose
+  "Change N file(s)" messages said nothing; `commit` and a release with pending changes need a
+  message. A release no longer runs the suite a third time in its build check, and the release
+  workflow packages without running it again.
+- CI checks StyLua and pyflakes once, on Linux, and still runs the tests on Linux and Windows.
+
 ## [3.6.0-beta.1] - 2026-12-17
 
 **Forever Flip 0x36b and Sync 0xADb** (3.6.0-beta.1). Close the game and Sync first.

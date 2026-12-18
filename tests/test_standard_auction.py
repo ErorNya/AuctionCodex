@@ -1,6 +1,6 @@
 import unittest
 
-from test_addon import run, runtime, source
+from test_addon import load_lua, run, runtime, source
 from test_window import HOUSE
 
 
@@ -113,7 +113,7 @@ class StandardAuctionTests(unittest.TestCase):
         lua = runtime(False)
         lua.execute("strmatch = string.match")
         for name in ("LibStub.lua", "LibAHTab.lua"):
-            lua.execute(source(name).read_text(encoding="utf-8"))
+            load_lua(lua, source(name))
         lua.execute("""
             enableHooks()
             local make = CreateFrame

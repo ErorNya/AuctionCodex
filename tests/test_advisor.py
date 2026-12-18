@@ -8,7 +8,7 @@ import unittest
 
 import lupa.lua51 as lupa
 
-from test_addon import HERE, SETUP, run, toc_files
+from test_addon import HERE, SETUP, load_lua, run, toc_files
 from test_median_resale import BASE
 
 ADVISOR = SETUP + '''local F, A, M, D, T = ForeverFlip, ForeverFlip.Advisor, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.Trade
@@ -331,9 +331,9 @@ class PresetTests(unittest.TestCase):
         assert(D.PRESETS.hardcore.spendShare < D.PRESETS.careful.spendShare)
         assert(A.hardcore() == false)''')
         lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-        lua.execute((HERE / 'mock.lua').read_text(encoding='utf-8'))
+        load_lua(lua, HERE / 'mock.lua')
         for path in toc_files():
-            lua.execute(path.read_text(encoding='utf-8'))
+            load_lua(lua, path)
         lua.execute("ForeverFlipData=nil;fire('ADDON_LOADED','ForeverFlip')")
         self.assertTrue(lua.eval('ForeverFlip.db.settings.sniper'))
         lua.execute("ForeverFlipData={settings={sniper=false}};fire('ADDON_LOADED','ForeverFlip')")

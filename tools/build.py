@@ -95,10 +95,9 @@ def check_sources(version: str, files: list[str]) -> None:
 
 
 def run_tests() -> None:
-    result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
-        cwd=ROOT,
-    )
+    # The same parallel run as the hooks (tools/devflow.py test): one module after another took the
+    # CI runners most of their seven minutes.
+    result = subprocess.run([sys.executable, str(ROOT / "tools" / "devflow.py"), "test"], cwd=ROOT)
     if result.returncode != 0:
         fail("tests failed")
 
