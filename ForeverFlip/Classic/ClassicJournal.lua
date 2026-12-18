@@ -274,6 +274,58 @@ ForeverFlip.classicWindow(function()
         return out
     end
 
+    local function refreshJournalRows(lots, selected, c, held, pending)
+        -- lots is already the part the rows show (sort windows it): windowing it again reset the scroll.
+        for i, r in ipairs(UI.lotTable.rows) do
+            local lot = lots[i]
+            if lot then
+                local row = UI.lotRow(lot)
+                local item = U.parseKey(lot.key or "")
+                r.key = lot.key
+                r.lotID = lot.id
+                r.icon:SetTexture(icon(item and item.id))
+                r.name:SetText(date("%d.%m ", lot.at or 0) .. (lot.name or nameOf(lot.key or "")))
+                r.cols[1]:SetText(row.sold)
+                r.cols[2]:SetText(U.money(row.each))
+                r.cols[3]:SetText(U.money(lot.cost))
+                local evidence = F.Data.lossEvidence(c, lot.key)
+                local approximate = evidence.estimated > 0 or evidence.unattributed > 0
+                r.cols[4]:SetText(
+                    (lot.lost or 0) > 0 and (UI.C.warn .. (approximate and "~" or "") .. U.money(lot.lost) .. "|r")
+                        or "-"
+                )
+                r.cols[5]:SetText(
+                    lot.sold > 0 and (U.money(lot.received) .. (row.soldEach and lot.sold > 1 and "" or "")) or "-"
+                )
+                if row.profit then
+                    r.cols[6]:SetText((approximate and (lot.lost or 0) > 0 and "~" or "") .. UI.signed(row.profit))
+                elseif lot.reconciled then
+                    local label = lot.reconciled == "vendor" and "Vendor sold"
+                        or lot.reconciled == "held" and "Still held"
+                        or "Sold outside addon"
+                    r.cols[6]:SetText(UI.C.info .. L(label) .. "|r")
+                elseif lot.mode == "vendor" and (held[lot.key] or 0) < (pending[lot.key] or 0) then
+                    r.cols[6]:SetText(UI.C.warn .. L("Unconfirmed") .. "|r")
+                else
+                    r.cols[6]:SetText(UI.C.dim .. string.format(L("%d in stock"), lot.left) .. "|r")
+                end
+                r.selected:SetShown(selected == lot)
+                r:Show()
+            else
+                r.key = nil
+                r.lotID = nil
+                r:Hide()
+            end
+        end
+        local empty = UI.lotTable.empty
+        if #lots == 0 then
+            empty:SetText(L("No trades yet."))
+            empty:Show()
+        else
+            empty:Hide()
+        end
+    end
+
     function UI.refreshJournal()
         local s = F.Trade.summary(7)
         UI.journalSummary:SetText(
@@ -343,55 +395,7 @@ ForeverFlip.classicWindow(function()
             local row = UI.lotRow(lot)
             return ({ lot.name or "", lot.sold, row.each, lot.cost, lot.lost or 0, lot.received, row.profit })[column]
         end)
-        -- lots is already the part the rows show (sort windows it): windowing it again reset the scroll.
-        for i, r in ipairs(UI.lotTable.rows) do
-            local lot = lots[i]
-            if lot then
-                local row = UI.lotRow(lot)
-                local item = U.parseKey(lot.key or "")
-                r.key = lot.key
-                r.lotID = lot.id
-                r.icon:SetTexture(icon(item and item.id))
-                r.name:SetText(date("%d.%m ", lot.at or 0) .. (lot.name or nameOf(lot.key or "")))
-                r.cols[1]:SetText(row.sold)
-                r.cols[2]:SetText(U.money(row.each))
-                r.cols[3]:SetText(U.money(lot.cost))
-                local evidence = F.Data.lossEvidence(c, lot.key)
-                local approximate = evidence.estimated > 0 or evidence.unattributed > 0
-                r.cols[4]:SetText(
-                    (lot.lost or 0) > 0 and (UI.C.warn .. (approximate and "~" or "") .. U.money(lot.lost) .. "|r")
-                        or "-"
-                )
-                r.cols[5]:SetText(
-                    lot.sold > 0 and (U.money(lot.received) .. (row.soldEach and lot.sold > 1 and "" or "")) or "-"
-                )
-                if row.profit then
-                    r.cols[6]:SetText((approximate and (lot.lost or 0) > 0 and "~" or "") .. UI.signed(row.profit))
-                elseif lot.reconciled then
-                    local label = lot.reconciled == "vendor" and "Vendor sold"
-                        or lot.reconciled == "held" and "Still held"
-                        or "Sold outside addon"
-                    r.cols[6]:SetText(UI.C.info .. L(label) .. "|r")
-                elseif lot.mode == "vendor" and (held[lot.key] or 0) < (pending[lot.key] or 0) then
-                    r.cols[6]:SetText(UI.C.warn .. L("Unconfirmed") .. "|r")
-                else
-                    r.cols[6]:SetText(UI.C.dim .. string.format(L("%d in stock"), lot.left) .. "|r")
-                end
-                r.selected:SetShown(selected == lot)
-                r:Show()
-            else
-                r.key = nil
-                r.lotID = nil
-                r:Hide()
-            end
-        end
-        local empty = UI.lotTable.empty
-        if #lots == 0 then
-            empty:SetText(L("No trades yet."))
-            empty:Show()
-        else
-            empty:Hide()
-        end
+        refreshJournalRows(lots, selected, c, held, pending)
     end
 
     local num = UI.common.num
