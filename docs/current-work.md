@@ -34,7 +34,7 @@ The follow-up cleanup shares the remaining safe Classic advisor, analytics and t
 Classic status, simple-mode rows/actions, journal event lines, analytics chart drawing, crafting rows
 and selection, settings numeric fields and compact Bids/My bids/Undercuts table setup into local helpers, and keeps the LuaLS adapter signatures
 honest, and makes the site's and Studio's text and external-delivery failures observable. The addon
-suite passes 2,378 tests, Sync passes 345, the site passes 302, and
+suite passes 2,379 tests, Sync passes 345, the site passes 302, and
 Studio passes 20. StyLua, pyflakes, the package checks, and the temporary slop analyzers pass.
 The verified package is `ForeverFlip-3.6.0-beta.2.zip`, 165 entries, SHA-256
 `5CFFC130BCD054E03E2BCE1360076FBB3A01C914F609B9064A43416A679A0E1E`.
@@ -126,5 +126,6 @@ client remain open. The read-only saved-data check passes, including the 2,500 m
 - [How it works](how-it-works.md) and the [sales model](analytics-model.md): formulas and rules.
 - [Testing](testing.md): the in-game checks and the automated tests.
 - The Sync helper and the aggregator are in `..\sync`; the collector and the site in `..\site`.
+
 
 
