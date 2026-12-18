@@ -95,10 +95,7 @@ ForeverFlip.classicWindow(function()
         end)
     end
 
-    function UI.refreshCrafting()
-        local rows = UI.craftTable.sort(F.Crafting.profits(), function(e, column)
-            return ({ e.name, e.cost, e.value, e.profit, e.perDay, e.route ~= "vendor" and e.sure or -1, e.route })[column]
-        end)
+    local function refreshCraftRows(rows)
         for i, r in ipairs(UI.craftTable.rows) do
             local e = rows[i]
             if e then
@@ -150,13 +147,9 @@ ForeverFlip.classicWindow(function()
         else
             empty:Hide()
         end
-        local unlearned = F.Crafting.unlearnedCount()
-        UI.craftHideButton:SetText(
-            (F.db.settings.hideUnlearned and L("Learned recipes only") or L("All recipes"))
-                .. (unlearned > 0 and string.format(" (%d)", unlearned) or "")
-        )
-        UI.craftHideButton.fitWidth() -- the count and the Ukrainian label must stay inside the button
-        local s = UI.craftSelected
+    end
+
+    local function refreshCraftSelection(s)
         if UI.craftCount and s and UI.craftCountRecipe ~= s.id then
             UI.craftCountRecipe = s.id
             local default = F.Crafting.plan(s.id, s)
@@ -180,7 +173,6 @@ ForeverFlip.classicWindow(function()
                 lines[#lines + 1] = L("No learned professions found. Open a profession window to refresh it.")
             end
             UI.craftText:Hide()
-            -- The line above (craftText) is hidden: the list starts in its place, one line higher.
             UI.craftProfText.moveTop(6)
             UI.craftProfText.set(lines, "professions")
         else
@@ -213,6 +205,20 @@ ForeverFlip.classicWindow(function()
             )
         end
         UI.craftShop:SetEnabled(s ~= nil and not s.missing)
+    end
+
+    function UI.refreshCrafting()
+        local rows = UI.craftTable.sort(F.Crafting.profits(), function(e, column)
+            return ({ e.name, e.cost, e.value, e.profit, e.perDay, e.route ~= "vendor" and e.sure or -1, e.route })[column]
+        end)
+        refreshCraftRows(rows)
+        local unlearned = F.Crafting.unlearnedCount()
+        UI.craftHideButton:SetText(
+            (F.db.settings.hideUnlearned and L("Learned recipes only") or L("All recipes"))
+                .. (unlearned > 0 and string.format(" (%d)", unlearned) or "")
+        )
+        UI.craftHideButton.fitWidth() -- the count and the Ukrainian label must stay inside the button
+        refreshCraftSelection(UI.craftSelected)
     end
 
     -- The plan of the selected recipe (F.Crafting.plan), in the lines under the table: how many crafts
