@@ -210,10 +210,6 @@ end
 UI.WINDOW_W, UI.WINDOW_H = 1180, 787
 UI.HOUSE_W, UI.HOUSE_H = 800, 538
 
-function UI.placeWindow()
-    UI.win.placeHouse()
-end
-
 local function openWindow()
     if UI.simpleMode() then
         UI.setMode("expert")

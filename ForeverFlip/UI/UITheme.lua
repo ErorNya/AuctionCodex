@@ -371,14 +371,8 @@ end
 function T.numericFont()
     return T.text("CodexNumeric", 12, C.white)
 end
-function T.displayFont()
-    return nativeFont("CodexDisplay", GameFontHighlightLarge, C.white, 21, "", "Fonts\\ARIALN.TTF")
-end
 function T.bodyFont()
     return face("CodexBody", 12, C.white)
-end
-function T.sectionFont()
-    return nativeFont("CodexSection", GameFontHighlight, C.gold, 11, "", nil, true)
 end
 -- Column names and small labels: monospaced and muted, as the site's table heads.
 function T.monoFont(color)
@@ -429,27 +423,6 @@ local function gradient(tex, top, bottom)
     end
 end
 T.gradient = gradient
-
--- A violet line that fades out towards one end, with a soft glow under it: the concept's lines beside
--- the house name and under the header. `fade` is the end that goes clear, "LEFT" or "RIGHT".
-function T.glowLine(owner, layer, fade, color)
-    local c = color or C.word
-    local function strip(height, alpha)
-        local t = owner:CreateTexture(nil, layer or "ARTWORK")
-        t.codex = true
-        t:SetHeight(height)
-        t:SetColorTexture(c[1], c[2], c[3], alpha)
-        if t.SetGradient and CreateColor then
-            local clear, full = CreateColor(c[1], c[2], c[3], 0), CreateColor(c[1], c[2], c[3], alpha)
-            pcall(t.SetGradient, t, "HORIZONTAL", fade == "LEFT" and clear or full, fade == "LEFT" and full or clear)
-        end
-        return t
-    end
-    local glow, line = strip(5, 0.22), strip(1, 0.95)
-    glow:SetPoint("LEFT", line, "LEFT", 0, 0)
-    glow:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-    return line, glow
-end
 
 -- WoW reports bounds in the local units of the region being queried.
 -- The pages have their own user scale, independent of the window chrome.
