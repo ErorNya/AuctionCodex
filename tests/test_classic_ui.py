@@ -74,6 +74,18 @@ class ClassicUI(unittest.TestCase):
         ''')
         clean(lua)
 
+    def test_classic_bid_pages_keep_their_compact_tables_and_footers(self):
+        lua = classic()
+        lua.execute(r'''
+            assert(#UI.bidTable.rows == 15 and UI.bidText)
+            assert(#UI.myBidTable.rows == 15 and UI.myBidText)
+            UI.show('bids')
+            assert(UI.bidButton:IsShown() and UI.bidCheckButton:IsShown())
+            UI.show('mybids')
+            assert(UI.myBidBuyout:IsShown() and UI.myBidAgain:IsShown())
+        ''')
+        clean(lua)
+
     def test_all_pages_and_dialogs_empty_and_after_a_scan(self):
         for language in ("en", "uk"):
             with self.subTest(language=language):

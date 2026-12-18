@@ -1464,12 +1464,18 @@ ForeverFlip.classicWindow(function()
 
     -- Bids page ----------------------------------------------------------------------------------------
     local BID_ROWS = 15 -- 24 + 15 x 20 = 324 of the 336 px above the 96 px footer area (page 432)
-    function UI.createBids(p)
+    local function pageTable(p, bottom, columns, rows, onClick)
         local list = CreateFrame("Frame", nil, p)
         list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 96)
-        UI.bidTable = table_(
-            list,
+        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, bottom)
+        local table = table_(list, columns, rows, onClick)
+        return table, footer(p, bottom - 4, "GameFontHighlightSmall")
+    end
+
+    function UI.createBids(p)
+        local bidTable, bidBar = pageTable(
+            p,
+            96,
             {
                 { "Name" },
                 { "Next bid", 86 },
@@ -1487,7 +1493,8 @@ ForeverFlip.classicWindow(function()
                 UI.refresh()
             end
         )
-        local bar = footer(p, 92, "GameFontHighlightSmall")
+        UI.bidTable = bidTable
+        local bar = bidBar
         UI.bidText = bar.text
         UI.bidButton = button(bar, "Place bid", 130, function()
             if UI.bidSelected then
@@ -1663,11 +1670,9 @@ ForeverFlip.classicWindow(function()
     }
     local MY_BID_ROWS = 15 -- as the Bids page: 324 of 336 px
     function UI.createMyBids(p)
-        local list = CreateFrame("Frame", nil, p)
-        list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 96)
-        UI.myBidTable = table_(
-            list,
+        local myBidTable, myBidBar = pageTable(
+            p,
+            96,
             {
                 { "Name" },
                 { "Qty", 50 },
@@ -1683,7 +1688,8 @@ ForeverFlip.classicWindow(function()
                 UI.refresh()
             end
         )
-        local bar = footer(p, 92, "GameFontHighlightSmall")
+        UI.myBidTable = myBidTable
+        local bar = myBidBar
         UI.myBidText = bar.text
         local function answer(how)
             if UI.myBidSelected then
