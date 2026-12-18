@@ -120,10 +120,10 @@ class VendorMarkTests(unittest.TestCase):
 class GearSaleTests(unittest.TestCase):
     """V4-d, V4-e: Gear I can't use keeps kept items and sells through the paced merchant job."""
 
-    def test_kept_gear_stays(self):
-        run(test_audit.GearSellTests.GEAR + '''local key = F.AH.keyFor(81, bags[0][1].hyperlink)
-        T.setRule(key, { keep = 1 })
-        for _, v in ipairs(T.unusableGearList()) do assert(v.id ~= 81, 'the kept axe is not sold') end''')
+    def test_eligible_gear_is_not_blocked_by_a_removed_rule(self):
+        run(test_audit.GearSellTests.GEAR + '''local found = false
+        for _, v in ipairs(T.unusableGearList()) do found = found or v.id == 81 end
+        assert(found, 'eligible gear is listed without a per-item Rule')''')
 
     def test_gear_is_sold_in_paced_batches_and_the_chat_tells_what_sold(self):
         run(GEAR + '''local listed = #T.unusableGearList()
@@ -156,7 +156,7 @@ class LateVendorAnswerTests(unittest.TestCase):
 
 
 class PostNextTests(unittest.TestCase):
-    """V22-c, V27-b: Post next bought posts the bought units not on sale yet, within the keep rule."""
+    """V22-c, V27-b: Post next bought posts the bought units not on sale yet."""
 
     def test_units_already_on_sale_are_not_posted_again(self):
         run(POST + '''putBag(0, 1, 10, 20) -- 5 bought units and 15 looted ones
@@ -167,16 +167,12 @@ class PostNextTests(unittest.TestCase):
         assert(T.postNext())
         assert(lastCall('PostCommodity')[4] == 5, lastCall('PostCommodity')[4])''')
 
-    def test_the_keep_rule_stays_in_the_bags(self):
+    def test_bought_stock_posts_all_units_in_the_bags(self):
         run(POST + '''putBag(0, 1, 10, 10); putBag(0, 2, 10, 20)
         C_AuctionHouse.GetAvailablePostCount = function() return 30 end
         F.Data.addPosition(c, 'c:10', 'Linen Cloth', 30, 1000, 'flip', 150, now)
-        T.setRule('c:10', { keep = 20 })
         assert(T.postNext())
-        assert(lastCall('PostCommodity')[4] == 10, lastCall('PostCommodity')[4])
-        T.lastPost = nil; T.setRule('c:10', { keep = 30 })
-        local ok, why = T.postNext()
-        assert(#T.toPost() == 0 and not ok and why == 'nothing_to_post', 'all of it is kept')''')
+        assert(lastCall('PostCommodity')[4] == 30, lastCall('PostCommodity')[4])''')
 
 
 class OwnStockTests(unittest.TestCase):

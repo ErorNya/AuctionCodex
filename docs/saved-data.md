@@ -34,10 +34,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `hiddenSell` | table | `hiddenSell[key]` = name of an item hidden from the Sell page and the posting queues. |
 | `routeChoice` | table, made when first needed | `routeChoice[key]` = `"auction"` or `"vendor"`: the route the player chose for an item both routes pay for (Best "AH / V"). Without one the item stays off the merchant's list. |
 | `lastPosted` | table | `lastPosted[key]` = the last unit price the player posted the item at. |
-| `rules` | table | `rules[key]` = posting rule `{ min, normal, max, keep }` (all optional; money in copper). |
 | `fights` | table | Per-item undercut/repost observations used by selling advice. |
 | `toVendor` | table | `toVendor[key]` = time an item was marked by the anti-undercut plan for a merchant sale. A mark counts for 3 days and is cleared when the item is sold or posted. |
-| `shopping` | table | `shopping[key]` contains `name`, a unit price cap (`max` in copper or `percent` of the usual price), optional lower limit `min` in copper, remaining quantity `qty` and optional resale target `resell`. Both ends of the price range are inclusive. Absent `qty` allows any quantity. |
+| `shopping` | table | `shopping[key]` contains `name`, a unit price cap (`max` in copper or `percent` of the usual price), optional lower limit `min` in copper, remaining quantity `qty` and optional resale target `resell`. Both ends of the price range are inclusive. Absent `qty` allows any quantity. Per-item selling rules are no longer stored. |
 | `hiddenShopping` | table | Saved rules for ignored items. Restoring a rule keeps its price range, quantity and resale target if no newer rule exists. |
 | `ignored` | table | Ignored items: `ignored[key]` = name. |
 | `ignoredSellers` | table | `ignoredSellers[scope][normalizedNameRealm]` holds the display name `Character-Realm`. Only buying suggestions are filtered. A group with multiple owners is excluded only when every owner is known and ignored. |
@@ -59,7 +58,6 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `sniperStats` | table | Advisor: `{ since, seconds, found, foundProfit, bought, boughtProfit }`, what became buyable while the sniper ran and what of it was bought. |
 | `rivals` | table | Advisor: `rivals[scope][seller] = { cheapest, items = { key = the lot last counted }, hits = { times undercut, last 7 days }, last = item key, at }`, from price checks of the player's items. |
 | `limited` | table | Advisor: `limited[itemID] = { name, npc, zone, price, avail, at, full, fullAt }`, merchants that sell an item a few at a time. |
-| `groupOf`, `groupRules` | table | Posting groups: `groupOf[key]` = group name, `groupRules[name]` = the group's rule `{ min, normal, max, keep }`; an item's own rule comes first. |
 
 ## `settings`
 

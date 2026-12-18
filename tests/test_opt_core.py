@@ -108,8 +108,10 @@ class ItemCacheTests(unittest.TestCase):
         F.db.settings.accent="blue"
         local blue=tip()
         assert(blue~=uk and blue.accent=="blue")
+        -- Character identity follows the GUID through a display-name rename, so
+        -- the cached tooltip remains valid for the same character.
         UnitName=function() return "Alt" end
-        assert(tip()~=blue)
+        assert(tip()==blue)
         """)
 
     def test_same_link_in_two_bag_slots_or_bound_copies(self):
@@ -156,9 +158,10 @@ class ItemCacheTests(unittest.TestCase):
         F.Engine.house="Neutral"
         local neutral=chain(20)
         assert(neutral~=revised)
+        -- A display-name rename keeps the same GUID-backed character owner.
         UnitName=function() return "Alt" end
         local alt=chain(20)
-        assert(alt~=neutral)
+        assert(alt==neutral)
         now=now-1
         assert(chain(20)~=alt)
         """)

@@ -261,3 +261,20 @@ class FitTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MedianDayTests(unittest.TestCase):
+    def test_the_market_reset_day_limit_uses_the_local_day(self):
+        # Three hours east of UTC: a purchase at 02:30 local is today, though UTC still says yesterday.
+        run(SETUP + '''local F = ForeverFlip
+        date = function(fmt, t)
+            if fmt == '*t' then return os.date('!*t', (t or now) + 3 * 3600) end
+            return os.date(fmt, t)
+        end
+        local start = F.Analytics.dayStart(now)
+        local c = F.Engine.char()
+        c.journal = {
+            { at = start + 1800, kind = 'buy', strategy = 'median', amount = 500 },
+            { at = start - 60, kind = 'buy', strategy = 'median', amount = 9000 },
+        }
+        assert(F.Deals.medianSpent(start + 7200) == 500, tostring(F.Deals.medianSpent(start + 7200)))''')

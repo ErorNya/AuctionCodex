@@ -70,11 +70,11 @@ class BestRouteTests(unittest.TestCase):
         local chosen = r.cols[2]:GetText()
         UI.sellSureReset:Click()
         assert(T.routeChoice('i:30') == nil and row('i:30').bestWay.name == 'undecided')
-        return chosen .. ' @@ ' .. row('i:30').cols[2]:GetText() .. ' @@ ' .. UI.ruleToggle:GetText()""")
-        chosen, best, rule = (plain(x) for x in out.split(' @@ '))
+        return chosen .. ' @@ ' .. row('i:30').cols[2]:GetText() .. ' @@ ' .. tostring(UI.ruleToggle == nil)""")
+        chosen, best, removed = (plain(x) for x in out.split(' @@ '))
         self.assertEqual(chosen, 'Vendor')
         self.assertEqual(best, 'AH / V')
-        self.assertEqual(rule, 'Rule')
+        self.assertEqual(removed, 'true')
 
     def test_the_verdict_is_translated(self):
         out = run(HIDE + """F.Locale.apply('uk')

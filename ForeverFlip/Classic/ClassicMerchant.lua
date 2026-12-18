@@ -443,9 +443,7 @@ ForeverFlip.classicWindow(function()
         end
         if #list == 0 then
             view.sellNote:SetText(
-                L(
-                    "Nothing to sell here: no item in the bags is worth more to a merchant (hidden items and items with a keep rule are left out)."
-                )
+                L("Nothing to sell here: no item in the bags is worth more to a merchant (hidden items are left out).")
             )
         else
             view.sellNote:SetText("")

@@ -114,14 +114,19 @@ class DisplayTests(unittest.TestCase):
         for _,l in ipairs(tooltipLines) do if l:find('2 h ago',1,true) then found=true end end
         assert(found,table.concat(tooltipLines,'\\n'))''')
 
-    def test_alt_right_click_opens_the_history(self):
+    def test_right_click_opens_history_without_selecting_or_checking(self):
         run(SETUP + '''fullScan();local UI=ForeverFlip.UI;UI.show('deals:all')
-        local row=UI.dealTable.rows[1];assert(row.key)
-        row.scripts.OnClick(row,'RightButton')
-        assert(UI.selected==row.key and not (UI.historyFrame and UI.historyFrame:IsShown()))
-        IsAltKeyDown=function() return true end
-        row.scripts.OnClick(row,'RightButton')
-        assert(UI.historyFrame and UI.historyFrame:IsShown() and UI.historyFrame.key==row.key)''')
+        UI.selectDeal=function() error("right-click selected a deal") end
+        for _,view in ipairs({'all','vendor'}) do
+            UI.show('deals:'..view)
+            local row=UI.dealView().rows[1];assert(row.key)
+            local selected=UI.selected
+            row.scripts.OnClick(row,'RightButton')
+            local w=UI.historyFrame
+            assert(w and w:IsShown() and w.key==row.key and UI.selected==selected)
+            w:Hide()
+        end
+        assert(not (ForeverFlip.db.errors and ForeverFlip.db.errors[1]))''')
 
 
 

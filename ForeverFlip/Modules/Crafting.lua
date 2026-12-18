@@ -90,20 +90,42 @@ local function ingredients(s)
     if type(s.reagentSlotSchematics) ~= "table" then
         return
     end
-    local r = {}
+    local r, slots = {}, {}
     for _, slot in ipairs(s.reagentSlotSchematics) do
         if type(slot) ~= "table" then
             return
         end
         if slot.required ~= false then
-            local reagent = type(slot.reagents) == "table" and slot.reagents[1]
-            if type(reagent) ~= "table" or not validID(reagent.itemID) or not validID(slot.quantityRequired) then
+            local options = {}
+            local required = validID(slot.quantityRequired) and slot.quantityRequired
+                or validID(slot.quantityMin) and slot.quantityMin
+                or 1
+            for _, reagent in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
+                local id = type(reagent) == "table" and reagent.itemID
+                local qty = type(reagent) == "table" and reagent.quantity or required
+                if validID(id) and validID(qty) and qty > 0 then
+                    options[#options + 1] = { id, qty }
+                end
+            end
+            if #options == 0 then
                 return
             end
-            r[#r + 1] = { reagent.itemID, slot.quantityRequired }
+            slots[#slots + 1] = { options = options, optional = slot.required == false }
+            r[#r + 1] = options[1]
         end
     end
-    return #r > 0 and r or nil
+    return #r > 0 and r or nil, #slots > 0 and slots or nil
+end
+
+local function recipeSlots(r)
+    if type(r.slots) == "table" and #r.slots > 0 then
+        return r.slots
+    end
+    local out = {}
+    for _, m in ipairs(r.r or {}) do
+        out[#out + 1] = { options = { { m[1], m[2] or 1 } } }
+    end
+    return out
 end
 
 function C.learn()
@@ -128,14 +150,17 @@ function C.learn()
             if not got or type(s) ~= "table" then
                 loading = true
             elseif validID(s.outputItemID) then
-                local r = ingredients(s)
+                local r, slots = ingredients(s)
                 if r then
                     saved[id] = {
                         name = type(s.name) == "string" and s.name or nil,
                         out = s.outputItemID,
                         n = validID(s.quantityMin) and s.quantityMin or 1,
+                        nMax = validID(s.quantityMax) and s.quantityMax
+                            or (validID(s.quantityMin) and s.quantityMin or 1),
                         learned = learned(id),
                         r = r,
+                        slots = slots,
                     }
                     n = n + 1
                 else
@@ -375,13 +400,20 @@ local function priced(history, id, ctx, depth, seen)
         seen[id] = true
         for _, r in ipairs(ctx.by[id]) do
             local total = 0
-            for _, m in ipairs(r.r) do
-                local unit = not seen[m[1]] and priced(history, m[1], ctx, depth + 1, seen)
-                if not unit then
+            for _, slot in ipairs(recipeSlots(r)) do
+                local best
+                for _, option in ipairs(slot.options or {}) do
+                    local unit = not seen[option[1]] and priced(history, option[1], ctx, depth + 1, seen)
+                    if unit and (not best or unit < best.unit) then
+                        best = { unit = unit, qty = option[2] or 1 }
+                    end
+                end
+                if not best then
                     total = nil
                     break
                 end
-                total = total + unit * m[2]
+                -- All alternatives in a slot represent the same required quantity.
+                total = total + best.unit * best.qty
             end
             local each = total and total / math.max(1, r.n or 1)
             if each and (not cost or each < cost) then
@@ -397,6 +429,27 @@ end
 -- when that is cheaper. `product`: the item it goes into, which cannot be a material of its own.
 function C.materialCost(history, id, ctx, product)
     return priced(history, id, ctx or C.context(), 0, product and { [product] = true } or {})
+end
+
+-- Pick the cheapest usable alternative in one schematic slot. A missing price keeps
+-- the slot unresolved instead of silently choosing the first reagent.
+local function chooseMaterials(history, r, ctx, product)
+    local chosen, total = {}, 0
+    for _, slot in ipairs(recipeSlots(r)) do
+        local best
+        for _, option in ipairs(slot.options or {}) do
+            local unit = C.materialCost(history, option[1], ctx, product)
+            if unit and (not best or unit < best.unit) then
+                best = { id = option[1], qty = option[2] or 1, unit = unit }
+            end
+        end
+        if not best then
+            return nil
+        end
+        chosen[#chosen + 1] = best
+        total = total + best.unit * best.qty
+    end
+    return chosen, total
 end
 
 -- Replaces each material that is cheaper to make by the materials to buy for it, less those of
@@ -415,8 +468,14 @@ function C.expand(needs, history, ctx)
         end
         seen[id] = true
         local times = math.ceil(qty / math.max(1, recipe.n or 1))
-        for _, m in ipairs(recipe.r) do
-            add(m[1], m[2] * times, depth + 1, seen)
+        local chosen = chooseMaterials(history, recipe, ctx, id)
+        if not chosen then
+            out[id] = (out[id] or 0) + qty
+            seen[id] = nil
+            return
+        end
+        for _, m in ipairs(chosen) do
+            add(m.id, m.qty * times, depth + 1, seen)
         end
         seen[id] = nil
     end
@@ -482,15 +541,35 @@ function C.computeProfits(countUnlearned, now, history)
         end
         if countUnlearned or not C.hidden(learnedMap[id]) then
             local cost, missing = 0, nil
-            for _, m in ipairs(r.r) do
-                local unit = C.materialCost(history, m[1], ctx, r.out)
-                if not unit then
-                    missing = m[1]
+            local reagents = {}
+            for _, slot in ipairs(recipeSlots(r)) do
+                local best
+                for _, option in ipairs(slot.options or {}) do
+                    local unit = C.materialCost(history, option[1], ctx, r.out)
+                    if unit and (not best or unit < best.unit) then
+                        best = { id = option[1], qty = option[2] or 1, unit = unit }
+                    end
+                end
+                if not best then
+                    local fallback = slot.options and slot.options[1]
+                    missing = fallback and fallback[1]
+                    if fallback then
+                        reagents[#reagents + 1] = { fallback[1], fallback[2] or 1 }
+                    end
                     break
                 end
-                cost = cost + unit * m[2]
+                reagents[#reagents + 1] = { best.id, best.qty }
+                cost = cost + best.unit * best.qty
             end
-            local row = { id = id, name = r.name, out = r.out, n = r.n, missing = missing, reagents = r.r }
+            local row = {
+                id = id,
+                name = r.name,
+                out = r.out,
+                n = r.n,
+                nMax = r.nMax or r.n,
+                missing = missing,
+                reagents = reagents,
+            }
             if not missing then
                 local price, h = F.Deals.sellPriceOf(F.AH.keyFor(r.out), history)
                 local vendor = F.AH.vendorPrice(r.out)
@@ -560,6 +639,8 @@ end
 -- T21: a saved recipe was cast (a recipe's ID is its spell's). Materials the player holds as
 -- positions (bought on the auction house) carry their cost to the product as a chain
 -- (F.Data.convert); materials not held are not counted. Nothing when no material is held.
+C.pending = C.pending or {}
+
 function C.onCast(spellID)
     local r = spellID and recipes()[spellID]
     if type(r) ~= "table" or type(r.r) ~= "table" or not r.out then
@@ -567,6 +648,12 @@ function C.onCast(spellID)
     end
     if F.Advisor then
         F.Advisor.crafted(spellID)
+    end
+    -- Retail can report the successful cast before the result and bag delta. Keep
+    -- the plan pending until the result event identifies the actual yield.
+    if F.AH.isRetail and F.AH.isRetail() then
+        C.pending[spellID] = { at = F.Engine.clock() }
+        return nil
     end
     local char = F.Engine.char()
     local inputs = {}
@@ -581,6 +668,32 @@ function C.onCast(spellID)
         return nil
     end
     return F.Data.convert(char, "craft", inputs, { { key = out, name = r.name, qty = r.n or 1 } }, F.Engine.clock())
+end
+
+function C.onResult(spellID, quantity)
+    local pending = C.pending and C.pending[spellID]
+    if not pending then
+        return nil
+    end
+    C.pending[spellID] = nil
+    local r = recipes()[spellID]
+    if type(r) ~= "table" then
+        return nil
+    end
+    local char = F.Engine.char()
+    local inputs = {}
+    for _, m in ipairs(r.r or {}) do
+        local key = F.AH.keyFor(m[1])
+        if key and char.positions[key] then
+            inputs[#inputs + 1] = { key = key, qty = m[2] or 1 }
+        end
+    end
+    local out = F.AH.keyFor(r.out)
+    if #inputs == 0 or not out then
+        return nil
+    end
+    local qty = U.finite(quantity) and math.max(1, math.floor(quantity)) or r.n or 1
+    return F.Data.convert(char, "craft", inputs, { { key = out, name = r.name, qty = qty } }, F.Engine.clock())
 end
 
 -- Units of an item the player already has, in the bags, the bank and the mail (the bank and the
@@ -638,7 +751,7 @@ local function lotsOf(key, id, history, ctx, product)
     return rows, estimated
 end
 
-function C.plan(recipeID, row)
+function C.plan(recipeID, row, requested)
     local r = recipes()[recipeID]
     if not r then
         return nil, "unknown"
@@ -657,7 +770,17 @@ function C.plan(recipeID, row)
     end
     local history = F.Data.market(F.db, F.Engine.scope()).history
     local made = math.max(1, r.n or 1)
-    local plan = { crafts = 0, perDay = row.perDay, value = row.value, cost = 0, spend = 0, materials = {} }
+    requested = U.finite(requested) and math.floor(requested) or nil
+    local plan = {
+        crafts = 0,
+        perDay = row.perDay,
+        value = row.value,
+        cost = 0,
+        spend = 0,
+        materials = {},
+        requested = requested,
+        output = 0,
+    }
     -- How many crafts the sales take.
     local cap, capLimit = C.PLAN_MAX, "max"
     if row.route == "auction" then
@@ -674,10 +797,32 @@ function C.plan(recipeID, row)
             end
         end
     end
+    if requested and requested > 0 then
+        cap = math.min(cap, requested)
+        if capLimit == "max" then
+            capLimit = "selected"
+        end
+    end
     local money = F.Deals.budget()
     local ctx = C.context()
     local mats = {}
-    for _, m in ipairs(r.r) do
+    local selected = (row and row.reagents) or nil
+    if not selected or #selected == 0 then
+        selected = {}
+        for _, slot in ipairs(recipeSlots(r)) do
+            local best
+            for _, option in ipairs(slot.options or {}) do
+                local unit = C.materialCost(history, option[1], ctx, r.out)
+                if unit and (not best or unit < best.unit) then
+                    best = { option[1], option[2] or 1, unit = unit }
+                end
+            end
+            if best then
+                selected[#selected + 1] = { best[1], best[2] }
+            end
+        end
+    end
+    for _, m in ipairs(selected) do
         local kind = F.AH.kindOf(m[1])
         local key = kind and U.key(kind, m[1]) or nil
         local lots, estimated = lotsOf(key or "", m[1], history, ctx, r.out)
@@ -782,6 +927,7 @@ function C.plan(recipeID, row)
     end
     plan.limit = limit
     plan.profit = plan.crafts * row.value - plan.cost
+    plan.output = plan.crafts * made
     return plan
 end
 
@@ -830,17 +976,25 @@ function C.shopMaterials(recipeID, count)
                 want(U.key(kind, id), unit, parts[id], U.itemInfo(id))
             end
         end
-        local added = 0
+        local added, first = 0
         for _, key in ipairs(order) do
             local w = wanted[key]
             if F.Shopping.widen(key, w.max, w.qty, w.name) then
+                first = first or key
                 added = added + 1
             end
         end
-        return added, plan
+        return added, plan, nil, first
     end
     local needs = {}
-    for _, m in ipairs(r.r) do
+    local selected = {}
+    for _, slot in ipairs(recipeSlots(r)) do
+        local option = slot.options and slot.options[1]
+        if option then
+            selected[#selected + 1] = option
+        end
+    end
+    for _, m in ipairs(selected) do
         needs[m[1]] = (needs[m[1]] or 0) + m[2] * count - C.have(m[1])
     end
     return C.shopNeeds(needs)
@@ -848,7 +1002,7 @@ end
 
 -- Puts materials on the shopping list, each at its usual cost (what is cheaper to make is replaced
 -- by its materials, C.expand): needs[itemID] = units to buy. Returns
--- how many entries the list took.
+-- how many entries the list took and the first key to show.
 function C.shopNeeds(needs)
     local history = F.Data.market(F.db, F.Engine.scope()).history
     needs = C.expand(needs, history)
@@ -857,7 +1011,7 @@ function C.shopNeeds(needs)
         ids[#ids + 1] = id
     end
     table.sort(ids)
-    local added = 0
+    local added, first = 0
     for _, id in ipairs(ids) do
         local kind = F.AH.kindOf(id)
         local unit = C.buyCost(history, id)
@@ -866,10 +1020,12 @@ function C.shopNeeds(needs)
             -- An entry already there is widened, its quantity not added to: an entry never counts
             -- down as units are bought (F.Shopping.bought), so each click would grow it by a day of
             -- materials.
-            if F.Shopping.widen(U.key(kind, id), unit, need, (U.itemInfo(id))) then
+            local key = U.key(kind, id)
+            if F.Shopping.widen(key, unit, need, (U.itemInfo(id))) then
+                first = first or key
                 added = added + 1
             end
         end
     end
-    return added
+    return added, first
 end

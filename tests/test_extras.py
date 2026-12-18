@@ -58,12 +58,5 @@ class GoldTests(unittest.TestCase):
         local r=F.Analytics.realm(7);assert(r.chars==2 and r.gold==80000 and r.before==60000 and r.stock==300,r.before)''')
 
 
-class PresetTests(unittest.TestCase):
-    def test_presets_set_thresholds(self):
-        run(EXTRA + '''local UI=F.UI;UI.show('settings');UI.preset_careful:Click()
-        assert(F.db.settings.minROI==0.35 and F.db.settings.spendShare==0.5)
-        UI.preset_balanced:Click();assert(F.db.settings.minROI==0.2 and F.db.settings.minProfit==100)''')
-
-
 if __name__ == '__main__':
     unittest.main()

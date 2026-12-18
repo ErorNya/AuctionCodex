@@ -759,10 +759,12 @@ class ReviewTests(unittest.TestCase):
         Sn.query = nil; run(1.1)
         assert(not D.search); assert(D.request(U.key('gear', 20, 'Northern Shortsword of Nature Protection')))''')
 
-    def test_a_dropped_full_scan_request_is_tried_again_soon(self):
+    def test_a_dropped_full_scan_request_stays_ambiguous_until_owned_answer(self):
         run(SETUP + '''replicateIgnored = true; local S = ForeverFlip.Scan
         assert(S.start()); fire('AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED')
-        assert(not S.busy() and S.cooldown() <= 10, S.cooldown())''')
+        -- The event has no request id. Keep the scan waiting because it may belong to
+        -- another addon, while recording the ambiguity for diagnostics.
+        assert(S.busy() and S.ambiguous and S.cooldown() > 0, tostring(S.cooldown()))''')
 
     def test_a_buyback_price_per_unit_is_rounded_down(self):
         run(SETUP + BUYBACK + '''buyback = { { 10, 5, 2 } }; F.Merchant.learnBuyback()

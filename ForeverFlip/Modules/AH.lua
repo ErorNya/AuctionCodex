@@ -23,6 +23,14 @@ local function plainKey(id)
     return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
 end
 
+local function petKey(id, species)
+    return "i:" .. tostring(id) .. ":p" .. tostring(species)
+end
+
+local function levelKey(id, level, name)
+    return "g:" .. tostring(id) .. ":@" .. tostring(level) .. ":" .. U.keyName(name or "")
+end
+
 -- kinds: the auction house's own answer (item-key info). guesses: a bag item's kind worked out
 -- before that answer (kindOfBagItem), used only until the answer comes. Kept as if it were the
 -- answer, a wrong guess moved the item to another key once the auction house listed it.
@@ -554,6 +562,13 @@ function A.ready(peek)
         notReadySince = nil
     end
     notReadySince = notReadySince or t
+    -- Retail exposes a server readiness signal with stricter ownership and backoff
+    -- semantics. Sending through a locally forced allowance can consume another
+    -- addon's request and turns a temporary unavailable API into a false "not found".
+    -- Forever keeps its historical stuck-client recovery below.
+    if A.isRetail and A.isRetail() then
+        return false
+    end
     if not peek and t - notReadySince >= A.STUCK then
         notReadySince = t
         A.forced = (A.forced or 0) + 1
@@ -786,12 +801,27 @@ end
 -- dropped without an answer (seen in game). Every item search is noted, whoever sends it.
 function A.noteItemSearch(itemKey)
     if type(itemKey) == "table" and itemKey.itemID then
-        A.lastItemSearch = { id = itemKey.itemID, at = F.Engine.clock() }
+        A.lastItemSearch = {
+            id = itemKey.itemID,
+            level = itemKey.itemLevel or 0,
+            suffix = itemKey.itemSuffix or 0,
+            species = itemKey.battlePetSpeciesID or 0,
+            at = F.Engine.clock(),
+        }
     end
 end
-function A.searchedLast(id)
+function A.searchedLast(id, key)
     local s = A.lastItemSearch
-    return s == nil or s.id == id
+    if not s or s.id ~= id then
+        return s == nil
+    end
+    if key and ((s.species or 0) ~= 0 or key:match("^[ig]:%d+:[@p]%d+")) then
+        local item = U.parseKey(key)
+        return item
+            and (item.battlePetSpeciesID or 0) == s.species
+            and (not item.level or item.level == s.level and s.suffix == 0)
+    end
+    return true
 end
 
 -- Browse queries Forever Flip did not send (the game's Buy tab, another addon) replace the results:
@@ -945,7 +975,7 @@ local function pruneKeys()
 end
 function A.rememberKey(key, link, owned)
     local id = type(key) == "table" and key.itemID
-    if not F.db or not U.finite(id) or id <= 0 or kinds[id] == "commodity" then
+    if not F.db or not U.finite(id) or id <= 0 or kinds[id] == "commodity" or (key.battlePetSpeciesID or 0) ~= 0 then
         return
     end
     local info = select(2, pcall(AH.GetItemKeyInfo, key))
@@ -999,6 +1029,14 @@ end
 -- The versions to search for `item` (gear: those named like its ending when the names are known,
 -- else every version of the item), or nil when none were learned lately: a browse then.
 function A.cachedKeys(item, firstOnly)
+    -- A level or a pet species in the shopping key already identifies the
+    -- requested version. The cache for an entire item ID cannot replace it.
+    if item.level or item.battlePetSpeciesID then
+        local key = plainKey(item.id)
+        key.itemLevel = item.level or 0
+        key.battlePetSpeciesID = item.battlePetSpeciesID or 0
+        return { key }, false
+    end
     local all = F.db and type(F.db.itemKeys) == "table" and F.db.itemKeys[item.id]
     if type(all) ~= "table" or type(all.list) ~= "table" or #all.list == 0 then
         return nil
@@ -1093,7 +1131,11 @@ function A.versionRows(searchKey, inspect, version, partial)
     version = version or select(3, readItems(searchKey, nil, true))
     local rows, name, link, mixed = version.rows, version.name, version.link, version.mixed
     -- A level-limited sample cannot establish the only ending of a version.
-    if partial or inspect and (inspect.minLevel > 0 or inspect.maxLevel > 0) then
+    if
+        partial
+        or (searchKey.battlePetSpeciesID or 0) ~= 0
+        or inspect and (inspect.minLevel > 0 or inspect.maxLevel > 0)
+    then
         return nil, rows, mixed
     end
     if link or mixed then
@@ -1848,6 +1890,11 @@ function A.browseIdentity(row)
     if not kind then
         return
     end
+    if key and U.finite(key.battlePetSpeciesID) and key.battlePetSpeciesID > 0 then
+        -- Species is part of the auction identity. An item ID alone can represent
+        -- several battle pets, so never merge those rows into i:<id>.
+        return petKey(id, key.battlePetSpeciesID), nil
+    end
     if kind ~= "gear" or not key then
         return A.keyFor(id), nil
     end
@@ -1866,6 +1913,16 @@ function A.browseIdentity(row)
         end
     end
     local title = U.linkName(sample)
+    if
+        A.isRetail
+        and A.isRetail()
+        and suffix == 0
+        and U.finite(level)
+        and level > 0
+        and (not title or title == "" or U.keyName(title) == lower)
+    then
+        return levelKey(id, level, base), sample, base
+    end
     if title and title ~= "" and U.keyName(title) ~= lower then
         return U.key(kind, id, title), sample, title
     end
@@ -2161,7 +2218,23 @@ function A.bagReport()
     return out
 end
 
--- Items a merchant took back, as { id = true }. Selling is the only way to learn them: item data
+-- Older saved refusals are booleans. New ones include the client and the
+-- exact reason, so similarly named items never inherit the exclusion.
+function A.exclusionEvidence(id, reason)
+    local version, build
+    if GetBuildInfo then
+        version, build = GetBuildInfo()
+    end
+    return {
+        id = id,
+        reason = reason,
+        version = version,
+        build = build,
+        at = F.Engine.clock(),
+    }
+end
+
+-- Items a merchant took back. Selling is the only way to learn them: item data
 -- gives a sell price for consumables such as poisons that can be made but not sold, so a merchant
 -- deal on those looked as sure as any. Saved (db.refused): one sale is proof, and a reload must not
 -- offer the item again. /ff refused clear forgets them.
@@ -2194,7 +2267,7 @@ function A.noteRefused(id)
     if not id or refused[id] then
         return
     end
-    refused[id] = true
+    refused[id] = A.exclusionEvidence(id, "merchant_refused")
     if F.Deals and F.Deals.refused then
         F.Deals.refused(id)
     end
@@ -2245,8 +2318,12 @@ function A.readBags(merchant)
                 local sellable = F.db and F.db.sellable
                 if not merchant and valid and sellable then
                     sellable[info.itemID] = true
-                elseif not valid and ((sellable and sellable[info.itemID]) or F.Scan.busy()) then
-                    valid = true -- the game says no to everything while a full scan is awaited
+                elseif not valid and F.Scan.busy() then
+                    -- During a full Forever scan the client temporarily reports every bag
+                    -- item as invalid while its item data is being hydrated. Keep the row for
+                    -- that explicit state only. A cached true from an earlier frame is never
+                    -- enough to post a now-invalid item.
+                    valid = true
                 end
                 local key, kind = A.keyFor(info.itemID, info.hyperlink)
                 if valid and not key then
@@ -2260,13 +2337,24 @@ function A.readBags(merchant)
                     end
                 end
                 if valid and key then
+                    local guid = info.itemGUID
+                    if not guid and C_Item and C_Item.GetItemGUID then
+                        local ok, value = pcall(C_Item.GetItemGUID, loc)
+                        if ok and type(value) == "string" and value ~= "" then
+                            guid = value
+                        end
+                    end
                     out[#out + 1] = {
                         bag = bag,
                         slot = slot,
                         loc = loc,
                         id = info.itemID,
                         link = info.hyperlink,
+                        guid = guid,
                         count = info.stackCount or 1,
+                        -- Selling and posting merge matching commodity stacks into one row. Keep
+                        -- the count of this source slot for the final identity check.
+                        slotCount = info.stackCount or 1,
                         key = key,
                         kind = kind,
                         locked = info.isLocked,
@@ -2303,6 +2391,63 @@ function A.postCount(item, items)
         return 0, total
     end
     return math.min(math.floor(available), matching), total
+end
+
+-- Re-read the source immediately before PostItem/ConfirmPostItem.  A row captured by the
+-- Selling page is only a snapshot.  A bag move, split or another addon can put a different
+-- item in that slot between the snapshot and the protected API call.  Never let a stale
+-- ItemLocation select that replacement.
+--
+-- The comparison deliberately includes the full link and stack count.  The link carries the
+-- random suffix/item level for gear on clients that expose it.  `keyFor` is checked as an
+-- additional guard because a link can arrive with a late/empty name.  IsSellItemValid is called
+-- again at this action boundary when the client provides it.
+function A.postItemReady(item)
+    if type(item) ~= "table" or not item.bag or not item.slot or not item.id or not item.key then
+        return false, "values"
+    end
+    local info = C_Container and C_Container.GetContainerItemInfo(item.bag, item.slot)
+    if not info or info.itemID ~= item.id then
+        return false, "bag_changed"
+    end
+    local expectedCount = item.slotCount or item.count
+    if expectedCount ~= nil and (info.stackCount or 1) ~= expectedCount then
+        return false, "bag_changed"
+    end
+    if item.link ~= info.hyperlink then
+        return false, "bag_changed"
+    end
+    if (info.isLocked == true) ~= (item.locked == true) or (info.isBound == true) ~= (item.bound == true) then
+        return false, "bag_changed"
+    end
+    local loc = ItemLocation
+        and ItemLocation.CreateFromBagAndSlot
+        and ItemLocation:CreateFromBagAndSlot(item.bag, item.slot)
+    if not loc then
+        return false, "bag_changed"
+    end
+    local currentGuid = info.itemGUID
+    if not currentGuid and C_Item and C_Item.GetItemGUID then
+        local ok, value = pcall(C_Item.GetItemGUID, loc)
+        if ok and type(value) == "string" and value ~= "" then
+            currentGuid = value
+        end
+    end
+    if item.guid and item.guid ~= currentGuid then
+        return false, "bag_changed"
+    end
+    local current = A.keyFor(info.itemID, info.hyperlink)
+    if not current or current ~= item.key then
+        return false, "bag_changed"
+    end
+    if AH.IsSellItemValid then
+        local ok, valid = pcall(AH.IsSellItemValid, loc, false)
+        if not ok or not valid then
+            return false, "post_refused"
+        end
+    end
+    item.loc = loc
+    return true
 end
 
 -- The game refuses some auction house calls from addons while one of its restrictions is on:

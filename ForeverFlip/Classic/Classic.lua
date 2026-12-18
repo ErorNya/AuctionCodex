@@ -84,6 +84,18 @@ function F.selectInterface()
         learnTipSkew = true,
         TIP_SKEW_MAX = true,
         TIP_WIDTH_MAX = true,
+        -- Both interfaces buy from the same selected rule and quote.
+        openMaterials = true,
+        openShopping = true,
+        selectShopping = true,
+        revealShoppingRow = true,
+        buyShopping = true,
+        createShoppingActions = true,
+        refreshShoppingActions = true,
+        purchaseSummary = true,
+        quoteText = true,
+        averageCost = true,
+        saleLine = true,
         TIP_PAIR_GAP = true,
     }
     for k in pairs(UI) do

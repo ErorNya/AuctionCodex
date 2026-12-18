@@ -215,6 +215,8 @@ class SettingsPixelTests(unittest.TestCase):
             local T = UI.theme
             local panel = segment("Coins").parent
             local nav = UI.categories[6]
+            -- At the real panel width the ten settings tabs keep full-size icons.
+            function UI.chipBar:GetWidth() return 913 end
             local chip = UI.chips[1].row
             local knob = texture(UI.strategySwitches.allFlip, 15, 15)
             local icons = {

@@ -114,7 +114,7 @@ class ScanControlTests(unittest.TestCase):
         local boxes = {}
         for _, b in ipairs(UI.settingBoxes) do boxes[b.field[1]]=b end
         assert(not boxes.vendorMinROI:IsVisible())
-        UI.menuKids["settings:safety"]:Click()
+        UI.menuKids["settings:presets"]:Click()
         assert(boxes.vendorMinROI:IsVisible() and boxes.vendorMinDeal:IsVisible())
         boxes.vendorMinROI:SetText("3.25")
         boxes.vendorMinDeal:SetText("2s 1c")

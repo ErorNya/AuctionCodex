@@ -29,6 +29,27 @@ local function gone(b)
     return b.missed ~= nil
 end
 
+-- What a bid holds of the visit's spending (F.Engine.spent, Trade.overLimit): the money leaves with
+-- the bid and comes back when someone bids more. A bid counts its amount while it holds it, and the
+-- count is taken off again once it is outbid or lost (only within the visit it was counted in:
+-- F.Engine.spent starts again at each visit). Rebids in one bidding war counted each amount again.
+local function release(b)
+    if b.counted and b.countedVisit == F.Engine.visit then
+        F.Engine.spent = math.max(0, (F.Engine.spent or 0) - b.counted)
+    end
+    b.counted, b.countedVisit = nil, nil
+end
+B.release = release
+
+local function hold(b, amount)
+    release(b)
+    F.Engine.spent = (F.Engine.spent or 0) + amount
+    b.counted, b.countedVisit = amount, F.Engine.visit
+end
+
+-- Seconds a rebid or buyout sent from My bids waits for the Bids list to show it (b.pending).
+B.PENDING = 30
+
 local function named(row)
     local names = row.owners
     if type(names) == "table" then
@@ -354,13 +375,14 @@ local function sendBid(key, o, listing)
     if not pcall(F.AH.bid, o.auctionID, o.bid) then
         return false, "error"
     end
-    -- The money leaves at once (it comes back only when someone bids more): a bid counts toward the
-    -- spending limit of the visit like a purchase.
-    F.Engine.spent = (F.Engine.spent or 0) + o.bid
     local name = U.linkName(o.link) or (item and item.name) or (id and U.itemInfo(id)) or key
     local bids = char()
     bids.bids = bids.bids or {}
     local seller = B.sellerFor(o.auctionID, o)
+    local previous = bids.bids[o.auctionID]
+    if previous then
+        release(previous)
+    end
     bids.bids[o.auctionID] = {
         key = key,
         scope = F.Engine.scope(),
@@ -373,6 +395,9 @@ local function sendBid(key, o, listing)
         at = F.Engine.clock(),
         ends = c and c.ends or nil,
     }
+    -- The money leaves at once (it comes back only when someone bids more): a bid counts toward the
+    -- spending limit of the visit like a purchase, while it holds the money.
+    hold(bids.bids[o.auctionID], o.bid)
     B.liveDue = F.Engine.clock() + 2
     B.offers[key] = nil
     F.Engine.notify("bid_placed")
@@ -465,6 +490,9 @@ end
 B.LOG = 40
 local function finishBid(id, b, outcome)
     local c = char()
+    if outcome == "lost" then
+        release(b) -- the money came back
+    end
     c.bids[id] = nil
     c.bidLog = type(c.bidLog) == "table" and c.bidLog or {}
     c.bidLog[#c.bidLog + 1] = {
@@ -483,11 +511,46 @@ local function finishBid(id, b, outcome)
     end
 end
 
--- "You won an auction for X" or the "Auction won" mail of a bid: the item becomes stock.
-function B.won(name, fromInvoice)
-    local id, b = openBid(name)
+-- What a bid pays when it wins: a rebid or buyout sent from My bids and not yet shown by the Bids
+-- list (b.pending) is the newer amount.
+local function wonAmount(b)
+    return b.pending and b.pending.amount or b.amount
+end
+
+-- The bid a won line or a buyer invoice belongs to. The game says "You won an auction for X" for a
+-- buyout too: another lot of the same item bought outright (the game's Buy tab, another addon) closed
+-- a bid still running on it, at the bid's amount. So an invoice must name the bid's amount, and a
+-- line without an amount is a bid's only when the last Bids list no longer showed it running (else
+-- its mail books it, with the amount).
+local function wonBid(name, paid)
+    local c = char()
+    local lower = string.lower(name or "")
+    local found, foundBid
+    for id, b in pairs(c.bids or {}) do
+        if string.lower(b.name or "") == lower then
+            local fits
+            if paid ~= nil then
+                fits = paid == wonAmount(b) or paid == b.amount
+            else
+                fits = not (b.seen and not gone(b))
+            end
+            if fits and (not found or foundBid.outbid and not b.outbid) then
+                found, foundBid = id, b
+            end
+        end
+    end
+    return found, foundBid
+end
+
+-- "You won an auction for X" or the "Auction won" mail of a bid: the item becomes stock. `paid`:
+-- the amount the buyer invoice names, when it comes from one.
+function B.won(name, fromInvoice, paid)
+    local id, b = wonBid(name, paid)
     if not id then
         return false
+    end
+    if b.pending then
+        b.amount, b.pending = b.pending.amount, nil
     end
     -- A bid from the game's own window read before its item was loaded has no key yet. Without one
     -- it is not booked here: the buyer invoice of its mail books the item.
@@ -526,6 +589,7 @@ function B.outbid(name)
     local id, b = openBid(name, false)
     if id then
         b.outbid = b.outbid or F.Engine.clock()
+        release(b) -- the money came back
         B.liveDue = 0 -- the next bid the house takes is asked for at once
         F.Engine.changed()
         return true
@@ -607,13 +671,31 @@ function B.onLive()
             if not b.name or b.name == "" then
                 b.name = rowName(r) or b.key
             end
+            -- A rebid sent from My bids counts once the list shows it: the highest bid reached its
+            -- amount, or the server names the player as the highest bidder. Not shown in time, or
+            -- another player named as leading, it was not taken and the last amount the house took
+            -- stays (B.answer).
+            local p = b.pending
+            if p then
+                if r.leading == true or U.finite(r.bid) and r.bid >= p.amount then
+                    b.amount, b.pending = p.amount, nil
+                    if not b.counted then
+                        hold(b, b.amount)
+                    end
+                elseif r.leading == false or now - (p.at or 0) > B.PENDING then
+                    b.pending = nil
+                end
+            end
             local leading = r.leading
             if leading == nil then
                 -- The highest bidder is not named: the player leads while the highest bid is still
-                -- the amount the player bid (never advise bidding against yourself).
+                -- the amount the player bid and the house took (never advise bidding against yourself).
                 leading = not U.finite(r.bid) or not U.finite(b.amount) or r.bid <= b.amount
             end
             b.next, b.buyout, b.band = r.minBid, r.buyout, r.band
+            if not leading and not b.pending then
+                release(b) -- the money came back
+            end
             b.outbid = not leading and (b.outbid or now) or nil
             b.seen, b.missed = now, nil
             local latest = now + (B.BAND_MAX[r.band] or B.BAND_MAX[3])
@@ -633,6 +715,7 @@ function B.onLive()
             elseif not b.seen then
                 b.missed = b.missed or now
                 if b.ends and b.missed < b.ends and now > b.ends + B.MAIL_GRACE then
+                    release(b)
                     c.bids[id] = nil
                 end
             end
@@ -750,6 +833,11 @@ function B.answer(auctionID, how)
     if not b or b.scope and b.scope ~= F.Engine.scope() or gone(b) or F.Sellers.status(b) == "blocked" then
         return false, "nothing_to_bid"
     end
+    local now = F.Engine.clock()
+    -- One answer at a time: the last one is still waiting for the Bids list to show it.
+    if b.pending and now - (b.pending.at or 0) <= B.PENDING then
+        return false, "buy_busy"
+    end
     local amount = how == "buyout" and b.buyout or b.next
     if not amount then
         return false, "verify_first"
@@ -757,17 +845,31 @@ function B.answer(auctionID, how)
     if amount > F.Engine.wallet() then
         return false, "no_money"
     end
-    if F.Trade.overLimit(amount) then
+    -- Only the money the bid does not hold yet is new spending (a leading bid bought out).
+    if F.Trade.overLimit(amount - (b.counted or 0)) then
         return false, "spend_limit"
     end
     if not F.AH.isOpen() or not F.Trade.wayFree() then
         return false, "buy_busy"
     end
+    -- Like a purchase, the server takes a bid only right after a search of its item and drops it
+    -- without an answer otherwise (sendBid): the item is searched again, and the next click bids.
+    local item = U.parseKey(b.key or "")
+    local id = b.id or item and item.id
+    if id and not F.AH.searchedLast(id) then
+        if b.key then
+            B.check(b.key)
+        end
+        return false, "buy_recheck"
+    end
     if not pcall(F.AH.bid, auctionID, amount) then
         return false, "error"
     end
-    F.Engine.spent = (F.Engine.spent or 0) + amount
-    b.amount, b.at, b.outbid, b.seen, b.missed = amount, F.Engine.clock(), nil, nil, nil
+    -- Sent, not yet taken: the amount waits in b.pending until the Bids list shows it (B.onLive).
+    -- Taken at once as the bid's amount, a dropped rebid read as leading against the rival's bid.
+    hold(b, amount)
+    b.pending = { amount = amount, at = now, buyout = how == "buyout" or nil }
+    b.at, b.outbid, b.seen, b.missed = now, nil, nil, nil
     b.next = nil
     B.liveDue = F.Engine.clock() + 2
     F.Engine.notify(how == "buyout" and "bid_bought" or "bid_placed")
@@ -794,6 +896,7 @@ function B.prune()
             if b.outbid then
                 finishBid(id, b, "lost")
             else
+                release(b)
                 c.bids[id] = nil
             end
         end

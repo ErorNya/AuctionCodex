@@ -218,9 +218,30 @@ function UI.showWelcome()
     w:Show()
 end
 
+-- Opening the auction house drew the window three times over a few frames: the page it was left
+-- on, then the start page, then the page filled once the sizes were known. It now opens see-through
+-- and shows itself two frames later, laid out and filled, in one go.
+local function unveil(win)
+    if not (win and C_Timer and C_Timer.After) then
+        return
+    end
+    win:SetAlpha(0)
+    C_Timer.After(0, function()
+        C_Timer.After(0, function()
+            if win:IsShown() and UI.refresh then
+                UI.refresh()
+            end
+            win:SetAlpha(1)
+        end)
+    end)
+end
+
 function UI.auctionHouseShown()
     local first = not F.db.introSeen
     local s = F.db.settings
+    if UI.win and UI.win.create and (first or not s.openSimple) then
+        unveil(UI.win.create())
+    end
     if not first and s.openSimple then
         UI.setMode("simple")
         return
@@ -323,7 +344,7 @@ local function select_(key)
     end
     state.selected, state.selectedAt = key, F.Engine.clock()
     if state.tab == "buy" and key then
-        F.Trade.prepareBuy(key, "all")
+        F.Trade.checkSelection(key)
     end
 end
 
@@ -629,8 +650,12 @@ local function createRow(page, i)
     r.name:SetPoint("RIGHT", r, "RIGHT", -100, 0.5)
     r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
-    r:SetScript("OnClick", function(self)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, mouse)
         F.Engine.input()
+        if F.historyClick(self, mouse) then
+            return
+        end
         if self.key and IsModifiedClick and IsModifiedClick("CHATLINK") then
             lookUp(self.key, self.link)
             return
@@ -846,9 +871,7 @@ local function createPostBar(w)
         for _, candidate in ipairs(U.inOrder(F.Trade.toPostAll(true), UI.order("sell"))) do
             if not F.Trade.held[candidate.key] then
                 local unit = F.Trade.clickPrice(candidate)
-                local rule = F.Trade.rule(candidate.key)
-                local count =
-                    math.min(F.AH.postCount(candidate), F.Trade.bagCount(candidate.key) - (rule and rule.keep or 0))
+                local count = math.min(F.AH.postCount(candidate), F.Trade.bagCount(candidate.key))
                 if unit and count >= 1 then
                     return candidate, count, unit
                 end

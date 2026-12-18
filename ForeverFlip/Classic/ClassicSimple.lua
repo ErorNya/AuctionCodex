@@ -314,7 +314,7 @@ ForeverFlip.classicWindow(function()
         end
         state.selected, state.selectedAt = key, F.Engine.clock()
         if state.tab == "buy" and key then
-            F.Trade.prepareBuy(key, "all")
+            F.Trade.checkSelection(key)
         end
     end
 
@@ -453,8 +453,12 @@ ForeverFlip.classicWindow(function()
         r.name:SetWordWrap(false)
         r.detail = text(r, "GameFontDisableSmall")
         r.detail:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 44, 6)
-        r:SetScript("OnClick", function(self)
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetScript("OnClick", function(self, mouse)
             F.Engine.input()
+            if F.historyClick(self, mouse) then
+                return
+            end
             if self.key and IsModifiedClick and IsModifiedClick("CHATLINK") then
                 lookUp(self.key, self.link)
                 return

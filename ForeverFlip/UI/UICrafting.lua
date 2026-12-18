@@ -14,6 +14,8 @@ local function recipeName(e)
 end
 local L = S.L
 local button = S.button
+local editbox = S.editbox
+local text = S.text
 local icon = S.icon
 local table_ = S.table_
 local footer = S.footer
@@ -21,6 +23,13 @@ local gold = S.gold
 
 -- Crafting page
 local CRAFT_ROWS = 14
+function UI.openMaterials(count, first)
+    if count > 0 then
+        UI.openShopping(first)
+    end
+    F.Engine.notify(count > 0 and "craft_saved" or "craft_nothing")
+end
+
 function UI.createCrafting(p)
     local list = CreateFrame("Frame", nil, p)
     UI.craftTotals = UI.strategySummary(p, { "Deals", "All: cost", "Profit", "Expected" })
@@ -40,11 +49,13 @@ function UI.createCrafting(p)
         },
         CRAFT_ROWS,
         function(row)
+            UI.checkProduct(row.recipe.out)
             if UI.craftSelected == row.recipe then
                 UI.craftSelected = nil
             else
                 UI.craftSelected = row.recipe
             end
+            UI.craftCountRecipe = nil
             UI.refresh()
         end,
         nil,
@@ -118,8 +129,8 @@ function UI.createCrafting(p)
     UI.craftShop = UI.strategyAction(bar, "Shop materials", function()
         local r = UI.craftSelected
         if r and r.learned ~= false then
-            local n = F.Crafting.shopMaterials(r.id)
-            F.Engine.notify(n > 0 and "craft_saved" or "craft_nothing")
+            local n, _, _, first = F.Crafting.shopMaterials(r.id)
+            UI.openMaterials(n, first)
         end
     end)
     -- The plan's crafts go to the Advisor's queue (Advisor -> Plan): its materials are bought from
@@ -127,13 +138,28 @@ function UI.createCrafting(p)
     UI.craftQueue = button(bar, "Queue", 80, function()
         local r = UI.craftSelected
         if r and r.learned ~= false then
-            local plan = F.Crafting.plan(r.id)
+            local plan = UI.craftPlanCurrent or F.Crafting.plan(r.id, r, tonumber(UI.craftCount:GetText()))
             if plan and plan.crafts > 0 then
                 F.Advisor.queueCraft(r.id, plan.crafts)
                 F.Engine.notify("craft_queued")
             else
                 F.Engine.notify("craft_nothing")
             end
+        end
+    end)
+    UI.craftCount = editbox(bar, 54)
+    UI.craftCount:SetNumeric(true)
+    UI.craftCount:SetMaxLetters(3)
+    UI.craftCount:SetJustifyH("RIGHT")
+    UI.craftCount:SetPoint("BOTTOMRIGHT", UI.craftQueue, "BOTTOMLEFT", -8, 0)
+    UI.craftCountLabel = text(bar, "GameFontDisableSmall")
+    UI.craftCountLabel:SetText(UI.theme.caps(L("Crafts")))
+    UI.craftCountLabel:SetPoint("BOTTOMLEFT", UI.craftCount, "TOPLEFT", 0, 5)
+    UI.craftCountRecipe = nil
+    UI.craftCount:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then
+            UI.craftCountRecipe = UI.craftSelected and UI.craftSelected.id or UI.craftCountRecipe
+            UI.refreshCrafting()
         end
     end)
     -- The model's page row: what the list shows at the left, what to do with the selected recipe at
@@ -172,7 +198,7 @@ function UI.refreshCrafting()
     for i, r in ipairs(UI.craftTable.rows) do
         local e = rows[i]
         if e then
-            r.recipe, r.key = e, nil
+            r.recipe, r.historyID = e, e.out
             r.icon:SetTexture(icon(e.out))
             -- A recipe not learned is greyed with a mark: with the setting off it is still listed,
             -- and the player must be able to tell it apart from one that can be crafted.
@@ -193,7 +219,7 @@ function UI.refreshCrafting()
             r.selected:SetShown(UI.craftSelected == e)
             r:Show()
         else
-            r.recipe = nil
+            r.recipe, r.historyID = nil, nil
             r:Hide()
         end
     end
@@ -237,7 +263,18 @@ function UI.refreshCrafting()
     )
     UI.craftHideButton.fitWidth() -- the count and the Ukrainian label must stay inside the button
     local s = UI.craftSelected
-    local plan = s and not s.missing and F.Crafting.plan(s.id, s)
+    local plan
+    if s and not s.missing then
+        local default = F.Crafting.plan(s.id, s)
+        if UI.craftCountRecipe ~= s.id then
+            UI.craftCountRecipe = s.id
+            UI.craftCount:SetText(default and tostring(default.crafts or 0) or "")
+        end
+        local requested = tonumber(UI.craftCount:GetText())
+        plan = F.Crafting.plan(s.id, s, requested)
+        plan = plan or default
+    end
+    UI.craftPlanCurrent = plan
     local canCraft = s and s.learned ~= false and plan and plan.crafts > 0 or false
     local needsItems = false
     if canCraft then
@@ -269,6 +306,7 @@ function UI.refreshCrafting()
                 .. L("Profit per craft")
                 .. "|r  "
                 .. (s.profit and UI.signed(s.profit) or "—")
+                .. (plan and plan.output and string.format(L("  ·  Output %d"), plan.output) or "")
         )
     end
     UI.craftQueue:SetEnabled(canCraft)
@@ -387,6 +425,7 @@ local PLAN_LIMIT = {
     supply = "no more material is listed",
     money = "the money on hand",
     max = "the most one plan makes",
+    selected = "selected number of crafts",
 }
 local function metric(label, value)
     return UI.C.dim .. L(label) .. "|r  " .. value
@@ -402,6 +441,7 @@ function UI.craftPlanLines(s, plan)
         lines[#lines + 1] = gold("Plan")
             .. "  "
             .. string.format(L("%d crafts"), plan.crafts)
+            .. (plan.output and string.format(L("  ·  Output %d"), plan.output) or "")
             .. "    "
             .. (plan.crafts == 0 and UI.C.warn or UI.C.dim)
             .. reason
@@ -443,6 +483,8 @@ function UI.craftPlanLines(s, plan)
             end
             if mat.guessed or mat.buy > 0 and mat.maxPrice and mat.estimated then
                 lines[#lines + 1] = line
+                lines.materials = lines.materials or {}
+                lines.materials[#lines] = { id = mat.id, qty = mat.buy }
             else
                 UI.materialLine(
                     lines,
@@ -451,7 +493,8 @@ function UI.craftPlanLines(s, plan)
                     UI.C.head .. needed .. " × " .. name .. "|r",
                     action,
                     mat.buy > 0 and mat.maxPrice and metric("Up to", U.money(mat.maxPrice)) or nil,
-                    metric("Cost", U.money(mat.spend))
+                    metric("Cost", U.money(mat.spend)),
+                    mat.buy
                 )
             end
         end
@@ -474,8 +517,21 @@ function UI.craftPlanLines(s, plan)
             local name = UI.C.head .. qty .. " × " .. (U.itemInfo(id) or ("#" .. id)) .. "|r"
             local each = unit and metric("Each", U.money(math.floor(unit + 0.5))) or ""
             local total = metric("Cost", cost)
-            UI.materialLine(lines, table.concat({ name, label, each, total }, "    "), id, name, label, each, total)
+            UI.materialLine(
+                lines,
+                table.concat({ name, label, each, total }, "    "),
+                id,
+                name,
+                label,
+                each,
+                total,
+                qty
+            )
         end
+    end
+    local sale = UI.saleLine(s.key or F.AH.keyFor(s.out), s.out)
+    if sale then
+        lines[#lines + 1] = sale
     end
     return lines
 end

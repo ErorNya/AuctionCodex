@@ -12,7 +12,18 @@ class MoreTests(unittest.TestCase):
             local make = CreateFrame
             function CreateFrame(...)
                 local frame = make(...)
-                function frame:SetFrameStrata(name) self.strata = name end
+                function frame:SetFrameStrata(name)
+                    -- Moving a live child between strata can reset its level.
+                    if rawget(self,'strata') and self.strata ~= name then self.level = 0 end
+                    self.strata = name
+                end
+                function frame:GetFrameLevel()
+                    return rawget(self, 'level') or 10
+                end
+                function frame:SetFrameLevel(level) self.level = level end
+                function frame:Raise() self.raised = true end
+                function frame:SetScale(scale) self.scale = scale end
+                function frame:GetScale() return rawget(self, "scale") or 1 end
                 function frame:GetFrameStrata()
                     return rawget(self, 'strata') or self.parent:GetFrameStrata()
                 end
@@ -26,7 +37,11 @@ class MoreTests(unittest.TestCase):
             for i, name in ipairs(pages) do
                 local tab = CreateFrame('Button', nil, house)
                 tab:SetText(name)
-                tab:SetScript('OnClick', function() selected = name end)
+                tab:SetScript('OnClick', function()
+                    selected = name
+                    house:SetFrameStrata("DIALOG")
+                    house:SetFrameLevel(500)
+                end)
                 tabs[i] = tab
             end
             F.UI.tabLib = { internalState = { Tabs = tabs } }
@@ -35,22 +50,53 @@ class MoreTests(unittest.TestCase):
             local function aboveHouse(button)
                 return button:IsVisible() and order[button:GetFrameStrata()] > order[house:GetFrameStrata()]
             end
+            local function header()
+                assert(W.head:IsVisible() and W.close:IsVisible() and W.purse:IsVisible())
+                for _, b in pairs(W.tabs) do assert(b:IsVisible() and b:IsEnabled()) end
+                assert(W.head:GetFrameLevel() > 0 and order[W.head:GetFrameStrata()] > order[W.frame:GetFrameStrata()])
+                assert(W.more:IsVisible() and W.more:IsEnabled())
+            end
             for i, name in ipairs(pages) do
+                header()
                 W.more:Click()
                 assert(W.menu:IsVisible() and W.menu.rows[i].label:GetText() == name)
                 W.menu.rows[i]:Click()
                 assert(selected == name and W.view == 'other' and not W.menu:IsShown())
                 assert(house.alpha == 1 and aboveHouse(W.more), 'the embedded page covers More')
+                W.frame:SetScale(.85)
                 W.more:Click()
+                header()
                 assert(W.menu:IsVisible() and W.menu.mouse and aboveHouse(W.menu.rows[1]))
+                assert(W.menu.parent == UIParent and W.menu:GetScale() == .85 and W.menu.raised)
+                assert(W.menu.rows[1].mouse and W.menu:GetFrameStrata() == 'FULLSCREEN_DIALOG')
                 assert(selected == name and W.view == 'other', 'opening the list must keep the active page')
                 W.more:Click()
                 assert(not W.menu:IsShown() and selected == name)
             end
+            for _, key in ipairs({'codex', 'buy', 'sell', 'mine', 'codex'}) do
+                W.more:Click()
+                W.tabs[key]:Click()
+                assert(W.view == key and not W.menu:IsShown())
+                assert(house.alpha == 0 and house.strata == 'MEDIUM')
+                if key == 'codex' then F.UI.show('settings:display') end
+                header()
+                W.more:Click()
+                assert(W.menu:IsVisible())
+                W.menu.rows[2]:Click()
+                assert(W.view == 'other' and selected == 'Selling' and not W.menu:IsShown())
+                header()
+                W.more:Click()
+                local down = W.menu:GetScript('OnEvent')
+                down(W.menu,'GLOBAL_MOUSE_DOWN')
+                assert(W.menu:IsVisible(), 'mouse down over the dropdown must reach its rows')
+                pointerAway = true
+                down(W.menu,'GLOBAL_MOUSE_DOWN')
+                pointerAway = false
+                assert(not W.menu:IsShown() and W.view == 'other')
+            end
             W.more:Click()
-            W.tabs.buy:Click()
-            assert(W.view == 'buy' and not W.menu:IsShown() and W.more:GetFrameStrata() == 'MEDIUM')
-            assert(house.alpha == 0 and house.strata == 'MEDIUM')
+            W.hide()
+            assert(not W.menu:IsShown() and house.alpha == 1 and house.strata == 'MEDIUM')
         """)
 
     def test_more_lists_only_other_addons_tabs(self):

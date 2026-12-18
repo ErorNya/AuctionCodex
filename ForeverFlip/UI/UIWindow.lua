@@ -48,6 +48,31 @@ local function savePlace(win)
     end
 end
 
+local function edgeDockEnabled()
+    return F.db and F.db.settings and F.db.settings.windowEdgeDock ~= false
+end
+
+function W.recoverPosition()
+    if not W.frame then
+        return
+    end
+    W.frame:ClearAllPoints()
+    W.frame:SetPoint(DEFAULT_SPOT[1], UIParent, DEFAULT_SPOT[2], DEFAULT_SPOT[3], DEFAULT_SPOT[4])
+    W.frame:SetClampedToScreen(true)
+    savePlace(W.frame)
+    W.frame:SetClampedToScreen(not edgeDockEnabled())
+end
+
+function W.setEdgeDock(enabled)
+    enabled = enabled == true
+    if F.db and F.db.settings then
+        F.db.settings.windowEdgeDock = enabled
+    end
+    if W.frame then
+        W.frame:SetClampedToScreen(not enabled)
+    end
+end
+
 -- The game's frame
 local function houseTabs(house)
     local list = {}
@@ -426,16 +451,33 @@ W.otherTabs = otherTabs
 local function showMoreMenu(list)
     local menu = W.menu
     if not menu then
-        menu = CreateFrame("Frame", nil, W.frame)
+        -- Own the popup outside both top-level windows. Raising either auction
+        -- window must not move the popup or its rows behind the selected page.
+        menu = CreateFrame("Frame", nil, UIParent)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetToplevel(true)
+        menu:SetClampedToScreen(true)
         menu:EnableMouse(true)
+        menu:SetScript("OnEvent", function(self)
+            if self:IsShown() and not self:IsMouseOver() and not W.more:IsMouseOver() then
+                self:Hide()
+            end
+        end)
+        menu:SetScript("OnShow", function(self)
+            pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN")
+        end)
+        menu:SetScript("OnHide", function(self)
+            self:UnregisterAllEvents()
+        end)
         T().box(menu, "BACKGROUND", 0, "panel")
         menu.rows = {}
         menu:Hide()
         W.menu = menu
     end
-    -- This menu is reused across views. Keep its rows above the embedded auction
-    -- page and its controls even if it was created on one of our own pages.
-    menu:SetFrameStrata(W.view == "other" and "FULLSCREEN_DIALOG" or "DIALOG")
+    local scale = W.frame:GetScale()
+    if scale and scale > 0 then
+        menu:SetScale(scale)
+    end
     for _, row in ipairs(menu.rows) do
         row:Hide()
     end
@@ -445,6 +487,7 @@ local function showMoreMenu(list)
         if not row then
             row = CreateFrame("Button", nil, menu)
             row:SetHeight(26)
+            row:EnableMouse(true)
             local fs = row:CreateFontString(nil, "OVERLAY")
             fs:SetFontObject(T().bodyFont() or GameFontHighlight)
             fs:SetPoint("LEFT", row, "LEFT", 12, 0)
@@ -468,6 +511,9 @@ local function showMoreMenu(list)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", W.more, "BOTTOMLEFT", 0, -2)
     menu:Show()
+    if menu.Raise then
+        menu:Raise()
+    end
 end
 
 -- Other addons can register tabs after the window or even the menu is already open.
@@ -492,17 +538,31 @@ end
 local function buildHeader(win, frameRules)
     local th, C = T(), rgb()
     local head = CreateFrame("Frame", nil, win)
+    -- Set this before creating the tabs. Switching strata on a live header
+    -- can reset its level below the window artwork when leaving More.
+    head:SetFrameStrata("DIALOG")
+    if head.SetFixedFrameStrata then
+        head:SetFixedFrameStrata(true)
+    end
     head:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
     head:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
     head:SetHeight(W.HEAD)
     head:EnableMouse(true)
     head:RegisterForDrag("LeftButton")
     head:SetScript("OnDragStart", function()
+        if W.menu then
+            W.menu:Hide()
+        end
         win:StartMoving()
     end)
     head:SetScript("OnDragStop", function()
         win:StopMovingOrSizing()
         savePlace(win)
+    end)
+    head:SetScript("OnMouseUp", function(_, mouseButton)
+        if mouseButton == "RightButton" then
+            W.recoverPosition()
+        end
     end)
     W.head = head
     if not frameRules then
@@ -944,7 +1004,7 @@ function W.create()
     if win.SetRoundLayoutToNearestPixel then
         win:SetRoundLayoutToNearestPixel(true)
     end
-    win:SetClampedToScreen(true)
+    win:SetClampedToScreen(not edgeDockEnabled())
     win:EnableMouse(true)
     fitWindow(win)
     local s = spot()
@@ -976,9 +1036,6 @@ function W.show(view, tab)
     end
     fitWindow(win)
     win:Show()
-    -- The embedded AuctionHouseFrame is HIGH and its children can extend beyond
-    -- the body. Keep the header clickable without raising the rest of the window.
-    W.head:SetFrameStrata(W.view == "other" and "DIALOG" or "MEDIUM")
     for key, b in pairs(W.tabs) do
         b:select(key == W.view)
     end
@@ -1000,11 +1057,47 @@ function W.show(view, tab)
     W.placeHouse()
     if W.view == "other" and type(tab) == "table" and tab.Click then
         pcall(tab.Click, tab)
+        -- Some tab handlers raise the native frame while activating their page.
+        if W.view == "other" and AuctionHouseFrame and AuctionHouseFrame:GetFrameStrata() ~= "HIGH" then
+            W.placeHouse()
+        end
     end
     W.refreshHouse()
+    W.raiseHeader()
+    -- Some addons raise their page a moment after its tab is clicked; check once more on the next frame.
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function()
+            if W.frame and W.frame:IsShown() then
+                if W.view == "other" and AuctionHouseFrame and AuctionHouseFrame:GetFrameStrata() ~= "HIGH" then
+                    W.placeHouse()
+                end
+                W.raiseHeader()
+            end
+        end)
+    end
+end
+
+-- The header stays over everything in the window, an embedded addon page included (More): its own
+-- strata, a frame level no page of another addon reaches, shown at full alpha. Leaving More once left
+-- it under the window's artwork, the whole header blank.
+W.HEADER_LEVEL = 5000
+function W.raiseHeader()
+    local head = W.head
+    if not head then
+        return
+    end
+    head:SetFrameStrata("DIALOG")
+    if head.SetFrameLevel and (head.GetFrameLevel and head:GetFrameLevel() or 0) < W.HEADER_LEVEL then
+        head:SetFrameLevel(W.HEADER_LEVEL)
+    end
+    head:SetAlpha(1)
+    head:Show()
 end
 
 function W.hide()
+    if W.menu then
+        W.menu:Hide()
+    end
     if W.view == "standard" then
         W.view = "codex"
     end
@@ -1093,5 +1186,14 @@ function W.hook()
     end
     if house.HookScript then
         house:HookScript("OnShow", W.placeHouse)
+    end
+    -- An embedded page that moves the game's frame up a strata would cover the header and More.
+    if hooksecurefunc and type(house.SetFrameStrata) == "function" then
+        pcall(hooksecurefunc, house, "SetFrameStrata", function(_, strata)
+            if W.view == "other" and strata ~= "HIGH" and not W.placing and W.frame and W.frame:IsShown() then
+                W.placeHouse()
+                W.raiseHeader()
+            end
+        end)
     end
 end

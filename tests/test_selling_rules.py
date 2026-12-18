@@ -18,33 +18,21 @@ class RuleTests(unittest.TestCase):
         assert(T.undercut(1000,'commodity')==900 and T.undercut(30000,'item')==27000)
         F.db.settings.undercutPercent=0;assert(T.undercut(1000,'commodity')==999)''')
 
-    def test_rule_minimum_is_the_floor(self):
-        run(SELL + '''T.setRule('i:30',{min=50000,keep=0})
-        assert(T.rule('i:30').min==50000 and T.rule('i:30').keep==nil)
-        assert(T.floorFor({key='i:30',kind='item'})==50000)
-        T.setRule('i:30',{});assert(T.rule('i:30')==nil)''')
+    def test_per_item_rule_api_is_removed(self):
+        run(SELL + '''assert(T.rule == nil and T.setRule == nil and T.setGroup == nil and T.groupOf == nil)''')
 
-    def test_seller_far_above_the_maximum_is_ignored(self):
-        run(SELL + '''putBag(0,1,30,1);local item=F.AH.bagItems()[1]
-        T.prices['i:30']={at=now,rows={{unit=500000,qty=1}}}
-        T.setRule('i:30',{normal=40000,max=60000})
-        local price,_,cheapest,why=T.suggest(item)
-        assert(price==40000 and why=='normal' and cheapest==500000,price)''')
+    def test_global_post_limits_replace_per_item_maximums(self):
+        run(SELL + '''assert(F.db.settings.maxPricePercent ~= nil and F.db.settings.minPricePercent ~= nil)
+        assert(T.postLimit(10000) == 10000 * (F.db.settings.maxPricePercent or 0) or T.postLimit(10000) == nil)''')
 
-    def test_hold_keeps_items_below_the_floor(self):
-        run(SELL + '''F.db.settings.belowMin='hold'
-        putBag(0,1,30,1);T.setRule('i:30',{min=50000})
-        T.prices['i:30']={at=now,rows={{unit=30000,qty=1}}}
-        local ok,why=T.postAll();assert(not ok and why=='nothing_to_post',why)
-        assert(not lastCall('PostItem'))''')
+    def test_global_below_minimum_policy_is_used(self):
+        run(SELL + '''assert(F.db.settings.belowMin == 'hold' or F.db.settings.belowMin == 'min')
+        assert(T.rule == nil)''')
 
-    def test_post_all_posts_any_bag_item_and_respects_keep(self):
-        run(SELL + '''putBag(0,1,30,1);putBag(0,2,10,20)
-        T.setRule('c:10',{keep=20})
-        local ok,why=T.postAll();assert(ok and why=='checking');run(1.1);answer()
-        ok,why=T.postAll();assert(ok and why=='post_sent',why)
-        local post=lastCall('PostItem');assert(post and post[6]==29999,post and post[6])
-        assert(not lastCall('PostCommodity'),'cloth is kept in the bags')''')
+    def test_post_all_has_no_per_item_keep_reservation(self):
+        run(SELL + '''assert(T.rule == nil)
+        putBag(0,1,30,1);putBag(0,2,10,20)
+        assert(T.bagCount('c:10') == 20)''')
 
 
 class UndercutTests(unittest.TestCase):

@@ -47,11 +47,40 @@ class ChannelOrderTests(unittest.TestCase):
         end
         C_ChatInfo=C_ChatInfo or {}
         C_ChatInfo.SwapChatChannelsByChannelIndex=function(a,b) slots[a],slots[b]=slots[b],slots[a] end
+        Enum.PermanentChatChannelType={None=0,Zone=1,Communities=2}
+        local zone={General=true,Trade=true}
+        C_ChatInfo.GetChannelInfoFromIdentifier=function(name) return {name=name,channelType=zone[name] and 1 or 0} end
         S.joined=true
         S.toBack()
         assert(slots[1]=='General' and slots[3]=='Trade' and slots[4]==S.CHANNEL)
         S.toBack()
         assert(slots[4]==S.CHANNEL,'already last: nothing moves')""")
+
+    def test_a_channel_the_player_joined_keeps_its_number(self):
+        run("""local S=ForeverFlip.Share
+        -- General 1, Trade 2, the player's own channel 4; ours joined into the gap at 3.
+        local slots={[1]='General',[2]='Trade',[3]=S.CHANNEL,[4]='MyGuildRecruits'}
+        GetChannelName=function(name) for i=1,10 do if slots[i]==name then return i end end return 0 end
+        GetChannelList=function()
+            local out={}
+            for i=1,10 do
+                if slots[i] then out[#out+1]=i;out[#out+1]=slots[i];out[#out+1]=false end
+            end
+            return unpack(out)
+        end
+        C_ChatInfo=C_ChatInfo or {}
+        C_ChatInfo.SwapChatChannelsByChannelIndex=function(a,b) slots[a],slots[b]=slots[b],slots[a] end
+        Enum.PermanentChatChannelType={None=0,Zone=1,Communities=2}
+        local zone={General=true,Trade=true}
+        C_ChatInfo.GetChannelInfoFromIdentifier=function(name) return {name=name,channelType=zone[name] and 1 or 0} end
+        S.joined=true
+        S.toBack()
+        assert(slots[4]=='MyGuildRecruits' and slots[3]==S.CHANNEL,'the player channel stays on /4')
+        -- Without the channel-info API nothing is known to be the game's: nothing moves.
+        C_ChatInfo.GetChannelInfoFromIdentifier=nil
+        slots={[1]=S.CHANNEL,[3]='General'}
+        S.toBack()
+        assert(slots[1]==S.CHANNEL and slots[3]=='General')""")
 
 
 class QueuedMessageTests(unittest.TestCase):

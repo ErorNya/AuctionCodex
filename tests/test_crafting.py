@@ -57,6 +57,12 @@ class CraftingTests(unittest.TestCase):
         assert(UI.craftTable.rows[1].recipe and UI.craftTable.rows[1].name:GetText()=='Bolt of Linen Cloth')
         UI.craftTable.rows[1]:Click();assert(UI.craftShop:IsEnabled())''')
 
+    def test_selected_recipe_shows_sale_alternatives(self):
+        run(CRAFT + '''F.Crafting.rememberMerchantPrice(50,77);fire('TRADE_SKILL_SHOW')
+        local UI=F.UI;UI.show('crafting');UI.craftTable.rows[1]:Click()
+        local text=UI.craftPlanText.full()
+        assert(text:find('Net per item',1,true) and text:find('Vendor',1,true),text)''')
+
     def test_preview_uses_the_crafted_item_before_and_after_selection(self):
         run(CRAFT + '''fire('TRADE_SKILL_SHOW')
         local UI=F.UI

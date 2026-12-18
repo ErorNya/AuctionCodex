@@ -167,21 +167,6 @@ class AdaptivePriceTests(unittest.TestCase):
         assert(ForeverFlip.UI.priceWhy(110, 'adaptive', 100, nil):find('nearly always'))''')
 
 
-class GroupTests(unittest.TestCase):
-    def test_items_of_a_group_share_its_rule_and_their_own_rule_wins(self):
-        run(SETUP + '''local T = ForeverFlip.Trade
-        T.setGroup('c:10', 'cloth', { min = 50, keep = 2 })
-        T.setGroup('c:40', 'cloth')
-        assert(T.groupOf('c:40') == 'cloth' and T.rule('c:40').min == 50, 'the group rule')
-        T.setRule('c:40', { min = 70 })
-        assert(T.rule('c:40').min == 70, 'its own rule first')
-        T.setGroup('c:30', 'cloth', {})
-        assert(T.rule('c:30').min == 50, 'joining with empty fields keeps the group rule')
-        T.setGroup('c:30', '')
-        T.setGroup('c:10', '')
-        assert(T.groupOf('c:10') == nil and #T.groups().cloth == 1)''')
-
-
 class RivalTests(unittest.TestCase):
     def test_a_price_check_names_who_undercuts_the_player(self):
         run(ADVISOR + '''

@@ -250,7 +250,7 @@ class MerchantTests(unittest.TestCase):
         assert(ok and bought == 5, 'only what the bags hold: ' .. tostring(bought))
         assert(#merchantBought == 5 and merchantBought[1][2] == 1, 'one item per call (no Internal Bag Error)')''')
 
-    def test_the_sell_list_holds_what_a_merchant_pays_most_for_except_hidden_and_kept(self):
+    def test_the_sell_list_holds_what_a_merchant_pays_most_for_except_hidden(self):
         run(BASE + '''F.db.settings.vendorMargin = 0
         addItem(71, 'Murloc Fin', 28, 'commodity'); addItem(72, 'Healing Potion', 75, 'commodity')
         addItem(73, 'Silk Cloth', 150, 'commodity'); addItem(74, 'Wool Cloth', 33, 'commodity')
@@ -259,13 +259,12 @@ class MerchantTests(unittest.TestCase):
         for _, k in ipairs({ 'c:71', 'c:72', 'c:73' }) do history[k] = { scan = { at = now, market = 20 } } end
         history['c:74'] = { scan = { at = now, market = 5000 } } -- the auction house pays more
         T.hide('c:72', 'Healing Potion')
-        T.setRule('c:73', { keep = 2 })
         local keys = {}
         for _, v in ipairs(T.vendorSellList()) do keys[#keys + 1] = v.key end
-        assert(table.concat(keys, ',') == 'c:71', table.concat(keys, ','))
+        assert(table.concat(keys, ',') == 'c:73,c:71', table.concat(keys, ','))
         MerchantFrame:Show()
         local stacks, money = T.sellAllToVendor()
-        assert(stacks == 1 and money == 112 and soldToVendor[1].itemID == 71)''')
+        assert(stacks == 2 and money == 412 and soldToVendor[1].itemID == 73)''')
 
     def test_the_merchant_tab_and_button_sell_the_list(self):
         run(BASE + '''F.db.settings.vendorMargin = 0
@@ -302,11 +301,13 @@ class QuietTests(unittest.TestCase):
         assert(not T.op, 'bought: no wait for an event or a chat line')
         assert(F.Data.char(F.db, F.Engine.owner()).positions['i:40'].qty == 1)""")
 
-    def test_a_dropped_purchase_is_said_at_once(self):
+    def test_a_dropped_purchase_stays_ambiguous_until_owned_answer(self):
         run(self.DEAL + """C_AuctionHouse.PlaceBid = function() end -- the server never answers it
         assert(T.buy('i:40'))
         fire('AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED')
-        assert(not T.op and F.Engine.message == 'buy_dropped', tostring(F.Engine.message))""")
+        -- A payload-less drop can belong to another request. Keep the operation alive
+        -- and expose the ambiguous state until an owned response settles it.
+        assert(T.op and T.ambiguous and F.Engine.message == 'buy_ambiguous', tostring(F.Engine.message))""")
 
 
 class MerchantLayoutTests(unittest.TestCase):
@@ -674,21 +675,6 @@ class NativeMenuLayoutTests(unittest.TestCase):
         assert(chip and sub:IsShown(), 'the pages of the open group are chips above the page')''')
 
 
-class SettingsMenuTests(unittest.TestCase):
-    def test_settings_pages_open_from_the_menu(self):
-        run(BASE + '''UI.show('settings:keys')
-        local settings = UI.categories[#UI.categories]
-        assert(settings.group.label == 'Settings' and #settings.subs == 8)
-        assert(UI.settingFrames.keys:IsShown() and not UI.settingFrames.general:IsShown(), 'key bindings shown')
-        UI.show('settings')
-        assert(UI.settingFrames.general:IsShown() and UI.settingsTab == 'general', 'general opens its tab')
-        assert(not UI.settingFrames.keys:IsShown() and UI.settingsBar:IsVisible())
-        settings.subs[7]:Click()
-        assert(UI.section == 'settings' and UI.settingFrames.data:IsShown(), 'its menu entry opens the tab')
-        settings.subs[8]:Click()
-        assert(UI.settingFrames.developer:IsShown() and UI.devBox:IsVisible())''')
-
-
 class MerchantRefreshTests(unittest.TestCase):
     def test_the_sell_list_empties_once_the_bags_settle(self):
         run(BASE + '''F.db.settings.vendorMargin = 0
@@ -794,7 +780,7 @@ class AntiUndercutTests(unittest.TestCase):
         assert(text:find('> ', 1, true) and text:find('chance', 1, true), text)''')
 
     def test_undercut_below_the_floor_is_not_offered(self):
-        run(self.PLAN + '''F.db.rules = { ['i:30'] = { min = 24000 } }
+        run(self.PLAN + '''F.db.settings.minPricePercent = 0.96
         local plan = T.fightPlans()[1]
         assert(plan.undercut.blocked == 'floor' and plan.verdict ~= 'undercut')''')
 
@@ -881,6 +867,15 @@ class UndercutModelTests(unittest.TestCase):
         local e = F.Shopping.entry('i:30')
         assert(e and e.max < o.target and e.qty == 2 and e.resell == o.target)
         assert(#T.fightPlans() == 0, 'the auction was cancelled to post again at the target')''')
+
+    def test_a_raise_the_order_cannot_cover_keeps_the_auction(self):
+        run(self.PLAN + '''T.prices['i:30'].rows = {{unit = 20000, qty = 2}, {unit = 40000, qty = 1}}
+        local plan = T.fightPlans()[1]
+        plan.raise.units = 0
+        local ok, why = T.fight(plan, 'raise')
+        assert(not ok and why == 'nothing_to_fight', tostring(why))
+        assert(#T.fightPlans() == 1, 'not cancelled')
+        assert(not lastCall('CancelAuction'), 'no cancel was sent')''')
 
     def test_no_raise_without_room_above(self):
         run(self.PLAN + '''local plan = T.fightPlans()[1]

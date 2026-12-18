@@ -42,8 +42,10 @@ class EmptyDealsTests(unittest.TestCase):
         end
         assert(view.profitSettings:IsVisible() and not rawget(view,"vendorLimits"))
         view.profitSettings:Click()
-        assert(UI.settingsTab=="safety" and boxes.vendorMinROI:IsVisible() and boxes.vendorMinDeal:IsVisible())
-        assert(boxes.leaveLots:IsVisible() and boxes.vendorMinProfit:IsVisible())
+        assert(UI.settingsTab=="presets" and boxes.vendorMinROI:IsVisible() and boxes.vendorMinDeal:IsVisible())
+        assert(not boxes.leaveLots:IsVisible() and boxes.vendorMinProfit:IsVisible())
+        UI.presetTrading:Click()
+        assert(boxes.leaveLots:IsVisible() and not boxes.vendorMinProfit:IsVisible())
         assert(s.vendorMinProfit==17 and s.vendorMinDeal==10043 and s.vendorMinROI==.0325)
         """)
 
@@ -63,7 +65,7 @@ class EmptyDealsTests(unittest.TestCase):
         assert(not text:find("12 over budget") and not text:find("40 would earn"))
         view.profitSettings:Click()
         assert(UI.section=="settings" and boxes.minROI:IsVisible() and boxes.minProfit:IsVisible())
-        UI.menuKids["settings:safety"]:Click()
+        assert(UI.settingsTab=="presets")
         assert(boxes.spendShare:IsVisible() and boxes.itemShare:IsVisible())
         assert(s.minProfit==123 and s.minROI==.1245)
         """)

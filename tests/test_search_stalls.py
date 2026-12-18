@@ -11,6 +11,141 @@ F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify
 
 
 class SearchStallTests(unittest.TestCase):
+    def test_selected_level_and_species_never_use_another_version_cached_for_the_id(self):
+        run(BASE + '''enableBrowse()
+        F.AH.rememberKey({itemID=20,itemLevel=12})
+        F.AH.rememberKey({itemID=30,battlePetSpeciesID=7})
+        local sent;C_AuctionHouse.SendSearchQuery=function(key) sent=key end
+        local gear='g:20:@18:northern shortsword of healing'
+        F.Shopping.add(gear,900,1,'Northern Shortsword of Healing')
+        T.checkSelection(gear)
+        assert(sent and sent.itemID==20 and sent.itemLevel==18)
+        fire('ITEM_SEARCH_RESULTS_UPDATED',{itemID=20,itemLevel=12})
+        assert(D.pending(gear) and not F.Shopping.checked[gear])
+        fire('ITEM_SEARCH_RESULTS_UPDATED',sent)
+        assert(T.readyToBuy(F.Shopping.savedDeal(gear)))
+        F.AH.noteItemSearch({itemID=20,itemLevel=12})
+        assert(not T.readyToBuy(F.Shopping.savedDeal(gear)))
+        run(0.3)
+        local pet='i:30:p13'
+        F.Shopping.add(pet,31000,1,'Pet')
+        T.checkSelection(pet)
+        assert(sent.itemID==30 and sent.battlePetSpeciesID==13)
+        fire('ITEM_SEARCH_RESULTS_UPDATED',{itemID=30,battlePetSpeciesID=7})
+        assert(D.pending(pet) and not F.Shopping.checked[pet])
+        fire('ITEM_SEARCH_RESULTS_UPDATED',sent)
+        assert(T.readyToBuy(F.Shopping.savedDeal(pet)))
+        F.AH.noteItemSearch({itemID=30,battlePetSpeciesID=7})
+        assert(not T.readyToBuy(F.Shopping.savedDeal(pet)))
+        assert(not F.AH.cachedKeys({id=30,kind='item'}))
+        ''')
+
+    def test_selected_item_without_a_plain_key_resolves_its_real_key_immediately(self):
+        run(BASE + '''enableBrowse()
+        F.Shopping.add('i:30',31000,1,'Linen Bag')
+        local info=C_AuctionHouse.GetItemKeyInfo
+        C_AuctionHouse.GetItemKeyInfo=function(key)
+            if key.itemID==30 and key.itemLevel~=5 then return nil end
+            return info(key)
+        end
+        local exact={itemID=30,itemLevel=5,itemSuffix=0}
+        C_AuctionHouse.GetBrowseResults=function() return {{itemKey=exact,minPrice=30000,totalQuantity=1}} end
+        local sent;C_AuctionHouse.SendSearchQuery=function(key) sent=key end
+        T.checkSelection('i:30')
+        assert(D.checkProgress('i:30')=='browse' and not sent)
+        browseAnswer()
+        assert(sent and sent.itemLevel==5 and D.checkProgress('i:30')=='checking...')
+        for _,wrong in ipairs({{itemID=30},{itemID=30,itemLevel=5,battlePetSpeciesID=7}}) do
+            fire('ITEM_SEARCH_RESULTS_UPDATED',wrong)
+        end
+        fire('COMMODITY_SEARCH_RESULTS_UPDATED',30)
+        assert(D.pending('i:30') and not F.Shopping.checked['i:30'])
+        fire('ITEM_SEARCH_RESULTS_UPDATED',exact)
+        assert(not D.checkProgress('i:30') and T.readyToBuy(F.Shopping.savedDeal('i:30')))
+        ''')
+
+    def test_silent_item_selection_recovers_by_name_without_trusting_a_late_answer(self):
+        for cached in (False, True):
+            with self.subTest(cached=cached):
+                remember = "F.AH.rememberKey({itemID=30,itemLevel=5})" if cached else ""
+                run(BASE + '''enableBrowse()
+                F.Shopping.add('i:30',31000,1,'Linen Bag')
+                ''' + remember + '''
+                T.checkSelection('i:30')
+                run(D.VERSION_WAIT+1.1)
+                local phase,seconds=D.checkProgress('i:30')
+                assert(phase=='browse' and seconds>=D.VERSION_WAIT and seconds<D.FAST_WAIT)
+                fire('ITEM_SEARCH_RESULTS_UPDATED',{itemID=30,itemLevel=5})
+                assert(not F.Shopping.checked['i:30'] and not F.Shopping.savedDeal('i:30'))
+                browseAnswer();assert(D.pending('i:30'));answer()
+                assert(T.readyToBuy(F.Shopping.savedDeal('i:30')))
+                ''')
+
+    def test_latest_selection_precedes_unsent_checks_and_preserves_callbacks(self):
+        run(BASE + '''throttleReady=false
+        local UI=F.UI
+        F.Shopping.add('c:10',90,1,'Linen Cloth')
+        F.Shopping.add('i:30',31000,1,'Linen Bag')
+        UI.openShopping('c:10')
+        local answers=0
+        D.verify('c:10',function() answers=answers+1 end)
+        UI.selectShopping('i:30')
+        assert(D.checkProgress('i:30')=='queued' and #D.requests==2 and not D.search)
+        throttleReady=true;run(0.1)
+        assert(D.search.key=='i:30' and D.checkProgress('c:10')=='queued')
+        answer();run(0.5)
+        assert(T.readyToBuy(F.Shopping.savedDeal('i:30')) and answers==0,'preserve the selected search for Buy')
+        run(D.SELECTED_HOLD+1)
+        assert(D.search.key=='c:10');answer()
+        assert(answers==1 and not D.pending())
+        ''')
+
+    def test_older_dropped_selection_yields_before_retry_and_cannot_answer_new_selection(self):
+        run(BASE + '''T.checkSelection('c:10');T.checkSelection('i:30')
+        assert(D.search.key=='c:10' and D.checkProgress('i:30')=='queued')
+        D.onDropped();run(0.3)
+        assert(D.search.key=='i:30' and D.pending('c:10'))
+        fire('COMMODITY_SEARCH_RESULTS_UPDATED',10)
+        assert(D.search.key=='i:30');answer()
+        run(0.4);assert(not D.search,'the two second retry delay still applies')
+        run(1.5);assert(D.search.key=='c:10');answer()
+        assert(not D.pending())
+        ''')
+
+    def test_selection_yields_between_versions_but_not_while_waiting_for_a_reply(self):
+        run(BASE + '''enableBrowse()
+        local key='g:20:northern shortsword of healing'
+        F.AH.gearKeys=function() return {{itemID=20,itemLevel=1},{itemID=20,itemLevel=2}} end
+        F.AH.rows=function() return {{unit=500,qty=1}},true end
+        T.checkSelection(key);D.onBrowse()
+        local status,_,index,total=D.checkProgress(key)
+        assert(status=='versions' and index==1 and total==2)
+        T.checkSelection('c:10')
+        assert(D.search.key==key and not D.search.waitKey)
+        fire('ITEM_SEARCH_RESULTS_UPDATED',{itemID=20,itemLevel=1})
+        run(0.3);assert(D.search.key=='c:10');answer()
+        run(0.3);assert(D.search.key==key and D.search.keyIndex==2)
+        fire('ITEM_SEARCH_RESULTS_UPDATED',{itemID=20,itemLevel=2})
+        assert(not D.pending())
+        ''')
+
+    def test_selected_shopping_price_stays_unverified_during_a_stalled_page(self):
+        run(BASE + '''F.Shopping.add('c:10',90,1,'Linen Cloth')
+        T.checkSelection('c:10');answer()
+        local deal=F.Shopping.savedDeal('c:10')
+        assert(T.readyToBuy(deal))
+        local more=0
+        C_AuctionHouse.RequestMoreCommoditySearchResults=function() more=more+1 end
+        F.AH.rows=function() return {{unit=60,qty=1}},false end
+        run(0.3);T.checkSelection('c:10');throttleReady=false;answer()
+        local phase,_,page=D.checkProgress('c:10')
+        assert(phase=='pages' and page==2 and more==0 and not T.readyToBuy(deal))
+        throttleReady=true;run(0.1);assert(more==1)
+        run(D.FAST_WAIT+1.1)
+        assert(not D.pending('c:10') and not T.readyToBuy(deal))
+        assert(not lastCall('StartCommoditiesPurchase'))
+        ''')
+
     def test_owned_gear_key_does_not_replace_discovery_of_other_versions(self):
         run(BASE + '''enableBrowse()
         owned={{auctionID=70,itemKey={itemID=20,itemLevel=1,itemSuffix=0},

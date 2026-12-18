@@ -7,6 +7,37 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Sure uses the site's sales when your own scans have not measured an item yet.** Before, Sure read
+  "unknown" until two of your full scans had compared its lots. The site rate gives a Sure marked with
+  ~, never above 60%, and once your scans see sales it only steers their first day.
+- **The Shopping list suggests items as you type.** Names start to match after two letters, with
+  the usual price beside each. Use Up, Down and Enter to pick one. A pick fills "Up to" with the usual
+  price when that box is empty. **Add** now sits beside the field, and Enter adds too.
+
+### Changed
+
+- **The chart's views are one bar with icons:** History, Buy time, Sell time and Sales. Each segment
+  keeps its icon when its name does not fit, so the bar no longer runs into the facts beside it.
+- **The price history window lists its facts as rows:** a name on the left and a figure on the right.
+  The chart is unchanged.
+- **The merchant window uses the main window's frame, with cut top-left and bottom-right corners.**
+  The sell and buy sections are now cards with headings.
+- **The deal line under the table shows profit after the deposit and profit if the item sells on the
+  first post**, so it matches the Profit column.
+- **On a page with only reviews, the main button opens the first review** instead of a disabled
+  **Review only**.
+- **The auction house window appears once it is filled.** Before, three partial redraws were visible.
+- Classic 3.5 lists the eight preset thresholds on **Presets** too, and a preset no longer clears
+  what you typed in other boxes.
+
+### Fixed
+
+- The selected and hovered table row reaches the right edge of the table.
+- More opens over another addon's page, and the header stays visible after leaving More.
+- On To vendor with nothing selected, **Buy first** and **Buy** no longer show together.
+
 ## [3.6.0-beta.1] - 2026-12-17
 
 **Forever Flip 0x36b and Sync 0xADb** (3.6.0-beta.1). Close the game and Sync first.
@@ -47,7 +78,7 @@ then start the game again. Use `/ff diag` to check the loaded version.
 - Compare Est./day and posted Sure offline with the official pack, hourly snapshots and
   invoice-backed sales. See [the measured differences](docs/how-it-works.md#sales-calibration-on-14-december-2026).
 
-- **Plans you make on the [Forever Flip site](https://aucodex.duckdns.org) come into the game.** Sign in to the site from Sync's
+- **Plans you make on the [Forever Flip site](https://forflip.duckdns.org) come into the game.** Sign in to the site from Sync's
   sharing panel once; after that every Sync pass brings your active plans for this realm and sends
   your journal back, so the site can show what each plan has bought and earned. A plan's buy rows
   show up on the Shopping list with its price limit and the quantity still to buy, your own rule for

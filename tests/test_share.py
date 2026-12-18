@@ -203,6 +203,33 @@ class HeldPriceTests(unittest.TestCase):
         assert(offer('Other-Realm',now-600,3)==1 and history['i:777'].shared.m==3,'a second, close price is taken')
         assert(F.db.sharedHeld[scope]['i:777']==nil,'the held price is dropped once vouched')''')
 
+    def test_a_strangers_listed_counts_cannot_lift_the_sales_bound(self):
+        run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
+        local scope=F.Engine.scope();local history=F.Data.market(F.db,scope).history
+        local today=math.floor((now-900)/86400)
+        history['i:780']={units=20,scan={market=100,at=now-3600},days={{d=today-1,m=100,min=90,n=20,lm=100,lmin=90}}}
+        local big=10^9
+        local items={{key='i:780',m=100,min=100,n=big,days={{o=1,m=100,min=100,n=big,s=big*50}}}}
+        assert(Sh.merge({scope=scope,at=now-900,items=items},'Evil-Realm','CHANNEL')==1)
+        local h=history['i:780'];assert(h.shared.n==20*Sh.TRUST,'listed count held to the own count: '..tostring(h.shared.n))
+        local _,shared=F.Data.daySales(h.days[1])
+        assert(shared and shared<=20*Sh.TRUST*96,'units sold bounded by the checked count: '..tostring(shared))
+        -- An item the player never saw listed: the stranger's counts and sales are left out.
+        history['i:781']={scan={market=100,at=now-3600},days={{d=today-1,m=100,min=90,cm=100,cmin=90}}}
+        items={{key='i:781',m=100,min=100,n=big,days={{o=1,m=100,min=100,n=big,s=big}}}}
+        assert(Sh.merge({scope=scope,at=now-800,items=items},'Evil-Realm','CHANNEL')==1)
+        h=history['i:781'];assert(h.shared.n==nil,'no own count: no listed count')
+        local _,unchecked=F.Data.daySales(h.days[1]);assert(not unchecked or unchecked==0,'no own count: no sales')
+        -- A count another player brought is the check instead (as a second player vouches for a price).
+        h.shared={at=now-850,m=100,n=40,from='Friend-Realm'}
+        items={{key='i:781',m=100,min=100,n=big,days={}}}
+        assert(Sh.merge({scope=scope,at=now-750,items=items},'Evil-Realm','CHANNEL')==1)
+        assert(h.shared.n==40*Sh.TRUST,'held to the other sender count: '..tostring(h.shared.n))
+        -- Pasted text keeps its counts as sent.
+        history['i:782']={days={{d=today-1,m=100,min=90,cm=100,cmin=90}}}
+        assert(Sh.merge({scope=scope,at=now-700,items={{key='i:782',m=100,min=100,n=500}}},'text','import')==1)
+        assert(history['i:782'].shared.n==500)''')
+
     def test_community_data_and_pasted_text_are_not_held(self):
         run(SETUP + '''local F,Sh=ForeverFlip,ForeverFlip.Share
         local scope=F.Engine.scope()

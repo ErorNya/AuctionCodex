@@ -50,7 +50,11 @@ U.TUNING = {
 -- True when the client hides the value from addons (a "secret" value: chat text on newer clients).
 -- Such a value cannot be read, compared or indexed without an error.
 function U.secret(v)
-    return issecretvalue ~= nil and issecretvalue(v) == true
+    if type(issecretvalue) ~= "function" then
+        return false
+    end
+    local ok, secret = pcall(issecretvalue, v)
+    return not ok or secret == true
 end
 
 -- "3.1.0" or "3.1.0-beta.2" as {major, minor, patch, stage, n}: alpha < beta < rc < the release.
@@ -323,7 +327,16 @@ function U.parseKey(key)
         return nil
     end
     local item = { kind = kind, id = id }
+    local species = rest and rest:match("^p(%d+)$")
+    if species then
+        item.battlePetSpeciesID = tonumber(species)
+    end
     if kind == "gear" then
+        local level, variant = rest:match("^@(%d+):(.+)$")
+        if level then
+            item.level = tonumber(level)
+            rest = variant
+        end
         local number = tonumber(rest:match("^#(%d+)$"))
         item.suffix = number
         -- A numbered key whose name this client has not seen yet matches no lot: "".

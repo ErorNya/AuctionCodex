@@ -61,8 +61,8 @@ class VendorConsistencyTests(unittest.TestCase):
     def test_hidden_kept_and_locked_items_are_not_sold(self):
         run(WOOL + '''c.positions[key].mode='vendor'
         T.hide(key,'Wool Bandage');assert(#T.vendorSellList()==0,'hidden vendor stock stays')
-        T.unhide(key);T.setRule(key,{keep=1});assert(#T.vendorSellList()==0,'reserved vendor stock stays')
-        T.setRule(key,{});bags[0][1].isLocked=true
+        T.unhide(key);assert(#T.vendorSellList()==1,'without Rule the vendor stock is listed')
+        bags[0][1].isLocked=true
         assert(#T.vendorSellList()==0,'locked stock stays')
         ''')
 

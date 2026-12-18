@@ -13,6 +13,8 @@ ForeverFlip.classicWindow(function()
     local table_ = S.table_
     local footer = S.footer
     local gold = S.gold
+    local editbox = S.editbox
+    local text = S.text
 
     -- Crafting page ------------------------------------------------------------------------------------
     local CRAFT_ROWS = 15
@@ -71,8 +73,8 @@ ForeverFlip.classicWindow(function()
         UI.craftShop = button(bar, "Shop materials", 150, function()
             local r = UI.craftSelected
             if r then
-                local n = F.Crafting.shopMaterials(r.id)
-                F.Engine.notify(n > 0 and "craft_saved" or "craft_nothing")
+                local n, _, _, first = F.Crafting.shopMaterials(r.id)
+                UI.openMaterials(n, first)
             end
         end)
         UI.craftShop:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
@@ -81,9 +83,24 @@ ForeverFlip.classicWindow(function()
         UI.craftQueue = button(bar, "Queue", 80, function()
             local r = UI.craftSelected
             if r then
-                local plan = F.Crafting.plan(r.id)
+                local plan = F.Crafting.plan(r.id, r, tonumber(UI.craftCount and UI.craftCount:GetText() or ""))
                 F.Advisor.queueCraft(r.id, plan and plan.crafts > 0 and plan.crafts or 1)
                 F.Engine.notify("craft_queued")
+            end
+        end)
+        UI.craftCount = editbox(bar, 54)
+        UI.craftCount:SetNumeric(true)
+        UI.craftCount:SetMaxLetters(3)
+        UI.craftCount:SetJustifyH("RIGHT")
+        UI.craftCount:SetPoint("BOTTOMRIGHT", UI.craftQueue, "BOTTOMLEFT", -8, 0)
+        UI.craftCountLabel = text(bar, "GameFontDisableSmall")
+        UI.craftCountLabel:SetText(L("Crafts"))
+        UI.craftCountLabel:SetPoint("BOTTOMLEFT", UI.craftCount, "TOPLEFT", 0, 5)
+        UI.craftCountRecipe = nil
+        UI.craftCount:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then
+                UI.craftCountRecipe = UI.craftSelected and UI.craftSelected.id or UI.craftCountRecipe
+                UI.refreshCrafting()
             end
         end)
         UI.craftQueue:SetPoint("RIGHT", UI.craftShop, "LEFT", -4, 0)
@@ -96,7 +113,7 @@ ForeverFlip.classicWindow(function()
         for i, r in ipairs(UI.craftTable.rows) do
             local e = rows[i]
             if e then
-                r.recipe, r.key = e, nil
+                r.recipe, r.historyID = e, e.out
                 r.icon:SetTexture(icon(e.out))
                 -- A recipe not learned is greyed with a mark: with the setting off it is still listed,
                 -- and the player must be able to tell it apart from one that can be crafted.
@@ -151,6 +168,14 @@ ForeverFlip.classicWindow(function()
         )
         UI.craftHideButton.fitWidth() -- the count and the Ukrainian label must stay inside the button
         local s = UI.craftSelected
+        if UI.craftCount and s and UI.craftCountRecipe ~= s.id then
+            UI.craftCountRecipe = s.id
+            local default = F.Crafting.plan(s.id, s)
+            UI.craftCount:SetText(default and default.crafts > 0 and tostring(default.crafts) or "")
+        elseif UI.craftCount and not s then
+            UI.craftCountRecipe = nil
+            UI.craftCount:SetText("")
+        end
         if UI.craftProfOpen then
             local professions = F.Crafting.professions()
             local lines = { L("Learned professions") }
@@ -171,7 +196,12 @@ ForeverFlip.classicWindow(function()
             UI.craftProfText.set(lines, "professions")
         else
             UI.craftProfText.moveTop(20)
-            UI.craftProfText.set(s and not s.missing and UI.craftPlanLines(s) or {}, s and ("plan" .. s.id) or "")
+            local planLines = s and not s.missing and UI.craftPlanLines(s) or {}
+            local sale = s and UI.saleLine(s.key or F.AH.keyFor(s.out), s.out)
+            if sale then
+                planLines[#planLines + 1] = sale
+            end
+            UI.craftProfText.set(planLines, s and ("plan" .. s.id) or "")
             UI.craftText:Show()
         end
         if s and s.missing then
@@ -313,7 +343,7 @@ ForeverFlip.classicWindow(function()
         max = "the most one plan makes",
     }
     function UI.craftPlanLines(s)
-        local plan = F.Crafting.plan(s.id)
+        local plan = F.Crafting.plan(s.id, s, tonumber(UI.craftCount and UI.craftCount:GetText() or ""))
         if not plan then
             return {}
         end

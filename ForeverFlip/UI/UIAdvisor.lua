@@ -203,7 +203,7 @@ local function fillRows(t, list, fill)
     for i, r in ipairs(t.rows) do
         local e = list[i]
         if e then
-            r.key, r.link = nil, nil
+            r.key, r.link, r.historyID = nil, nil, nil
             fill(r, e)
             if r.selected then
                 r.selected:Hide()
@@ -240,7 +240,7 @@ function UI.createAdvisor(p)
                 local key = row.fastKey
                 UI.show("deals:all")
                 UI.revealDeal = key -- the list scrolls to it
-                UI.selectDeal(key) -- as a click on its row: selected and checked
+                UI.selectDeal(key, true)
             end
         end, nil, UI.PAGE_SIZE)
         t.show(false)
@@ -359,8 +359,7 @@ function UI.createAdvisor(p)
         UI.refresh()
     end)
     add("shopQueue", "Shop queued materials", 160, function()
-        local n = F.Advisor.shopQueue()
-        F.Engine.notify(n > 0 and "craft_saved" or "craft_nothing")
+        UI.openMaterials(F.Advisor.shopQueue())
     end)
     add("clearQueue", "Clear queue", 90, function()
         F.Advisor.clearQueue()
@@ -490,6 +489,7 @@ function refresh.plan(t)
             r.cols[3]:SetText(UI.C.gold .. L("Sell at") .. "|r")
         elseif a.id == "siteitem" then
             local id, row = tonumber(a.row.item), a.row
+            r.historyID = id
             r.icon:SetTexture(icon(id) or 134400)
             r.name:SetText(nameOf("i:" .. id))
             r.cols[1]:SetText(money(tonumber(row.max)))
@@ -820,7 +820,7 @@ function refresh.merchants(t)
         return ({ e.key and nameOf(e.key, nil, e.name) or e.name, e.npc, e.zone, e.price, e.visit })[column]
     end)
     fillRows(t, list, function(r, e)
-        r.key = e.key
+        r.key, r.historyID = e.key, e.id
         r.icon:SetTexture(icon(e.id))
         r.name:SetText(e.key and nameOf(e.key, nil, e.name) or e.name)
         r.cols[1]:SetText(e.npc or "-")

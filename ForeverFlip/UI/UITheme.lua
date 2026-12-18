@@ -677,7 +677,6 @@ local STYLE = {
     chip = { C.panel, 1, C.line, 0.78 },
     ["chip-on"] = { C.panel, 1, C.line, 1 },
     ["badge"] = { C.panel2, 1, nil },
-    tile = { C.panel, 1, C.line, 0.8 },
     ["tile-icon"] = { C.accentSoft, 1, nil },
     ["badge-on"] = { C.blue, 1, nil },
     ["badge-red"] = { C.red, 1, nil },
@@ -3567,7 +3566,7 @@ local function mute(region, hidden)
     end
 end
 
-local function scopedSurface(frame, file, size, corner, clearOnTooltip)
+local function scopedSurface(frame, file, clearOnTooltip)
     local surface = rawget(frame, "codexSurface")
     if surface then
         return surface
@@ -3575,7 +3574,7 @@ local function scopedSurface(frame, file, size, corner, clearOnTooltip)
     if not frame.HookScript then
         return
     end
-    local art = T.slice9(frame, "BACKGROUND", -5, file, size, corner)
+    local art = T.slice9(frame, "BACKGROUND", -5, file)
     local hidden, buttons = {}, {}
     local function restore()
         art:show(false)
@@ -3610,7 +3609,7 @@ function T.tooltip(tip, item)
     if tip.IsForbidden and tip:IsForbidden() then
         return
     end
-    local surface = scopedSurface(tip, "tooltip", 32, 8, true)
+    local surface = scopedSurface(tip, "tooltip", true)
     if surface then
         for _, key in ipairs({ "NineSlice", "TopOverlay", "BottomOverlay" }) do
             mute(rawget(tip, key), surface.hidden)
@@ -3699,7 +3698,7 @@ local function popupButton(b, styles, hidden, variant)
 end
 
 function T.popup(frame, danger)
-    local surface = scopedSurface(frame, "modal", 64, 12)
+    local surface = scopedSurface(frame, "modal")
     if not surface then
         return
     end
@@ -3718,7 +3717,7 @@ function T.popup(frame, danger)
 end
 
 function T.editor(frame)
-    return T.slice9(frame, "BACKGROUND", -7, "editor", 32, 6)
+    return T.slice9(frame, "BACKGROUND", -7, "editor")
 end
 
 function UI.popup(which, danger)

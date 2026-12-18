@@ -714,7 +714,7 @@ function UI.bestTooltip(cell, w, name)
     end
     if q.belowFloor then
         GameTooltip:AddLine(
-            L("The market is below your minimum: wait, change the rule, or choose another route."),
+            L("The market is below your minimum: wait, change the settings, or choose another route."),
             1,
             0.4,
             0.4,

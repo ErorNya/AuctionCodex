@@ -319,6 +319,12 @@ function S.freshPeak(market)
 end
 -- A whole number of the server's 1024-auction parts: the answer is certainly not complete.
 function S.isPart(n)
+    -- The 1024-row paging pattern is a Forever server behaviour. Retail can return a
+    -- complete list whose size happens to be divisible by 1024, so never reject it from
+    -- that coincidence. Retail completeness is reported by its own API/event state.
+    if F.AH.isRetail and F.AH.isRetail() then
+        return false
+    end
     return U.finite(n) and n > 0 and n % S.PART == 0
 end
 function S.reference(scope)
@@ -402,7 +408,7 @@ local function beginReading(j, total)
     end
     j.state, j.total, j.index = "reading", total, 0
     F.Log.trace("scan.read", "%d auctions after %d s", total, j.readAt - (j.at or j.readAt))
-    j.groups, j.order, j.deferred = {}, {}, {}
+    j.groups, j.order, j.deferred, j.materials = {}, {}, {}, 0
     j.row, j.keys, j.ownerTags, j.links = {}, {}, {}, {}
     j.prefetchSeen, j.prefetchKey = nil, nil
     j.read, j.skipped, j.own = 0, 0, 0
@@ -458,10 +464,12 @@ end
 function S.onDropped()
     local j = S.job
     if j and j.state == "waiting" and not j.other and clock() - (j.at or 0) <= 3 then
-        S.job = nil
-        F.db.lastScan = clock() - S.COOLDOWN + 10
-        settle("dropped by the server")
-        F.Engine.notify("scan_dropped")
+        -- The event has no request id. Keep the operation evidence for diagnostics
+        -- and allow a retry without treating a foreign drop as a confirmed answer.
+        S.ambiguous = { at = clock(), scope = j.scope, token = j.at }
+        -- Keep the wait alive until an owned response or the normal timeout. A
+        -- foreign request can have caused this event.
+        F.Engine.notify("scan_ambiguous")
     end
 end
 
@@ -744,6 +752,12 @@ local function ingest(j, r, held, mine, name)
         g = { key = key, kind = kind, id = r.id, link = r.link, rows = {}, buckets = {}, units = 0 }
         j.groups[key] = g
         j.order[#j.order + 1] = key
+        -- Record this scan's material prices before valuing gear, even if the server sent
+        -- weapons first. Only swap the group keys, preserving each item's lot order.
+        if F.Disenchant.isMaterial(r.id) then
+            j.materials = j.materials + 1
+            j.order[j.materials], j.order[#j.order] = key, j.order[j.materials]
+        end
         if kind ~= "gear" and j.links and r.link and r.link ~= "" then
             j.links[r.id] = r.link
         end
@@ -849,7 +863,7 @@ local function finish(j, done)
     local history = market.history
     local now = j.finishAt
     local deals, stats = j.deals, j.stats
-    local slice = { why = {}, reviews = j.reviews }
+    local slice = { why = {}, reviews = j.reviews, waitGear = j.waitGear }
     while j.cursor <= #j.order do
         local key = j.order[j.cursor]
         j.cursor = j.cursor + 1
@@ -923,7 +937,8 @@ local function finish(j, done)
             end
             -- The chart's 24 hours and 30 days, one price each (Market.ringPut).
             local price = value or low
-            h.hr = M.ringPut(h.hr, math.floor(now / 3600), price, M.HOURS_KEPT)
+            -- One extra hour supplies the baseline for the 24-hour change.
+            h.hr = M.ringPut(h.hr, math.floor(now / 3600), price, M.HOURS_KEPT + 1)
             h.mo = M.ringPut(h.mo, day, price, M.MONTH_KEPT)
         end
         -- Price checks keep rows for five minutes. The history already holds the packed lots.
@@ -953,6 +968,9 @@ local function finish(j, done)
             vendorResult(stats, deal, reason, slice.why)
         end
         resaleResult(stats, deal, reason, slice.why)
+        if g.kind == "gear" and (slice.why.resale == "not_selling" or slice.why.resale == "thin") then
+            stats.slowGear = (stats.slowGear or 0) + 1
+        end
         if medianWhy and medianWhy ~= "off" then
             stats.medianReasons = stats.medianReasons or {}
             stats.medianReasons[medianWhy] = (stats.medianReasons[medianWhy] or 0) + 1
@@ -1313,7 +1331,7 @@ local function beginFinish(j, now)
             j.unread[id] = true
         end
     end
-    j.deals, j.waitVendor, j.hot, j.listed = {}, {}, {}, {}
+    j.deals, j.waitVendor, j.hot, j.listed, j.waitGear = {}, {}, {}, {}, {}
     j.reviews = F.Deals.reviewIndex()
     j.stats = {
         items = 0,
@@ -1893,11 +1911,21 @@ local function savedReview(last, key, h, slice)
         return
     end
     local item = U.parseKey(key)
-    local raw = item and F.db.vendor[item.id]
+    if not item or last.restoreReviews.gearOnly and item.kind ~= "gear" then
+        return
+    end
+    local raw = F.db.vendor[item.id]
     if not U.finite(raw) or last.unread and last.unread[item.id] or U.otherLanguage(key) then
         return
     end
-    if raw <= scan.low and (not U.finite(scan.market) or scan.market <= scan.low or M.watched(h)) then
+    local de = item.kind == "gear" and F.Disenchant.active() and (F.Disenchant.value(item.id) or 0) > scan.low
+    if
+        not de
+        and (
+            last.restoreReviews.gearOnly
+            or raw <= scan.low and (not U.finite(scan.market) or scan.market <= scan.low or M.watched(h))
+        )
+    then
         return
     end
     local seq, rows, units = M.unpackLots(h.lots), {}, 0
@@ -1917,6 +1945,10 @@ local function savedReview(last, key, h, slice)
         return
     end
     local g = { key = key, id = item.id, kind = item.kind, market = scan.market, rows = rows, scope = last.scope }
+    if last.restoreReviews.gearOnly then
+        F.Deals.lateDisenchant(g, last, true)
+        return
+    end
     F.Deals.evaluate(g, F.AH.vendorPrice(item.id), h, last.at, slice)
     for _, rowsByKey in pairs(slice.reviews) do
         if rowsByKey[key] then
@@ -1970,7 +2002,7 @@ function S.step()
     local last = S.last
     if last and clock() - (last.at or 0) > 300 then
         -- Both posting-price reuse and money-gain repricing expire after five minutes.
-        last.groups, last.checkedGroups = nil, nil
+        last.groups, last.checkedGroups, last.waitGear = nil, nil, nil
         S.repricing = nil
     end
     local j = S.job
@@ -2130,6 +2162,7 @@ function S.step()
             own = j.own,
             stats = j.stats,
             waitVendor = j.waitVendor,
+            waitGear = j.waitGear,
             checkDeposits = j.loadedPrices,
             reviews = j.reviews,
             -- Units of every item listed in the scan, by key (kept in memory only).
@@ -2350,6 +2383,18 @@ function S.restore(scope)
         and type(saved.reviews.flip) == "table"
         and type(saved.reviews.vendor) == "table"
         and saved.reviews
+    local gearOnly = reviews and type(reviews.disenchant) ~= "table" and F.Disenchant.active()
+    if reviews and type(reviews.disenchant) ~= "table" then
+        reviews.disenchant = {}
+    end
+    for _, byKey in pairs(reviews or {}) do
+        for key, lead in pairs(byKey) do
+            lead.checkedAt = nil
+            if not F.Deals.restoreAllowed(lead) then
+                byKey[key] = nil
+            end
+        end
+    end
     S.last = {
         at = saved.at,
         scope = scope,
@@ -2366,7 +2411,7 @@ function S.restore(scope)
         waitVendor = waitVendor,
     }
     if
-        not reviews
+        (not reviews or gearOnly)
         and not saved.partial
         and U.finite(saved.at)
         and saved.at <= clock()
@@ -2374,7 +2419,7 @@ function S.restore(scope)
         and F.db.settings.reviewLeads ~= false
         and #F.Sellers.names() == 0
     then
-        S.last.restoreReviews = { checked = {}, sellers = F.Sellers.revision or 0 }
+        S.last.restoreReviews = { checked = {}, sellers = F.Sellers.revision or 0, gearOnly = gearOnly }
     end
     S.hot = type(saved.hot) == "table" and saved.hot or {}
     local deals, now = {}, clock()
@@ -2384,7 +2429,7 @@ function S.restore(scope)
         for route in F.Deals.eachRoute(d) do
             route.verified, route.tried, route.provisional, route.rows = nil, nil, nil, nil
         end
-        deals[#deals + 1] = d
+        deals[#deals + 1] = F.Deals.restoreAllowed(d)
     end
     F.Deals.replace(deals, scope)
     trackDeposits(S.last)
@@ -2410,7 +2455,7 @@ end
 function S.itemLoaded(id, slice)
     S.missing[id] = nil
     local job = S.job
-    if job and job.waitVendor and job.waitVendor[id] then
+    if job and (job.waitVendor and job.waitVendor[id] or job.waitGear and job.waitGear[id]) then
         job.loadedPrices = job.loadedPrices or {}
         job.loadedPrices[id] = true
     end
@@ -2424,8 +2469,9 @@ function S.itemLoaded(id, slice)
         last = beforeScan
     end
     local list = last and last.waitVendor and last.waitVendor[id]
+    local gear = last and last.waitGear and last.waitGear[id]
     local pending = last and last.pendingDeposits and last.pendingDeposits[id]
-    if not (list or pending) or last.scope ~= F.Engine.scope() then
+    if not (list or pending or gear) or last.scope ~= F.Engine.scope() then
         return
     end
     if last.checkDeposits then
@@ -2448,6 +2494,15 @@ function S.itemLoaded(id, slice)
                 if reset then
                     depositRejection(last, reset, true)
                 end
+            end
+        end
+    end
+    if gear and last.groups and U.itemInfo(id) then
+        last.waitGear[id] = nil
+        for key in pairs(gear) do
+            if not (last.purchased and last.purchased[key] or last.unread and last.unread[id]) then
+                local g = last.checkedGroups and last.checkedGroups[key] or last.groups[key]
+                F.Deals.lateDisenchant(g, last)
             end
         end
     end

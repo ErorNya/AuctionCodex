@@ -82,6 +82,7 @@ function UI.createLevelling(p)
         },
         ROWS,
         function(row)
+            UI.checkProduct(row.historyID)
             if state.step == row.step then
                 state.step = nil
             else
@@ -104,6 +105,7 @@ function UI.createLevelling(p)
         },
         ROWS,
         function(row)
+            UI.checkProduct(row.item)
             if state.material == row.item then
                 state.material = nil
             else
@@ -182,7 +184,7 @@ function UI.createLevelling(p)
                 needs[row.item] = row.buy
             end
         end
-        F.Engine.notify(F.Crafting.shopNeeds(needs) > 0 and "craft_saved" or "craft_nothing")
+        UI.openMaterials(F.Crafting.shopNeeds(needs))
     end)
     UI.buttonRow(bar, { UI.levelView }, { UI.levelShop })
 
@@ -301,7 +303,8 @@ local function overview(plan, rows, materials, total, need, missing, short)
                     label,
                     UI.C.dim .. L("Buy") .. "|r    " .. action,
                     each,
-                    cost
+                    cost,
+                    row.buy
                 )
             end
         end
@@ -329,6 +332,10 @@ local function showMaterial(row)
     end
     if row.buy > 0 and row.unit then
         lines[#lines + 1] = UI.C.dim .. L("Shop materials adds the missing supplies for the entire plan.") .. "|r"
+    end
+    local sale = UI.saleLine(F.AH.keyFor(row.item), row.item)
+    if sale then
+        lines[#lines + 1] = sale
     end
     detail.lines.set(lines, row.item)
 end
@@ -369,8 +376,14 @@ local function showStep(step, byItem)
                 label,
                 action,
                 each,
-                total
+                total,
+                math.max(0, count - (row and row.have or 0))
             )
+        end
+        local product = step.recipe.item
+        local sale = UI.saleLine(F.AH.keyFor(product), product)
+        if sale then
+            lines[#lines + 1] = sale
         end
     end
     detail.lines.set(lines, step)
@@ -393,7 +406,7 @@ local function fill(t, shown, draw)
             draw(r, e)
             r:Show()
         else
-            r.step, r.item = nil, nil
+            r.step, r.item, r.historyID = nil, nil, nil
             r:Hide()
         end
     end
@@ -456,7 +469,7 @@ function UI.refreshLevelling()
     UI.previewMarket(state.insight, id and F.AH.keyFor(id), unit, preview, id)
     if state.view == "route" then
         fill(UI.levelTable, UI.levelTable.window(plan and plan.steps or {}), function(r, s)
-            r.step = s
+            r.step, r.historyID = s, s.recipe and s.recipe.item
             r.selected:SetShown(s == state.step)
             local texture = s.recipe and (s.recipe.item > 0 and icon(s.recipe.item) or F.Compat.spellTexture(s.spell))
             r.icon:SetTexture(texture or (s.kind == "rank" and 133739 or 136244))
@@ -472,7 +485,7 @@ function UI.refreshLevelling()
         end)
     else
         fill(UI.levelBuyTable, UI.levelBuyTable.sort(rows, materialValue), function(r, e)
-            r.item = e.item
+            r.item, r.historyID = e.item, e.item
             r.selected:SetShown(e == current)
             r.icon:SetTexture(icon(e.item))
             r.name:SetText(itemName(e.item))

@@ -1,4 +1,4 @@
--- Auction house tabs share the addon's search queue, confirmation state and posting rules.
+-- Auction house tabs share the addon's search queue, confirmation state and posting queue.
 local UI = ForeverFlip.UI
 local S = UI.shared
 local F, U, L = S.F, S.U, S.L

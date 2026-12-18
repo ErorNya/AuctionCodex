@@ -117,6 +117,54 @@ class ExpectedProfitTests(unittest.TestCase):
         assert(v==F.Util.tileMoney(-67),v)
         """)
 
+    def test_expected_tooltips_explain_loss_and_keep_the_overview_link(self):
+        run(RESET + """
+        d.profit,d.risk,d.ev=1000,100,1000
+        D.otherEstimate=function() return {sure=.03,perDay=.05,n=4,peers=true} end
+        local function check(target)
+            tooltipLines={}
+            target.scripts.OnEnter(target)
+            local note=table.concat(tooltipLines," ")
+            assert(note:find("deposit × chance of no sale",1,true),note)
+            assert(note:find("lost deposits can outweigh",1,true),note)
+            assert(note:find("similar items • 1",1,true),note)
+            assert(note:find(UI.signed(-67),1,true),note)
+            target.scripts.OnLeave(target)
+        end
+        UI.show('deals:median')
+        check(UI.kpis.tiles[4])
+        UI.show('analytics')
+        local target=UI.analyticsKpis.tiles[4].target
+        check(target)
+        target:Click()
+        assert(UI.section=='deals' and UI.filter=='all')
+        F.Locale.apply('uk')
+        UI.show('deals:median')
+        local tile=UI.kpis.tiles[4]
+        tooltipLines={}
+        tile.scripts.OnEnter(tile)
+        local note=table.concat(tooltipLines," ")
+        assert(note:find("втрати застав",1,true) and note:find("схожими предметами",1,true),note)
+        """)
+
+    def test_expected_breakdown_excludes_reviews_and_distinguishes_vendor_offers(self):
+        run(BASE + """
+        local vendor={mode='vendor',profit=42,offer={profit=90}}
+        local list={vendor,{mode='flip',ev=-67,profit=1000},{mode='flip',strategy='median'},
+            {mode='vendor',profit=400,review=true}}
+        UI.show('analytics')
+        F.Deals.list=list
+        UI.analyticsTiles({profit=0})
+        local tile=UI.analyticsKpis.tiles[4]
+        assert(tile.value:GetText()==F.Util.tileMoney(-25))
+        assert(tile.note:find('2 of 3',1,true) and tile.note:find('without an estimate',1,true),tile.note)
+        assert(tile.note:find(UI.signed(42),1,true) and tile.note:find(UI.signed(-67),1,true),tile.note)
+        local totals=UI.dealTotals({vendor},now,true)
+        local note=UI.expectedNote(totals)
+        assert(totals.expected==90 and note:find('No auction deposit',1,true),note)
+        assert(not note:find('Resale',1,true))
+        """)
+
     def test_direct_lot_probability_preserves_full_quantity_risk(self):
         run(BASE + """
         local d=assert(judge(history(8)))

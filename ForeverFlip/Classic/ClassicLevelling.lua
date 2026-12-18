@@ -130,7 +130,7 @@ ForeverFlip.classicWindow(function()
                     needs[row.item] = row.buy
                 end
             end
-            F.Engine.notify(F.Crafting.shopNeeds(needs) > 0 and "craft_saved" or "craft_nothing")
+            UI.openMaterials(F.Crafting.shopNeeds(needs))
         end)
         UI.levelShop:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
     end
@@ -190,6 +190,7 @@ ForeverFlip.classicWindow(function()
             rows, total = F.Levelling.shopping(plan, F.Levelling.have, F.Levelling.price, F.Levelling.listed)
         end
         fill(UI.levelTable, plan and plan.steps or {}, function(r, s)
+            r.historyID = s.recipe and s.recipe.item
             r.icon:SetTexture(s.recipe and s.recipe.item > 0 and icon(s.recipe.item) or 134400)
             r.name:SetText(stepName(s))
             r.cols[1]:SetText(s.kind == "rank" and tostring(s.from) or s.from .. "-" .. s.to)
@@ -200,6 +201,7 @@ ForeverFlip.classicWindow(function()
             r.cols[4]:SetText(learnText(s))
         end)
         fill(UI.levelBuyTable, rows, function(r, e)
+            r.historyID = e.item
             r.icon:SetTexture(icon(e.item))
             r.name:SetText(itemName(e.item))
             r.cols[1]:SetText(tostring(e.have))

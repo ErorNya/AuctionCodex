@@ -399,11 +399,56 @@ end
 -- Units a shared day can have seen sold: each unit listed, at every full scan of the day (one per
 -- 15 minutes).
 local SCANS_A_DAY = 96
-local function sold(d)
-    if not U.finite(d.s) or d.s <= 0 or not U.finite(d.n) or d.n <= 0 then
+local function sold(s, n)
+    if not U.finite(s) or s <= 0 or not U.finite(n) or n <= 0 then
         return nil
     end
-    return math.min(d.s, d.n * SCANS_A_DAY)
+    return math.min(s, n * SCANS_A_DAY)
+end
+
+-- The most units of an item the player's own scans saw listed (the last scan, and the days of
+-- own scans), or nil when they never saw it.
+local function ownUnits(h)
+    if type(h) ~= "table" then
+        return nil
+    end
+    local most = U.finite(h.units) and h.units > 0 and h.units or nil
+    for _, d in ipairs(type(h.days) == "table" and h.days or {}) do
+        if type(d) == "table" and U.dayLm(d) and U.finite(d.n) and d.n > 0 then
+            most = math.max(most or 0, d.n)
+        end
+    end
+    return most
+end
+
+-- What a listed count from `from` is checked against: the player's own count, else one another
+-- sender (or the helper's community data) brought, as a second player vouches for a held price.
+local function knownUnits(h, from, now)
+    local most = ownUnits(h)
+    if most then
+        return most
+    end
+    local q = type(h) == "table" and h.shared
+    if
+        type(q) == "table"
+        and q.from ~= from
+        and U.finite(q.n)
+        and q.n > 0
+        and U.finite(q.at)
+        and now - q.at <= S.MAX_AGE
+    then
+        return q.n
+    end
+end
+
+-- A listed count from another player, checked as its prices are: at most S.TRUST times a count
+-- the player already holds (knownUnits). Without one it is left out, and with it the units sold it
+-- bounds: a sender's listed count cannot bound the sales the same sender claims.
+local function checkedUnits(n, most)
+    if not most or not U.finite(n) or n <= 0 then
+        return nil
+    end
+    return math.min(n, most * S.TRUST)
 end
 
 -- A price from another player for an item the player has no usual price of has nothing to be checked
@@ -473,8 +518,17 @@ function S.mergeSome(ctx, done)
         end
         -- The cheapest price is checked on its own and the units sold are bounded: a trusted usual
         -- price carried 1c as the cheapest and 10^12 units sold, and the day records keep the lower
-        -- price and the higher count, which own scans never undo.
-        local current = trusted(it.m) and { m = it.m, min = trusted(it.min) and it.min or nil, n = it.n }
+        -- price and the higher count, which own scans never undo. A stranger's listed counts are
+        -- checked against the player's own (checkedUnits), so they cannot lift that bound.
+        local strange = stranger(ctx)
+        local most = strange and knownUnits(history[it.key], ctx.from, ctx.now)
+        local function units(n)
+            if strange then
+                return checkedUnits(n, most)
+            end
+            return n
+        end
+        local current = trusted(it.m) and { m = it.m, min = trusted(it.min) and it.min or nil, n = units(it.n) }
         local records, chart, hours = it.days
         if it.siteHistory then
             records, chart, hours = dayRecords(it.siteHistory, snap.oldSales, true)
@@ -483,7 +537,8 @@ function S.mergeSome(ctx, done)
         for _, d in ipairs(records or {}) do
             local min = trusted(d.min) and d.min or nil
             if (d.m and trusted(d.m)) or (not d.m and min) then
-                days[#days + 1] = { o = d.o, m = d.m, min = min, n = d.n, s = sold(d) }
+                local n = units(d.n)
+                days[#days + 1] = { o = d.o, m = d.m, min = min, n = n, s = sold(d.s, n) }
             elseif snap.site and d.m then
                 -- A spike outside the trading guard may still be shown on the chart.
                 chart = chart or {}
@@ -866,10 +921,16 @@ end
 
 -- CHAT_MSG_ADDON
 function S.onMessage(prefix, text, channel, sender)
-    if prefix ~= S.PREFIX or type(text) ~= "string" or not F.db then
+    if
+        prefix ~= S.PREFIX
+        or type(text) ~= "string"
+        or U.secret(text)
+        or (sender ~= nil and U.secret(sender))
+        or not F.db
+    then
         return
     end
-    if not sender or isSelf(sender) then
+    if type(sender) ~= "string" or sender == "" or isSelf(sender) then
         return
     end
     -- The realm channel is served with receiving off too (S.onControl needs shareChannel): only
@@ -987,9 +1048,23 @@ function S.channelID()
     return not F.Util.secret(id) and id and id > 0 and id or nil
 end
 
+-- A channel of the game itself (General, Trade, LocalDefense: PermanentChatChannelType.Zone), as
+-- opposed to one the player joined. Unknown is not the game's: a player's channel is never moved.
+local function gameChannel(name)
+    local info = C_ChatInfo and C_ChatInfo.GetChannelInfoFromIdentifier
+    local zone = Enum and Enum.PermanentChatChannelType and Enum.PermanentChatChannelType.Zone
+    if not info or not zone or F.Util.secret(name) or type(name) ~= "string" then
+        return false
+    end
+    local ok, channel = pcall(info, name)
+    return ok and type(channel) == "table" and channel.channelType == zone or false
+end
+S.gameChannel = gameChannel
+
 -- The client keeps the numbers of the game's channels (General may be saved as 3), so a join takes
--- the first free one, often 1: ours then changes places with each channel after it until it is the
--- last. The others keep their order and each moves up.
+-- the first free one, often 1: ours then changes places with each of the game's channels after it.
+-- Those move back towards the numbers they had. A channel the player joined keeps its number: a
+-- swap with it moved it (the player's /4 became /3, and /4 went to the hidden channel).
 function S.toBack()
     local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
     local current = S.channelID()
@@ -999,7 +1074,7 @@ function S.toBack()
     local list = { GetChannelList() } -- number, name, disabled; by number
     for i = 1, #list, 3 do
         local after = list[i]
-        if not F.Util.secret(after) and type(after) == "number" and after > current then
+        if not F.Util.secret(after) and type(after) == "number" and after > current and gameChannel(list[i + 1]) then
             if not pcall(swap, current, after) or S.channelID() ~= after then
                 return
             end

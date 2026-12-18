@@ -2,7 +2,261 @@
 local UI = ForeverFlip.UI
 local F, U, L = UI.shared.F, UI.shared.U, UI.shared.L
 local button, text, edit = UI.shared.button, UI.shared.text, UI.shared.editbox
+local icon = UI.shared.icon
 local S = F.Shopping
+
+-- Selecting a row asks about this exact key, including an equipment suffix.
+-- Re-selecting it repeats the check. It never submits a purchase.
+function UI.selectShopping(key)
+    if not key or not S.saved(key) or UI.shopHidden then
+        return
+    end
+    UI.shopSelected, UI.shopSelectedAt = key, F.Engine.clock()
+    F.Trade.checkSelection(key)
+    UI.refresh()
+end
+
+function UI.openShopping(key)
+    UI.show("shop")
+    if key and S.saved(key) then
+        UI.revealShopping = key
+        UI.selectShopping(key)
+    end
+end
+
+function UI.revealShoppingRow(rows)
+    if not UI.revealShopping or UI.shopHidden then
+        return rows
+    end
+    local t = UI.shopTable
+    for i, row in ipairs(t.sorted) do
+        if row.key == UI.revealShopping then
+            t.offset = math.max(i - t.size, math.min(t.offset, i - 1))
+            rows = t.window(t.sorted)
+            break
+        end
+    end
+    UI.revealShopping = nil
+    return rows
+end
+
+function UI.buyShopping()
+    local key, T = UI.shopSelected, F.Trade
+    if UI.section ~= "shop" or UI.shopHidden or not key then
+        return
+    end
+    local d, op = S.savedDeal(key), T.op
+    if op then
+        if d and op.shoppingRule == S.saved(key) and T.matchesQuote(key, "shop") then
+            T.confirmClick()
+        end
+        return
+    end
+    if not d or not T.readyToBuy(d) then
+        UI.selectShopping(key)
+        return
+    end
+    -- The same key may also be a profitable vendor or resale deal.
+    -- Buy for personal use at the list limits only.
+    local ok, why = T.buy(key, "shop")
+    if ok then
+        T.op.shoppingRule = S.saved(key)
+    else
+        F.Engine.notify(why)
+    end
+end
+
+-- A separate action row keeps the list controls available on small windows.
+function UI.createShoppingActions(p, list)
+    local bar = CreateFrame("Frame", nil, p)
+    local base = UI.classic and 100 or UI.PAGE_FOOT + UI.DEAL_DETAIL + 2 * UI.PAGE_GAP
+    bar:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, base)
+    bar:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, base)
+    bar:SetHeight(46)
+    local theme = UI.theme
+    if theme then
+        local c = theme.rgb
+        theme.panel(bar, c.panel, c.line)
+        local tile = theme.rect(bar, "ARTWORK", 0, c.word, 0.1)
+        tile:SetPoint("LEFT", bar, "LEFT", 8, 0)
+        tile:SetSize(32, 32)
+        bar.stateIcon = bar:CreateTexture(nil, "OVERLAY")
+        bar.stateIcon:SetPoint("CENTER", tile, "CENTER")
+        function bar.paint(glyph, color)
+            if bar.glyph ~= glyph then
+                bar.glyph = glyph
+                theme.asset(bar.stateIcon, "icon-" .. glyph, 18, 18)
+            end
+            local tint = c[color]
+            bar.stateIcon:SetVertexColor(tint[1], tint[2], tint[3])
+            tile:SetColorTexture(tint[1], tint[2], tint[3], 0.10)
+        end
+    end
+    UI.shopBar = bar
+    local function action(label, width, previous, click)
+        local b = UI.shared.button(bar, label, width, click)
+        b:SetHeight(UI.PAGE_ROW or 24)
+        b:SetPoint("RIGHT", previous or bar, previous and "LEFT" or "RIGHT", -7, 0)
+        return b
+    end
+    UI.shopBuy = action("Buy", 158, nil, UI.buyShopping)
+    if UI.theme then
+        UI.theme.variant(UI.shopBuy, "primary", true)
+    end
+    UI.shopCheck = action("Check price", 111, UI.shopBuy, function()
+        UI.selectShopping(UI.shopSelected)
+    end)
+    UI.shopCancel = action("Cancel", 94, UI.shopBuy, function()
+        F.Trade.cancel()
+        UI.refresh()
+    end)
+    UI.shopIngredients = action("Shop materials", 129, UI.shopCheck, function()
+        local key = S.shopIngredients(UI.shopSelected)
+        if key then
+            UI.openShopping(key)
+        else
+            F.Engine.notify("craft_nothing")
+        end
+    end)
+    if theme then
+        UI.shopCheck:SetWidth(151)
+        UI.shopCancel:SetWidth(132)
+        UI.shopIngredients:SetWidth(178)
+        UI.shopBuy:SetWidth(188)
+        theme.buttonIcon(UI.shopCheck, "scan-search")
+        theme.buttonIcon(UI.shopBuy, "shopping-cart")
+        theme.buttonIcon(UI.shopCancel, "x")
+        theme.buttonIcon(UI.shopIngredients, "hammer")
+    end
+    UI.tip(
+        UI.shopIngredients,
+        "Shop materials",
+        "Adds missing ingredients for the quantity on your list. Keeps the finished item and your existing limits.",
+        "ANCHOR_TOP"
+    )
+    local function line(y, name, colour)
+        local label = UI.shared.text(bar, "GameFontHighlightSmall")
+        label:SetPoint("LEFT", bar, "LEFT", theme and 51 or 10, y)
+        if UI.theme then
+            local font = y > 0 and theme.strong or theme.text
+            label:SetFontObject(font(name, y > 0 and 12 or 11, theme.rgb[colour]))
+        end
+        label:SetJustifyH("LEFT")
+        label:SetWordWrap(false)
+        UI.hoverOnly(label)
+        return label
+    end
+    bar.summary = line(9, "CodexShopSummary", "white")
+    bar.detail = line(-9, "CodexShopDetail", "muted")
+    function bar.layout(selected)
+        if bar.expanded ~= selected then
+            bar.expanded = selected
+            bar:SetShown(selected)
+            list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, base + (selected and 54 or 0))
+        end
+    end
+    bar.layout(false)
+end
+
+local function overview(source)
+    local parts = {}
+    if source.merchant then
+        parts[1] = L("Vendor") .. " " .. (source.estimated and "~" or "") .. U.noteMoney(source.merchant)
+    end
+    if source.recipe then
+        local terms = {}
+        for i, part in ipairs(source.parts) do
+            local name = U.itemInfo(part.id) or "item:" .. part.id
+            local price = part.price and U.noteMoney(part.price) or "?"
+            terms[i] = part.qty .. " × " .. name .. " (" .. price .. ")"
+        end
+        local yield = source.recipe.n > 1 and " / " .. source.recipe.n or ""
+        local cost = source.craft and U.noteMoney(math.ceil(source.craft)) or "?"
+        parts[#parts + 1] = L("Craft") .. " ~" .. cost .. " = (" .. table.concat(terms, " + ") .. ")" .. yield
+    end
+    return table.concat(parts, "  ·  ")
+end
+
+local function shoppingProgress(key)
+    local phase, elapsed, n, total = F.Deals.checkProgress(key)
+    if not phase then
+        return
+    end
+    local status
+    if phase == "queued" then
+        status = L("Waiting for the auction house")
+    elseif phase == "browse" then
+        status = L("Finding the exact item")
+    elseif phase == "pages" then
+        status = string.format(L("Reading auction page %d"), n)
+    elseif phase == "versions" then
+        status = string.format(L("Checking item variant %d/%d"), n, total)
+    else
+        status = L("Checking live prices")
+    end
+    return elapsed > 0 and status .. "  ·  " .. string.format(L("%d s"), elapsed) or status
+end
+
+function UI.refreshShoppingActions(key, history, ctx)
+    local e = key and S.saved(key)
+    local bar, T = UI.shopBar, F.Trade
+    if T.op and T.op.shoppingRule and T.op.shoppingRule ~= e then
+        T.cancel()
+    end
+    bar.layout(e ~= nil)
+    if not e then
+        return
+    end
+    local source, d, op = S.sources(key, history, ctx), S.savedDeal(key), T.op
+    local label, ready = UI.buyState(d)
+    local quoting = op and (op.state == "quote" or op.state == "quoted") or false
+    local progress = shoppingProgress(key)
+    local matching = quoting and op.shoppingRule == e and T.matchesQuote(key, "shop")
+    if quoting and not matching then
+        label, ready = L("Buy"), false
+    end
+    UI.shopBuy:SetText(label)
+    UI.shopBuy:SetEnabled(ready)
+    UI.shopCheck:SetShown(not quoting)
+    UI.shopCheck:SetEnabled(not progress and not T.busy() and F.AH.isOpen())
+    UI.shopCancel:SetShown(quoting)
+    UI.shopIngredients:SetShown(source.recipe ~= nil and not quoting)
+    UI.shopIngredients:SetEnabled(source.craft ~= nil and not T.busy())
+    local anchor = quoting and UI.shopCancel or source.recipe and UI.shopIngredients or UI.shopCheck
+    local first, total = UI.purchaseSummary(d, op)
+    local summary = matching and UI.quoteText(op)
+        or progress
+        or first and first .. "  ·  " .. total
+        or L("No current offer within your limits.")
+    local detail = overview(source)
+    local name = UI.shared.nameOf(key, nil, e.name)
+    if detail == "" then
+        detail = name
+    elseif UI.theme and name then
+        detail = name .. "  ·  " .. detail
+    end
+    if UI.theme then
+        if matching then
+            bar.paint("shopping-cart", "word")
+        elseif progress then
+            bar.paint("scan-search", "info")
+        elseif ready then
+            bar.paint("check", "green")
+        elseif first then
+            bar.paint("clock", "amber")
+        else
+            bar.paint("tag", "muted")
+        end
+    end
+    for _, line in ipairs({ bar.summary, bar.detail }) do
+        local value = line == bar.summary and summary or detail
+        line:SetPoint("RIGHT", anchor, "LEFT", -8, line == bar.summary and 9 or -9)
+        if line:GetText() ~= value then
+            line:SetText(value)
+            UI.tip(line, nil, value, "ANCHOR_TOP")
+        end
+    end
+end
 
 local PAGE = 7
 local SELLER_WIDTH, REVIEW_WIDTH = 488, 710
@@ -330,4 +584,231 @@ function UI.auctionatorShopping()
         page(L("From Auctionator"), L("Choose a shopping list to review."), names, offset, render, show)
     end
     show()
+end
+
+-- Suggestions under the Shopping list's item field: items whose name holds what is typed, from the
+-- prices this house has (and the list itself), names starting with it first, with the usual price.
+-- A click (or Up/Down and Enter) puts the name in the field and its usual price in "Up to" when that
+-- is empty; Add (or Enter again) saves it.
+local SUGGEST_ROWS, SUGGEST_ROW = 7, 26
+local suggestIndex
+
+-- { key, id, name, folded } of every item with a usual price on this house, built once a scope.
+local function suggestNames()
+    local scope = F.Engine.scope()
+    if suggestIndex and suggestIndex.scope == scope then
+        return suggestIndex.list
+    end
+    local list, seen = {}, {}
+    local history = F.Data.market(F.db, scope).history
+    local function add(key)
+        local item = U.parseKey(key)
+        if not item or seen[item.id] then
+            return
+        end
+        local name = U.itemInfo(item.id)
+        if type(name) == "string" and name ~= "" then
+            seen[item.id] = true
+            list[#list + 1] = { key = key, id = item.id, name = name, folded = U.fold(name) }
+        end
+    end
+    for _, key in ipairs(S.keys()) do
+        add(key)
+    end
+    for key in pairs(history) do
+        add(key)
+    end
+    suggestIndex = { scope = scope, list = list }
+    return list
+end
+
+function UI.forgetShopSuggestions()
+    suggestIndex = nil
+end
+
+local function suggestFrame(entry)
+    local box = UI.shopSuggestBox
+    if box then
+        return box
+    end
+    local T, C = UI.theme, UI.theme.rgb
+    box = CreateFrame("Frame", nil, UI.shopSuggestParent or entry)
+    box:SetFrameStrata("DIALOG")
+    box:SetPoint("TOPLEFT", entry, "BOTTOMLEFT", 0, -2)
+    box:SetPoint("TOPRIGHT", entry, "BOTTOMRIGHT", 0, -2)
+    box:SetHeight(8)
+    box:EnableMouse(true)
+    T.box(box, "BACKGROUND", 0, "panel")
+    box.rows = {}
+    for i = 1, SUGGEST_ROWS do
+        local row = CreateFrame("Button", nil, box)
+        row:SetHeight(SUGGEST_ROW)
+        row:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -4 - (i - 1) * SUGGEST_ROW)
+        row:SetPoint("TOPRIGHT", box, "TOPRIGHT", -4, -4 - (i - 1) * SUGGEST_ROW)
+        row.lit = T.rect(row, "ARTWORK", 0, C.blue, 0.16)
+        row.lit:SetAllPoints()
+        row.lit:Hide()
+        T.rect(row, "HIGHLIGHT", 0, C.white, 0.05):SetAllPoints()
+        row.icon = row:CreateTexture(nil, "OVERLAY")
+        row.icon:SetSize(18, 18)
+        row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
+        row.name = text(row, "GameFontHighlightSmall")
+        row.name:SetFontObject(T.text("CodexSuggestName", 12, C.white))
+        row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        row.price = text(row, "GameFontHighlightSmall")
+        row.price:SetFontObject(T.text("CodexSuggestPrice", 11.5, C.soft))
+        row.price:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+        row.price:SetJustifyH("RIGHT")
+        row.name:SetPoint("RIGHT", row.price, "LEFT", -10, 0)
+        row:SetScript("OnClick", function(self)
+            UI.shopSuggestChoose(self.entry)
+        end)
+        box.rows[i] = row
+    end
+    box:Hide()
+    UI.shopSuggestBox = box
+    return box
+end
+
+local function paintSuggestions(box)
+    for i, row in ipairs(box.rows) do
+        row.lit:SetShown(i == box.cursor)
+    end
+end
+
+-- Fills and shows the list for what `entry` holds; hides it for a link, a number or under 2 letters.
+function UI.shopSuggest(entry)
+    local typed = entry and entry:GetText() or ""
+    local box = UI.shopSuggestBox
+    local wanted = U.fold(typed:match("^%s*(.-)%s*$") or "")
+    if
+        UI.shopChoosing
+        or #wanted < 2
+        or typed:find("|H", 1, true)
+        or wanted:match("^%d+$")
+        or not (entry.HasFocus and entry:HasFocus())
+    then
+        if box then
+            box:Hide()
+        end
+        return
+    end
+    local first, inside = {}, {}
+    for _, e in ipairs(suggestNames()) do
+        local at = e.folded:find(wanted, 1, true)
+        if at == 1 then
+            first[#first + 1] = e
+        elseif at then
+            inside[#inside + 1] = e
+        end
+        if #first >= SUGGEST_ROWS then
+            break
+        end
+    end
+    local byName = function(a, b)
+        return a.name < b.name
+    end
+    table.sort(first, byName)
+    table.sort(inside, byName)
+    for _, e in ipairs(inside) do
+        if #first >= SUGGEST_ROWS then
+            break
+        end
+        first[#first + 1] = e
+    end
+    box = suggestFrame(entry)
+    if #first == 0 then
+        box:Hide()
+        return
+    end
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    for i, row in ipairs(box.rows) do
+        local e = first[i]
+        row:SetShown(e ~= nil)
+        row.entry = e
+        if e then
+            row.icon:SetTexture(icon(e.id))
+            row.name:SetText(e.name)
+            local usual = history[e.key] and F.Market.usual(history[e.key])
+            row.price:SetText(U.finite(usual) and U.money(usual) or "")
+        end
+    end
+    box.cursor, box.count = nil, #first
+    paintSuggestions(box)
+    box:SetHeight(8 + #first * SUGGEST_ROW)
+    box:Show()
+end
+
+-- Puts suggestion `e` in the field; its usual price goes in "Up to" when that is still empty.
+function UI.shopSuggestChoose(e)
+    local box = UI.shopSuggestBox
+    if box then
+        box:Hide()
+    end
+    if not e then
+        return
+    end
+    UI.shopChoosing = true
+    UI.shopItem:SetText(e.name)
+    UI.shopChoosing = nil
+    local h = F.Data.market(F.db, F.Engine.scope()).history[e.key]
+    local usual = h and F.Market.usual(h)
+    if UI.shopMax:GetText() == "" and U.finite(usual) and usual > 0 then
+        UI.shopMax:SetText(U.plainMoney(math.floor(usual + 0.5)))
+    end
+    if UI.layoutShopEntry then
+        UI.layoutShopEntry()
+    end
+end
+
+-- Enter in the field: takes the suggestion under the cursor. False when none is (Enter adds).
+function UI.shopSuggestPick()
+    local box = UI.shopSuggestBox
+    if not box or not box:IsShown() or not box.cursor then
+        return false
+    end
+    UI.shopSuggestChoose(box.rows[box.cursor].entry)
+    return true
+end
+
+-- Up and Down move the cursor in the list; Escape closes it.
+function UI.shopSuggestKeys(entry, page)
+    UI.shopSuggestParent = page
+    if entry.SetAltArrowKeyMode then
+        entry:SetAltArrowKeyMode(false)
+    end
+    entry:HookScript("OnArrowPressed", function(_, key)
+        local box = UI.shopSuggestBox
+        if not box or not box:IsShown() then
+            return
+        end
+        local n = box.count or 0
+        if key == "DOWN" then
+            box.cursor = math.min(n, (box.cursor or 0) + 1)
+        elseif key == "UP" then
+            box.cursor = (box.cursor or 1) > 1 and box.cursor - 1 or nil
+        end
+        paintSuggestions(box)
+    end)
+    -- The names are read again on each visit to the field: a scan since may have added items.
+    entry:HookScript("OnEditFocusGained", function()
+        suggestIndex = nil
+    end)
+    entry:HookScript("OnEscapePressed", function()
+        if UI.shopSuggestBox then
+            UI.shopSuggestBox:Hide()
+        end
+    end)
+    entry:HookScript("OnEditFocusLost", function()
+        -- After a click on a row has been handled.
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.2, function()
+                if UI.shopSuggestBox and not (entry.HasFocus and entry:HasFocus()) then
+                    UI.shopSuggestBox:Hide()
+                end
+            end)
+        end
+    end)
 end

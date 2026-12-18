@@ -127,8 +127,8 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
 
 **Selling**
 
-- **Posting rules:** undercut by a step or a percent, minimum and maximum price, units to keep, hold
-  below the minimum. Never below your break-even.
+- **Selling safeguards:** undercut by a step or a percent, global minimum and maximum price limits,
+  hold below the minimum when selected, and never post below your break-even.
 - **Post next bought / Post all:** all available units across bag stacks, one click per item, at the right price and the selected duration
   (24 hours by default, or **Auto**).
 - **Cancel undercut:** cancels undercut auctions one by one, only when the repost still pays.

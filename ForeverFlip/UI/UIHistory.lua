@@ -5,6 +5,40 @@ local function L(s)
     return F.Locale.text(s)
 end
 
+-- Recipe and levelling rows describe a product by ID. Resolve it only on
+-- demand so refreshing the plan does not request item data for every step.
+function F.historyClick(row, mouse)
+    if mouse ~= "RightButton" then
+        return false
+    end
+    local key = rawget(row, "key") or rawget(row, "fastKey") or rawget(row, "stockKey")
+    local id = rawget(row, "historyID")
+    if not key and id and id > 0 then
+        key = F.AH.keyFor(id)
+    end
+    if key then
+        UI.showHistory(key, rawget(row, "link"))
+    end
+    return true
+end
+
+function F.moveHistory(w, bookWidth)
+    w:EnableMouse(true)
+    w:SetMovable(true)
+    w:RegisterForDrag("LeftButton")
+    w:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    w:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+    end)
+    -- Classic docks the order book outside the frame. Modern includes it in the window.
+    if bookWidth then
+        w:SetClampRectInsets(0, bookWidth + 2, 0, 0)
+    end
+    w:SetClampedToScreen(true)
+end
+
 -- Reuse the same ring buffers and local-over-site precedence as the Buy chart.
 -- Keep empty slots on the axis and build a display copy, never writing to history.
 function F.historyBuckets(key, h, scans, now, range, originalHistory)
@@ -50,8 +84,10 @@ function F.historyBuckets(key, h, scans, now, range, originalHistory)
     end
     -- Older saves can have a latest scan but no ring entry yet.
     local own = source and source.scan
-    if own and not own.recovered and U.finite(own.at) and own.at <= now and U.finite(own.market) and own.market > 0 then
-        local d = bucket(math.floor(own.at / unit))
+    if own and not own.recovered and U.finite(own.at) and own.at <= now then
+        local slot = math.floor(own.at / unit)
+        addLow(slot, own.low)
+        local d = U.finite(own.market) and own.market > 0 and bucket(slot)
         if d and (not d.m or d.site) then
             d.m, d.site = own.market, nil
         end
@@ -60,6 +96,7 @@ function F.historyBuckets(key, h, scans, now, range, originalHistory)
         local d = bucket(math.floor(site.at / unit))
         if d then
             d.m = d.m or site.m
+            addLow(d.d, site.min)
         end
     end
     for _, scan in ipairs(scans) do
@@ -251,4 +288,128 @@ function F.historyCurve(frame, series, px, py, chartTexture)
         end
         chartTexture(frame, x - 1, y - 1, c.dot + 1, c.dot + 1, 1, 0.82, 0, 1, true)
     end
+end
+
+-- A day's usual price and its low share the same timestamp. Use both cursor
+-- coordinates and only the dots actually drawn (raw scans may be sampled).
+function F.hoverHistory(frame, x, y)
+    local dots = rawget(frame, "dots")
+    if not dots then
+        return
+    end
+    local best, distance
+    for _, dot in ipairs(dots) do
+        local dx, dy = dot.x - x, y and dot.y - y or 0
+        local d = dx * dx + dy * dy
+        if not distance or d <= distance then
+            best, distance = dot, d
+        end
+    end
+    if not best or rawget(frame, "hovered") == best then
+        return
+    end
+    frame.hovered = best
+    frame.cross:ClearAllPoints()
+    frame.cross:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", best.x, 0)
+    frame.cross:Show()
+    local p, unit = best.point, frame.series.unit
+    local when = U.stamp(p.t)
+    if not best.scan and unit and date then
+        when = date(unit == 3600 and "%H:%M" or "!%d.%m", math.floor(p.t / unit) * unit)
+    end
+    local units = p.n and ", " .. string.format(L("%d listed"), p.n) or ""
+    frame.read:SetText(best.label .. "  " .. when .. "  " .. U.exactMoney(p.v) .. units)
+end
+
+function F.trackHistory(frame)
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter", function(self)
+        self:SetScript("OnUpdate", function()
+            local x, y = GetCursorPosition()
+            local scale = self:GetEffectiveScale() or 1
+            F.hoverHistory(self, x / scale - (self:GetLeft() or 0), y / scale - (self:GetBottom() or 0))
+        end)
+    end)
+    frame:SetScript("OnLeave", function(self)
+        self:SetScript("OnUpdate", nil)
+        self.hovered = nil
+        self.cross:Hide()
+        self.read:SetText("")
+    end)
+end
+
+function F.drawHistoryChart(w, series, chartTexture)
+    local frame, c = w.chart, UI.CHART
+    for _, t in ipairs(frame.textures) do
+        t:Hide()
+    end
+    frame.used = 0
+    frame.series, frame.dots, frame.hovered = nil, {}, nil
+    frame.cross:Hide()
+    frame.read:SetText("")
+    frame.legend:SetText(
+        UI.historyLegend and UI.historyLegend(series)
+            or series.auctionator and L("Purple dots show Auctionator daily lows. Yellow and blue show FF prices.")
+            or L("Yellow: usual price • blue: cheapest • green: normal range • grey: no data")
+    )
+    if series.empty then
+        frame.empty:SetText(L("No prices in this range."))
+        frame.empty:Show()
+        frame.high:SetText("")
+        frame.low:SetText("")
+        return frame.used
+    end
+    frame.empty:Hide()
+    frame.series = series
+    local lowest, highest, median = F.Market.normalRange(series.usual)
+    local low, high = F.Market.chartScale(
+        series.low,
+        series.high,
+        median or series.usual[#series.usual] and series.usual[#series.usual].v
+    )
+    frame.high:SetText(U.money(high))
+    frame.low:SetText(U.money(low))
+    local span = math.max(1, series.to - series.from)
+    local function px(t)
+        return (t - series.from) / span * (c.width - c.dot)
+    end
+    local function py(v)
+        -- Keep the labels and the hover readout clear of the line.
+        return 15 + (v - low) / (high - low) * (c.height - c.dot - 30)
+    end
+    if lowest then
+        chartTexture(frame, 0, py(lowest), c.width, py(highest) - py(lowest), 0.4, 0.7, 0.4, 0.15)
+    end
+    for _, g in ipairs(series.gaps) do
+        chartTexture(frame, px(g.from), 0, px(g.to) - px(g.from), c.height, 0.5, 0.5, 0.5, 0.25)
+    end
+    F.historyCurve(frame, series, px, py, chartTexture)
+    local function mark(p, label, scan)
+        local x, y = px(p.t) + 1, py(p.v) + 1
+        frame.dots[#frame.dots + 1] = { x = x, y = y, point = p, label = label, scan = scan }
+        return x, y
+    end
+    local usual = "|cffffd100" .. L("Usual price") .. "|r"
+    local cheap = "|cff40bfff" .. L("Cheapest") .. "|r"
+    for _, p in ipairs(series.usual) do
+        mark(p, usual)
+    end
+    for _, p in ipairs(series.auctionator or {}) do
+        local x, y = mark(p, "Auctionator")
+        chartTexture(frame, x - 2, y - 2, 4, 4, 0.8, 0.55, 1, 1, true)
+    end
+    local function blue(p, scan)
+        local x, y = mark(p, cheap, scan)
+        chartTexture(frame, x - 2, y - 2, 5, 5, 0.25, 0.75, 1, 1, true)
+    end
+    for _, p in ipairs(series.cheap) do
+        blue(p)
+    end
+    -- Prefer the scan's exact time and listed quantity at overlapping points.
+    local scans = series.scans
+    local every = math.max(1, math.ceil(#scans / 300))
+    for i = 1, #scans, every do
+        blue(scans[i], true)
+    end
+    return frame.used
 end

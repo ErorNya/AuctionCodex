@@ -272,8 +272,139 @@ function E.wireMarket()
 end
 E.wireMarket()
 
+-- A saved character used to be identified by realm and first name only.  Keep that spelling for
+-- the first record in an old profile, but include the surname and a GUID-derived suffix whenever
+-- two identities would otherwise collide.  GUIDs are stable across renames and are retained in
+-- db.characterIdentity so a later login cannot merge another character's journal or stock.
+local function safeIdentityPart(value)
+    if type(value) ~= "string" then
+        return nil
+    end
+    value = value:gsub("[%c]", ""):gsub("[%s]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    return value ~= "" and value or nil
+end
+
+local function playerIdentity()
+    local first, last
+    if UnitName then
+        local ok, a, b = pcall(UnitName, "player")
+        if ok then
+            first, last = safeIdentityPart(a), safeIdentityPart(b)
+        end
+    end
+    first = first or "?"
+    local label = first .. (last and (" " .. last) or "")
+    local guid
+    if UnitGUID then
+        local ok, value = pcall(UnitGUID, "player")
+        if ok then
+            guid = safeIdentityPart(value)
+        end
+    end
+    return label, guid
+end
+
 function E.owner()
-    return E.realmName() .. "-" .. tostring(UnitName and UnitName("player") or "?")
+    local realm = E.realmName()
+    local label, guid = playerIdentity()
+    local base = realm .. "-" .. label
+    local db = F.db
+    if not db then
+        return base
+    end
+    db.characterIdentity = type(db.characterIdentity) == "table" and db.characterIdentity or {}
+    db.identityCollisions = type(db.identityCollisions) == "table" and db.identityCollisions or {}
+    -- Resolve a known GUID before looking at the current display name.  This keeps the same
+    -- owner key through a rename and leaves an alias for the new name for the next login.
+    if guid then
+        for key, known in pairs(db.characterIdentity) do
+            -- GUIDs keep a character stable through a rename on the same realm.  A
+            -- realmless client can replace its temporary realm name with the ruleset
+            -- name during login, so an identity record from the previous realm must
+            -- not pull the character back into that stale owner key.
+            if type(known) == "table" and known.guid == guid and known.owner and known.realm == realm then
+                if key ~= base then
+                    db.characterIdentity[base] = {
+                        owner = known.owner,
+                        guid = guid,
+                        name = label,
+                        realm = realm,
+                        alias = true,
+                    }
+                end
+                known.name, known.realm = label, realm
+                return known.owner
+            end
+        end
+    end
+    -- An older file may only have realm-first-name.  Preserve that history under the richer key
+    -- once, while recording that the migration could not verify a surname or GUID beforehand.
+    local first = label:match("^[^%s]+") or label
+    local legacy = realm .. "-" .. first
+    if
+        base ~= legacy
+        and not db.characterIdentity[base]
+        and not db.characterIdentity[legacy]
+        and db.chars[legacy]
+        and not db.chars[base]
+    then
+        db.identityCollisions[#db.identityCollisions + 1] = {
+            at = E.clock(),
+            base = legacy,
+            current = guid,
+            owner = base,
+            kind = "legacy_owner_migration",
+        }
+        if F.Log and F.Log.add then
+            F.Log.add(
+                "error",
+                string.format(
+                    F.Locale.text("Legacy character record %s was moved to %s; verify its identity."),
+                    legacy,
+                    base
+                )
+            )
+        end
+        db.chars[base] = db.chars[legacy]
+        db.chars[legacy] = nil
+    end
+    local record = db.characterIdentity[base]
+    if type(record) ~= "table" then
+        record = { owner = base, guid = guid, name = label, realm = realm }
+        db.characterIdentity[base] = record
+        return base
+    end
+    if not guid or not record.guid or record.guid == guid then
+        record.guid = record.guid or guid
+        record.name, record.realm = label, realm
+        return record.owner or base
+    end
+    -- Same realm and full name, different GUID.  This is a real collision, not a reason to merge.
+    local owner = base .. "~" .. guid:gsub("[^%w%-]", "")
+    local byGuid = db.characterIdentity[owner]
+    if type(byGuid) ~= "table" then
+        db.characterIdentity[owner] = { owner = owner, guid = guid, name = label, realm = realm }
+        local collision = {
+            at = E.clock(),
+            base = base,
+            previous = record.guid,
+            current = guid,
+            owner = owner,
+        }
+        db.identityCollisions[#db.identityCollisions + 1] = collision
+        if F.Log and F.Log.add then
+            F.Log.add(
+                "error",
+                string.format(
+                    F.Locale.text("Character identity collision: %s has GUIDs %s and %s; kept separate."),
+                    base,
+                    tostring(record.guid),
+                    tostring(guid)
+                )
+            )
+        end
+    end
+    return owner
 end
 
 -- The records of the character playing.
@@ -409,6 +540,7 @@ local events = {
     "TRADE_SKILL_SHOW",
     "TRADE_SKILL_LIST_UPDATE",
     "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "TRADE_SKILL_ITEM_CRAFTED_RESULT",
     "TRADE_SKILL_CLOSE",
     "MERCHANT_CLOSED",
     "UI_ERROR_MESSAGE",
@@ -640,7 +772,9 @@ function E.handle(event, ...)
         return
     end
     if event == "AUCTION_HOUSE_SHOW" then
+        -- Each visit spends on its own; a bid counted in an earlier one is not taken off this one's.
         E.spent = 0
+        E.visit = (E.visit or 0) + 1
         F.AH.refreshPlayer()
         E.rehome() -- the rules or the region may not have been told at login
         rememberHomeScope()
@@ -770,6 +904,7 @@ function E.handle(event, ...)
         return
     elseif event == "UI_ERROR_MESSAGE" then
         F.Merchant.onError(select(2, ...))
+        F.Disenchant.onError(select(2, ...))
         return -- every "not enough energy" arrives here: nothing to redraw
     elseif event == "PLAYER_REGEN_ENABLED" then
         if F.Log.awaitingTab then
@@ -821,10 +956,17 @@ function E.handle(event, ...)
             ForeverFlipData, ForeverFlipRaw = F.Data.reset(F.db), nil
             return
         end
-        F.Analytics.recordGold()
-        F.Advisor.logout()
+        -- Each step on its own: an error in one must not keep the others, or fitSave, from running.
+        local function step(name, fn)
+            local done, err = pcall(fn)
+            if not done then
+                E.report(name .. ": " .. tostring(err))
+            end
+        end
+        step("Analytics.recordGold", F.Analytics.recordGold)
+        step("Advisor.logout", F.Advisor.logout)
         -- Saves checks and vendor deals found since the scan (SavedVariables are written next).
-        F.Scan.save()
+        step("Scan.save", F.Scan.save)
         -- Last: a file the client cannot read loses everything at the next logout (D.fitSave).
         local ok, count, dropped = pcall(F.Data.fitSave, F.db, ForeverFlipRaw)
         if not ok then
@@ -858,6 +1000,10 @@ function E.handle(event, ...)
         end
     elseif event == "TRADE_SKILL_CLOSE" then
         E.recipesAt, E.recipesDue, E.recipeRetries = nil, nil, nil
+    elseif event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then
+        -- Retail reports the actual output after UNIT_SPELLCAST_SUCCEEDED.
+        -- Keep the result payload optional for Forever clients that omit it.
+        F.Crafting.onResult(select(1, ...), select(2, ...))
     elseif
         event == "TRADE_SKILL_SHOW"
         or event == "TRADE_SKILL_LIST_UPDATE"
@@ -1155,6 +1301,13 @@ local function reviewSelected(selected, mode)
     return false
 end
 
+local function shoppingKey(screen)
+    if screen.shown and screen.section == "shop" and not screen.simple and F.UI.buyShopping then
+        F.UI.buyShopping()
+        return true
+    end
+end
+
 -- Key bindings (Bindings.xml). A key press is a hardware event like a click.
 -- Buy the next deal: the best deal ready to buy is selected (checked first when it needs it), and
 -- each press moves it one step: check, buy, confirm.
@@ -1167,6 +1320,9 @@ function E.keyBuyNext()
     -- Only the To-vendor page on screen takes the key for its run: a hidden window keeps the page
     -- it showed last, and the key then buys the best deal like on any other page.
     local screen = E.screen()
+    if shoppingKey(screen) then
+        return
+    end
     local selected, mode = keySelection(screen)
     if reviewSelected(selected, mode) then
         return
@@ -1221,7 +1377,11 @@ function E.keyBuy()
     end
     E.input()
     local T = F.Trade
-    local selected, mode = keySelection()
+    local screen = E.screen()
+    if shoppingKey(screen) then
+        return
+    end
+    local selected, mode = keySelection(screen)
     if reviewSelected(selected, mode) then
         return
     end

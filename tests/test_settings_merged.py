@@ -1,6 +1,7 @@
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import SETUP, run, runtime
+from test_classic_ui import classic
 
 BASE = SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
 local function boxes()
@@ -58,7 +59,8 @@ class MergedSettingsTests(unittest.TestCase):
 
     def test_all_settings_are_reachable_without_a_scrollbar(self):
         run(BASE + r'''local settings = UI.categories[#UI.categories]
-        local pages = {'display', 'general', 'safety', 'messages', 'keys', 'share', 'data', 'developer'}
+        local pages = {'presets', 'general', 'safety', 'display', 'tooltips', 'messages', 'keys', 'share', 'data', 'developer'}
+        assert(settings.group.label == 'Settings')
         assert(#settings.subs == #pages and not UI.settingScrolls and not UI.advancedSettings)
         UI.show('settings:display')
         local seen = {}
@@ -74,7 +76,8 @@ class MergedSettingsTests(unittest.TestCase):
                 assert(not seen[b.setting], b.setting)
                 seen[b.setting] = id
             end
-            local edit = id == 'general' or id == 'safety' or id == 'messages'
+            assert(UI.section == 'settings' and UI.devBox:IsVisible() == (id == 'developer'))
+            local edit = id == 'general' or id == 'safety' or id == 'presets'
             assert(UI.settingsBar:IsVisible() == edit and UI.saveButton:IsVisible() == edit, id)
         end
         assert(seen.soundSold == 'messages' and seen.belowMin == 'safety')
@@ -90,21 +93,63 @@ class MergedSettingsTests(unittest.TestCase):
         for _, key in ipairs({'allFlip', 'allMedian', 'allVendor', 'allDisenchant', 'allShop'}) do
             assert(UI.strategySwitches[key]:IsVisible(), key)
         end
-        assert(box.minROI:IsVisible() and box.minProfit:IsVisible())
-        assert(not box.vendorMinProfit:IsVisible() and not box.alertMinProfit:IsVisible())
-        box.minROI:SetText('21')
+        assert(not box.minROI:IsVisible() and not box.minProfit:IsVisible())
         UI.show('settings:safety')
-        assert(box.spendLimit:IsVisible() and box.vendorMinProfit:IsVisible() and box.vendorMinDeal:IsVisible())
-        box.vendorMinProfit:SetText('3s 1c')
+        assert(box.spendLimit:IsVisible() and not box.vendorMinProfit:IsVisible() and not box.vendorMinDeal:IsVisible())
         box.undercutPercent:SetText('2')
         UI.show('settings:messages')
-        assert(s.vendorMinProfit == before and box.alertMinProfit:IsVisible())
+        assert(not box.alertMinProfit:IsVisible() and UI.alertPresets:IsVisible())
+        UI.alertPresets:Click()
+        assert(UI.settingsTab == 'presets')
+        box.minROI:SetText('21')
+        box.vendorMinProfit:SetText('3s 1c')
         box.alertMinProfit:SetText('1s')
         UI.show('settings')
+        assert(s.vendorMinProfit == before)
         assert(box.vendorMinProfit:GetText() == '3s 1c' and UI.saveButton:IsEnabled())
         UI.saveButton:Click()
         assert(s.vendorMinProfit == 301 and math.abs(s.undercutPercent - .02) < 1e-9)
         assert(s.alertMinProfit == 100 and math.abs(s.minROI - .21) < 1e-9)''')
+
+    def test_all_profiles_edit_only_their_eight_fields_and_keep_unrelated_drafts(self):
+        for load in (runtime, classic):
+            with self.subTest(interface=load.__name__):
+                load().execute(BASE + """
+                UI.show('settings')
+                local b, settings = boxes(), F.db.settings
+                assert(#UI.PRESET_ORDER == 5)
+                local initial = settings.spendLimit
+                b.spendLimit:SetText('1,25')
+                b.undercutPercent:SetText('3')
+                UI.show('settings:presets')
+                for _, name in ipairs({'careful','balanced','aggressive','hardcore','vendorHunter'}) do
+                    local profile, button = F.Data.PRESETS[name], UI.presetButtons[name]
+                    assert(button:IsVisible() and button:IsEnabled(), name)
+                    button:Click()
+                    assert(UI.currentPreset() == name and UI.saveButton:IsVisible())
+                    local count = 0
+                    for k, v in pairs(profile) do
+                        count = count + 1
+                        assert(b[k]:IsVisible() and settings[k] == v and b[k].saved == b[k]:GetText(), k)
+                    end
+                    assert(count == 8)
+                    for k, field in pairs(b) do
+                        assert(field:IsVisible() == (profile[k] ~= nil), k)
+                    end
+                    assert(settings.spendLimit == initial and b.spendLimit:GetText() == '1,25')
+                    assert(b.undercutPercent:GetText() == '3' and UI.saveButton:IsEnabled())
+                end
+                b.minROI:SetText('24')
+                UI.saveButton:Click()
+                assert(not UI.currentPreset() and settings.minROI == .24)
+                assert(settings.spendLimit == 1.25 and settings.undercutPercent == .03)
+                assert(not UI.saveButton:IsEnabled())
+                UI.applyPreset('unknown')
+                assert(settings.minROI == .24)
+                UI.presetButtons.careful:Click()
+                assert(settings.minROI == .35 and settings.spendShare == .5 and settings.vendorMinDeal == 1000)
+                assert(UI.currentPreset() == 'careful' and not UI.saveButton:IsEnabled())
+                """)
 
     def test_limits_and_drafts_across_pages(self):
         run(BASE + r'''UI.show('settings:safety')
@@ -187,7 +232,7 @@ class MergedSettingsTests(unittest.TestCase):
                     assert(c.contentHeight > UI.SET_HEAD and c.contentHeight < 250, id)
                 end
                 ends[side] = last
-                if c.count == 0 and (id == 'keys' or id == 'share') then
+                if c.count == 0 and (id == 'keys' or id == 'share' or id == 'presets') then
                     assert(top >= ends[2])
                     ends[2] = last
                 end

@@ -141,6 +141,22 @@ class SaveLimitTests(unittest.TestCase):
         assert(r(1794890526) == 1794890526 and r(945) == 945 and r(0) == 0, 'whole numbers stay')
         assert(r(r(1.0043456654039)) == r(1.0043456654039), 'rounding again changes nothing')''')
 
+    def test_a_failing_logout_step_still_fits_the_file(self):
+        lua = runtime()
+        lua.execute(WRITE)
+        lua.execute(r'''
+        local F, D = ForeverFlip, ForeverFlip.Data
+        bigHouse(100, 1000000)
+        D.SAVE_LIMIT, D.SAVE_TARGET = 300, 250
+        local ran = 0
+        F.Analytics.recordGold = function() ran = ran + 1; error('gold broke') end
+        F.Advisor.logout = function() ran = ran + 1; error('advisor broke') end
+        F.Scan.save = function() ran = ran + 1; error('scan broke') end
+        fire('PLAYER_LOGOUT')
+        assert(ran == 3, 'every step ran: ' .. ran)
+        assert(F.db.fitDropped and F.db.fitDropped.items > 0, 'the file was fitted anyway')
+        assert(D.countConstants(F.db, ForeverFlipRaw) <= 300)''')
+
     def test_logout_fits_the_file_and_tells_the_player_next_time(self):
         lua = runtime()
         lua.execute(WRITE)

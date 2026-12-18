@@ -78,18 +78,18 @@ class SettingsSaveTests(unittest.TestCase):
     def test_a_spending_limit_below_one_gold_is_kept(self):
         run(SETTINGS + r'''UI.show('settings:safety')
         local limit = safetyBox('spendLimit')
-        limit:SetText('0.5'); UI.safetySave:Click()
+        limit:SetText('0.5'); UI.saveButton:Click()
         assert(F.db.settings.spendLimit == 0.5 and limit:GetText() == '0.5', tostring(F.db.settings.spendLimit))
         F.Engine.spent = 0
         assert(T.overLimit(6000), 'a 60 silver purchase is over the limit of 50 silver')
-        limit:SetText('1,25'); UI.safetySave:Click()
+        limit:SetText('1,25'); UI.saveButton:Click()
         assert(F.db.settings.spendLimit == 1.25 and F.Engine.message == 'saved', tostring(F.db.settings.spendLimit))''')
 
     def test_a_safety_box_without_a_number_is_not_announced_as_saved(self):
         run(SETTINGS + r'''UI.show('settings:safety')
         F.db.settings.spendLimit = 3; UI.loadSafety()
         safetyBox('spendLimit'):SetText('50s'); safetyBox('vendorMargin'):SetText('12,5')
-        UI.safetySave:Click()
+        UI.saveButton:Click()
         assert(F.db.settings.spendLimit == 3 and safetyBox('spendLimit'):GetText() == '3', 'the old limit stays')
         assert(F.db.settings.vendorMargin == 12, 'the other box is saved')
         assert(F.Engine.message == 'not_number', tostring(F.Engine.message))''')

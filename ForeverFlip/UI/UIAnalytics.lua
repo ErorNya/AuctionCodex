@@ -725,6 +725,7 @@ function UI.buildOverview(p, head)
                 UI.showHistory(row.item.key)
             end
         end)
+        row.target:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row.target:SetPoint("TOPLEFT", earned, "TOPLEFT", 9, -32 - (i - 1) * 23)
         row.target:SetPoint("TOPRIGHT", earned, "TOPRIGHT", -9, -32 - (i - 1) * 23)
         row.target:SetHeight(23)
@@ -1264,14 +1265,7 @@ function UI.analyticsTiles(r, portfolio)
     portfolio = portfolio or overviewPortfolio()
     local onSale, listed = portfolio.onSale, portfolio.listed
     local under, waiting = portfolio.undercut, portfolio.waiting
-    local expected, known, now = 0, 0, F.Engine.clock()
-    local deals = F.Deals.list or {}
-    for _, d in ipairs(deals) do
-        local amount = UI.dealExpected(d, now)
-        if U.finite(amount) then
-            expected, known = expected + amount, known + 1
-        end
-    end
+    local totals = UI.dealTotals(F.Deals.list or {}, F.Engine.clock())
     local tile = tiles[1]
     local cut = math.floor((F.Market.CUT or 0.05) * 100 + 0.5)
     local spent = r.spent or 0
@@ -1294,11 +1288,12 @@ function UI.analyticsTiles(r, portfolio)
         under == 0 and (listed == 0 and L("No active auctions") or L("No cheaper listings"))
             or string.format(L("Listed for %s"), U.noteMoney(waiting))
     )
-    local ev = math.floor(expected + 0.5)
+    local ev = math.floor(totals.expected + 0.5)
+    tiles[4].note = UI.expectedNote(totals)
     tiles[4]:set(
-        known > 0 and U.tileMoney(ev) or "-",
+        totals.known > 0 and U.tileMoney(ev) or "-",
         ev < 0 and rgb.red or nil,
-        known < #deals and string.format(L("Sure for %d/%d deals"), known, #deals) or L("weighted by Sure")
+        UI.expectedCaption(totals, "weighted by Sure")
     )
 end
 

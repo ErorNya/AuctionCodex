@@ -18,13 +18,12 @@ class PostingQuantityTests(unittest.TestCase):
         assert(T.lastPost.qty==40 and T.lastPost.auctions==1)
         """)
 
-    def test_keep_rule_applies_to_total_across_stacks(self):
+    def test_posting_uses_all_available_units_across_stacks(self):
         run(POST + """putBag(0,1,10,10);putBag(0,2,10,10);putBag(1,1,10,20)
         C_AuctionHouse.GetAvailablePostCount=function() return 40 end
-        T.setRule('c:10',{keep=25})
         T.prices['c:10']={at=now,rows={{unit=150,qty=100}}}
         assert(T.postAll(true))
-        assert(lastCall('PostCommodity')[4]==15,'leave 25, post the other 15')
+        assert(lastCall('PostCommodity')[4]==40,'post the complete available stock')
         """)
 
     def test_client_availability_caps_quantity_and_manual_posts(self):

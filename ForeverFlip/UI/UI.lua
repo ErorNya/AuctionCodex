@@ -105,6 +105,10 @@ F.Engine.screenReader = function()
     screen.allRoute = UI.allRoute
     screen.section, screen.filter, screen.selected = UI.section, UI.filter, UI.selected
     screen.selectedAt, screen.buyHoverKey, screen.vendorOrder = UI.selectedAt, UI.buyHoverKey, UI.vendorOrder
+    if UI.section == "shop" then
+        screen.selected = not UI.shopHidden and UI.shopSelected or nil
+        screen.selectedAt, screen.buyHoverKey = UI.shopSelectedAt, nil
+    end
     screen.order = UI.order
     -- The pointer over the window, its top bar (40 above) and edge included.
     screen.pointer = screen.shown and f.IsMouseOver and f:IsMouseOver(40, -10, -10, 10) and true or false
@@ -336,6 +340,7 @@ local MESSAGES = {
     post_partial_unconfirmed = "Only part of the post was confirmed: check My auctions before retrying.",
     post_unavailable = "Posting unavailable. Try the standard auction window.",
     post_rejected = "Post rejected. Check the price and quantity.",
+    bag_changed = "The selected bag slot changed. Select the item again before posting.",
     restricted = "The game does not let addons post, buy or cancel right now (combat, a boss, a keystone or a PvP match). Try again once it ends.",
     post_restricted = 'The auction house reported "That action is currently restricted" while posting. Check your auctions before retrying. Type /ff diag for details.',
     craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
@@ -1843,12 +1848,20 @@ local function table_(parent, columns, rows, onClick, onSort, size)
         end
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         UI.atlasTexture(hl, "auctionhouse-ui-row-highlight")
-        hl:SetAllPoints()
         hl:SetBlendMode("ADD")
         r.hl = hl
         r.selected = r:CreateTexture(nil, "ARTWORK")
         UI.atlasTexture(r.selected, "auctionhouse-ui-row-select")
-        r.selected:SetAllPoints()
+        -- The hover and the selection reach the table's right edge, as the stripes and rules do
+        -- (the row stops short of it by the scrollbar's width).
+        for _, t in ipairs({ hl, r.selected }) do
+            if metrics then
+                t:SetPoint("TOPLEFT", r, "TOPLEFT", -3, 0)
+                t:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", SCROLL_WIDTH + 3, 0)
+            else
+                t:SetAllPoints()
+            end
+        end
         r.selected:SetBlendMode("ADD")
         r.selected:Hide()
         r.icon = r:CreateTexture(nil, "ARTWORK")
@@ -1896,6 +1909,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
         end
         local function clicked(self, mouse)
             F.Engine.input()
+            local key = self.key -- clearing a range may refresh and rebind the row
             if IsModifiedClick and IsModifiedClick("CHATLINK") then
                 local item = self.key and U.parseKey(self.key)
                 local itemLink = self.link or (item and select(2, U.itemInfo(item.id)))
@@ -1906,15 +1920,10 @@ local function table_(parent, columns, rows, onClick, onSort, size)
             if t.measure and mouse ~= "RightButton" and UI.rangeClick(t, i) then
                 return
             end
-            if
-                mouse == "RightButton"
-                and self.key
-                and ((t ~= UI.dealTable and t ~= UI.vendorTable) or (IsAltKeyDown and IsAltKeyDown()))
-            then
-                UI.showHistory(self.key, self.link)
+            if F.historyClick(self, mouse) then
                 return
             end
-            onClick(self)
+            onClick(self, key)
         end
         r:SetScript("OnClick", function(self, mouse)
             local what = F.Log.dev() and ("row " .. tostring(self.key or self.name:GetText()) .. " " .. tostring(mouse))
@@ -2477,9 +2486,11 @@ UI.GROUPS = {
     {
         label = "Settings",
         pages = {
-            { "settings:display", "Interface" },
+            { "settings:presets", "Presets" },
             { "settings", "Deals" },
-            { "settings:safety", "Limits" },
+            { "settings:safety", "Trading" },
+            { "settings:display", "Interface" },
+            { "settings:tooltips", "Tooltips" },
             { "settings:messages", "Alerts" },
             { "settings:keys", "Keys" },
             { "settings:share", "Sharing" },
@@ -2524,8 +2535,10 @@ UI.NAV_ICONS = {
     undercuts = "down",
     ["advisor:plan"] = "route",
     ["settings:display"] = "layout-grid",
+    ["settings:tooltips"] = "book",
     settings = "tag",
     ["settings:safety"] = "wallet",
+    ["settings:presets"] = "layers",
     ["settings:messages"] = "lightbulb",
     ["settings:keys"] = "target",
     ["settings:share"] = "upload",
@@ -3086,6 +3099,7 @@ end
 -- The selected deal leaves the page (ignored, or hidden by the page's filter): a price quote asked
 -- for it goes with it, else the Buy button's Confirm would buy an item that is no longer selected.
 local function dropSelection()
+    F.Deals.vendorApproval = nil
     local op = F.Trade.op
     if op and op.key == UI.selected and (op.state == "quote" or op.state == "quoted") then
         F.Trade.cancel()
@@ -3119,6 +3133,9 @@ function UI.show(id)
     local page, filter = id:match("^(%a+):?(%a*)$")
     if not page or not UI.pages[page] then
         page, filter, id = "deals", "all", "deals:all"
+    end
+    if F.Trade.op and ((page == "shop") ~= (UI.section == "shop") or page == "shop" and filter == "hidden") then
+        F.Trade.cancel()
     end
     if page == "shop" then
         local hidden = filter == "hidden"
@@ -3366,6 +3383,9 @@ local function vendorLines(stats)
         stats.vendorDeals or "—"
     )
     local lines = { UI.paint("white", header) }
+    if stats.belowVendor ~= nil and stats.vendorDeals ~= nil then
+        lines[#lines + 1] = L("Below vendor price counts every cheaper item. Vendor deals pass all current limits.")
+    end
     if not stats.vendorReasons then
         lines[#lines + 1] = L("Run Full scan for a breakdown by strategy.")
     end
@@ -3397,6 +3417,13 @@ local function resaleLines(stats)
             or L("Run Full scan for a breakdown by strategy.")
     end
     local first = rejectionLines(lines, stats.resaleReasons or stats.reasons, NO_RESALE)
+    if (stats.slowGear or 0) > 0 then
+        lines[#lines + 1] =
+            string.format(L("%d gear items have too little recent demand for a resale estimate."), stats.slowGear)
+    end
+    if (stats.salesReady or 0) == 0 and stats.resaleReasons and next(stats.resaleReasons) then
+        lines[#lines + 1] = L("No sales have been measured yet. Collect two complete scans to qualify resale deals.")
+    end
     local onePair = stats.onePair or 0
     if onePair > 0 and onePair * 2 >= (stats.salesReady or 0) then
         lines[#lines + 1] = string.format(

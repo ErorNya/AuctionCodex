@@ -664,19 +664,101 @@ end
 -- Auctionator contributes to the same 14-day reference as the tooltip. The
 -- display range can be longer, using the full history rings for the chart.
 local HISTORY_DAYS = F.Scan.DAYS
+local theme = UI.theme
+local rgb = theme.rgb
+local HISTORY_WIDTH, HISTORY_HEIGHT = 798, 704
+local BOOK_ROWS, BOOK_WIDTH, ROW_HEIGHT = 18, 268, 26
 
--- T24: the market reference of the window, one row a line; with the house's scan data a day old
--- (UI.staleData), only that.
-function UI.referenceText(key, h, now)
-    local lines = { UI.C.head .. L("Market reference (14 days)") .. "|r" }
+-- The facts of the reference card: as many rows as it has room for, each FACT_ROW high.
+local HISTORY_FACTS, FACT_ROW = 9, 21
+local NEWLINE = string.char(10)
+
+local function historyLabel(parent, font, align)
+    local label = parent:CreateFontString(nil, "OVERLAY")
+    label:SetFontObject(font)
+    label:SetJustifyH(align or "LEFT")
+    label:SetWordWrap(false)
+    return label
+end
+
+local function divider(parent, y)
+    local rule = theme.rect(parent, "BORDER", 0, rgb.line)
+    rule:SetPoint("TOPLEFT", parent, "TOPLEFT", 1, -y)
+    rule:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -1, -y)
+    rule:SetHeight(1)
+end
+
+function UI.historyLegend(series)
+    local function marker(color, label)
+        return theme.iconText("dot", 11, color) .. " " .. label
+    end
+    local items = {
+        marker({ 1, 0.82, 0 }, L("Usual price")),
+        marker({ 0.25, 0.75, 1 }, L("Cheapest")),
+        marker({ 0.4, 0.7, 0.4 }, L("Normal range")),
+        marker(rgb.muted, L("No data")),
+    }
+    if series.auctionator then
+        items[#items + 1] = marker({ 0.8, 0.55, 1 }, "Auctionator")
+    end
+    return table.concat(items, "    ")
+end
+
+local function referenceLines(key, h, now, imported)
+    if imported then
+        return { theme.code.word .. L("Auctionator median low") .. "|r  " .. U.money(imported.reference) }
+    end
+    local lines = { theme.code.word .. L("Market reference (14 days)") .. "|r" }
     if UI.staleData(now) ~= nil then
         lines[#lines + 1] = UI.C.warn .. L("data out of date, not shown") .. "|r"
-        return table.concat(lines, "\n")
+    else
+        for _, row in ipairs(UI.referenceRows(UI.referenceFor(key, h, now))) do
+            local ink = row.r == 1 and UI.C.warn or row.g == 1 and UI.C.good or theme.code.muted
+            lines[#lines + 1] = ink .. row.left .. (row.right ~= "" and ": |r" .. row.right or "|r")
+        end
     end
+    return lines
+end
+
+-- The reference as the history window's facts: { label, value, ink } a row (ink: a colour code
+-- for a row that is a statement with no figure). The caption row of referenceLines is left out.
+local function referenceFacts(key, h, now, imported)
+    local facts = {}
+    if imported then
+        facts[1] = { L("Auctionator median low"), U.money(imported.reference) }
+        return facts
+    end
+    if UI.staleData(now) ~= nil then
+        facts[1] = { L("data out of date, not shown"), "", UI.C.warn }
+        return facts
+    end
+    local notes = {}
     for _, row in ipairs(UI.referenceRows(UI.referenceFor(key, h, now))) do
-        lines[#lines + 1] = row.left .. (row.right ~= "" and (": " .. row.right) or "")
+        local ink = row.r == 1 and UI.C.warn or row.g == 1 and UI.C.good or nil
+        if row.right ~= "" then
+            facts[#facts + 1] = { row.left, row.right, ink }
+        else
+            -- A statement: after the figures, the longest (the external source) last.
+            notes[#notes + 1] = { row.left, "", ink or theme.code.muted }
+        end
     end
-    return table.concat(lines, "\n")
+    table.sort(notes, function(a, b)
+        return #a[1] < #b[1]
+    end)
+    local post = UI.postTimeText(h, now)
+    local label = L("Best time to post")
+    if post:sub(1, #label + 2) == label .. ": " then
+        facts[#facts + 1] = { label, post:sub(#label + 3), theme.code.word }
+    end
+    for _, n in ipairs(notes) do
+        facts[#facts + 1] = n
+    end
+    return facts
+end
+
+-- Keep the text helper available to integrations that render the reference outside the popup.
+function UI.referenceText(key, h, now)
+    return table.concat(referenceLines(key, h, now), "\n")
 end
 local DAY_PARTS = { "at night (0-6)", "in the morning (6-12)", "in the day (12-18)", "in the evening (18-24)" }
 local WEEKDAYS = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
@@ -709,38 +791,60 @@ function UI.postTimeText(h, now)
     return line .. "; " .. string.format(L("dearest day: %s (%s)"), L(WEEKDAYS[best.day]), percent(best.dayPrice))
 end
 
--- The order book beside the chart: what is listed, by price, from a check of the last five minutes
--- or else the newest full scan. A click on a level puts the units up to it on the shopping list.
-local BOOK_ROWS, BOOK_WIDTH = 18, 230
-
+-- Price, units at that price and cumulative units share the same columns across all levels.
 local function createBook(w)
     local book = CreateFrame("Frame", nil, w)
-    book:SetSize(BOOK_WIDTH, 440)
-    book:SetPoint("TOPLEFT", w, "TOPRIGHT", 2, 0)
-    local bg = book:CreateTexture(nil, "BACKGROUND")
-    bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
-    bg:SetAllPoints()
-    UI.theme.panelArt(book, bg)
-    book.title = text(book, "GameFontNormalSmall")
-    book.title:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -10)
-    book.note = text(book, "GameFontDisableSmall")
-    book.note:SetPoint("BOTTOMLEFT", book, "BOTTOMLEFT", 8, 8)
-    book.note:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -8, 8)
-    book.note:SetJustifyH("LEFT")
+    book:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -65)
+    book:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -10, 10)
+    book:SetWidth(BOOK_WIDTH)
+    theme.panel(book)
+    book.title = historyLabel(book, theme.strong("CodexBookTitle", 13))
+    book.title:SetPoint("TOPLEFT", book, "TOPLEFT", 12, -13)
+    book.title:SetText(theme.iconText("layers", 15, rgb.word) .. "  " .. L("Listed now, by price"))
+    local band = theme.rect(book, "BACKGROUND", 0, rgb.head)
+    band:SetPoint("TOPLEFT", book, "TOPLEFT", 1, -44)
+    band:SetSize(BOOK_WIDTH - 2, 29)
+    local function column(caption, side, inset)
+        local heading = historyLabel(book, theme.monoFont(), side)
+        heading:SetPoint(side, band, side, inset, 0)
+        heading:SetText(theme.caps(L(caption)))
+    end
+    column("Price", "LEFT", 12)
+    column("Qty", "RIGHT", -78)
+    column("Total", "RIGHT", -12)
+    divider(book, 44)
+    divider(book, 73)
+    divider(book, 74 + ROW_HEIGHT * BOOK_ROWS)
+    book.age = historyLabel(book, theme.text("CodexBookAge", 11, rgb.soft))
+    book.age:SetPoint("BOTTOMLEFT", book, "BOTTOMLEFT", 13, 57)
+    book.note = historyLabel(book, theme.text("CodexBookNote", 11, rgb.muted))
+    book.note:SetPoint("TOPLEFT", book.age, "BOTTOMLEFT", 0, -7)
+    book.note:SetWidth(BOOK_WIDTH - 25)
+    book.note:SetWordWrap(true)
+    book.note:SetSpacing(2)
+    book.empty = historyLabel(book, theme.bodyFont(), "CENTER")
+    book.empty:SetPoint("CENTER", book, "CENTER", 0, 0)
+    book.empty:SetWidth(BOOK_WIDTH - 36)
+    book.empty:SetWordWrap(true)
+    book.empty:SetText(L("Nothing listed in the data at hand."))
     book.rows = {}
     for i = 1, BOOK_ROWS do
         local row = CreateFrame("Button", nil, book)
-        row:SetSize(BOOK_WIDTH - 16, 20)
-        row:SetPoint("TOPLEFT", book, "TOPLEFT", 8, -28 - (i - 1) * 20)
-        row.bar = row:CreateTexture(nil, "BACKGROUND")
-        UI.theme.asset(row.bar, "chart-bar")
-        row.bar:SetVertexColor(0.25, 0.55, 0.9, 0.35)
+        row:SetSize(BOOK_WIDTH - 2, ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", book, "TOPLEFT", 1, -74 - (i - 1) * ROW_HEIGHT)
+        row.bar = theme.rect(row, "BACKGROUND", 0, rgb.info, 0.23)
         row.bar:SetPoint("LEFT", row, "LEFT", 0, 0)
-        row.bar:SetHeight(18)
-        row.price = text(row, "GameFontHighlightSmall")
-        row.price:SetPoint("LEFT", row, "LEFT", 2, 0)
-        row.units = text(row, "GameFontHighlightSmall")
-        row.units:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+        row.bar:SetHeight(ROW_HEIGHT - 2)
+        theme.rect(row, "HIGHLIGHT", 0, rgb.blue, 0.18):SetAllPoints()
+        row.price = historyLabel(row, theme.numericFont())
+        row.price:SetPoint("LEFT", row, "LEFT", 12, 0)
+        row.price:SetWidth(121)
+        row.units = historyLabel(row, theme.numericFont(), "RIGHT")
+        row.units:SetPoint("RIGHT", row, "RIGHT", -78, 0)
+        row.units:SetWidth(53)
+        row.total = historyLabel(row, theme.text("CodexBookTotal", 12, rgb.soft), "RIGHT")
+        row.total:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+        row.total:SetWidth(62)
         row:SetScript("OnClick", function(self)
             local level = self.level
             if level and F.Shopping.add(w.key, level.unit, level.total, book.itemName) then
@@ -771,26 +875,24 @@ function UI.fillBook(w, key)
     for i = 1, math.min(BOOK_ROWS, #levels) do
         most = math.max(most, levels[i].total)
     end
-    book.title:SetText(L("Listed now, by price"))
+    book.empty:SetShown(#levels == 0)
     for i, row in ipairs(book.rows) do
         local level = levels[i]
         row.level = level
         if level then
             row.price:SetText(U.money(level.unit))
-            row.units:SetText(level.qty .. "  " .. UI.C.dim .. level.total .. "|r")
-            row.bar:SetWidth(math.max(1, (BOOK_WIDTH - 16) * level.total / most))
+            row.units:SetText(tostring(level.qty))
+            row.total:SetText(tostring(level.total))
+            row.bar:SetWidth(math.max(1, (BOOK_WIDTH - 2) * level.total / most))
             row:Show()
         else
             row:Hide()
         end
     end
-    book.note:SetText(
-        #levels == 0 and L("Nothing listed in the data at hand.")
-            or string.format(
-                L("Seen %s. Units at the price, then at or below it. Click: shop up to that price."),
-                UI.age(at)
-            )
+    book.age:SetText(
+        #levels > 0 and theme.iconText("clock", 12, rgb.word) .. "  " .. L("Last seen") .. "  " .. UI.age(at) or ""
     )
+    book.note:SetText(#levels > 0 and L("Click a price to add all units at or below it to your shopping list.") or "")
 end
 
 -- Resolve only items the player looks at. A full catalogue import at login
@@ -930,57 +1032,111 @@ function UI.showHistory(key, link)
     local w = UI.historyFrame
     if not w then
         w = CreateFrame("Frame", "ForeverFlipHistory", UIParent)
-        w:SetSize(520, 624)
-        UI.scaleWindow(w, 520, 624)
-        w:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
-        w:SetClampedToScreen(true)
+        w:SetSize(HISTORY_WIDTH, HISTORY_HEIGHT)
+        UI.scaleWindow(w, HISTORY_WIDTH, HISTORY_HEIGHT)
+        w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        F.moveHistory(w)
         w:SetFrameStrata("DIALOG")
-        if w.EnableMouse then
-            w:EnableMouse(true)
-        end
-        local bg = w:CreateTexture(nil, "BACKGROUND")
-        bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
-        bg:SetAllPoints()
-        UI.skin("window", w, bg)
+        UI.skin("window", w)
         UI.padWindow(w)
-        w.title = text(w, "GameFontNormal")
-        w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -63)
-        w.title:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -63)
-        w.title:SetWordWrap(false)
+        local caption = historyLabel(w, theme.tracked("CodexHistoryCaption", 10.5, rgb.word))
+        caption:SetPoint("TOPLEFT", w, "TOPLEFT", 267, -20)
+        caption:SetText(theme.iconText("trending-up", 15, rgb.word) .. "  " .. theme.caps(L("Price history")))
         w.close = UI.closeControl(w)
+        w.close:ClearAllPoints()
+        w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -11, -15)
         w.range, w.ranges = "month", {}
         local right
         for _, option in ipairs({ { "month", "30 d" }, { "week", "7 d" }, { "hours", "24 h" } }) do
             local id, label = option[1], option[2]
-            local b = button(w, label, 58, function()
+            local b = button(w, label, 65, function()
                 w.range = id
                 UI.showHistory(w.key, w.link)
             end)
-            b:SetText(UI.theme.caps(L(label)))
-            UI.theme.variant(b, "filter", true)
+            b:SetText(theme.caps(L(label)))
+            b:SetHeight(27)
+            theme.variant(b, "filter", true)
             if right then
                 b:SetPoint("RIGHT", right, "LEFT", -4, 0)
             else
-                b:SetPoint("TOPRIGHT", w, "TOPRIGHT", -42, -12)
+                b:SetPoint("RIGHT", w.close, "LEFT", -14, 0)
             end
             w.ranges[id], right = b, b
         end
-        w.timing = text(w, "GameFontHighlightSmall")
-        w.timing:SetPoint("TOPLEFT", w, "BOTTOMLEFT", 12, 237)
-        w.timing:SetPoint("TOPRIGHT", w, "BOTTOMRIGHT", -12, 237)
-        w.timing:SetWordWrap(false)
-        w.timing:SetJustifyH("CENTER")
-        -- T24: the market reference, under the title.
-        w.reference = text(w, "GameFontHighlightSmall")
-        w.reference:SetFontObject(UI.theme.text("CodexHistoryReference", 11, UI.theme.rgb.white))
-        w.reference:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -85)
-        w.reference:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -85)
-        w.reference:SetJustifyH("LEFT")
-        w.summary = text(w, "GameFontHighlightSmall")
-        w.summary:SetFontObject(UI.theme.text("CodexHistorySummary", 10.75, UI.theme.rgb.soft))
-        w.summary:SetPoint("TOPLEFT", w, "BOTTOMLEFT", 12, 36)
-        w.summary:SetPoint("TOPRIGHT", w, "BOTTOMRIGHT", -12, 36)
-        w.summary:SetWordWrap(false)
+        local reference = CreateFrame("Frame", nil, w)
+        reference:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -65)
+        reference:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 10, UI.CHART.y + UI.CHART.height + 30)
+        reference:SetWidth(500)
+        theme.panel(reference)
+        w.icon = reference:CreateTexture(nil, "ARTWORK")
+        w.icon:SetSize(26, 26)
+        w.icon:SetPoint("TOPLEFT", reference, "TOPLEFT", 13, -10)
+        theme.itemRim(reference, w.icon)
+        w.title = historyLabel(reference, theme.strong("CodexHistoryItem", 14))
+        w.title:SetPoint("LEFT", w.icon, "RIGHT", 10, 0)
+        w.title:SetWidth(438)
+        divider(reference, 46)
+        -- The facts as the settings cards' rows: the name in grey at the left, the figure in white at
+        -- the right, a hairline between rows; statements with no figure take the whole row. What the
+        -- rows show is also one text (w.reference), for the hover and the tests.
+        w.referenceText = ""
+        w.reference = {
+            GetText = function()
+                return w.referenceText
+            end,
+        }
+        local factsCaption = historyLabel(reference, theme.tracked("CodexHistoryFactsCaption", 9.5, rgb.word))
+        factsCaption:SetPoint("TOPLEFT", reference, "TOPLEFT", 13, -58)
+        factsCaption:SetText(theme.caps(L("Market reference (14 days)")))
+        w.factsCaption = factsCaption
+        local labelFont = theme.text("CodexHistoryFactLabel", 11, rgb.soft)
+        local valueFont = theme.text("CodexHistoryFactValue", 11.5, rgb.white)
+        w.facts = {}
+        for i = 1, HISTORY_FACTS do
+            local y = 74 + (i - 1) * FACT_ROW
+            local row = {}
+            row.label = historyLabel(reference, labelFont)
+            row.label:SetPoint("TOPLEFT", reference, "TOPLEFT", 13, -y - 4)
+            row.value = historyLabel(reference, valueFont, "RIGHT")
+            row.value:SetPoint("TOPRIGHT", reference, "TOPRIGHT", -13, -y - 4)
+            row.label:SetPoint("RIGHT", row.value, "LEFT", -10, 0)
+            row.rule = theme.rect(reference, "BORDER", 0, rgb.line, 0.6)
+            row.rule:SetPoint("TOPLEFT", reference, "TOPLEFT", 12, -y - FACT_ROW + 1)
+            row.rule:SetPoint("TOPRIGHT", reference, "TOPRIGHT", -12, -y - FACT_ROW + 1)
+            row.rule:SetHeight(1)
+            w.facts[i] = row
+        end
+        function w.setFacts(facts)
+            local plain = {}
+            for i, row in ipairs(w.facts) do
+                local f = facts[i]
+                row.label:SetShown(f ~= nil)
+                row.value:SetShown(f ~= nil and f[2] ~= "")
+                row.rule:SetShown(f ~= nil and facts[i + 1] ~= nil)
+                if f then
+                    row.label:SetText((f[3] or "") .. f[1] .. (f[3] and "|r" or ""))
+                    row.value:SetText(f[2])
+                    -- A statement runs the whole width.
+                    row.label:SetPoint("RIGHT", row.value, "LEFT", f[2] == "" and 0 or -10, 0)
+                end
+            end
+            for _, f in ipairs(facts) do
+                plain[#plain + 1] = f[1] .. (f[2] ~= "" and ": " .. f[2] or "")
+            end
+            w.referenceText = L("Market reference (14 days)") .. NEWLINE .. table.concat(plain, NEWLINE)
+        end
+        w.timing = historyLabel(w, theme.text("CodexHistoryTiming", 11, rgb.soft), "CENTER")
+        w.timing:SetPoint("TOPLEFT", w, "BOTTOMLEFT", UI.CHART.x, 234)
+        w.timing:SetWidth(UI.CHART.width)
+        w.timing:SetWordWrap(true)
+        w.timing:SetSpacing(2)
+        w.timing:SetMaxLines(2)
+        w.summary = historyLabel(w, theme.text("CodexHistorySummary", 10.75, rgb.soft))
+        w.summary:SetPoint("TOPLEFT", w, "BOTTOMLEFT", UI.CHART.x, 36)
+        w.summary:SetWidth(UI.CHART.width)
+        w.summary:SetSpacing(2)
+        w.summary:SetWordWrap(true)
+        w.summary:SetMaxLines(2)
         w.bars = {}
         for i = 1, F.Market.MONTH_KEPT do
             local price = w:CreateTexture(nil, "ARTWORK")
@@ -995,12 +1151,13 @@ function UI.showHistory(key, link)
         UI.historyFrame = w
     end
     w.key, w.link = key, link
-    w.title:SetText(nameOf(key, link))
+    local item = U.parseKey(key)
+    w.icon:SetTexture(item and S.icon(item.id) or 134400)
+    w.title:SetText(UI.listName(nameOf(key, link)))
     for id, b in pairs(w.ranges) do
         b:SetEnabled(w.range ~= id)
     end
     local display = importedHistory or h and UI.chartHistory(key, h, now)
-    local item = U.parseKey(key)
     local scans = item and F.Raw.pricePoints(F.Engine.scope(), item.id, item.kind == "gear" and item.name or nil) or {}
     local days, slots, unit, first, count, top, most = F.historyBuckets(key, display, scans, now, w.range, h)
     F.historyBars(w, slots, unit, first, count, top, most)
@@ -1008,10 +1165,12 @@ function UI.showHistory(key, link)
     UI.drawPriceChart(w, series)
     w.timing:SetText(F.observedTimes(series))
     w.summary:SetText(F.historySummary(key, h, now, series, top, importedHistory))
-    w.reference:SetText(
-        importedHistory and L("Auctionator median low") .. "  " .. U.money(importedHistory.reference)
-            or UI.referenceText(key, h, now) .. "\n" .. UI.postTimeText(h, now)
-    )
+    w.factsCaption:SetShown(not importedHistory)
+    local facts = referenceFacts(key, h, now, importedHistory)
+    w.setFacts(facts)
+    if importedHistory then
+        w.referenceText = L("Auctionator median low") .. " " .. U.money(importedHistory.reference)
+    end
     UI.fillBook(w, key)
     w:Show()
 end
@@ -1033,12 +1192,9 @@ function UI.createPriceChart(w)
     frame.high:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
     frame.low = text(frame, "GameFontDisableSmall")
     frame.low:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
-    frame.legend = text(frame, "GameFontDisableSmall")
-    frame.legend:SetFontObject(UI.theme.text("CodexHistoryLegend", 10.75, UI.theme.rgb.muted))
-    frame.legend:SetWordWrap(false)
-    frame.legend:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 4)
-    frame.legend:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, 4)
-    frame.legend:SetJustifyH("LEFT")
+    frame.legend = historyLabel(frame, theme.text("CodexHistoryLegend", 10.75, rgb.soft), "CENTER")
+    frame.legend:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 8)
+    frame.legend:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, 8)
     frame.empty = text(frame, "GameFontDisable")
     frame.empty:SetPoint("CENTER", frame, "CENTER", 0, 0)
     -- The line under the mouse, and what the nearest point says.
@@ -1048,51 +1204,11 @@ function UI.createPriceChart(w)
     frame.cross:Hide()
     frame.read = text(frame, "GameFontHighlightSmall")
     frame.read:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-    frame:EnableMouse(true)
-    frame:SetScript("OnEnter", function(self)
-        self:SetScript("OnUpdate", function()
-            local x = GetCursorPosition()
-            UI.hoverChart(self, x / (self:GetEffectiveScale() or 1) - (self:GetLeft() or 0))
-        end)
-    end)
-    frame:SetScript("OnLeave", function(self)
-        self:SetScript("OnUpdate", nil)
-        self.cross:Hide()
-        self.read:SetText("")
-    end)
+    F.trackHistory(frame)
     w.chart = frame
 end
 
--- `x` pixels from the chart's left edge: the nearest scan or day there.
-function UI.hoverChart(frame, x)
-    local series, c = rawget(frame, "series"), UI.CHART
-    if not series or series.empty then
-        return
-    end
-    local span = math.max(1, series.to - series.from)
-    local t = series.from + math.max(0, math.min(1, x / (c.width - c.dot))) * span
-    local best, bucket
-    for _, list in ipairs({ series.scans, series.usual, series.cheap, series.auctionator }) do
-        for _, p in ipairs(list) do
-            if not best or math.abs(p.t - t) < math.abs(best.t - t) then
-                best, bucket = p, list ~= series.scans
-            end
-        end
-    end
-    if not best then
-        return
-    end
-    frame.cross:ClearAllPoints()
-    frame.cross:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", (best.t - series.from) / span * (c.width - c.dot), 0)
-    frame.cross:Show()
-    local when = U.stamp(best.t)
-    if bucket and series.unit and date then
-        local at = math.floor(best.t / series.unit) * series.unit
-        when = date(series.unit == 3600 and "%H:%M" or "!%d.%m", at)
-    end
-    local units = best.n and ", " .. string.format(L("%d listed"), best.n) or ""
-    frame.read:SetText((best.auctionator and "Auctionator  " or "") .. when .. "  " .. U.money(best.v) .. units)
-end
+UI.hoverChart = F.hoverHistory
 
 -- A texture of the chart's pool at (x, y) from its bottom left, `width` by `height`.
 local function chartTexture(frame, x, y, width, height, r, g, b, a, dot)
@@ -1117,64 +1233,5 @@ local function chartTexture(frame, x, y, width, height, r, g, b, a, dot)
 end
 
 function UI.drawPriceChart(w, series)
-    local frame, c = w.chart, UI.CHART
-    for _, t in ipairs(frame.textures) do
-        t:Hide()
-    end
-    frame.used = 0
-    frame.series = nil
-    frame.cross:Hide()
-    frame.read:SetText("")
-    frame.legend:SetText(
-        series.auctionator and L("Purple dots show Auctionator daily lows. Yellow and blue show FF prices.")
-            or L("Yellow: usual price • blue: cheapest • green: normal range • grey: no data")
-    )
-    if series.empty then
-        frame.empty:SetText(L("No prices in this range."))
-        frame.empty:Show()
-        frame.high:SetText("")
-        frame.low:SetText("")
-        return frame.used
-    end
-    frame.empty:Hide()
-    frame.series = series
-    local lowest, highest, median = F.Market.normalRange(series.usual)
-    local low, high = F.Market.chartScale(
-        series.low,
-        series.high,
-        median or series.usual[#series.usual] and series.usual[#series.usual].v
-    )
-    frame.high:SetText(U.money(high))
-    frame.low:SetText(U.money(low))
-    local span = math.max(1, series.to - series.from)
-    local function px(t)
-        return (t - series.from) / span * (c.width - c.dot)
-    end
-    local function py(v)
-        -- Keep the labels and the hover readout clear of the line.
-        return 15 + (v - low) / (high - low) * (c.height - c.dot - 30)
-    end
-    -- The normal range (the middle half of the days' usual prices).
-    if lowest then
-        chartTexture(frame, 0, py(lowest), c.width, py(highest) - py(lowest), 0.4, 0.7, 0.4, 0.15)
-    end
-    for _, g in ipairs(series.gaps) do
-        chartTexture(frame, px(g.from), 0, px(g.to) - px(g.from), c.height, 0.5, 0.5, 0.5, 0.25)
-    end
-    F.historyCurve(frame, series, px, py, chartTexture)
-    for _, p in ipairs(series.cheap) do
-        chartTexture(frame, px(p.t), py(p.v), c.dot, c.dot, 0.25, 0.75, 1, 0.9, true)
-    end
-    for _, p in ipairs(series.auctionator or {}) do
-        p.auctionator = true
-        chartTexture(frame, px(p.t), py(p.v), c.dot + 1, c.dot + 1, 0.8, 0.55, 1, 1, true)
-    end
-    -- One dot per scan; at most 300, evenly picked.
-    local scans = series.scans
-    local every = math.max(1, math.ceil(#scans / 300))
-    for i = 1, #scans, every do
-        local p = scans[i]
-        chartTexture(frame, px(p.t), py(p.v), c.dot, c.dot, 0.25, 0.75, 1, 0.9, true)
-    end
-    return frame.used
+    return F.drawHistoryChart(w, series, chartTexture)
 end

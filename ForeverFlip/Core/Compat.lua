@@ -12,6 +12,16 @@ F.Compat = C
 -- The server allows one full scan per 15 minutes and 20 seconds on WoW Forever (see Scan.lua).
 C.REPLICATE_COOLDOWN = 920
 
+-- The bare deprecated globals are used only when their namespace is missing: a client with the
+-- namespace answers from it or not at all (CLAUDE.md, documented C_* APIs).
+local function documented(namespace, name, bare)
+    if type(namespace) == "table" then
+        return namespace[name] or bare
+    end
+    return bare
+end
+C.documented = documented
+
 local function has(ns, ...)
     if type(ns) ~= "table" then
         return false
@@ -104,7 +114,7 @@ local function auctionatorLoaded()
     if type(Auctionator) ~= "table" then
         return false
     end
-    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    local loaded = documented(C_AddOns, "IsAddOnLoaded", IsAddOnLoaded)
     if not loaded then
         return true
     end
@@ -330,16 +340,15 @@ function C.onInsertLink(fn)
 end
 
 -- Items
--- A spell's name in the client's language, or nil.
+-- A spell's icon, or nil.
 function C.spellTexture(spell)
-    if C_Spell and C_Spell.GetSpellTexture then
-        return C_Spell.GetSpellTexture(spell)
-    end
-    if GetSpellTexture then
-        return GetSpellTexture(spell)
+    local get = documented(C_Spell, "GetSpellTexture", GetSpellTexture)
+    if get then
+        return get(spell)
     end
 end
 
+-- A spell's name in the client's language, or nil.
 function C.spellName(spell)
     if C_Spell then
         return C_Spell.GetSpellName and C_Spell.GetSpellName(spell) or nil
@@ -349,10 +358,9 @@ end
 
 -- The names of the other add-ons that are loaded, for the bug report.
 function C.loadedAddons()
-    local api = C_AddOns or {}
-    local count = api.GetNumAddOns or GetNumAddOns
-    local info = api.GetAddOnInfo or GetAddOnInfo
-    local loaded = api.IsAddOnLoaded or IsAddOnLoaded
+    local count = documented(C_AddOns, "GetNumAddOns", GetNumAddOns)
+    local info = documented(C_AddOns, "GetAddOnInfo", GetAddOnInfo)
+    local loaded = documented(C_AddOns, "IsAddOnLoaded", IsAddOnLoaded)
     local out = {}
     if not (count and info and loaded) then
         return out
@@ -369,7 +377,7 @@ end
 -- GetItemInfo moved to C_Item on the WoW Forever client; the global may be missing. The last three
 -- (subclass, bind type, expansion) are Retail's: the expansion decides what an item disenchants into.
 function C.itemInfo(id)
-    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local get = documented(C_Item, "GetItemInfo", GetItemInfo)
     if not get then
         return nil
     end
@@ -411,7 +419,7 @@ end
 function C.itemCount(id, bank)
     -- The documented form takes the item as ItemInfo (an ID is accepted); the bare GetItemCount is
     -- its deprecated fallback, kept for a client that does not have C_Item.
-    local count = C_Item and C_Item.GetItemCount or GetItemCount
+    local count = documented(C_Item, "GetItemCount", GetItemCount)
     if not count then
         return 0
     end
@@ -542,6 +550,9 @@ function C.holidays(days)
         for e = 1, (okCount and n or 0) do
             local okEvent, ev = pcall(cal.GetDayEvent, offset, t.day, e)
             local title = okEvent and type(ev) == "table" and ev.title
+            if C.secret(title) or (title ~= nil and type(title) ~= "string") then
+                title = nil
+            end
             if title and ev.calendarType == "HOLIDAY" and not seen[title] then
                 seen[title] = true
                 out[#out + 1] = { title = title, day = i }
@@ -560,7 +571,8 @@ end
 function C.merchantGoods(i)
     local info
     if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
-        info = C_MerchantFrame.GetItemInfo(i)
+        local ok, value = pcall(C_MerchantFrame.GetItemInfo, i)
+        info = ok and value or nil
     end
     if type(info) ~= "table" then
         local name, price, stack, available, purchasable, extended = C.merchantItem(i)
@@ -660,8 +672,8 @@ end
 -- is on WoW Forever), the old global otherwise.
 function C.merchantItem(i)
     if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
-        local info = C_MerchantFrame.GetItemInfo(i)
-        if not info then
+        local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
+        if not ok or type(info) ~= "table" then
             return nil
         end
         return info.name, info.price, info.stackCount, info.numAvailable, info.isPurchasable, info.hasExtendedCost
@@ -669,7 +681,9 @@ function C.merchantItem(i)
     ---@diagnostic disable-next-line: deprecated
     if GetMerchantItemInfo then
         ---@diagnostic disable-next-line: deprecated
-        local name, _, price, quantity, available, purchasable, _, extended = GetMerchantItemInfo(i)
-        return name, price, quantity, available, purchasable, extended
+        local ok, name, _, price, quantity, available, purchasable, _, extended = pcall(GetMerchantItemInfo, i)
+        if ok then
+            return name, price, quantity, available, purchasable, extended
+        end
     end
 end

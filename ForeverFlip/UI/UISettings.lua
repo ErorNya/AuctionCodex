@@ -11,7 +11,12 @@ local hint = S.hint
 UI.SET_HEAD, UI.SET_ROW = 36, 48
 local PAGE, GAP, BAR = 623, 10, 47
 local sectionIcons = {
-    ["What the lists show"] = "tag",
+    ["Trade alerts"] = "lightbulb",
+    ["Vendor safeguards"] = "shopping-bag",
+    ["Purchase limits"] = "wallet",
+    ["Sale prices"] = "coins",
+    ["Posting options"] = "upload",
+    ["Trading profile"] = "layers",
     ["All filters"] = "filter",
     ["Resale limits"] = "coins",
     ["Vendor limits"] = "coins",
@@ -25,27 +30,21 @@ local sectionIcons = {
     ["Automatic"] = "refresh-cw",
     ["Send my price history"] = "upload",
     ["Status"] = "list",
-    ["Window and language"] = "settings",
     ["UI scale"] = "layout-grid",
     ["Strategies in All"] = "layers",
     Scanning = "refresh-cw",
     ["Checks and buying"] = "shopping-cart",
     ["Game shortcuts"] = "target",
-    Messages = "lightbulb",
-    Sharing = "wallet",
     ["Ignored items and saved data"] = "layers",
     Appearance = "layout-grid",
     Opening = "house",
     ["In the game"] = "settings",
     ["Key bindings"] = "target",
     ["Item tooltips"] = "list",
+    ["Character tooltip mode"] = "book",
     ["Prices and advice"] = "coins",
     ["Market and stock"] = "chart-no-axes-column-increasing",
-    ["Minimum profit"] = "tag",
-    ["Money and prices"] = "coins",
-    Limits = "target",
     ["Market reset"] = "refresh-cw",
-    Posting = "upload",
     ["Background work"] = "scan-search",
     Developer = "settings",
     ["Full scan timing"] = "clock",
@@ -60,7 +59,6 @@ local switchSlot = {
     Scanning = 6,
     ["Checks and buying"] = 9,
     Appearance = 10,
-    Messages = 11,
     Automatic = 14,
     ["Item tooltips"] = 16,
     ["Prices and advice"] = 18,
@@ -72,7 +70,7 @@ function UI.dealSettingsLinks(view, vendor, shown)
     if shown and not view.profitSettings then
         local label = vendor and "Vendor limits" or "Resale settings"
         view.profitSettings = button(view.frame, label, 150, function()
-            UI.show(vendor and "settings:safety" or "settings")
+            UI.show("settings:presets")
         end)
     end
     if shown then
@@ -229,6 +227,7 @@ local function block(p, title, side, rows, step)
     local c = card(p, title, side == 0 and 1 or side, -top, rows, step)
     if side == 0 then
         c:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+        ends[1], ends[2] = top + c.contentHeight, top + c.contentHeight
     else
         ends[side] = top + c.contentHeight
     end
@@ -237,7 +236,12 @@ end
 
 -- A setting's box at the right end of a card row.
 local fieldNotes = {
-    minProfit = "Deals below it are not listed (silver)",
+    minProfit = "Profit after fees",
+    minROI = "Profit relative to cost",
+    vendorMinDeal = "All units combined",
+    vendorMinROI = "Profit relative to cost",
+    alertMinProfit = "Applies to the banner and chat",
+    spendShare = "Share of your available gold",
     allMinSure = "Hide resales below this chance in All",
     allMaxGold = "Gold limit in All (0 for unlimited)",
     vendorMinProfit = "Per unit",
@@ -301,7 +305,7 @@ end
 local function cardBox(c, f)
     local note = fieldNotes[f[1]] or f[5]
     local description = not rawget(c, "compact") and note
-    local wrap = description and (f[1] == "minProfit" or f[1] == "allMinSure")
+    local wrap = description and f[1] == "allMinSure"
     local mid, caption, about = c.row(f[2], description, wrap)
     local e = snap(editbox(c, 80))
     -- Keep precise keyboard entry. Only show the input surround while editing.
@@ -502,7 +506,10 @@ local function typedNumber(s)
     end
 end
 
-UI.SETTING_PAGES = { "display", "general", "safety", "messages", "keys", "share", "data", "developer" }
+UI.SETTING_PAGES = {}
+for i, page in ipairs(UI.groupOf("settings").pages) do
+    UI.SETTING_PAGES[i] = page[1] == "settings" and "general" or page[1]:sub(10)
+end
 
 function UI.settingTabOf(id)
     if id == "settings" or id == "settings:auto" or id == "settings:general" then
@@ -529,13 +536,121 @@ function UI.createSettings(p)
     end
     local pages = UI.settingFrames
     UI.createMessageSettings(pages.messages)
-    UI.createGeneralSettings(pages.general, pages.safety, pages.messages, p)
+    UI.createGeneralSettings(pages.general, pages.safety, pages.presets, p)
+    UI.createTooltipSettings(pages.tooltips)
     UI.createDisplaySettings(pages.display)
     UI.createKeySettings(pages.keys)
     UI.createShareSettings(pages.share)
     UI.createDeveloperSettings(pages.developer)
     UI.createDataSettings(pages.data)
     UI.setSettingsFrame("general")
+end
+
+UI.PRESET_ORDER = { "careful", "balanced", "aggressive", "hardcore", "vendorHunter" }
+UI.PRESET_LABELS = {
+    careful = "Careful",
+    balanced = "Balanced",
+    aggressive = "Aggressive",
+    hardcore = "Hardcore",
+    vendorHunter = "Vendor hunter",
+}
+UI.PRESETS = F.Data.PRESETS
+
+function UI.currentPreset()
+    for _, name in ipairs(UI.PRESET_ORDER) do
+        local match = true
+        for key, value in pairs(UI.PRESETS[name]) do
+            if F.db.settings[key] ~= value then
+                match = false
+                break
+            end
+        end
+        if match then
+            return name
+        end
+    end
+end
+
+local profiles = {
+    careful = { "target", "Higher margins" },
+    balanced = { "chart-no-axes-column-increasing", "Moderate limits" },
+    aggressive = { "trending-up", "More opportunities" },
+    hardcore = { "wallet", "Keep more gold" },
+    vendorHunter = { "shopping-bag", "Small vendor profits" },
+}
+
+local function presetStrip(p)
+    local strip = block(p, "Trading profile", 0, 0)
+    strip.setBodyHeight(104)
+    p.columnEnds = { strip.contentHeight, strip.contentHeight }
+    local rgb = UI.theme.rgb
+    local status = text(strip, "GameFontHighlightSmall")
+    status:SetFontObject(UI.theme.strong("CodexProfileStatus", 12, rgb.word))
+    status:SetPoint("RIGHT", strip, "TOPRIGHT", -15, -UI.SET_HEAD / 2)
+    UI.presetButtons = {}
+    local function layout(_, width)
+        local span = (width and width > 0 and width or 910) - 18
+        for i, name in ipairs(UI.PRESET_ORDER) do
+            local x = math.floor((i - 1) * span / #UI.PRESET_ORDER)
+            local b = UI.presetButtons[name]
+            b:SetPoint("TOPLEFT", strip, "TOPLEFT", 12 + x, -UI.SET_HEAD)
+            b:SetWidth(math.max(1, math.floor(i * span / #UI.PRESET_ORDER) - x - 6))
+        end
+    end
+    for _, name in ipairs(UI.PRESET_ORDER) do
+        local b = CreateFrame("Button", nil, strip)
+        UI.presetButtons[name] = b
+        b:SetHeight(91)
+        UI.theme.panel(b, rgb.ink, rgb.line)
+        local hover = UI.theme.rect(b, "HIGHLIGHT", 0, rgb.white, 0.06)
+        hover:SetAllPoints(b)
+        local tint = UI.theme.rect(b, "ARTWORK", 0, rgb.blue, 0.13)
+        tint:SetAllPoints(b)
+        local edge = UI.theme.rect(b, "ARTWORK", 1, rgb.blue)
+        edge:SetPoint("BOTTOMLEFT", 1, 1)
+        edge:SetPoint("BOTTOMRIGHT", -1, 1)
+        edge:SetHeight(2)
+        local icon = b:CreateTexture(nil, "OVERLAY")
+        UI.theme.asset(icon, "icon-" .. profiles[name][1], 16, 16)
+        icon:SetPoint("TOPLEFT", 11, -12)
+        local function line(x, y, font, value)
+            local label = text(b, "GameFontHighlightSmall")
+            label:SetFontObject(font)
+            label:SetPoint("TOPLEFT", b, "TOPLEFT", x, -y)
+            label:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+            label:SetWordWrap(false)
+            label:SetJustifyH("LEFT")
+            label:SetText(value)
+            return label
+        end
+        local spec, title = UI.PRESETS[name], L(UI.PRESET_LABELS[name])
+        local label = line(33, 13, UI.theme.strong("CodexProfileName", 12, rgb.white), title)
+        line(12, 36, UI.theme.text("CodexProfileDetail", 11, rgb.muted), L(profiles[name][2]))
+        local summary = string.format(L("%d%% ROI · %d%% per deal"), spec.minROI * 100, spec.spendShare * 100)
+        line(12, 63, UI.theme.text("CodexProfileNumbers", 11, rgb.soft), summary)
+        function b.select(on)
+            tint:SetShown(on)
+            edge:SetShown(on)
+            local c = on and rgb.word or rgb.white
+            icon:SetVertexColor(c[1], c[2], c[3])
+            label:SetTextColor(c[1], c[2], c[3])
+        end
+        b:SetScript("OnClick", function()
+            F.Engine.input()
+            UI.applyPreset(name)
+        end)
+        hint(b, UI.PRESET_LABELS[name], "Apply the eight thresholds below immediately. Other settings stay unchanged.")
+    end
+    function UI.refreshPreset()
+        local active = UI.currentPreset()
+        local name = active and UI.PRESET_LABELS[active] or "Custom"
+        status:SetText(string.format(L("Active · %s"), L(name)))
+        for key, b in pairs(UI.presetButtons) do
+            b.select(active == key)
+        end
+    end
+    strip:SetScript("OnSizeChanged", layout)
+    layout(strip, strip:GetWidth())
 end
 
 -- Messages: Forever Flip's chat tab (Log.lua), which categories also go to the general chat, and
@@ -624,6 +739,17 @@ local function noticeOptions(card, label, key, values, controls)
     caption:SetPoint("RIGHT", nextButton, "LEFT", -8, 0)
 end
 
+local function pageLink(c, label, page, action)
+    local y, name = c.row(label)
+    local b = button(c, action, 142, function()
+        UI.show(page)
+    end)
+    b:SetHeight(29)
+    b:SetPoint("RIGHT", c, "TOPRIGHT", -14, y)
+    name:SetPoint("RIGHT", b, "LEFT", -10, 0)
+    return b
+end
+
 function UI.createMessageSettings(p)
     local tab = block(p, "Chat tab", 1, 2)
     local mid, title, state = tab.row("Forever Flip tab", "")
@@ -670,7 +796,7 @@ function UI.createMessageSettings(p)
         { L("4 s"), 4 },
         { L("8 s"), 8 },
     }, UI.noticeButtons)
-    p.notices = notices
+    UI.alertPresets = pageLink(notices, "Minimum profit for an alert", "settings:presets", "Presets")
     local sound = block(p, "Sound", 2, 3)
     choice(p, sound, "soundSold", "Sound for a sale", "A coin sound when the game says one of your auctions sold")
     choice(p, sound, "soundOutbid", "Sound when outbid", "Review the auction in My bids.")
@@ -919,7 +1045,11 @@ function UI.updateSave()
         UI.saveButton:SetEnabled(changed)
         if UI.draftLabel then
             UI.draftLabel:SetText(
-                changed and UI.C.warn .. L("Unsaved values") .. "|r" or L("Switches apply immediately")
+                changed and UI.C.warn .. L("Unsaved values") .. "|r"
+                    or L(
+                        UI.settingsTab == "presets" and "Presets apply immediately. Save manual changes."
+                            or "Switches apply immediately"
+                    )
             )
         end
     end
@@ -1068,7 +1198,7 @@ function UI.setSettingsFrame(id)
         end
     end
     frames[id]:Show()
-    local edits = id == "general" or id == "safety" or id == "messages"
+    local edits = id == "general" or id == "safety" or id == "presets"
     local bar = UI.settingsBar
     if edits then
         local ends = frames[id].columnEnds
@@ -1078,6 +1208,7 @@ function UI.setSettingsFrame(id)
         bar:SetPoint("TOPRIGHT", frames[id], "TOPRIGHT", 0, y)
         UI.refreshGeneralSettings()
     end
+    UI.presetTrading:SetShown(id == "presets")
     bar:SetShown(edits)
     local active = frames[id]
     for _, c in ipairs(rawget(active, "settingsCards") or {}) do
@@ -1552,8 +1683,8 @@ function UI.refreshShare()
     UI.shareExport:SetEnabled(F.Scan.last ~= nil)
 end
 
-function UI.createGeneralSettings(p, safety, messages, parent)
-    -- { setting, short label, kind, column, full explanation (tooltip) }
+function UI.createGeneralSettings(p, safety, presets, parent)
+    -- Numeric order also identifies the edit boxes in the shared settings API.
     local fields = {
         { "vendorMinProfit", "Profit per unit", "money", 1, "Minimum profit of a vendor deal, per unit" },
         { "minProfit", "Minimum profit", "money", 1, "Minimum profit of a resale" },
@@ -1580,7 +1711,7 @@ function UI.createGeneralSettings(p, safety, messages, parent)
             "Never post below, %",
             "percent",
             2,
-            "The lowest a post may go, % of the item's usual price: a cheaper market is not followed below it. 0 = off; the break-even of your stock and a rule's minimum still apply.",
+            "Minimum posting price as a percentage of the usual price. 0 = only the break-even price of your stock limits it.",
         },
         {
             "maxPricePercent",
@@ -1589,7 +1720,6 @@ function UI.createGeneralSettings(p, safety, messages, parent)
             2,
             "When the cheapest seller asks more than this % of the usual price, post at the usual price instead of just under them. 0 = always follow the cheapest seller.",
         },
-        -- The Market reset's own limits: sections 3 and 4, under Limits.
         { "medianItemGold", "Per item, g", "gold", 3, "Gold one item may take in this strategy" },
         { "medianDayGold", "Per day, g", "gold", 3, "Gold this strategy may spend in a day (0 turns it off)" },
         {
@@ -1602,15 +1732,21 @@ function UI.createGeneralSettings(p, safety, messages, parent)
         { "vendorMinDeal", "Total profit per deal", "money", 1, "Minimum total profit across the entire vendor deal" },
         { "vendorMinROI", "Minimum return, %", "percent", 1, "Minimum return on the entire vendor deal" },
     }
-    local scan = block(p, "Scanning", 1, 5)
-    local checks = block(p, "Resale limits", 1, 3, 60)
+    local scan = block(p, "Scanning", 1, 4)
+    local checks = block(p, "Checks and buying", 1, 4)
     local strategies = block(p, "Strategies in All", 2, 5)
     local profit = block(p, "All filters", 2, 3, 60)
-    local limits = block(safety, "Vendor limits", 1, 5)
+    presetStrip(presets)
+    local resale = block(presets, "Resale limits", 1, 2, 60)
+    local spending = block(presets, "Spending limits", 1, 2, 60)
+    local limits = block(presets, "Vendor limits", 2, 3, 60)
+    local alerts = block(presets, "Trade alerts", 2, 1, 60)
+    local purchase = block(safety, "Purchase limits", 1, 1)
+    local vendor = block(safety, "Vendor safeguards", 1, 2)
     local reset = block(safety, "Market reset", 1, 3)
-    local spending = block(safety, "Spending limits", 2, 3)
-    local posting = block(safety, "Posting", 2, 6)
-    posting.compact, limits.compact = true, true
+    local prices = block(safety, "Sale prices", 2, 4)
+    local posting = block(safety, "Posting options", 2, 2)
+    vendor.compact = true
     UI.scanOptions = {}
     local function option(c, key, label, help, description)
         local check = cardCheck(c, label, help, UI.optionChecked(key), function(box)
@@ -1642,7 +1778,7 @@ function UI.createGeneralSettings(p, safety, messages, parent)
         "Recheck items close to a deal"
     )
     option(
-        scan,
+        checks,
         "autoVerify",
         "Check deals automatically",
         "Check found deals on the auction house automatically (one search per second)",
@@ -1662,6 +1798,8 @@ function UI.createGeneralSettings(p, safety, messages, parent)
         "Separate rows in Resale and To vendor. Check the price before a deal can qualify. Review rows cannot be bought.",
         "Show unconfirmed resale and vendor opportunities"
     )
+    pageLink(checks, "Profit and budget", "settings:presets", "Presets")
+    pageLink(checks, "Posting and safeguards", "settings:safety", "Trading")
     choice(
         safety,
         posting,
@@ -1681,7 +1819,7 @@ function UI.createGeneralSettings(p, safety, messages, parent)
             UI.settingBoxes[index] = cardBox(c, fields[index])
         end
     end
-    add(checks, { "minProfit", "minROI" })
+    add(resale, { "minProfit", "minROI" })
     -- Display preferences for All are separate from engine thresholds.
     -- They have no effect on a scan or on the dedicated strategy pages.
     UI.allFilters = {
@@ -1710,10 +1848,10 @@ function UI.createGeneralSettings(p, safety, messages, parent)
     strategy("allVendor", "To vendor")
     strategy("allDisenchant", "Disenchant")
     strategy("allShop", "Shopping list")
-    add(messages.notices, { "alertMinProfit" })
+    add(alerts, { "alertMinProfit" })
     add(limits, { "vendorMinProfit", "vendorMinDeal", "vendorMinROI" })
     add(spending, { "spendShare", "itemShare" })
-    add(posting, { "sellMinReturn", "undercutPercent", "minPricePercent", "maxPricePercent" })
+    add(prices, { "sellMinReturn", "undercutPercent", "minPricePercent", "maxPricePercent" })
     add(reset, { "medianItemGold", "medianDayGold", "medianShare" })
     UI.generalBoxes = {}
     for _, list in ipairs({ UI.settingBoxes, UI.allFilters }) do
@@ -1721,7 +1859,7 @@ function UI.createGeneralSettings(p, safety, messages, parent)
             UI.generalBoxes[#UI.generalBoxes + 1] = e
         end
     end
-    UI.createSafetySettings(limits, spending)
+    UI.createSafetySettings(vendor, purchase)
     -- The duration of new posts, the same setting as the Duration buttons of the Selling page.
     local mid, duration = posting.row("Auction duration, h")
     duration:SetPoint("RIGHT", posting, "RIGHT", -237, 0)
@@ -1754,49 +1892,7 @@ function UI.createGeneralSettings(p, safety, messages, parent)
     UI.settingsBar = bar
     bar:SetHeight(BAR)
     UI.theme.panel(bar, UI.theme.rgb.panel, UI.theme.rgb.line)
-    UI.saveButton = button(bar, "Save", 90, function()
-        local bad, reprice, vendor = false, false, false
-        for _, e in ipairs(UI.generalBoxes) do
-            local key, kind = e.field[1], e.field[3]
-            local v
-            if kind == "money" then
-                v = U.parseMoney(e:GetText())
-            else
-                v = typedNumber(numericText(key, e:GetText()))
-            end
-            if v and v >= 0 then
-                if kind == "confidence" then
-                    v = U.clamp(v / 100, 0, 0.9)
-                elseif kind == "percent" then
-                    v = U.clamp(v / 100, 0, 1)
-                elseif kind == "percent+" then
-                    v = U.clamp(v / 100, 0, 10)
-                end
-                if
-                    key ~= "alertMinProfit"
-                    and key ~= "allMinSure"
-                    and key ~= "allMaxGold"
-                    and e.saved ~= e:GetText()
-                    and v ~= F.db.settings[key]
-                then
-                    reprice = true
-                    vendor = vendor or key:match("^vendor") ~= nil
-                end
-                if e.saved ~= e:GetText() then
-                    F.db.settings[key] = v
-                end
-            else
-                bad = true
-            end
-        end
-        local invalid, limitsChanged = UI.saveSafety()
-        bad = invalid or bad
-        if reprice or limitsChanged then
-            F.Scan.onSettings(not (vendor or limitsChanged))
-        end
-        UI.loadSettings()
-        F.Engine.notify(bad and "not_number" or "saved")
-    end)
+    UI.saveButton = button(bar, "Save", 90, UI.saveSettings)
     UI.saveButton:SetSize(128, 33)
     UI.saveButton:SetPoint("RIGHT", bar, "RIGHT", -7, 0)
     UI.theme.variant(UI.saveButton, "primary", true)
@@ -1825,39 +1921,71 @@ function UI.createGeneralSettings(p, safety, messages, parent)
             GameTooltip:Hide()
         end
     end)
-    -- The Safety page's own Save, from before the pages were one.
-    UI.safetySave = UI.saveButton
-    local label = text(bar, "GameFontHighlightSmall")
-    label:SetFontObject(UI.theme.text("CodexPresetLabel", 12, UI.theme.rgb.muted))
-    label:SetPoint("LEFT", bar, "LEFT", 15, 0)
-    label:SetText(L("Presets"))
-    local last = label
-    for i, name in ipairs({ "careful", "balanced", "aggressive" }) do
-        local b = button(bar, UI.PRESET_LABELS[name], 106, function()
-            UI.applyPreset(name)
-        end)
-        b:SetHeight(31)
-        b:SetPoint("LEFT", last, "RIGHT", i == 1 and 14 or 6, 0)
-        hint(b, "Presets", "Set the money and profit thresholds in one click.")
-        last = b
-        UI["preset_" .. name] = b
-    end
+    UI.presetTrading = button(bar, "Trading", 125, function()
+        UI.show("settings:safety")
+    end)
+    UI.presetTrading:SetPoint("RIGHT", UI.saveButton, "LEFT", -8, 0)
+    UI.presetTrading:SetHeight(33)
     UI.draftLabel = text(bar, "GameFontHighlightSmall")
     UI.draftLabel:SetFontObject(UI.theme.text("CodexSettingDraft", 11, UI.theme.rgb.muted))
-    UI.draftLabel:SetPoint("LEFT", last, "RIGHT", 10, 0)
-    UI.draftLabel:SetPoint("RIGHT", UI.saveButton, "LEFT", -14, 0)
-    UI.draftLabel:SetJustifyH("RIGHT")
+    UI.draftLabel:SetPoint("LEFT", bar, "LEFT", 15, 0)
+    UI.draftLabel:SetPoint("RIGHT", UI.presetTrading, "LEFT", -14, 0)
+    UI.draftLabel:SetJustifyH("LEFT")
     UI.draftLabel:SetWordWrap(false)
     UI.loadSettings()
 end
 
--- Presets set the money and profit thresholds in one click.
-UI.PRESET_LABELS = { careful = "Careful", balanced = "Balanced", aggressive = "Aggressive" }
--- The values live in Data (D.PRESETS): a new profile starts on Careful (T27).
-UI.PRESETS = F.Data.PRESETS
+function UI.saveSettings()
+    local bad, reprice, vendor = false, false, false
+    for _, e in ipairs(UI.generalBoxes) do
+        local key, kind = e.field[1], e.field[3]
+        local v
+        if kind == "money" then
+            v = U.parseMoney(e:GetText())
+        else
+            v = typedNumber(numericText(key, e:GetText()))
+        end
+        if v and v >= 0 then
+            if kind == "confidence" then
+                v = U.clamp(v / 100, 0, 0.9)
+            elseif kind == "percent" then
+                v = U.clamp(v / 100, 0, 1)
+            elseif kind == "percent+" then
+                v = U.clamp(v / 100, 0, 10)
+            end
+            if
+                key ~= "alertMinProfit"
+                and key ~= "allMinSure"
+                and key ~= "allMaxGold"
+                and e.saved ~= e:GetText()
+                and v ~= F.db.settings[key]
+            then
+                reprice = true
+                vendor = vendor or key:match("^vendor") ~= nil
+            end
+            if e.saved ~= e:GetText() then
+                F.db.settings[key] = v
+            end
+        else
+            bad = true
+        end
+    end
+    local invalid, limitsChanged = UI.saveSafety()
+    bad = invalid or bad
+    if reprice or limitsChanged then
+        F.Scan.onSettings(not (vendor or limitsChanged))
+    end
+    UI.loadSettings()
+    F.Engine.notify(bad and "not_number" or "saved")
+end
+
 function UI.applyPreset(name)
+    local preset = UI.PRESETS[name]
+    if not preset then
+        return
+    end
     local changed, vendor = false, false
-    for key, value in pairs(UI.PRESETS[name] or {}) do
+    for key, value in pairs(preset) do
         if F.db.settings[key] ~= value then
             F.db.settings[key] = value
             changed = changed or key ~= "alertMinProfit"
@@ -1867,27 +1995,36 @@ function UI.applyPreset(name)
     if changed then
         F.Scan.onSettings(not vendor)
     end
-    UI.loadSettings()
+    UI.loadSettings(preset)
     F.Engine.notify("saved")
 end
 
-function UI.loadSettings()
+function UI.loadSettings(only)
     for _, e in ipairs(UI.generalBoxes) do
         local key, kind = e.field[1], e.field[3]
-        local v = F.db.settings[key] or 0
-        if kind == "money" then
-            e:SetText(moneyDraft(key, v))
-        elseif kind == "gold" then
-            -- %g drops digits after the sixth, including copper above 99 gold.
-            e:SetText(filterValue(key, string.format("%.14g", tonumber(v) or 0)))
-        else
-            -- The percent as saved (2.5, not 3): Save reads every box again, so a rounded one would
-            -- change a setting the player did not touch.
-            e:SetText(filterValue(key, string.format("%.14g", v * 100)))
+        if not only or only[key] ~= nil then
+            local v = F.db.settings[key] or 0
+            if kind == "money" then
+                e:SetText(moneyDraft(key, v))
+            elseif kind == "gold" then
+                -- %g drops digits after the sixth, including copper above 99 gold.
+                e:SetText(filterValue(key, string.format("%.14g", tonumber(v) or 0)))
+            else
+                -- The percent as saved (2.5, not 3): Save reads every box again, so a rounded one would
+                -- change a setting the player did not touch.
+                e:SetText(filterValue(key, string.format("%.14g", v * 100)))
+            end
+            e.saved = e:GetText()
         end
-        e.saved = e:GetText()
     end
-    UI.loadSafety()
+    if only then
+        UI.updateSave()
+    else
+        UI.loadSafety()
+    end
+    if UI.refreshPreset then
+        UI.refreshPreset()
+    end
 end
 
 -- General shown again: the boxes nobody is typing in show the saved values, and the duration
@@ -1936,6 +2073,9 @@ function UI.optionSet(setting, on)
         F.db.settings.belowMin = on and "hold" or "min"
     else
         F.db.settings[setting] = on
+        if setting == "windowEdgeDock" and UI.win and UI.win.setEdgeDock then
+            UI.win.setEdgeDock(on)
+        end
         if setting == "minimapButton" and UI.updateMinimap then
             UI.updateMinimap()
         end
@@ -2292,9 +2432,17 @@ function UI.createDisplaySettings(p)
     choices[#choices + 1] = function()
         standard:SetEnabled(UI.canShowStandardAuction())
     end
-    local game = block(p, "In the game", 2, 3)
+    local game = block(p, "In the game", 2, 4)
     choice(p, game, "highlight", "Mark deals in the Buy tab", nil, "Mark deals in the game's Buy tab")
     choice(p, game, "minimapButton", "Minimap button", "Show Forever Flip on the minimap")
+    choice(
+        p,
+        game,
+        "windowEdgeDock",
+        "Allow window behind screen edge",
+        nil,
+        "Let the window tuck partly offscreen like TSM. Right-click its header to restore it."
+    )
     local styleY, style, applies = game.row("Interface", "Applies after /reload")
     choices[#choices + 1] = F.interfaceOptions(game, button)
     UI.classicButton:SetPoint("RIGHT", game, "TOPRIGHT", -15, styleY)
@@ -2330,9 +2478,8 @@ function UI.createDisplaySettings(p)
     end
 end
 
--- Data: what Forever Flip learned, and the two clean starts (the settings, or everything else).
-function UI.createDataSettings(p)
-    local options = block(p, "Item tooltips", 1, 2, 42)
+function UI.createTooltipSettings(p)
+    local options = block(p, "Item tooltips", 1, 3, 42)
     local switches = {}
     local function option(key, caption, default)
         switches[key] = cardCheck(options, caption, nil, false, function(box)
@@ -2345,6 +2492,47 @@ function UI.createDataSettings(p)
     end
     option("tooltipPrices", "Forever Flip lines in item tooltips", true)
     option("tooltipShift", "Only while holding Shift", false)
+    local modes = block(p, "Character tooltip mode", 2, 1, 42)
+    local modeMid = modes.row()
+    local modeValues =
+        { { "inherit", "Game" }, { "always", "Always" }, { "shift", "Shift" }, { "alt", "Alt" }, { "hide", "Hide" } }
+    local modeButtons = {}
+    local function refreshMode()
+        local current = F.Tooltip and F.Tooltip.characterMode and F.Tooltip.characterMode() or "inherit"
+        for value, b in pairs(modeButtons) do
+            b:SetEnabled(value ~= current)
+        end
+    end
+    local previous
+    for _, pair in ipairs(modeValues) do
+        local b = button(modes, pair[2], 78, function()
+            if F.Tooltip and F.Tooltip.setCharacterMode then
+                F.Tooltip.setCharacterMode(pair[1])
+            end
+            refreshMode()
+        end)
+        if previous then
+            b:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+        else
+            b:SetPoint("LEFT", modes, "TOPLEFT", 12, modeMid)
+        end
+        modeButtons[pair[1]] = b
+        previous = b
+    end
+    UI.tooltipModeButtons = modeButtons
+    local compact = cardCheck(
+        options,
+        "Compact tooltip",
+        "Show only the key price, profit and risk lines.",
+        F.db.settings.tooltipCompact == true,
+        function(box)
+            F.db.settings.tooltipCompact = box:GetChecked() and true or false
+            UI.tipCache = nil
+            UI.refresh()
+        end
+    )
+    hint(compact, "Compact tooltip", "Show only the key price, profit and risk lines.")
+    UI.tooltipCompactBox = compact
     options = block(p, "Prices and advice", 1, 4, 42)
     option("tooltipHeading", "Header line with the faction", true)
     option("tooltipSelling", "Selling: vendor, lowest, median, sales reach", true)
@@ -2356,6 +2544,23 @@ function UI.createDataSettings(p)
     option("tooltipChart", "Price history line", true)
     option("tooltipStock", "Yours: what you hold, sold and have on sale", true)
     option("tooltipWarnings", "Warnings: flooded, many sellers, price fell", true)
+    local function refreshOptions()
+        for key, box in pairs(switches) do
+            local value = F.db.settings[key]
+            if value == nil then
+                value = box.defaultValue
+            end
+            box:SetChecked(value)
+        end
+        refreshMode()
+        compact:SetChecked(F.db.settings.tooltipCompact == true)
+    end
+    p:SetScript("OnShow", refreshOptions)
+    refreshOptions()
+end
+
+-- Data: what Forever Flip learned, and the two clean starts (the settings, or everything else).
+function UI.createDataSettings(p)
     local learned = block(p, "What Forever Flip learned", 1, 0)
     UI.safetyText = text(learned, "GameFontHighlightSmall")
     UI.safetyText:SetPoint("TOPLEFT", learned, "TOPLEFT", 14, -UI.SET_HEAD - 10)
@@ -2414,13 +2619,6 @@ function UI.createDataSettings(p)
         ignoredLabel:SetText(
             n == 0 and UI.theme.code.dim .. L("No ignored items.") .. "|r" or string.format(L("Ignored items: %d"), n)
         )
-        for key, box in pairs(switches) do
-            local value = F.db.settings[key]
-            if value == nil then
-                value = box.defaultValue
-            end
-            box:SetChecked(value)
-        end
         UI.refreshSafety()
     end)
 end

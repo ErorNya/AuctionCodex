@@ -11,6 +11,122 @@ local Sh,D,T=F.Shopping,F.Deals,F.Trade
 
 
 class ShoppingTests(unittest.TestCase):
+    def test_selected_list_rule_checks_and_buys_its_own_route(self):
+        run(SHOP + """local UI=F.UI
+        Sh.add('c:10',90,20,'Linen Cloth')
+        UI.show('shop')
+        UI.shopTable.rows[1]:Click()
+        assert(D.search.key=='c:10' and not UI.shopBuy:IsEnabled())
+        assert(UI.shopBar.glyph == 'scan-search' and UI.shopBar.summary:GetText()=='Checking live prices')
+        assert(UI.shopCheck.codexIcon and UI.shopBuy.codexIcon and not UI.shopCheck:IsEnabled())
+        assert(not lastCall('StartCommoditiesPurchase'))
+        answer(); UI.refresh()
+        assert(D.get('c:10','vendor') and D.buyHolding() and not D.buyHolding('c:10'))
+        assert(UI.shopBuy:IsEnabled() and UI.shopBar:IsShown())
+        assert(UI.shopBar.summary:GetText():find('15 units',1,true) and UI.shopBar.glyph == 'check')
+        UI.shopBuy:Click()
+        assert(T.op.route=='shop' and T.op.qty==15 and T.op.cost==900)
+        fire('COMMODITY_PRICE_UPDATED',60,900); UI.refresh()
+        assert(UI.shopBar.glyph == 'shopping-cart' and UI.shopCancel:IsVisible() and not UI.shopCheck:IsVisible())
+        UI.shopBuy:Click()
+        assert(not lastCall('ConfirmCommoditiesPurchase'), 'a double click cannot confirm')
+        now=now+1; UI.shopBuy:Click()
+        assert(lastCall('ConfirmCommoditiesPurchase') and Sh.saved('c:10').qty==20)
+        T.onCommodityBought(); UI.refresh()
+        assert(Sh.saved('c:10').qty==5 and not UI.shopBuy:IsEnabled())
+        assert(F.Engine.char().positions['c:10'].mode=='shop')
+        assert(not F.db.errors or not F.db.errors[1])
+        """)
+
+    def test_selected_single_item_only_buys_its_checked_auction(self):
+        run(SHOP + """local UI=F.UI
+        Sh.add('i:30',31000,1,'Linen Bag')
+        UI.openShopping('i:30')
+        assert(UI.shopSelected=='i:30' and D.search.key=='i:30')
+        answer(); UI.refresh()
+        assert(UI.shopBuy:IsEnabled())
+        UI.shopTable.rows[1]:Click()
+        assert(D.pending('i:30') and not UI.shopBuy:IsEnabled())
+        run(1)
+        answer(); UI.refresh(); UI.shopBuy:Click()
+        assert(T.op and T.op.route=='shop' and T.op.cost==30000)
+        assert(Sh.saved('i:30').qty==1)
+        T.onItemBought(T.op.auctionID); UI.refresh()
+        assert(not Sh.saved('i:30') and not UI.shopBar:IsShown() and UI.shopSelected==nil)
+        """)
+
+    def test_shop_quote_cannot_escape_the_active_rule(self):
+        for action in ('UI.show("sell")', 'UI.show("shop:hidden")', 'UI.selectShopping("i:30")',
+                       'Sh.add("c:10",55,3,"Linen Cloth"); UI.refresh()', 'UI.shopRemove:Click(); UI.refresh()'):
+            with self.subTest(action=action):
+                run(SHOP + """local UI=F.UI
+                Sh.add('c:10',90,3,'Linen Cloth')
+                Sh.add('i:30',31000,1,'Linen Bag')
+                UI.openShopping('c:10'); answer(); UI.refresh(); UI.shopBuy:Click()
+                fire('COMMODITY_PRICE_UPDATED',60,180); UI.refresh()
+                assert(T.op.state=='quoted')
+                """ + action + """
+                assert(not T.op and not lastCall('ConfirmCommoditiesPurchase'))
+                """)
+
+    def test_competing_order_and_overpriced_checks_never_enable_list_buy(self):
+        run(SHOP + """local UI=F.UI
+        Sh.add('c:10',90,10,'Linen Cloth')
+        Sh.order('c:10',100,20,'Linen Cloth',150)
+        UI.openShopping('c:10'); answer(); UI.refresh()
+        assert(D.forPurchase('c:10','shop').order)
+        assert(not UI.shopBuy:IsEnabled() and not Sh.savedDeal('c:10'))
+        Sh.orders['c:10']=nil
+        Sh.add('c:10',55,3,'Linen Cloth')
+        UI.shopCheck:Click(); run(1); answer(); UI.refresh()
+        assert(not UI.shopBuy:IsEnabled())
+        assert(UI.shopTable.rows[1].cols[4]:GetText():find('above your price',1,true))
+        assert(not lastCall('StartCommoditiesPurchase'))
+        """)
+
+    def test_vendor_purchase_price_and_linen_recipe_from_the_book(self):
+        run(SHOP + """local UI=F.UI
+        addItem(2320,'Coarse Thread',2,'commodity')
+        addItem(2589,'Linen Cloth',1,'commodity')
+        addItem(2996,'Bolt of Linen Cloth',2,'commodity')
+        addAuction(2320,11,10)
+        addAuction(2589,18,40)
+        addAuction(2996,40,20)
+        F.Crafting.rememberMerchantPrice(2320,9)
+        Sh.add('c:2320',9,2,'Coarse Thread')
+        Sh.add('c:2996',52,8,'Bolt of Linen Cloth')
+        fullScan()
+        local sources=Sh.sources('c:2996')
+        assert(sources.craft==36 and sources.parts[1].qty==2 and sources.parts[1].id==2589)
+        assert(Sh.sources('c:2320').merchant==9 and F.AH.vendorPrice(2320)==2)
+        UI.openShopping('c:2996'); answer(); UI.refresh()
+        assert(UI.shopTable.rows[2].cols[5]:GetText()==F.Util.tableMoney(9))
+        assert(UI.shopTable.rows[1].cols[6]:GetText()=='~'..F.Util.tableMoney(36))
+        assert(UI.shopBar.detail:GetText():find('2 × Linen Cloth',1,true))
+        assert(UI.shopIngredients:IsShown())
+        UI.shopIngredients:Click()
+        assert(UI.shopSelected=='c:2589' and D.pending('c:2589'))
+        assert(Sh.saved('c:2589').qty==16 and Sh.saved('c:2589').max==18)
+        assert(Sh.saved('c:2996').qty==8)
+        """)
+
+    def test_recipe_yield_missing_prices_and_explicit_caps(self):
+        run(SHOP + """local UI=F.UI
+        addItem(40,'Ingredient',1,'commodity')
+        addItem(41,'Product',5,'commodity')
+        Sh.add('c:41',40,7,'Product')
+        F.Engine.char().recipes={[4001]={out=41,n=3,r={{40,2}}}}
+        assert(not Sh.sources('c:41').craft and not Sh.shopIngredients('c:41'))
+        Sh.add('c:40',9,2,'Ingredient')
+        addAuction(40,12,10)
+        fullScan()
+        assert(Sh.sources('c:41').craft==8)
+        assert(Sh.shopIngredients('c:41')=='c:40')
+        assert(Sh.saved('c:40').qty==6 and Sh.saved('c:40').max==9)
+        UI.openShopping('c:41')
+        assert(UI.shopBar.detail:GetText():find('/ 3',1,true))
+        """)
+
     def test_lot_at_or_below_the_wanted_price_is_a_shop_deal(self):
         run(SHOP + '''Sh.add('i:30',35000,nil,'Linen Bag');fullScan()
         local d=D.get('i:30');assert(d and d.mode=='shop' and d.cost==30000 and d.profit==5000,d and d.mode)''')
@@ -77,7 +193,10 @@ class ShoppingTests(unittest.TestCase):
         assert(s.art==art and art:IsShown() and art.width==99)
         local u
         function art:SetTexCoord(x) u=x end
-        for _,enabled in ipairs({false,true,false}) do
+        -- The art is only cut again when the state changes: start from the other state.
+        local start = not remove:IsEnabled()
+        for _,enabled in ipairs({start,not start,start}) do
+            u = nil
             remove:SetEnabled(enabled)
             UI.theme.variant(remove, nil)
             assert(art:IsShown() and u==(enabled and 202 or 882)/1024)

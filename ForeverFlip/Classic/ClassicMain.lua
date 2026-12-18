@@ -76,6 +76,10 @@ ForeverFlip.classicWindow(function()
         end
         screen.section, screen.filter, screen.selected = UI.section, UI.filter, UI.selected
         screen.selectedAt, screen.buyHoverKey, screen.vendorOrder = UI.selectedAt, UI.buyHoverKey, UI.vendorOrder
+        if UI.section == "shop" then
+            screen.selected = UI.shopSelected
+            screen.selectedAt, screen.buyHoverKey = UI.shopSelectedAt, nil
+        end
         screen.order = UI.order
         -- The pointer over the window, its top bar (40 above) and edge included.
         screen.pointer = screen.shown and f.IsMouseOver and f:IsMouseOver(40, -10, -10, 10) and true or false
@@ -1554,8 +1558,7 @@ ForeverFlip.classicWindow(function()
                         return -- Shift-click: the item's link into the chat line
                     end
                 end
-                if mouse == "RightButton" and self.key then
-                    UI.showHistory(self.key, self.link)
+                if F.historyClick(self, mouse) then
                     return
                 end
                 onClick(self)
@@ -1896,6 +1899,7 @@ ForeverFlip.classicWindow(function()
                 { "settings", "General" },
                 { "settings:auto", "Automation" },
                 { "settings:display", "Display" },
+                { "settings:presets", "Presets" },
                 { "settings:keys", "Key bindings" },
                 { "settings:share", "Sharing" },
                 { "settings:messages", "Messages" },
@@ -2043,6 +2047,9 @@ ForeverFlip.classicWindow(function()
         local page, filter = id:match("^(%a+):?(%a*)$")
         if not page or not UI.pages[page] then
             page, filter, id = "deals", "all", "deals:all"
+        end
+        if F.Trade.op and (page == "shop") ~= (UI.section == "shop") then
+            F.Trade.cancel()
         end
         UI.section = page
         if page ~= "deals" then

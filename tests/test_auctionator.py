@@ -421,6 +421,8 @@ class AuctionatorTests(unittest.TestCase):
         UI.show("shop");UI.refreshShop()
         assert(UI.shopTable.rows[1].cols[4]:GetText():find("below your minimum",1,true))
         history["c:40"].days[1].min=90
+        assert(UI.shoppingMatches()==0, "a recent live check supersedes the daily low")
+        now=now+301
         assert(S.loginCheck() and UI.shoppingMatches()==1)
         rows={{unit=90,qty=2},{unit=120,qty=3},{unit=121,qty=2}}
         local T=F.Trade

@@ -352,6 +352,21 @@ class WindowTests(unittest.TestCase):
         """)
         self.assertEqual(out, "TOPLEFT TOPLEFT 120 -201")
 
+    def test_edge_dock_setting_controls_clamping_after_recovery(self):
+        run(HOUSE + """
+            local W = F.UI.win
+            local clamped
+            function W.frame:SetClampedToScreen(value) clamped = value end
+            function W.frame:GetPoint() return "TOPLEFT", UIParent, "TOPLEFT", 120.4, -200.6 end
+            F.db.settings.windowEdgeDock = true
+            W.recoverPosition()
+            assert(clamped == false)
+            W.setEdgeDock(false)
+            assert(clamped == true and F.db.settings.windowEdgeDock == false)
+            W.setEdgeDock(true)
+            assert(clamped == false and F.db.settings.windowEdgeDock == true)
+        """)
+
     def test_closing_the_auction_house_hides_our_window(self):
         out = run(HOUSE + """
             F.db.settings.mode = "expert"

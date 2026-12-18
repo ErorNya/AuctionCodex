@@ -137,11 +137,11 @@ ForeverFlip.classicWindow(function()
         end
         UI.dealTables = {}
         UI.dealTable = table_(list, DEAL_COLUMNS, DEAL_ROWS, function(row)
-            UI.selectDeal(row.key)
+            UI.selectDeal(row.key, true)
         end, onSort)
         UI.dealTables.all = UI.dealTable
         UI.vendorTable = table_(list, VENDOR_COLUMNS, DEAL_ROWS, function(row)
-            UI.selectDeal(row.key)
+            UI.selectDeal(row.key, true)
         end, onSort)
         UI.dealTables.vendor = UI.vendorTable
         -- Which table is on screen for the chosen filter.
@@ -484,7 +484,7 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    function UI.selectDeal(key)
+    function UI.selectDeal(key, clicked)
         F.Engine.input()
         local op = F.Trade.op
         if op and (op.state == "quote" or op.state == "quoted") and not F.Trade.matchesQuote(key) then
@@ -495,7 +495,9 @@ ForeverFlip.classicWindow(function()
         if UI.dealCheck and UI.dealCheck.key ~= key then
             UI.dealCheck = nil
         end
-        if key then
+        if key and clicked then
+            F.Trade.checkSelection(key)
+        elseif key then
             F.Trade.prepareBuy(key)
         end
         F.Engine.changed()
@@ -1457,24 +1459,31 @@ ForeverFlip.classicWindow(function()
     end
 
     -- Shopping list page -------------------------------------------------------------------------------
-    local SHOP_ROWS = 15 -- 24 + 15 x 20 = 324 of the 332 px above the 100 px footer area (page 432)
+    local SHOP_ROWS = 13 -- Leave two rows for the selected item's purchase and recipe.
     function UI.createShop(p)
         local list = CreateFrame("Frame", nil, p)
         list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
         list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 100)
+        UI.createShoppingActions(p, list)
         UI.shopTable = table_(
             list,
             {
                 { "Name" },
-                { "Up to", 90 },
-                { "Qty", 50 },
-                { "Cheapest", 100, nil, "The cheapest lot seen today; - when the item was not scanned today." },
-                { "Status", 120, "LEFT" },
+                { "Up to", 85 },
+                { "Qty", 48 },
+                { "Cheapest", 90, nil, "The cheapest lot seen today; - when the item was not scanned today." },
+                { "Status", 106, "LEFT" },
+                { "Vendor buy", 97, nil, "What a merchant charges per unit. A tilde marks an estimate." },
+                { "Craft", 76, nil, "Estimated material cost per unit. Select the item to see its ingredients." },
             },
             SHOP_ROWS,
             function(row)
-                UI.shopSelected = row.key
-                UI.refresh()
+                if F.Shopping.saved(row.key) then
+                    UI.selectShopping(row.key)
+                else
+                    UI.shopSelected = row.key
+                    UI.refresh()
+                end
             end
         )
         -- T26: compact. The two-line note on top, the item row right under it, and the price, quantity,
@@ -1512,6 +1521,10 @@ ForeverFlip.classicWindow(function()
                 F.Shopping.add(key, max, qty, name, nil, percent)
                 UI.shopItem:SetText("")
                 F.Engine.notify("saved")
+                if UI.section == "shop" then
+                    UI.revealShopping = key
+                    UI.selectShopping(key)
+                end
             end)
         end)
         UI.shopAdd:SetPoint("LEFT", UI.shopQty, "RIGHT", 10, 0)
@@ -1570,23 +1583,27 @@ ForeverFlip.classicWindow(function()
         for _, b in ipairs(F.Shopping.blockedKeys()) do
             rows[#rows + 1] = { key = b.key, name = b.name, blocked = true }
         end
-        local day = math.floor(F.Engine.clock() / 86400)
+        if UI.shopSelected and not (F.Shopping.saved(UI.shopSelected) or F.Shopping.blocked(UI.shopSelected)) then
+            UI.shopSelected = nil
+        end
+        local context = #rows > 0 and F.Shopping.sourceContext() or nil
+        UI.refreshShoppingActions(UI.shopSelected, history, context)
         for _, e in ipairs(rows) do
-            local h = history[e.key]
-            local last = h and h.days and h.days[#h.days]
-            local d = F.Deals.get(e.key)
-            -- The last daily record is the item's last day seen, maybe days ago: today's only by its day.
-            e.cheap = last and last.d == day and last.min or nil
-            e.state = e.blocked and 3 or (d and d.mode == "shop") and 1 or 2
+            e.cheap = F.Shopping.cheapest(e.key, history, context.now)
+            e.state = e.blocked and 3 or F.Shopping.savedDeal(e.key) and 1 or 2
         end
         rows = UI.shopTable.sort(rows, function(e, column)
+            if column >= 6 and not e.blocked then
+                e.source = F.Shopping.sources(e.key, history, context)
+                return column == 6 and e.source.merchant or column == 7 and e.source.craft or nil
+            end
             return ({ e.name or e.key, e.max, e.qty, e.cheap, e.state })[column]
         end)
+        rows = UI.revealShoppingRow(rows)
         for i, r in ipairs(UI.shopTable.rows) do
             local e = rows[i]
             if e then
                 local item = U.parseKey(e.key)
-                local d = F.Deals.get(e.key)
                 r.key = e.key
                 r.icon:SetTexture(icon(item and item.id))
                 r.name:SetText(e.name or nameOf(e.key))
@@ -1596,9 +1613,16 @@ ForeverFlip.classicWindow(function()
                 r.cols[3]:SetText(e.cheap and U.money(e.cheap) or "-")
                 r.cols[4]:SetText(
                     e.blocked and UI.C.dim .. L("ignored") .. "|r"
-                        or d and d.mode == "shop" and UI.C.good .. L("for sale now") .. "|r"
+                        or F.Deals.pending(e.key) and L("checking...")
+                        or e.state == 1 and UI.C.good .. L("for sale now") .. "|r"
+                        or e.cheap and e.max and e.cheap > e.max and L("above your price")
                         or L("watching")
                 )
+                local source = e.blocked and {} or e.source or F.Shopping.sources(e.key, history, context)
+                r.cols[5]:SetText(
+                    source.merchant and (source.estimated and "~" or "") .. U.money(source.merchant) or "-"
+                )
+                r.cols[6]:SetText(source.craft and "~" .. U.money(math.ceil(source.craft)) or "-")
                 if e.key == UI.shopSelected then
                     r.selected:Show()
                 else

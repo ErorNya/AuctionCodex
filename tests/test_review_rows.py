@@ -22,6 +22,56 @@ local k='c:500'
 
 
 class ReviewRows(unittest.TestCase):
+    def test_explicit_vendor_approval_requires_a_second_exact_check_and_a_separate_buy_click(self):
+        run(COLD + """
+        UI.show('deals:vendor')
+        UI.selectDeal(k,true)
+        assert(D.pending(k) and not UI.approveVendor:IsEnabled())
+        answer(); UI.refresh()
+        assert(UI.approveVendor:IsShown() and UI.approveVendor:IsEnabled() and not UI.buyButton:IsShown())
+        assert(not UI.buyButton:IsEnabled() and not D.forPurchase(k,'vendor'))
+        UI.approveVendor:Click()
+        assert(D.pending(k) and not T.op and not UI.buyButton:IsEnabled())
+        now=now+1; D.step(); answer(); UI.refresh()
+        local approved=assert(D.forPurchase(k,'vendor'))
+        assert(approved.verified and approved.profit==50 and not D.review(k,'vendor'))
+        assert(UI.dealStateText(approved):find('ready') and UI.buyButton:IsEnabled())
+        assert(UI.dealSorted[1]==approved and not UI.approveVendor:IsShown() and UI.buyButton:IsShown())
+        assert(s.vendorMinDeal==1000 and not T.op and not lastCall('StartCommoditiesPurchase'))
+        assert(not D.best('vendor') and #T.runTargets()==0)
+        UI.buyButton:Click()
+        assert(T.op and T.op.state=='quote' and T.op.key==k and T.op.route=='vendor')
+        fire('COMMODITY_PRICE_UPDATED',1000,1000)
+        assert(T.matchesQuote(k,'vendor'))
+        UI.selectDeal(nil)
+        assert(not T.op and not T.canBuy(approved) and D.review(k,'vendor'))
+        """)
+
+    def test_unit_limit_shows_a_profitable_review_without_changing_vendor_scan_counts(self):
+        run(COLD.replace("1050,'commodity'", "1002,'commodity'") + """
+        assert(S.last.stats.belowVendor==1 and S.last.stats.vendorDeals==0)
+        assert(S.last.stats.vendorReasons.unit==1 and D.review(k,'vendor').review=='unit')
+        UI.show('deals:vendor'); UI.selectDeal(k,true); answer(); UI.refresh()
+        assert(UI.dealBox.rowTexts[1]:GetText():find('Minimum profit per unit'))
+        UI.approveVendor:Click(); now=now+1; D.step(); answer(); UI.refresh()
+        local approved=assert(D.forPurchase(k,'vendor'))
+        assert(approved.profit==2 and T.canBuy(approved) and s.vendorMinProfit==5)
+        now=now+D.FRESH+1
+        assert(not D.forPurchase(k,'vendor') and not T.buy(k,'vendor') and D.review(k,'vendor'))
+        """)
+
+    def test_approval_rejects_price_increases_stock_changes_and_merchant_refusals(self):
+        for change in ('auctions[1].buyout=1001', 'auctions[1].count=2; auctions[1].buyout=2000', 'F.AH.noteRefused(500)',
+                       'money=0', 'UI.selectDeal(nil)', 's.reviewLeads=false'):
+            with self.subTest(change=change):
+                run(COLD + """
+                UI.show('deals:vendor'); UI.selectDeal(k,true); answer(); UI.refresh()
+                UI.approveVendor:Click()
+                """ + change + """
+                now=now+1; D.step(); answer(); UI.refresh()
+                assert(not D.forPurchase(k,'vendor') and not T.buy(k,'vendor') and not T.op)
+                """)
+
     def test_review_summary_follows_the_strategy_and_refreshes_the_open_tooltip(self):
         run(COLD + """
         S.last.stats={belowVendor=1134,vendorReasons={unit=1130,total=4},vendorDeals=0,
@@ -34,7 +84,8 @@ class ReviewRows(unittest.TestCase):
         assert(first:find('Select an item') and first:find('Last full scan'),first)
         assert(first:find('1130 below minimum profit per unit') and first:find('4 below minimum total profit'),first)
         assert(box.full():find('1134 below vendor price') and box.full():find('Current minimums'))
-        assert(not UI.selected and not UI.buyButton:IsEnabled() and not T.op)
+        -- Only reviews: the button opens the first one, it buys nothing.
+        assert(not UI.selected and UI.buyButton:GetText()=='Review the first deal' and not T.op)
         hint:GetScript('OnEnter')(hint)
         assert(GameTooltip:GetText()==box.full())
         S.last.stats.vendorReasons={total=7,unit=2}
@@ -88,7 +139,11 @@ class ReviewRows(unittest.TestCase):
             assert(not D.forPurchase(k,mode) and not D.best(mode) and not T.buy(k,mode))
             assert(not T.op and #T.runTargets()==0)
             assert(UI.dealBox.full():find('only'))
-            assert(UI.buyButton:IsShown() and UI.buyButton:GetText()=='Review only')
+            if mode=='vendor' then
+                assert(UI.approveVendor:IsShown() and UI.approveVendor:IsEnabled() and not UI.buyButton:IsShown())
+            else
+                assert(UI.buyButton:IsShown() and UI.buyButton:GetText()=='Review only')
+            end
             assert(not UI.dealBox.full():find('Adjust Vendor limits'))
         end
         assert(#D.list==1 and UI.dealCount('all')==1)
@@ -252,7 +307,8 @@ class ReviewRows(unittest.TestCase):
         F.Engine.keyBuyNext()
         assert(not T.op and not T.run and not D.pending(k) and UI.selected==k)
         assert(F.Engine.message=='review_only' and not lastCall('StartCommoditiesPurchase'))
-        assert(UI.buyButton:IsShown() and not UI.buyButton:IsEnabled() and UI.vendorLimitsButton==nil)
+        assert(not UI.buyButton:IsShown() and UI.approveVendor:IsShown() and UI.approveVendor:IsEnabled()
+            and UI.vendorLimitsButton==nil)
         UI.show('settings:safety')
         assert(UI.section=='settings' and not UI.selected)
         F.Engine.keyBuy()

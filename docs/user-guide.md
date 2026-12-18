@@ -416,7 +416,7 @@ Under the table:
 
 At the bottom:
 
-- **Selecting an item** reads its current listings at once, fills in the quantity and loads its rule.
+- **Selecting an item** reads its current listings at once and fills in the quantity.
 - **Price each**, **Quantity** and **Duration** fields, and **Post** to create the auction for the
   selected item.
   - The price field accepts `1g 20s 5c`, `20s`, `1.5g` or a bare number of silver.
@@ -427,16 +427,12 @@ At the bottom:
   scans) and how many units a day sell at the suggested price.
 - The small **refresh** button right of the price reads the current listings of the selected item
   again (**Check price**). A price stays fresh for 5 minutes.
-- **Rule...** (beside Hide) opens the rule of the selected item; most items need none. A green `*`
-  on the button means the item has one. Saved with **Save rule**:
-  - **min:** never post below this price.
-  - **max:** if the cheapest other seller asks more than this, it is ignored and the item is posted
-    at its normal price (the usual price).
-  - **keep:** this many units stay in the bags (Post all leaves them).
+- Selling uses the global price floor, maximum-price and stock-protection settings. They apply
+  consistently to every item, so there is no per-item Rule window to maintain.
 - **Post next bought (N)** handles purchased items directed to the auction house, oldest first.
   N counts the items still in your bags and waiting to be listed.
 - **Post all (N)** also handles other sellable bag items. Both queues protect shopping stock,
-  items directed to a merchant, active transfers and units covered by a *keep* rule. Disenchant
+  items directed to a merchant and active transfers. Disenchant
   purchases require an explicit auction choice before posting.
 - **Post AH-worthy (N)** is Post all without the items whose Best is **Vendor**: only what the
   auction house pays more for is posted, and the rest stays in the bags for a merchant. Items with no
@@ -445,7 +441,7 @@ At the bottom:
 How the two posting queues work:
 
 - **Each click:** posts all available units of the first ready item across bag stacks, within the
-  client's posting limit and any keep rule, at the suggested price, using a fresh local scan
+  client's posting limit and global stock-protection settings, at the suggested price, using a fresh local scan
   price immediately when available. Checks of unrelated items do not occupy the connection first.
 - **When no item is ready:** the click prepares missing prices as a bulk queue (*Reading the current
   prices of the items to post*). A single-item Check price takes priority over remaining bulk work.
@@ -461,7 +457,7 @@ alternative pays substantially more. Choose **AH** or **Vendor** to override the
 Use **Reset** to return to automatic recommendations.
 
 The **Best** route compares vendor proceeds with auction proceeds at observed market prices.
-Raising a suggested post to your minimum profit or rule does not prove buyers will pay it.
+Raising a suggested post to your minimum profit or global floor does not prove buyers will pay it.
 When the market is below that minimum, the tooltip shows market proceeds separately. The
 explanation above the posting controls shows three lines; use its scrollbar or mouse wheel to
 read the remaining warnings without covering the price and quantity fields.
@@ -469,10 +465,10 @@ read the remaining warnings without covering the price and quantity fields.
 The **suggested price** is one legal step below the cheapest other seller, or the **Undercut %**
 from Settings. Prices go to the copper on WoW Forever, gear too.
 
-- **No other seller,** or the cheapest one asks more than the maximum: the normal price is used
-  (the rule's normal price, else the usual price from the scans).
+- **No other seller,** or the cheapest one asks more than the configured maximum-price share: the
+  usual price from the scans is used.
 - **Never above what buyers paid:** once sales were seen, the price is at most the price a quarter
-  of them reached (unless the item has a rule's normal price). Asking prices above that rarely sell.
+  of them reached. Asking prices above that rarely sell.
   Resale on Deals and the tooltip's recommendation use this same price, and each says why.
 - **No other seller and no price history** (an item that is never on the auction house), in this
   order:
@@ -490,7 +486,7 @@ from Settings. Prices go to the copper on WoW Forever, gear too.
   the next time.
 - **The floor** is the highest of:
   - your break-even price for stock bought through Forever Flip;
-  - the rule's minimum;
+  - the global minimum-price setting;
   - the **Never post below** percent of the usual price.
 - **A confirmation from the game** (for example, the price is far from the market): the status line
   says so and the next **Post** click confirms.
@@ -586,6 +582,16 @@ so fewer resale deals are suggested for it:
 
 ## Analytics
 
+**Deals expected** forecasts the current offers. **Earned** measures completed sales during
+the selected period. Hover over **Deals expected** here or **Expected** in Deals to see which
+estimates count and how much the profitable and losing deals contribute. Click the Analytics
+tile to open All deals.
+
+For example, a resale with a 10s profit, a 1s deposit and a 3% chance of selling has an expected
+return of **−67c**. The sale contributes 30c on average, while expired auctions cost 97c in
+deposits on average. A low chance of selling can make the forecast negative even when a sale
+would be profitable. Review rows and deals without an estimate are excluded.
+
 The page answers three questions, for the last 7 or 30 days.
 
 **Did I earn?** The big line on top: **Earned** (green) or **Lost** (red), and how much a day.
@@ -675,12 +681,19 @@ The journal keeps the latest 500 entries per character.
 
 ## Price history window
 
-Right-click an item in a table. In both Modern and Classic, the window opens on **30 D**.
-Choose **7 D** for the past week or **24 H** for hourly prices. Hours use local time and
-calendar days use UTC. The market reference under the title keeps its 14-day window.
+Right-click an item in a Forever Flip table, including Deals, to open its price history.
+On Crafting and Levelling, right-click a recipe for its product or a material for its own
+prices. In Modern, left-click a material in the detail panel to open the shopping list.
+An existing entry keeps its settings. New materials open as drafts with a suggested quantity.
+Drag the title bar to move the window and order book together.
 
-Hover over the line chart to read a scan, hour or day. The green band marks the normal price
-range. Gaps show where observations are missing.
+In both Modern and Classic, the window starts on **30 D**. Choose **7 D** for the past week
+or **24 H** for hourly prices. Hours use local time and calendar days use UTC. The market
+reference under the title keeps its 14-day window.
+
+Hover over a blue dot for the lowest price or a yellow point for the usual price.
+Individual scans also show the scan time and total units listed. The green band marks
+the normal price range. Gaps show where observations are missing.
 
 - **Yellow bars** show the usual price for each hour or day.
 - **Blue bars** show the lowest price seen in that hour or day.
@@ -744,7 +757,7 @@ After a login, the first mailbox visit ends with a line on the Forever Flip chat
 came back while you were away.
 
 Crafting has a **Queue** button: the plan's crafts go to the Advisor's queue, and each craft takes
-one off. On My items, a posting rule can be given a **group** name: items of one group share it.
+one off. Selling settings apply globally to all items.
 
 ## Settings
 
@@ -752,7 +765,7 @@ one off. On My items, a posting rule can be given a **group** name: items of one
   uses one screen pixel per design pixel when the window fits. It scales down for a smaller
   display. **Manual** retains the last percentage you set.
 - **Deals** contains scan options, review rows, resale thresholds and filters for All.
-- **Limits** contains vendor limits, Market reset budgets, spending and posting rules.
+- **Limits** contains vendor limits, Market reset budgets, spending and posting limits.
 - **Alerts** controls sounds, chat output and the dedicated Forever Flip tab. The addon
   renames its previous chat tab in place. General and channel 1 stay in place.
 - **Keys** holds shortcuts. **Sharing** contains scan sharing, export and import.
@@ -960,7 +973,7 @@ on the Merchant tab:
 - **Sell to vendor (N): total** (top of the Merchant tab) sells, in one click, everything a merchant
   pays the most for: every bag item whose **Best** on Selling → My items is **Vendor**, and the
   stock bought as vendor deals (never at a loss; those sales are booked in the journal). Left out:
-  **Hidden** items, items with a **keep** rule, items without an auction price yet, stock bought
+  **Hidden** items, items without an auction price yet, stock bought
   for resale (it goes to the auction house), and items a merchant has been seen to refuse (a
   rogue's poisons) — the tab says how many were left out for that reason.
 - **Gear I can't use (N): total** (below it) sells the equipment in your bags your class can never

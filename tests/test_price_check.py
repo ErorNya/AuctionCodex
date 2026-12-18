@@ -1,6 +1,6 @@
 """T17: My items views in the menu, and Check Sure at a sell price of the player's own.
 
-For sale and Hidden are the two views of Selling -> My items in the menu; Hide and Rule... sit at
+For sale and Hidden are the two views of Selling -> My items in the menu; Hide sits at
 the bottom left. On Deals -> Resale (and My items) a price typed next to the summary line is
 checked: Sells at, Profit, Est./day and Sure are recomputed at it, the market data stays as it was,
 Reset brings the deal's own figures back, and the check stays through a sort and a refresh. When

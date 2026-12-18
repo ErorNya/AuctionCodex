@@ -770,11 +770,8 @@ ForeverFlip.classicWindow(function()
             -- Allow the translated market reference and posting forecast to wrap.
             w:SetSize(520, 600)
             w:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-            w:SetClampedToScreen(true)
+            F.moveHistory(w, BOOK_WIDTH)
             w:SetFrameStrata("DIALOG")
-            if w.EnableMouse then
-                w:EnableMouse(true)
-            end
             local bg = w:CreateTexture(nil, "BACKGROUND")
             bg:SetColorTexture(0.05, 0.05, 0.06, 0.95)
             bg:SetAllPoints()
@@ -806,7 +803,8 @@ ForeverFlip.classicWindow(function()
             w.timing = text(w, "GameFontHighlightSmall")
             w.timing:SetPoint("TOPLEFT", w, "BOTTOMLEFT", 12, 237)
             w.timing:SetPoint("TOPRIGHT", w, "BOTTOMRIGHT", -12, 237)
-            w.timing:SetWordWrap(false)
+            w.timing:SetWordWrap(true)
+            w.timing:SetMaxLines(2)
             w.timing:SetJustifyH("CENTER")
 
             -- T24: the market reference, under the title.
@@ -817,7 +815,8 @@ ForeverFlip.classicWindow(function()
             w.summary = text(w, "GameFontHighlightSmall")
             w.summary:SetPoint("TOPLEFT", w, "BOTTOMLEFT", 12, 36)
             w.summary:SetPoint("TOPRIGHT", w, "BOTTOMRIGHT", -12, 36)
-            w.summary:SetWordWrap(false)
+            w.summary:SetWordWrap(true)
+            w.summary:SetMaxLines(2)
             w.bars = {}
             for i = 1, HISTORY_DAYS do
                 local price = w:CreateTexture(nil, "ARTWORK")
@@ -886,51 +885,11 @@ ForeverFlip.classicWindow(function()
         frame.cross:Hide()
         frame.read = text(frame, "GameFontHighlightSmall")
         frame.read:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        frame:EnableMouse(true)
-        frame:SetScript("OnEnter", function(self)
-            self:SetScript("OnUpdate", function()
-                local x = GetCursorPosition()
-                UI.hoverChart(self, x / (self:GetEffectiveScale() or 1) - (self:GetLeft() or 0))
-            end)
-        end)
-        frame:SetScript("OnLeave", function(self)
-            self:SetScript("OnUpdate", nil)
-            self.cross:Hide()
-            self.read:SetText("")
-        end)
+        F.trackHistory(frame)
         w.chart = frame
     end
 
-    -- `x` pixels from the chart's left edge: the nearest scan or day there.
-    function UI.hoverChart(frame, x)
-        local series, c = rawget(frame, "series"), UI.CHART
-        if not series or series.empty then
-            return
-        end
-        local span = math.max(1, series.to - series.from)
-        local t = series.from + math.max(0, math.min(1, x / (c.width - c.dot))) * span
-        local best, bucket
-        for _, list in ipairs({ series.scans, series.usual, series.cheap }) do
-            for _, p in ipairs(list) do
-                if not best or math.abs(p.t - t) < math.abs(best.t - t) then
-                    best, bucket = p, list ~= series.scans
-                end
-            end
-        end
-        if not best then
-            return
-        end
-        frame.cross:ClearAllPoints()
-        frame.cross:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", (best.t - series.from) / span * (c.width - c.dot), 0)
-        frame.cross:Show()
-        local when = U.stamp(best.t)
-        if bucket and series.unit and date then
-            local at = math.floor(best.t / series.unit) * series.unit
-            when = date(series.unit == 3600 and "%H:%M" or "!%d.%m", at)
-        end
-        local units = best.n and ", " .. string.format(L("%d listed"), best.n) or ""
-        frame.read:SetText(when .. "  " .. U.money(best.v) .. units)
-    end
+    UI.hoverChart = F.hoverHistory
 
     -- A texture of the chart's pool at (x, y) from its bottom left, `width` by `height`.
     local function chartTexture(frame, x, y, width, height, r, g, b, a)
@@ -949,58 +908,6 @@ ForeverFlip.classicWindow(function()
     end
 
     function UI.drawPriceChart(w, series)
-        local frame, c = w.chart, UI.CHART
-        for _, t in ipairs(frame.textures) do
-            t:Hide()
-        end
-        frame.used = 0
-        frame.series = nil
-        frame.cross:Hide()
-        frame.read:SetText("")
-        frame.legend:SetText(L("Yellow: usual price • blue: cheapest • green: normal range • grey: no data"))
-        if series.empty then
-            frame.empty:SetText(L("No prices in this range."))
-            frame.empty:Show()
-            frame.high:SetText("")
-            frame.low:SetText("")
-            return frame.used
-        end
-        frame.empty:Hide()
-        frame.series = series
-        local lowest, highest, median = F.Market.normalRange(series.usual)
-        local low, high = F.Market.chartScale(
-            series.low,
-            series.high,
-            median or series.usual[#series.usual] and series.usual[#series.usual].v
-        )
-        frame.high:SetText(U.money(high))
-        frame.low:SetText(U.money(low))
-        local span = math.max(1, series.to - series.from)
-        local function px(t)
-            return (t - series.from) / span * (c.width - c.dot)
-        end
-        local function py(v)
-            -- Leave the top and bottom label rows clear of the line and scan markers.
-            return 15 + (v - low) / (high - low) * (c.height - c.dot - 30)
-        end
-        -- The normal range (the middle half of the days' usual prices).
-        if lowest then
-            chartTexture(frame, 0, py(lowest), c.width, py(highest) - py(lowest), 0.4, 0.7, 0.4, 0.15)
-        end
-        for _, g in ipairs(series.gaps) do
-            chartTexture(frame, px(g.from), 0, px(g.to) - px(g.from), c.height, 0.5, 0.5, 0.5, 0.25)
-        end
-        F.historyCurve(frame, series, px, py, chartTexture)
-        for _, p in ipairs(series.cheap) do
-            chartTexture(frame, px(p.t), py(p.v), c.dot, c.dot, 0.25, 0.75, 1, 0.9)
-        end
-        -- One dot per scan; at most 300, evenly picked.
-        local scans = series.scans
-        local every = math.max(1, math.ceil(#scans / 300))
-        for i = 1, #scans, every do
-            local p = scans[i]
-            chartTexture(frame, px(p.t), py(p.v), c.dot, c.dot, 0.25, 0.75, 1, 0.9)
-        end
-        return frame.used
+        return F.drawHistoryChart(w, series, chartTexture)
     end
 end)

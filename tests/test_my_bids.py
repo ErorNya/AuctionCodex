@@ -42,7 +42,38 @@ class MyBidsTests(unittest.TestCase):
         assert(B.answer(77, 'rebid'))
         local call = lastCall('PlaceBid')
         assert(call[2] == 77 and call[3] == 700, 'bids the next amount the house takes')
-        assert(c.bids[77].amount == 700 and not c.bids[77].outbid)''')
+        -- Sent, not taken yet: the amount waits until the Bids list shows it.
+        assert(c.bids[77].pending.amount == 700 and c.bids[77].amount == 500 and not c.bids[77].outbid)
+        assert(not B.answer(77, 'rebid'), 'no second answer while the first waits')
+        live(750, 700, 'Player-1')
+        assert(c.bids[77].amount == 700 and not c.bids[77].pending and not c.bids[77].outbid)''')
+
+    def test_a_rebid_the_house_dropped_is_not_read_as_leading(self):
+        run(BIDS + '''live(700, 650, nil)
+        assert(row().status == 'outbid')
+        assert(B.answer(77, 'rebid'))
+        -- The server dropped it: the highest bid is still the rival's 650, nobody named.
+        live(700, 650, nil)
+        assert(c.bids[77].amount == 500 and row().status == 'outbid', tostring(row().status))
+        now = now + B.PENDING + 1
+        live(700, 650, nil)
+        assert(not c.bids[77].pending and row().status == 'outbid')''')
+
+    def test_a_rebid_after_another_items_search_searches_first(self):
+        run(BIDS + '''live(700, 650, 'Player-2')
+        F.AH.lastItemSearch = { id = 999 }
+        local ok, why = B.answer(77, 'rebid')
+        assert(not ok and why == 'buy_recheck' and not lastCall('PlaceBid'), tostring(why))''')
+
+    def test_outbid_bids_give_their_spending_back(self):
+        run(BIDS + '''F.Engine.spent = 0
+        live(700, 650, 'Player-2')
+        assert(B.answer(77, 'rebid') and F.Engine.spent == 700)
+        live(750, 700, 'Player-1')
+        assert(F.Engine.spent == 700, 'taken: still held once')
+        live(800, 760, 'Player-2')
+        assert(F.Engine.spent == 0, 'outbid: the money came back ' .. F.Engine.spent)
+        assert(B.answer(77, 'rebid') and F.Engine.spent == 800, 'the rebid counts only itself')''')
 
     def test_an_outbid_past_its_worth_is_let_go(self):
         run(BIDS + '''live(max + 1, max, 'Player-2')
@@ -66,6 +97,21 @@ class MyBidsTests(unittest.TestCase):
         myBids = {}; fire('BIDS_UPDATED')
         assert(not c.bids[77] and c.bidLog[#c.bidLog].outcome == 'lost')
         assert(row().status == 'lost')''')
+
+    def test_a_buyout_of_another_lot_does_not_close_a_running_bid(self):
+        run(BIDS + '''ERR_AUCTION_WON_S = "You won an auction for %s"
+        live(600, 500, 'Player-1')
+        -- Another Linen Bag bought outright in the game's Buy tab: the same line as a won bid.
+        fire('CHAT_MSG_SYSTEM', 'You won an auction for Linen Bag')
+        assert(c.bids[77] and row().status == 'leading', 'the bid still runs')
+        -- Its mail names 900, not the bid's 500: a purchase made elsewhere, at its own price.
+        F.Trade.onBuyerInvoice({ kind = 'buyer', item = 'Linen Bag', count = 1, bid = 900 }, '|Hitem:30|h[Linen Bag]|h')
+        assert(c.bids[77], 'still running after the mail')
+        local e = c.journal[#c.journal]
+        assert(e.kind == 'buy' and e.amount == 900 and not e.bid, tostring(e.amount))
+        -- The bid's own mail later names its amount: that one is the win.
+        F.Trade.onBuyerInvoice({ kind = 'buyer', item = 'Linen Bag', count = 1, bid = 500 }, '|Hitem:30|h[Linen Bag]|h')
+        assert(not c.bids[77] and c.journal[#c.journal].bid and c.journal[#c.journal].amount == 500)''')
 
     def test_a_won_bid_is_listed_as_won_with_its_profit(self):
         run(BIDS + '''c.bids[77].value = 2000

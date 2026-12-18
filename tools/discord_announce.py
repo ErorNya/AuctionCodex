@@ -27,6 +27,29 @@ from release_notes import render  # noqa: E402
 
 BETA_COLOR, STABLE_COLOR = 11836671, 16102702
 
+# Keep release webhook messages in the same visual identity as the server.  The
+# URL is configurable because Discord changes the CDN hash when the server icon
+# is replaced.  A deployment can set DISCORD_RELEASE_AVATAR_URL to the current
+# CDN URL without changing the release script.
+DEFAULT_RELEASE_AVATAR_URL = (
+    "https://cdn.discordapp.com/icons/1579749458936070256/"
+    "39ebaf5138e30ce8af2de4dc5ff96491.png?size=128"
+)
+
+
+def release_avatar_url() -> str:
+    """Return the public Forever Flip avatar used by new webhook posts."""
+    return os.environ.get("DISCORD_RELEASE_AVATAR_URL", DEFAULT_RELEASE_AVATAR_URL)
+
+
+def post_payload(payload: dict) -> dict:
+    """Add the stable release identity to a new webhook payload."""
+    return {
+        "username": "Forever Flip Releases",
+        "avatar_url": release_avatar_url(),
+        **payload,
+    }
+
 
 def highlights(text: str) -> dict:
     """{"EN": [line], "UA": [line]} from an announcement file."""
@@ -110,7 +133,7 @@ def send(webhook: str, payload: dict, edit: str | None = None) -> int:
         raise ValueError("Invalid Discord webhook configuration.")
     target = webhook + (f"/messages/{int(edit)}" if edit else "") + "?with_components=true"
     if not edit:
-        payload = {"username": "Forever Flip Releases", **payload}
+        payload = post_payload(payload)
     request = urllib.request.Request(
         target,
         data=json.dumps(payload).encode("utf-8"),

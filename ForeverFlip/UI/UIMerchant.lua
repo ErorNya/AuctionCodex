@@ -18,7 +18,11 @@ local icon = S.icon
 -- and fit rows to the available height, with room for the refusal notice.
 local MERCHANT_SELL_ROWS, MERCHANT_BUY_ROWS = 4, 3
 local SELL_ROW, MERCHANT_BUY_HEIGHT, OFFER_GAP = 26, 68, 6
-local INSET, LIST_TOP, ACTION_HEIGHT = 12, -32, 32
+local INSET, LIST_TOP, ACTION_HEIGHT = 12, -46, 32
+-- The Forever Flip page: its rows inside the cards, the cards 10 in from the window.
+local PAD = 20
+-- The height of a card's heading, over its hairline.
+local CARD_HEAD = 32
 local WIN_W, WIN_H, HEAD, TALL_HEAD = 600, 560, 46, 56
 local FOOT = 44
 local MW = {}
@@ -116,8 +120,8 @@ local function arrangeOffers(view, large, stacks, offers, refused)
     view.saleCount, view.offerCount, view.refusals, view.headHeight = sales, count, note, head
     view.largeOffers = large
     view.sharpCards = native
-    local fixed = -LIST_TOP + 6 + ACTION_HEIGHT + 22 + 24
-    local room = WIN_H - head - FOOT - fixed - 10 - (sales > 0 and note > 0 and 24 or 0)
+    local fixed = -LIST_TOP + 6 + ACTION_HEIGHT + 10 + 8 + CARD_HEAD + 8
+    local room = WIN_H - head - FOOT - fixed - 16 - (sales > 0 and note > 0 and 24 or 0)
     local listHeight = count == 0 and 196 or count == 1 and 172 or count == 2 and 124 or 114
     if sales == 0 then
         listHeight = 76
@@ -144,22 +148,28 @@ local function arrangeOffers(view, large, stacks, offers, refused)
         end
     end
     local below = LIST_TOP - listHeight - 6
-    view.sellAll:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, below)
-    view.sellGear:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, below)
-    local title = below - ACTION_HEIGHT - 22
+    view.sellAll:SetPoint("TOPRIGHT", view, "TOPRIGHT", -PAD, below)
+    view.sellGear:SetPoint("TOPLEFT", view, "TOPLEFT", PAD, below)
+    local sellBottom = below - ACTION_HEIGHT - 10
+    view.sellCard:SetPoint("TOPLEFT", view, "TOPLEFT", PAD - 10, -6)
+    view.sellCard:SetPoint("BOTTOMRIGHT", view, "TOPRIGHT", -PAD + 10, sellBottom)
+    local cardTop = sellBottom - 8
+    local title = cardTop - CARD_HEAD / 2 + 6
     view.divider:SetPoint("TOP", view, "TOP", 0, title + 12)
-    view.buyTitle:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, title)
-    view.buyTitle:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET - 68, title)
+    view.buyTitle:SetPoint("TOPLEFT", view, "TOPLEFT", PAD + 22, title)
+    view.buyTitle:SetPoint("TOPRIGHT", view, "TOPRIGHT", -PAD - 68, title)
     for i, b in ipairs(view.pager) do
-        b:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET - (2 - i) * 32, title + 4)
+        b:SetPoint("TOPRIGHT", view, "TOPRIGHT", -PAD - (2 - i) * 32, title + 5)
     end
-    view.offerTop = title - 24
+    view.offerTop = cardTop - CARD_HEAD - 8
+    view.buyCard:SetPoint("TOPLEFT", view, "TOPLEFT", PAD - 10, cardTop)
+    view.buyCard:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -PAD + 10, 6)
     local leading = math.min(21, math.floor(height / 4))
     for i, row in ipairs(view.rows) do
         local top = view.offerTop - (i - 1) * (height + OFFER_GAP)
         row:SetHeight(height)
-        row:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, top)
-        row:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, top)
+        row:SetPoint("TOPLEFT", view, "TOPLEFT", PAD, top)
+        row:SetPoint("TOPRIGHT", view, "TOPRIGHT", -PAD, top)
         cardSurface(row, native and not large)
         for n, line in ipairs({ row.text, row.prices, row.gain, row.cost }) do
             local dy = math.floor((height - 3 * leading - (large and 15 or 14)) / 2) + (n - 1) * leading
@@ -685,7 +695,9 @@ local function buildWindow()
     else
         win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
     end
-    merchantMaterial(win, 4, 4, WIN_W, WIN_H):SetAllPoints()
+    -- The main window's frame: fill, hatch, light, outline and the two cut corners (top left,
+    -- bottom right).
+    T.box(win, "BACKGROUND", -8, "window")
     win:Hide()
     -- Escape closes it, and with it the talk with the merchant.
     if type(UISpecialFrames) == "table" then
@@ -889,32 +901,44 @@ local function createMerchantTab()
     UI.merchantTab = MW.tabs.codex
 
     -- The model's section titles: the emblem, then the name in spaced violet capitals.
-    local function sectionTitle(fs, emblem)
+    local function sectionTitle(fs, emblem, owner)
         local t = th()
         local font = t.strong("CodexMerchantSection", 11, t.rgb.word)
         if font then
             fs:SetFontObject(font)
         end
-        if emblem then
-            local mark = view:CreateTexture(nil, "OVERLAY")
-            mark.codex = true
-            mark:SetTexture("Interface\\AddOns\\ForeverFlip\\Media\\Codex-emblem", nil, nil, "TRILINEAR")
-            mark:SetSize(18, 18)
-            mark:SetPoint("RIGHT", fs, "LEFT", -7, 0)
-        end
+        -- The settings cards' heading: a line icon in the accent before the name.
+        local mark = (owner or view):CreateTexture(nil, "OVERLAY")
+        mark.codex = true
+        t.asset(mark, "icon-" .. (emblem or "coins"))
+        mark:SetSize(14, 14)
+        mark:SetVertexColor(t.rgb.blue[1], t.rgb.blue[2], t.rgb.blue[3])
+        mark:SetPoint("RIGHT", fs, "LEFT", -8, 0)
+        fs.mark = mark
         local set = fs.SetText
         fs.SetText = function(self, value)
             return set(self, t.caps(value))
         end
     end
-    local sellTitle = text(view, "GameFontNormal")
-    sellTitle:SetPoint("TOPLEFT", view, "TOPLEFT", INSET + 25, -10)
-    sectionTitle(sellTitle, true)
+    -- Two cards as on the settings pages: a panel with its heading over a hairline, the rows in it.
+    local function card()
+        local c = CreateFrame("Frame", nil, view)
+        th().box(c, "BACKGROUND", -6, "panel")
+        local rule = th().rect(c, "BORDER", 0, th().rgb.line)
+        rule:SetHeight(1)
+        rule:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -CARD_HEAD)
+        rule:SetPoint("TOPRIGHT", c, "TOPRIGHT", -10, -CARD_HEAD)
+        return c
+    end
+    view.sellCard, view.buyCard = card(), card()
+    local sellTitle = text(view.sellCard, "GameFontNormal")
+    sellTitle:SetPoint("TOPLEFT", view, "TOPLEFT", PAD + 22, -6 - CARD_HEAD / 2 + 6)
+    sectionTitle(sellTitle, "store", view.sellCard)
     sellTitle:SetText(L("Sell to this merchant"))
     -- The list (.mlist): a bordered panel, its rows striped every second one; the wheel scrolls it.
     view.sellList = CreateFrame("Frame", nil, view)
-    view.sellList:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, LIST_TOP)
-    view.sellList:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, LIST_TOP)
+    view.sellList:SetPoint("TOPLEFT", view, "TOPLEFT", PAD, LIST_TOP)
+    view.sellList:SetPoint("TOPRIGHT", view, "TOPRIGHT", -PAD, LIST_TOP)
     view.sellOffset = 0
     local function sellWheel(_, delta)
         view.sellOffset = math.max(0, (view.sellOffset or 0) - delta)
@@ -931,7 +955,7 @@ local function createMerchantTab()
         view.sellRows[i] = row
     end
     -- The two buttons share the width (.mbtns): gear the class cannot use, then Sell all.
-    local half = (WIN_W - 2 * INSET - 8) / 2
+    local half = (WIN_W - 2 * PAD - 8) / 2
     view.sellAll = button(view, "Sell all", half, sellAll)
     -- The one action of the section: violet, as the model's Sell all.
     if th().variant then
@@ -948,15 +972,16 @@ local function createMerchantTab()
     view.sellNote:SetWordWrap(true)
     view.sellNote:SetFontObject(UI.theme.face("CodexSellNote", 11, UI.theme.rgb.muted))
     view.divider = th().rect(view, "BACKGROUND", 0, th().rgb.line)
-    view.divider:SetSize(WIN_W - 2 * INSET, 1)
-    local buyTitle = text(view, "GameFontNormal")
+    view.divider:SetSize(WIN_W - 2 * PAD, 1)
+    view.divider:Hide()
+    local buyTitle = text(view.buyCard, "GameFontNormal")
     buyTitle:SetWordWrap(false)
-    sectionTitle(buyTitle)
+    sectionTitle(buyTitle, "shopping-cart", view.buyCard)
     buyTitle:SetText(L("Buy here, sell on the auction house"))
     view.buyTitle = buyTitle
     view.rows = {}
     for i = 1, MERCHANT_BUY_ROWS do
-        view.rows[i] = merchantRow(view, 0, i, INSET)
+        view.rows[i] = merchantRow(view, 0, i, PAD)
     end
     view.buyNote = text(view, "GameFontDisableSmall")
     view.buyNote:SetFontObject(th().face("CodexOfferNote", 12, th().rgb.muted, ""))
@@ -1204,12 +1229,12 @@ function UI.merchant(open)
     end
     view.sellNote:ClearAllPoints()
     if #list == 0 then
-        view.sellNote:SetPoint("TOPLEFT", view, "TOPLEFT", INSET, LIST_TOP - 8)
-        view.sellNote:SetPoint("TOPRIGHT", view, "TOPRIGHT", -INSET, LIST_TOP - 8)
+        view.sellNote:SetPoint("TOPLEFT", view, "TOPLEFT", PAD, LIST_TOP - 8)
+        view.sellNote:SetPoint("TOPRIGHT", view, "TOPRIGHT", -PAD, LIST_TOP - 8)
     elseif refused > 0 then
         -- Keep a full sale list readable even when some inventory cannot be sold.
-        view.sellNote:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", INSET, 4)
-        view.sellNote:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -INSET, 4)
+        view.sellNote:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", PAD, 4)
+        view.sellNote:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -PAD, 4)
     end
     view.sellOffset = math.max(0, math.min(view.sellOffset or 0, #list - MERCHANT_SELL_ROWS))
     view.sellList:SetShown(#list > 0)
@@ -1234,9 +1259,7 @@ function UI.merchant(open)
     end
     if #list == 0 then
         view.sellNote:SetText(
-            L(
-                "Nothing to sell here: no item in the bags is worth more to a merchant (hidden items and items with a keep rule are left out)."
-            )
+            L("Nothing to sell here: no item in the bags is worth more to a merchant (hidden items are left out).")
         )
     else
         view.sellNote:SetText("")

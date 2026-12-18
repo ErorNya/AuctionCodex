@@ -844,7 +844,18 @@ function A.snapshot(bank)
     c.stock = type(c.stock) == "table" and c.stock or {}
     c.stock.bags = readBags(F.Compat.bagIndexes())
     if bank then
-        c.stock.bank = readBags(F.Compat.bankIndexes())
+        -- A bank frame can report zero slots for one or two frames while its data is
+        -- loading. Do not replace a good snapshot with that transient empty answer.
+        local indexes = F.Compat.bankIndexes()
+        local slots = 0
+        for _, bag in ipairs(indexes or {}) do
+            slots = slots + (tonumber(F.Compat.bagSlots(bag)) or 0)
+        end
+        if slots > 0 then
+            c.stock.bank = readBags(indexes)
+        elseif type(c.stock.bank) ~= "table" then
+            c.stock.bank = {}
+        end
     end
     c.stock.at = clock()
     cache.warehouse = nil
@@ -1074,8 +1085,7 @@ function A.plan()
             post = post + 1
             local gain
             if q and U.finite(q.net) then
-                local rule = F.Trade.rule(b.key)
-                local units = math.max(0, (counts[b.key] or 0) - (rule and rule.keep or 0))
+                local units = math.max(0, counts[b.key] or 0)
                 gain = math.max(0, q.net - (U.finite(q.vendor) and q.vendor or 0)) * units
                 postGold = (postGold or 0) + gain
             end

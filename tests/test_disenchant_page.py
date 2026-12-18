@@ -61,5 +61,106 @@ class ReasonTests(unittest.TestCase):
         assert(empty():find('No gear on the auction house sells now'), empty())''')
 
 
+class DisenchantScanTests(unittest.TestCase):
+    REVIEW = PAGE + '''
+        local D,S=F.Deals,F.Scan
+        local key='g:60:rough boots'
+        auctions[#auctions-1].buyout=3400 -- after the cut: 3705, a 9% return
+        fullScan()
+        local r=assert(D.review(key,'disenchant'))
+        '''
+
+    def test_gear_before_its_materials_on_the_first_scan(self):
+        run(PAGE + '''
+        table.insert(auctions,1,table.remove(auctions,#auctions-1))
+        fullScan()
+        local d=assert(F.Deals.forPurchase('g:60:rough boots','disenchant'))
+        assert(d.cost==400 and d.exit==3705 and d.profit==3305)''')
+
+    def test_profitable_below_limit_is_visible_but_cannot_be_bought_until_rechecked(self):
+        run(self.REVIEW + '''
+        assert(r.review=='roi' and r.profit==305 and r.qty==1 and not r.lots)
+        UI.show('deals:disenchant')
+        assert(not UI.dealTable.empty:IsShown() and UI.dealCount('disenchant')==1)
+        assert(not D.forPurchase(key,'disenchant') and not F.Trade.buy(key,'disenchant'))
+        assert(not F.Trade.op)
+        D.verifyCallback(key,{{unit=3680,qty=1,auctionID=11}},true)
+        r=assert(D.review(key,'disenchant'))
+        assert(r.review=='total' and r.profit==25 and r.checkedAt and not r.verified)
+        D.verifyCallback(key,{{unit=2400,qty=1,auctionID=29}},true)
+        local d=assert(D.forPurchase(key,'disenchant'))
+        assert(d.verified and d.lots[1].auctionID==29 and not D.review(key,'disenchant'))
+        ''')
+
+    def test_review_detail_explains_the_disenchant_estimate_and_failed_limit(self):
+        run(self.REVIEW + '''
+        local detail=table.concat(F.UI.dealDetail(r,nil,nil,now),' | ')
+        assert(detail:find('Minimum return',1,true) and detail:find('Disenchant value',1,true),detail)
+        assert(detail:find('expected materials',1,true) and detail:find('before buying',1,true),detail)
+        F.Deals.verifyCallback(key,{{unit=3680,qty=1}},true)
+        r=assert(D.review(key,'disenchant'))
+        detail=table.concat(F.UI.dealDetail(r,nil,nil,now),' | ')
+        assert(detail:find('Minimum total profit',1,true),detail)
+        money=200
+        F.Deals.verifyCallback(key,{{unit=400,qty=1}},true)
+        r=assert(D.review(key,'disenchant'))
+        detail=table.concat(F.UI.dealDetail(r,nil,nil,now),' | ')
+        assert(detail:find('spending budget',1,true) and detail:find('Disenchant value',1,true),detail)
+        ''')
+
+    def test_failure_empty_result_loss_and_budget(self):
+        run(self.REVIEW + '''
+        local enqueue=D.enqueue
+        D.enqueue=function(k,done) done(k,nil,false) end
+        D.verify(key)
+        D.enqueue=enqueue
+        assert(r.checkFailed and not r.checkedAt)
+        D.verifyCallback(key,{},true)
+        assert(not D.review(key,'disenchant'))
+        D.verifyCallback(key,{{unit=3800,qty=1}},true)
+        assert(not D.review(key,'disenchant') and not D.forPurchase(key,'disenchant'))
+        money=200
+        D.verifyCallback(key,{{unit=400,qty=1}},true)
+        assert(D.review(key,'disenchant').review=='budget' and not D.forPurchase(key,'disenchant'))
+        F.db.settings.reviewLeads=false
+        assert(not D.review(key,'disenchant'))
+        ''')
+
+    def test_reviews_survive_reload_and_older_saved_scans(self):
+        run('enableTimeLeft()\n' + self.REVIEW + '''
+        local scope=F.Engine.scope()
+        S.save()
+        S.last,D.list=nil,{}
+        assert(S.restore(scope) and D.review(key,'disenchant'))
+        S.save()
+        F.Data.market(F.db,scope).last.reviews.disenchant=nil
+        S.last,D.list=nil,{}
+        assert(S.restore(scope))
+        while S.last.restoreReviews do S.step() end
+        r=assert(D.review(key,'disenchant'))
+        assert(r.recovered and not D.forPurchase(key,'disenchant'))
+        function IsPlayerSpell() return false end
+        assert(not D.review(key,'disenchant'))
+        ''')
+
+    def test_late_gear_data_with_cached_vendor_price_respects_fresher_results(self):
+        for recheck in ("", "D.verifyCallback(key,{},true)", "D.verifyCallback(key,{{unit=4800,qty=1}},true)"):
+            with self.subTest(recheck=recheck):
+                result = run(PAGE + '''
+                local D,S,key=F.Deals,F.Scan,'g:60:rough boots'
+                local info=C_Item.GetItemInfo
+                F.db.vendor[60]=50
+                C_Item.GetItemInfo=function(id) if id~=60 then return info(id) end end
+                fullScan()
+                assert(not D.forPurchase(key,'disenchant') and S.last.waitGear[60][key])
+                ''' + recheck + '''
+                C_Item.GetItemInfo=info
+                S.itemLoaded(60)
+                local d=D.forPurchase(key,'disenchant')
+                return d and d.profit
+                ''')
+                self.assertEqual(result, None if recheck else 3305)
+
+
 if __name__ == '__main__':
     unittest.main()

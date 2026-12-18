@@ -155,6 +155,24 @@ class ScanTests(unittest.TestCase):
 
 
 class TradeTests(unittest.TestCase):
+    def test_synchronous_commodity_quote_cannot_get_lost_or_revive_a_cancelled_purchase(self):
+        run(SETUP + '''fullScan()
+        local D,T,H=ForeverFlip.Deals,ForeverFlip.Trade,C_AuctionHouse
+        assert(D.verify('c:10'));answer()
+        H.StartCommoditiesPurchase=function() error('unavailable') end
+        local ok,why=T.buy('c:10')
+        assert(not ok and why=='error' and not T.op)
+        H.StartCommoditiesPurchase=function() fire('COMMODITY_PRICE_UPDATED',60,900) end
+        assert(T.buy('c:10') and T.op.state=='quoted' and T.op.cost==900)
+        assert(not lastCall('ConfirmCommoditiesPurchase'))''')
+        run(SETUP + '''fullScan()
+        local D,T,H=ForeverFlip.Deals,ForeverFlip.Trade,C_AuctionHouse
+        assert(D.verify('c:10'));answer()
+        H.StartCommoditiesPurchase=function() fire('COMMODITY_PRICE_UPDATED',70,1050) end
+        local ok,why=T.buy('c:10')
+        assert(not ok and why=='price_changed' and not T.op)
+        assert(lastCall('CancelCommoditiesPurchase') and not T.confirm())''')
+
     def test_deal_is_verified_then_commodity_bought_with_quote_and_confirm(self):
         run(SETUP + '''fullScan();ForeverFlip.db.settings.autoVerify=false
         local D,T=ForeverFlip.Deals,ForeverFlip.Trade
@@ -280,6 +298,26 @@ class TradeTests(unittest.TestCase):
         ok,why=ForeverFlip.Trade.post(item,1,29900,3);assert(ok and why=='post_sent' and lastCall('ConfirmPostItem'))
         postNeedsConfirm=false;now=now+60;ForeverFlip.Trade.post(item,1,29900,3);fire('AUCTION_HOUSE_POST_WARNING')
         assert(ForeverFlip.Trade.pendingPost);ForeverFlip.Trade.post(item,1,29900,3);assert(lastCall('ConfirmPostItem'))''')
+
+    def test_post_rechecks_the_bag_slot_before_post_and_confirmation(self):
+        run(SETUP + '''putBag(0,1,30,1)
+        local item=ForeverFlip.AH.bagItems()[1]
+        putBag(0,1,20,1)
+        local ok,why=ForeverFlip.Trade.post(item,1,29900,3)
+        assert(not ok and why=='bag_changed', why)
+        assert(not lastCall('PostItem'), 'a replacement in the selected slot is never posted')
+        putBag(0,1,30,1);postNeedsConfirm=true
+        ok,why=ForeverFlip.Trade.post(item,1,29900,3)
+        assert(ok and why=='confirm')
+        putBag(0,1,30,2)
+        ok,why=ForeverFlip.Trade.post(item,1,29900,3)
+        assert(not ok and why=='bag_changed', why)
+        assert(not lastCall('ConfirmPostItem'), 'a changed stack cannot confirm the old post')
+        putBag(0,1,30,1);postNeedsConfirm=false;calls={}
+        C_AuctionHouse.IsSellItemValid=function() return false end
+        ok,why=ForeverFlip.Trade.post(item,1,29900,3)
+        assert(not ok and why=='post_refused', why)
+        assert(not lastCall('PostItem'), 'an item rejected at the action boundary is not posted')''')
 
     def test_vendor_deals_are_sold_at_the_merchant_in_one_click(self):
         run(SETUP + '''local c=ForeverFlip.Data.char(ForeverFlip.db,ForeverFlip.Engine.owner())

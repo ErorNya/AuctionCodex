@@ -168,7 +168,13 @@ end
 
 -- Whether the item is left out of disenchanting: a cosmetic appearance, or one the game refuses.
 function DE.refuses(id)
-    return F.Compat.cosmetic(id) or (not DE.retail() and DE.never(id))
+    if not U.finite(id) then
+        return false
+    end
+    local blocked = F.db and F.db.disenchantRefused
+    return (type(blocked) == "table" and blocked[id] ~= nil)
+        or F.Compat.cosmetic(id)
+        or (not DE.retail() and DE.never(id))
 end
 
 -- Outcomes { { itemID, expected units } } of an item of `quality` (2 to 4), `level` and class
@@ -256,6 +262,15 @@ DE.MATERIALS = {
     CRYSTAL_1,
     CRYSTAL_2,
 }
+local material = {}
+for _, id in ipairs(DE.MATERIALS) do
+    material[id] = true
+end
+
+function DE.isMaterial(id)
+    return material[id]
+end
+
 function DE.status(scanned)
     if not DE.canDisenchant() then
         return "unlearned"
@@ -310,7 +325,10 @@ end
 -- Expected money from disenchanting one item and selling the materials on the auction house;
 -- nil when the item cannot be disenchanted or a material has no usual price yet.
 function DE.value(id)
-    local _, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
+    local name, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
+    if not name then
+        return nil, "loading"
+    end
     local outcomes = not DE.refuses(id) and DE.outcomes(quality, level, classID, expansion)
     if not outcomes then
         return nil
@@ -354,17 +372,38 @@ end
 -- A disenchant deal from gear listings sorted cheapest first: every lot at most F.Market.maxBuy of
 -- the value (minimum profit and return, as Bids), within the budget. Gear is bought one auction per
 -- click. `keep` (DE.sellValue): when selling the item as it is brings as much, disenchanting it is
--- no deal.
+-- no deal. The second result is a single profitable unit for review when it misses a limit.
+-- Never give that row a purchase route or use it for the sniper.
 function DE.evaluate(rows, id, budget, keep)
-    local value = DE.value(id)
-    if not value or value <= 0 or U.finite(keep) and keep >= value then
+    local first = rows[1]
+    if not first or not U.finite(first.unit) or first.unit <= 0 or (first.qty or 0) < 1 then
         return nil
     end
-    local minProfit = F.Market.thresholds(F.db.settings).minProfit
+    local value, missing = DE.value(id)
+    if not value or value <= first.unit or U.finite(keep) and keep >= value then
+        return nil, nil, missing
+    end
     local most = F.Market.maxBuy(value, "disenchant", F.db.settings) or 0
+    if first.unit > most or first.unit > budget then
+        local profit = value - first.unit
+        return nil,
+            {
+                mode = "disenchant",
+                review = profit < F.Market.thresholds(F.db.settings).minProfit and "total"
+                    or first.unit > most and "roi"
+                    or "budget",
+                qty = 1,
+                cost = first.unit,
+                exit = value,
+                profit = profit,
+                roi = profit / first.unit,
+                maxUnit = first.unit,
+                lots = { { unit = first.unit, qty = 1 } },
+            }
+    end
     local qty, cost, profit, used = 0, 0, 0, {}
     for _, r in ipairs(rows) do
-        if r.unit > most then
+        if r.unit > most or r.unit >= value then
             break
         end
         local take = r.qty
@@ -377,7 +416,7 @@ function DE.evaluate(rows, id, budget, keep)
         qty, cost, profit = qty + take, cost + take * r.unit, profit + take * (value - r.unit)
         used[#used + 1] = { unit = r.unit, qty = take, auctionID = r.auctionID }
     end
-    if qty < 1 or profit < minProfit then
+    if qty < 1 or profit < F.Market.thresholds(F.db.settings).minProfit then
         return nil
     end
     return {
@@ -406,7 +445,10 @@ function DE.queue()
         for slot = 1, F.Compat.bagSlots(bag) do
             local info = F.Compat.bagItem(bag, slot)
             local id = type(info) == "table" and info.itemID
-            if id and not info.isLocked then
+            -- Bound copies can share an item ID and hyperlink with a purchased copy.  They are
+            -- never eligible for this protected queue.  A queue entry retains the concrete slot
+            -- and GUID when the client exposes one, so a later swap cannot redirect the cast.
+            if id and not info.isLocked and not info.isBound then
                 local key = F.AH.keyFor(id, info.hyperlink)
                 local p = key and char.positions[key]
                 if p and p.mode == "disenchant" then
@@ -416,7 +458,28 @@ function DE.queue()
                     local _, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
                     if left[key] > 0 and DE.band(quality, level, classID, expansion) and not DE.refuses(id) then
                         left[key] = left[key] - (tonumber(info.stackCount) or 1)
-                        out[#out + 1] = { bag = bag, slot = slot, id = id, link = info.hyperlink }
+                        local guid
+                        local location
+                        if ItemLocation and ItemLocation.CreateFromBagAndSlot then
+                            local ok, value = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+                            if ok then
+                                location = value
+                            end
+                        end
+                        if C_Item and C_Item.GetItemGUID and location then
+                            local ok, value = pcall(C_Item.GetItemGUID, location)
+                            if ok and type(value) == "string" and value ~= "" then
+                                guid = value
+                            end
+                        end
+                        guid = guid or info.itemGUID
+                        out[#out + 1] = {
+                            bag = bag,
+                            slot = slot,
+                            id = id,
+                            link = info.hyperlink,
+                            guid = guid,
+                        }
                     end
                 end
             end
@@ -452,6 +515,28 @@ local function lockedItem()
         end
     end
     return found, foundLink
+end
+
+-- A failed cast alone could be a movement, skill or cooldown problem. Only a
+-- specific rejection of the one locked cast target is an item exclusion.
+function DE.onError(message)
+    local c = DE.casting
+    if
+        not c
+        or c.done
+        or not message
+        or U.secret(message)
+        or message ~= SPELL_FAILED_CANT_BE_DISENCHANTED
+        or F.Engine.clock() - c.at > 5
+        or lockedItem() ~= c.id
+    then
+        return
+    end
+    local blocked = type(F.db.disenchantRefused) == "table" and F.db.disenchantRefused or {}
+    F.db.disenchantRefused = blocked
+    blocked[c.id] = F.AH.exclusionEvidence(c.id, "cannot_disenchant")
+    DE.casting = nil
+    F.Deals.refused(c.id, "disenchant")
 end
 
 -- UNIT_SPELLCAST_START notes the item and the cast; _INTERRUPTED and _FAILED of that same cast
@@ -501,11 +586,39 @@ function DE.onLoot()
     local seen = F.db.deSeen[band] or { n = 0 }
     F.db.deSeen[band] = seen
     seen.n = (seen.n or 0) + 1
+    local value, priced = 0, true
+    local history = F.Data.market(F.db, F.Engine.scope()).history
     for id, quantity in pairs(got) do
         seen[id] = (seen[id] or 0) + quantity
+        local price = DE.materialPrice(history, id)
+        if U.finite(price) then
+            value = value + F.Market.net(price, quantity)
+        else
+            priced = false
+        end
+    end
+    if priced then
+        local scope = F.Engine.scope()
+        seen.ranges = seen.ranges or {}
+        local range = seen.ranges[scope] or { n = 0, low = value, high = value }
+        range.low, range.high = math.min(range.low, value), math.max(range.high, value)
+        range.n = range.n + 1
+        seen.ranges[scope] = range
     end
     DE.chain(c, got)
     return true
+end
+
+-- Actual outcomes valued at the prices at the time of each disenchant, for
+-- the same item band and house. A single outcome cannot establish a range.
+function DE.observedRange(id)
+    local _, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
+    local band = DE.band(quality, level, classID, expansion)
+    local seen = band and F.db.deSeen[band]
+    local range = seen and seen.ranges and seen.ranges[F.Engine.scope()]
+    if range and range.n >= 2 then
+        return range.low, range.high, range.n
+    end
 end
 
 -- T21: an item bought for disenchanting (a held position) and disenchanted: the materials carry

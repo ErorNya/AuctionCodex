@@ -406,11 +406,13 @@ A first scan can identify a resale lead with up to five units at the lowest pric
 additional support near the next price, and a positive margin after the cut and deposit.
 The lead must meet the spending, stock, price and return checks. It has no measured
 sales rate or Sure score. A positive vendor offer that misses only the total profit
-or return test can also appear for review.
+or return test can also appear for review. Disenchant shows a profitable piece of
+gear for review when it misses the minimum profit, return or spending limit.
 
-These rows are kept separately by strategy. They never enter check batches, spending,
-profit totals or Buy. When a recent older scan has no review data, the addon can
-reconstruct leads from complete local lots. It skips purchases, incomplete data and
+These rows are kept separately by strategy. A live price check can promote one to
+a deal. Review rows stay out of spending, profit totals and Buy. When a recent older
+scan has no review data, the addon can reconstruct leads from complete local lots.
+It skips purchases, incomplete data and
 unknown sellers if seller exclusions apply.
 
 ### Market reset
@@ -501,21 +503,28 @@ shared snapshots. Unknown gear variants and neutral houses skip this fallback.
 
 ### Disenchant deal
 
-`Disenchant.lua`, for gear, when the character knows Disenchant (`C_SpellBook.IsSpellKnown(13262)`) and the
-setting is on.
+**Deals → Disenchant** looks for gear when the character knows Disenchant
+(`C_SpellBook.IsSpellKnown(13262)`). A full scan prices the materials before it
+evaluates the gear. If the client loads a piece's details later, the addon checks
+the latest available lots for that piece while the scan is fresh.
 
-1. **Expected materials.** The item's quality (green or blue), item level and class (weapon or
-   armor) select a row of the **Classic Era disenchanting table**:
-   - green armor gives dust 75% (80% below level 16), essence 20% and sometimes a shard;
-   - weapons swap dust and essence; green weapons of item level 21-30 give Greater Magic Essence;
-   - blue items give one shard (and a 0.5% Nexus Crystal from level 56).
-2. **Your own disenchants.** When a Disenchant cast starts, the item it is aimed at is noted; the
-   loot window that follows is added to the item's band. After 15 disenchants of a band, their
+1. **Expected materials.** The item's quality (green, blue or epic), item level and class (weapon or
+   armor) select a row of the **Classic Era disenchanting table**.
+   - Green armor gives dust 75% of the time (80% below level 16). Other outcomes
+     include essence or a shard. Weapons give essence more often. Green weapons
+     of item level 21–30 give Greater Magic Essence when they yield essence.
+   - Blue items give one shard, with a 0.5% chance of a Nexus Crystal instead from level 56.
+   - Epic items from level 40 yield shards or Nexus Crystals.
+2. **Your own disenchants.** When a Disenchant cast starts, the addon records the target item
+   and adds the loot to the item's band. After 15 disenchants of a band, their
    results replace the table for it (Settings → Data shows how many bands are learned).
 3. **Value.** Each material is priced at its usual auction price after the cut. An essence is worth
-   at most what its other form allows: three lesser make one greater, and a greater splits into
-   three lesser. A material that makes up 10% or more of the outcome must have a price.
-4. **Deal.** Every gear lot below `value − minimum profit` is bought, within the budget.
+   at most what its other form allows. Three lesser make one greater, and a greater splits into
+   three lesser. Each material with an expected yield of at least 0.1 units needs a known price.
+4. **Deal.** Each lot must meet both minimum profit and minimum return and fit the
+   budget. With **Show leads for review** enabled, the cheapest profitable piece
+   still appears for review if it misses a limit. A current price check must
+   confirm a qualifying deal before the player can buy one piece per click.
 
 The table has not been checked on WoW Forever item by item, so the values are estimates. Bought units
 are booked with mode `disenchant` and are kept out of Post next bought.
@@ -726,9 +735,8 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
     values the item; "cheapest" below means this price;
   - **undercut:** one legal step below the cheapest listing of another seller, or `undercutPercent`
     below it (never less than one step);
-  - **normal price:** the rule's `normal`, else the usual price. It is used when nobody else sells,
-    or when the cheapest other seller asks more than the maximum (the rule's `max`, else
-    `maxPricePercent` × the normal price, 200% by default);
+  - **normal price:** the usual price. It is used when nobody else sells, or when the cheapest
+    other seller asks more than `maxPricePercent` × the usual price (200% by default);
   - **fallback** (`T.fallbackPrice`) when nobody else sells and there is no normal price, in this
     order:
     1. the last price the player posted the item at (`F.db.lastPosted`);
@@ -743,7 +751,7 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
     that returns the real unit cost × 1.05 after the cut (`Market.breakEven`). The real cost is the
     price paid plus the deposits lost on expired and cancelled posts and the cancel fees
     (`Data.addCost`), so reposts never hide a loss;
-  - the rule's `min`;
+  - the global minimum-price setting;
   - `minPricePercent` × the usual price.
 - **Selling preference.** Close decisions favor the original Deals strategy. A fresh, reliable
   market check can redirect a purchase when its intended sale no longer pays or the alternative
@@ -751,7 +759,7 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
 - **Posting queues** (`postFirst`)
   - **Post next bought** handles purchased stock directed to the auction house, oldest first.
   - **Post all** also considers other sellable bag items. Both queues respect shopping stock,
-    vendor decisions, active transfers, hidden items and the units of a `keep` rule.
+    vendor decisions, active transfers and hidden items.
     Disenchant stock needs an explicit auction choice before it can enter a posting queue.
   - Each click either reads a missing price or posts one item. Below the floor, an item is posted at
     the floor (`belowMin = "min"`) or skipped for the session (`"hold"`).

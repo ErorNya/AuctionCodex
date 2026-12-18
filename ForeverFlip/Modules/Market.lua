@@ -1586,6 +1586,44 @@ local function flowConfidence(h, price, qty, now, trust, queue)
         }
 end
 
+-- Sure from a sales rate measured elsewhere (the site's community scans, Deals.sureOf), when the
+-- item has no lots of its own compared over two scans: `perDay` units a day seen over `hours`
+-- hours, `at` when the rate was measured. The same chance as M.confidence (the units listed below
+-- the price are the queue, the data loses weight with age), never above M.RATE_SURE_MAX: units
+-- gone from the listings were not all bought, and the price they went at is not known.
+M.RATE_SURE_MAX = 0.6
+function M.rateConfidence(h, perDay, hours, price, qty, now, at, trust)
+    if not U.finite(perDay) or perDay <= 0 or not U.finite(hours) or hours <= 0 then
+        return nil
+    end
+    if not U.finite(price) or price <= 0 then
+        return nil
+    end
+    trust = U.finite(trust) and math.max(0, trust) or 1
+    local sold = perDay * hours / 24
+    local listed = M.listedBelow(h, price, now)
+    local tail = M.saleChances(sold * trust, hours, M.SURE_HOURS, M.SURE_PRIOR, M.SURE_PRIOR_HOURS)
+    local p = tail(math.max(1, (qty or 1) + listed))
+    local age = U.finite(now) and U.finite(at) and math.max(0, now - at) or 0
+    local fresh = M.freshness(age)
+    return math.min(M.RATE_SURE_MAX, p * fresh),
+        {
+            p = p,
+            units = sold,
+            perBuy = 1,
+            real = 1,
+            hours = hours,
+            selling = M.SURE_HOURS,
+            rival = 0,
+            listed = listed,
+            ahead = listed,
+            sweep = 1,
+            fresh = fresh,
+            age = age,
+            site = true,
+        }
+end
+
 M.WAR_RATE = 1 / 4
 M.WAR_ROUNDS = 3
 M.WAR_WINDOW = 6 * 3600
@@ -1625,7 +1663,7 @@ function M.priceWar(h, now, rounds)
     return own
 end
 
-local function confidenceAt(h, price, qty, now, trust, queue, war)
+local function confidenceAt(h, price, qty, now, trust, queue, war, prior)
     local s = type(h) == "table" and h.sales
     if type(s) ~= "table" or (s.pairs or 0) < 1 then
         return flowConfidence(h, price, qty, now, trust, queue)
@@ -1662,12 +1700,18 @@ local function confidenceAt(h, price, qty, now, trust, queue, war)
     local m = e and e.buys > 0 and math.max(1, e.units / e.buys) or 1
     local buys = units * real * trust / m
     local need = math.max(1, math.ceil(((qty or 1) + ahead) / m))
-    local p = M.saleChances(buys * (1 - share), s.hours or 0, hours, M.SURE_PRIOR, M.SURE_PRIOR_HOURS)(need)
+    -- `prior`: units a day measured elsewhere (the site's scans, Deals.sureAt) stand in for the
+    -- quiet day assumed before the scans show sales; the item's own hours outweigh it as they add up.
+    local start = M.SURE_PRIOR
+    if U.finite(prior) and prior > 0 then
+        start = math.max(start, prior * M.SURE_PRIOR_HOURS / 24 * trust / m)
+    end
+    local p = M.saleChances(buys * (1 - share), s.hours or 0, hours, start, M.SURE_PRIOR_HOURS)(need)
     local before, risk = p, 0
     if war then
         risk = math.min(M.RIVAL_SHARE, war / (war + bought * trust / m))
         if p > 0 then
-            local clear = M.saleChances(buys, s.hours or 0, hours, M.SURE_PRIOR, M.SURE_PRIOR_HOURS)(need)
+            local clear = M.saleChances(buys, s.hours or 0, hours, start, M.SURE_PRIOR_HOURS)(need)
             p = math.min(p, clear * (1 - risk))
         end
     end
@@ -1692,15 +1736,16 @@ local function confidenceAt(h, price, qty, now, trust, queue, war)
             sweep = sweep,
             fresh = fresh,
             age = age,
+            prior = start > M.SURE_PRIOR and prior or nil,
         }
 end
 
 -- A lower price never reads less sure than a higher one. The size of a purchase is taken from the
 -- purchases near the price, so passing one of them could make a dearer lot look surer: the Sure of a
 -- price is therefore also at most that of every price below it where that set of purchases changes.
-function M.confidence(h, price, qty, now, trust, queue, rounds)
+function M.confidence(h, price, qty, now, trust, queue, rounds, prior)
     local war = M.priceWar(h, now, rounds)
-    local sure, parts = confidenceAt(h, price, qty, now, trust, queue, war)
+    local sure, parts = confidenceAt(h, price, qty, now, trust, queue, war, prior)
     local s = type(h) == "table" and h.sales
     if not sure or type(s) ~= "table" or type(s.log) ~= "table" then
         return sure, parts
@@ -1710,7 +1755,7 @@ function M.confidence(h, price, qty, now, trust, queue, rounds)
         local paid = tonumber(entry:match("^%d+:([%d%.]+):"))
         if paid and paid > 0 and paid < 0.95 * price and not tried[paid] then
             tried[paid] = true
-            local lower, detail = confidenceAt(h, paid / 0.95 * (1 - 1e-9), qty, now, trust, queue, war)
+            local lower, detail = confidenceAt(h, paid / 0.95 * (1 - 1e-9), qty, now, trust, queue, war, prior)
             if parts.beforeWar and detail and detail.beforeWar then
                 parts.beforeWar = math.min(parts.beforeWar, detail.beforeWar)
             end
@@ -2930,6 +2975,34 @@ function M.ringPoints(text, now, size)
     return out
 end
 
+-- Compare two local market observations roughly 24 hours apart. Daily
+-- medians and a live buyout are different measures and cannot fill a gap.
+function M.dayChange(h, now)
+    local scan = type(h) == "table" and h.scan
+    if
+        not scan
+        or not U.finite(scan.at)
+        or scan.at > now
+        or now - scan.at > M.REF_CURRENT_AGE
+        or not U.finite(scan.market)
+        or scan.market <= 0
+    then
+        return
+    end
+    local previous
+    if U.finite(scan.wasAt) and math.abs(scan.at - scan.wasAt - 86400) <= 3600 then
+        previous = scan.was
+    end
+    if not U.finite(previous) or previous <= 0 then
+        local hour = math.floor(scan.at / 3600) - 24
+        local point = M.ringPoints(h.hr, hour, 1)[1]
+        previous = point and point.v
+    end
+    if U.finite(previous) and previous > 0 then
+        return scan.market / previous - 1, previous, scan.market
+    end
+end
+
 function M.trimDays(h, limit)
     local days = h.days
     while #days > limit do
@@ -2993,6 +3066,39 @@ function M.rangePrices(h, now, range, site)
         end
     end
     return out, unit, top - size + 1, top
+end
+
+-- Confirmed and lot-tracked sales for the quantity chart opened from the
+-- Sells in metric.  The compact sale log intentionally keeps only the last
+-- few observations, so an empty slot means that no sale was retained for it,
+-- rather than that the market had no buyers.  Whole lots and partial sales
+-- are both useful here and are counted in units.
+function M.salesPoints(h, now, range)
+    local unit = range == "hours" and 3600 or 86400
+    local size = range == "hours" and M.HOURS_KEPT or range == "month" and M.MONTH_KEPT or 7
+    local top = math.floor((now or 0) / unit)
+    local first, out, slots = top - size + 1, {}, {}
+    local sales = type(h) == "table" and h.sales
+    local log = type(sales) == "table" and sales.log
+    if type(log) ~= "table" then
+        return out, unit, first, top
+    end
+    for _, entry in ipairs(log) do
+        local at, _, qty = entry:match("^(%d+):([%d%.]+):(%d+):%a$")
+        at, qty = tonumber(at), tonumber(qty)
+        if at and qty and qty > 0 then
+            local slot = math.floor(at / unit)
+            if slot >= first and slot <= top then
+                slots[slot] = (slots[slot] or 0) + qty
+            end
+        end
+    end
+    for slot = first, top do
+        if slots[slot] then
+            out[#out + 1] = { d = slot, v = slots[slot], sales = true }
+        end
+    end
+    return out, unit, first, top
 end
 
 -- The day records' `field` prices of the last `span` days before `now` (today included), oldest

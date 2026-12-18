@@ -75,6 +75,8 @@ D.VERSION_REACH = 1.2
 D.VERSION_QUERY = 2
 D.VERSION_WAIT = 3
 
+local importedRate -- defined with the site rates below
+
 local function clock()
     return F.Engine.clock()
 end
@@ -146,11 +148,20 @@ function D.resaleCap(market, history)
     return resaleCap(market, history, F.Market.saleCap(history))
 end
 
+-- The day is the player's calendar day, as in Analytics: counted from UTC midnight, the limit came
+-- back at 03:00 in Kyiv and a purchase at 02:30 counted toward the day before.
 function D.medianSpent(now)
-    local today = math.floor((now or clock()) / 86400)
+    now = now or clock()
+    local from, to
+    if F.Analytics and F.Analytics.dayStart then
+        from, to = F.Analytics.dayStart(now)
+    else
+        from = math.floor(now / 86400) * 86400
+        to = from + 86400
+    end
     local spent = 0
     for _, e in ipairs(F.Engine.char().journal) do
-        if e.kind == "buy" and e.strategy == "median" and math.floor((e.at or 0) / 86400) == today then
+        if e.kind == "buy" and e.strategy == "median" and (e.at or 0) >= from and (e.at or 0) < to then
             spent = spent + (e.amount or 0)
         end
     end
@@ -335,12 +346,27 @@ local function finishRoute(d, g, vendor, now, rows, ctx)
 end
 
 function D.reviewIndex()
-    return { vendor = {}, flip = {} }
+    return { vendor = {}, flip = {}, disenchant = {} }
 end
 
-local function reviewVendor(reviews, reason, g, vendor, now, rows)
-    reviews.vendor[g.key] = nil
-    if (reason ~= "total" and reason ~= "roi") or not vendor or F.AH.refusedByMerchant({ itemID = g.id }) then
+local function clearReviews(reviews, key)
+    local changed
+    for _, rows in pairs(reviews) do
+        if rows[key] then
+            rows[key], changed = nil, true
+        end
+    end
+    return changed
+end
+
+-- A small positive margin is a lead, never an automatic purchase. Keep the
+-- leave-lots preference and the seller-filtered prefix even for a manual review.
+local function vendorLead(reason, g, vendor, now, rows)
+    if
+        (reason ~= "unit" and reason ~= "total" and reason ~= "roi")
+        or not vendor
+        or F.AH.refusedByMerchant({ itemID = g.id })
+    then
         return
     end
     local s = settings()
@@ -349,20 +375,64 @@ local function reviewVendor(reviews, reason, g, vendor, now, rows)
         vendor = vendor,
         vendorOnly = true,
         vendorBudget = math.huge,
-        settings = { vendorMinProfit = s.vendorMinProfit, leaveLots = s.leaveLots, vendorMinDeal = 0, vendorMinROI = 0 },
+        settings = {
+            vendorMinProfit = reason == "unit" and 1 or s.vendorMinProfit,
+            leaveLots = s.leaveLots,
+            vendorMinDeal = 0,
+            vendorMinROI = 0,
+        },
     })
     if preview and preview.profit > 0 then
         finishRoute(preview, g, vendor, now, rows)
+        return preview
+    end
+end
+
+local function reviewVendor(reviews, reason, g, vendor, now, rows)
+    local preview = vendorLead(reason, g, vendor, now, rows)
+    reviews.vendor[g.key] = preview
+    if preview then
         preview.review = reason
         preview.offer, preview.lots = nil, nil
-        reviews.vendor[g.key] = preview
     end
+end
+
+local function disenchantRoute(g, rows, vendor, now, ctx, slice)
+    if g.kind ~= "gear" or not F.Disenchant.active() then
+        return
+    end
+    local de, preview, missing = F.Disenchant.evaluate(rows, g.id, ctx.budget)
+    local reviews = slice and slice.reviews
+    if missing and slice and slice.waitGear then
+        -- A cached vendor price says nothing about item level or quality.
+        local keys = slice.waitGear[g.id]
+        if not keys then
+            keys = {}
+            slice.waitGear[g.id] = keys
+            F.AH.requestItem(g.id)
+        end
+        keys[g.key] = true
+    end
+    local offer = de or preview
+    if offer then
+        local keep = F.Disenchant.sellValue(g.id, g.kind, g.key, vendor, ctx.usual)
+        if keep and U.finite(offer.exit) and keep >= offer.exit then
+            offer.keep = keep
+        end
+    end
+    if preview and reviews then
+        finishRoute(preview, g, vendor, now, rows, ctx)
+        preview.lots = nil
+        reviews.disenchant = reviews.disenchant or {}
+        reviews.disenchant[g.key] = preview
+    end
+    return de
 end
 
 function D.evaluate(g, vendor, history, now, slice)
     local reviews = slice and slice.reviews
     if reviews then
-        reviews.vendor[g.key], reviews.flip[g.key] = nil, nil
+        slice.hadReview = clearReviews(reviews, g.key)
     end
     local why = slice and slice.why
     if why then
@@ -399,6 +469,7 @@ function D.evaluate(g, vendor, history, now, slice)
             end
         end
     end
+    local de = disenchantRoute(g, rows, vendor, now, ctx, slice)
     if slice and slice.reviewsOnly then
         return
     end
@@ -411,16 +482,6 @@ function D.evaluate(g, vendor, history, now, slice)
         reason = "refused"
     end
     local shop = F.Shopping.evaluate(rows, g.key, ctx.budget)
-    local de
-    if g.kind == "gear" and F.Disenchant.active() then
-        de = F.Disenchant.evaluate(rows, g.id, ctx.budget)
-        if de then
-            local keep = F.Disenchant.sellValue(g.id, g.kind, g.key, vendor, ctx.usual)
-            if keep and U.finite(de.exit) and keep >= de.exit then
-                de.keep = keep
-            end
-        end
-    end
     local median, medianWhy = D.evaluateMedian(g, history, now, ctx, slice)
     local lead = compose(deal, shop, de, median)
     if not lead then
@@ -521,13 +582,15 @@ function D.priceDeposits(key, clientPrice, vendor, last, slice)
 end
 
 local function changeRoute(d, mode, replacement)
-    local vendor, shop = D.route(d, "vendor"), D.route(d, "shop")
+    local vendor, shop, de = D.route(d, "vendor"), D.route(d, "shop"), D.route(d, "disenchant")
     if mode == "vendor" then
         vendor = replacement
     elseif mode == "shop" then
         shop = replacement
+    elseif mode == "disenchant" then
+        de = replacement
     end
-    return regroup(d, D.route(d, "flip"), vendor, shop, D.route(d, "disenchant"), D.route(d, "median"))
+    return regroup(d, D.route(d, "flip"), vendor, shop, de, D.route(d, "median"))
 end
 
 function D.lateVendor(g, vendor, now, why, reviews)
@@ -560,6 +623,33 @@ function D.addVendor(old, vendor, scope)
     end
 end
 
+-- Revisit only the gear route. Item data can arrive after the scan or a newer exact check.
+-- A saved scan can supply a review row, never a new purchase route.
+function D.lateDisenchant(g, last, recovered)
+    if not g or g.kind ~= "gear" or not g.rows[1] or F.Shopping.blocked(g.key) then
+        return
+    end
+    local old = D.get(g.key, "all")
+    if old and (old.verified or old.provisional or old.quick or D.route(old, "disenchant")) then
+        return
+    end
+    local vendor = F.AH.vendorPrice(g.id)
+    local rows = F.Sellers.buyRows(g.rows, g.kind, last.scope)
+    local ctx = { budget = D.budget(), usual = D.usualOf(g.key) or g.market }
+    local de = disenchantRoute(g, rows, vendor, last.at, ctx, last)
+    local preview = last.reviews and last.reviews.disenchant and last.reviews.disenchant[g.key]
+    if recovered then
+        if preview then
+            preview.recovered = true
+        end
+    elseif de then
+        finishRoute(de, g, vendor, last.at, rows)
+        D.add(changeRoute(old, "disenchant", de), last.scope)
+    elseif preview then
+        F.Engine.changed()
+    end
+end
+
 local function dropRoute(index, mode)
     local lead = changeRoute(D.list[index], mode)
     if lead then
@@ -581,24 +671,37 @@ function D.removeShop(key, transfer)
     end
 end
 
-function D.refused(id)
+function D.refused(id, mode)
+    mode = mode or "vendor"
     local dropped = false
     local reviews = F.Scan.last and F.Scan.last.reviews
-    for k, d in pairs(reviews and reviews.vendor or {}) do
+    for k, d in pairs(reviews and reviews[mode] or {}) do
         if d.id == id then
-            reviews.vendor[k], dropped = nil, true
+            reviews[mode][k], dropped = nil, true
         end
     end
     for i = #D.list, 1, -1 do
         local d = D.list[i]
-        if d.id == id and D.route(d, "vendor") then
-            dropRoute(i, "vendor")
+        if d.id == id and D.route(d, mode) then
+            dropRoute(i, mode)
             dropped = true
         end
     end
     if dropped then
         F.Engine.changed()
     end
+end
+
+-- A saved scan in a second house can predate a refusal learned elsewhere.
+-- Keep any independent route, but do not revive the rejected one on login.
+function D.restoreAllowed(d)
+    if D.route(d, "vendor") and F.AH.refusedByMerchant(d) then
+        d = changeRoute(d, "vendor")
+    end
+    if d and D.route(d, "disenchant") and F.Disenchant.refuses(d.id) then
+        d = changeRoute(d, "disenchant")
+    end
+    return d
 end
 
 -- How sure a deal is to pay back at its Sells at price (0 to 1, Market.confidence), and the parts
@@ -650,10 +753,12 @@ function D.sureAt(key, price, qty, now)
     local cuts = sales and sales.cuts
     local war = F.Market.priceWar(h, now, rounds)
     local lots, lotsAt = h and h.lots, h and h.lotsAt
+    local site = h and h.community
     local slots = D.sureCache[key]
     if
         not slots
         or slots.scope ~= scope
+        or slots.site ~= site
         or slots.data ~= data
         or slots.at ~= at
         or slots.watched ~= watched
@@ -673,6 +778,7 @@ function D.sureAt(key, price, qty, now)
             war = war,
             lots = lots,
             lotsAt = lotsAt,
+            site = site,
             prices = {},
         }
         D.sureCache[key] = slots
@@ -681,7 +787,9 @@ function D.sureAt(key, price, qty, now)
     if c and now >= c.at and now - c.at < D.SURE_KEEP then
         return c.sure, c.parts
     end
-    local sure, parts = F.Market.confidence(h, price, 1, now, D.trust(key, now), nil, rounds)
+    -- The site's rate, when there is one, is the prior of the item's own sales (Market.confidence).
+    local prior = site and importedRate(key, h, price, now)
+    local sure, parts = F.Market.confidence(h, price, 1, now, D.trust(key, now), nil, rounds, prior)
     for old, entry in pairs(slots.prices) do
         if now < entry.at or now - entry.at >= D.SURE_KEEP then
             slots.prices[old] = nil
@@ -918,7 +1026,7 @@ end
 -- A site estimate belongs to one exact item in one auction house. A stale
 -- view can still hold the previous house's history while the UI switches.
 -- Cross-house comparisons explicitly supply their destination history.
-local function importedRate(key, h, price, now, history)
+function importedRate(key, h, price, now, history)
     local c = type(h) == "table" and h.community
     if type(c) ~= "table" then
         return nil
@@ -1028,11 +1136,45 @@ function D.sureOf(key, price, qty, now)
     if U.finite(sure) then
         return sure, false
     end
+    local site = D.siteSure(key, price, qty, now)
+    if U.finite(site) then
+        return site, true
+    end
     local other = D.otherEstimate(key, price, qty, now)
     if other and U.finite(other.sure) then
         return other.sure, true
     end
     return nil, false
+end
+
+-- Sure from the site's community scans alone (Market.rateConfidence), for an item none of the
+-- player's own scan pairs has measured yet: the rate Est./day falls back to (importedRate) over the
+-- hours the community watched it. Nil without a current site rate.
+-- Kept D.SURE_KEEP seconds a key and price, as D.sureAt: the pages ask for it on every refresh.
+D.siteSureCache = setmetatable({}, { __mode = "k" })
+function D.siteSure(key, price, qty, now)
+    if not key or not U.finite(price) or price <= 0 then
+        return nil
+    end
+    now = now or clock()
+    local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    local c = type(h) == "table" and h.community
+    if type(c) ~= "table" then
+        return nil
+    end
+    local slots = D.siteSureCache[c]
+    if not slots then
+        slots = {}
+        D.siteSureCache[c] = slots
+    end
+    local hit = slots[price]
+    if hit and now >= hit.at and now - hit.at < D.SURE_KEEP then
+        return hit.sure or nil
+    end
+    local rate, siteAt = importedRate(key, h, price, now)
+    local sure = rate and F.Market.rateConfidence(h, rate, c.h, price, qty, now, siteAt, D.trust(key, now))
+    slots[price] = { at = now, sure = sure or false }
+    return sure
 end
 
 -- Est./day as every page shows it: D.saleability, else D.otherEstimate (`sibling`: its count).
@@ -1354,6 +1496,48 @@ function D.get(key, mode)
     return lookup(key, mode, false)
 end
 
+local function reviewRows(mode)
+    local last = F.Scan.last
+    if settings().reviewLeads == false or not last or not last.reviews or last.scope ~= F.Engine.scope() then
+        return
+    end
+    if mode == "disenchant" and not F.Disenchant.active() then
+        return
+    end
+    return last.reviews[mode]
+end
+
+local function reviewAllowed(d)
+    return d and d.review and not F.Shopping.blocked(d.key) and not U.otherLanguage(d.key) and F.Sellers.allowed(d)
+end
+
+-- One selection only. This never enters D.list, saved scans, Buy first, alerts
+-- or Buy next. Replacing the underlying review invalidates its approval.
+local function approvedVendor(key)
+    local d = D.vendorApproval
+    if not d or d.key ~= key then
+        return
+    end
+    local rows, screen = reviewRows("vendor"), F.Engine.screen()
+    local lead = rows and rows[key]
+    if
+        screen.section == "deals"
+        and screen.filter == "vendor"
+        and screen.selected == key
+        and lead == d.approvedLead
+        and reviewAllowed(lead)
+        and lead.checkedAt
+        and not lead.limitsChanged
+        and not lead.provisional
+        and d.verified
+        and clock() - d.verified <= D.FRESH
+        and F.AH.vendorPrice(d.id) == d.exit
+    then
+        return d
+    end
+    D.vendorApproval = nil
+end
+
 function D.forPurchase(key, mode)
     if mode == "browse" then
         local d = D.browseOffer
@@ -1362,19 +1546,11 @@ function D.forPurchase(key, mode)
         end
         return nil
     end
-    return lookup(key, mode, true)
-end
-
-local function reviewRows(mode)
-    local last = F.Scan.last
-    if settings().reviewLeads == false or not last or not last.reviews or last.scope ~= F.Engine.scope() then
-        return
+    local d = lookup(key, mode, true)
+    if not d and (mode or D.view) == "vendor" then
+        return approvedVendor(key)
     end
-    return last.reviews[mode]
-end
-
-local function reviewAllowed(d)
-    return d and d.review and not F.Shopping.blocked(d.key) and not U.otherLanguage(d.key) and F.Sellers.allowed(d)
+    return d
 end
 
 function D.review(key, mode)
@@ -1400,7 +1576,7 @@ function D.appendReviews(mode, out)
         if not busy[k] and reviewAllowed(d) then
             n = n + 1
             if out then
-                out[#out + 1] = d
+                out[#out + 1] = mode == "vendor" and approvedVendor(k) or d
             end
         end
     end
@@ -1421,8 +1597,9 @@ function D.visible(filter)
 end
 
 -- Exact search
--- D.search = { key, item, at, pages, source, callbacks }. Foreground work is FIFO;
--- a background retry has its own slot and can never replace a player's request.
+-- Foreground work is FIFO except for the latest explicit row selection. It
+-- takes the next safe slot, never the reply to a search already on the wire.
+local selection
 D.requests = {}
 D.queued = {} -- queued key -> request; batch setup remains linear even for a whole category
 D.sent = {} -- successful or attempted new searches during the last rolling minute
@@ -1434,8 +1611,16 @@ function D.searching()
 end
 
 -- A recent selection (D.SELECTED_HOLD), or the pointer on Buy: leave the connection for purchasing.
+local function purchaseSelection(ui)
+    if ui.section == "shop" then
+        return F.Shopping.savedDeal(ui.selected)
+    elseif ui.section == "deals" then
+        return D.forPurchase(ui.selected, ui.simple and "all" or nil)
+    end
+end
+
 local function selectedHold(ui)
-    local selected = D.forPurchase(ui.selected, ui.simple and "all" or nil)
+    local selected = purchaseSelection(ui)
     if not selected then
         return false
     end
@@ -1458,7 +1643,7 @@ function D.buyHolding(key)
         return true
     end
     local ui = F.Engine.screen()
-    if not ui.frame or not ui.shown or ui.section ~= "deals" then
+    if not ui.frame or not ui.shown then
         return false
     end
     if key ~= nil and key == ui.selected then
@@ -1504,10 +1689,10 @@ end
 -- turning to "queued" with every message of the sniper. Check all goes on (D.buyHolding).
 function D.dealHolding()
     local ui = F.Engine.screen()
-    if not (ui.frame and ui.shown and ui.pointer and ui.section == "deals") then
+    if not (ui.frame and ui.shown and ui.pointer) then
         return false
     end
-    local d = D.forPurchase(ui.selected, ui.simple and "all" or nil)
+    local d = purchaseSelection(ui)
     return d ~= nil and d.verified ~= nil and clock() - d.verified <= D.FRESH
 end
 
@@ -1535,7 +1720,7 @@ function D.holding()
     if ui.housePage or D.sellHolding() then
         return true
     end
-    return ui.section == "deals" and selectedHold(ui)
+    return selectedHold(ui)
 end
 
 -- What may be spent now: the money in the bags, and no more than what is left of this visit's
@@ -1691,12 +1876,43 @@ function D.foreground()
     end
 end
 
+function D.checkProgress(key)
+    if not key then
+        return nil, 0
+    end
+    local r = D.search and D.search.key == key and D.search or D.queued[key]
+    if not r then
+        return D.pending(key) and "queued" or nil, 0
+    end
+    local now = precise()
+    local elapsed = math.max(0, math.floor(now - (r.selectedAt or r.createdAt or now)))
+    if r ~= D.search then
+        return "queued", elapsed
+    end
+    if r.phase == "browse" or r.phase == "prices" then
+        return "browse", elapsed
+    end
+    local pages = (r.phase == "keys" and r.keyPages or r.pages) or 0
+    if r.waitPage or pages > 0 then
+        return "pages", elapsed, pages + (r.waitPage and 2 or 1)
+    end
+    if r.phase == "keys" and r.keys and #r.keys > 1 then
+        return "versions", elapsed, r.keyIndex, #r.keys
+    end
+    return "checking...", elapsed
+end
+
+local function before(r, other, ahead)
+    local p, q = priority(r), priority(other)
+    return p < q or p == q and (r == selection or ahead and other ~= selection)
+end
+
 local function queueRequest(r, ahead)
     local pos = #D.requests + 1
     local last = D.requests[#D.requests]
-    if last and (priority(last) > priority(r) or ahead and priority(last) == priority(r)) then
+    if last and before(r, last, ahead) then
         for i, queued in ipairs(D.requests) do
-            if priority(queued) > priority(r) or ahead and priority(queued) == priority(r) then
+            if before(r, queued, ahead) then
                 pos = i
                 break
             end
@@ -1808,6 +2024,9 @@ local function completeRequest(r, rows, complete)
         return
     end
     r.completed = true
+    if selection == r then
+        selection = nil
+    end
     if not D.clearing then
         traceEnd(r, rows, complete)
     end
@@ -2026,7 +2245,7 @@ local function refusal(r, now)
     -- The quick check gives way to the player's searches (it is asked again later).
     elseif D.pre and priority(r) > (D.pre.quick and 1 or 0) then
         return "pre_query"
-    elseif priority(r) > 0 and D.buyHolding(r.key) then
+    elseif (priority(r) > 0 or r.selectedAt and r ~= selection) and D.buyHolding(r.key) then
         return "buy_hold"
     elseif not F.AH.isOpen() then
         return "ah_closed"
@@ -2110,6 +2329,7 @@ local function startRequest(r, index)
         cached, every = F.AH.cachedKeys(r.item)
     end
     local plain = not (cached or r.item.kind == "gear" or D.byName[r.item.id])
+    local byName = not plain and not cached and F.AH.canSearchGear()
     if
         not plain
         and not cached
@@ -2128,7 +2348,11 @@ local function startRequest(r, index)
         local pendingInfo = priority(r) == 1 and batch and batch.infoAt and batch.infoAt[r.key]
         local since = D.infoSince[r.key] or pendingInfo or now
         D.infoSince[r.key] = since
-        if now - since < 2 then
+        -- Some ordinary items (recipes and quest items included) have no
+        -- zero-level key. Resolve the real key immediately if we know the name.
+        if r == selection and plain and r.item.kind == "item" and F.AH.canSearchGear() and U.itemInfo(r.item.id) then
+            byName = true
+        elseif now - since < 2 then
             noteHeld(r, "item_info", now)
             return false
         end
@@ -2168,11 +2392,10 @@ local function startRequest(r, index)
     local ok
     -- Gear, and items whose plain search got no answer, are searched by name: a browse lists their
     -- exact item keys, then each key is searched.
-    local byName = (r.item.kind == "gear" or D.byName[r.item.id]) and F.AH.canSearchGear()
     if cached then
         -- Its versions are known from an earlier browse: they are searched straight away.
-        r.phase, r.keys, r.keyIndex, r.found, r.foundIDs, r.allComplete, r.cached =
-            "keys", cached, 0, {}, {}, true, not r.inspect
+        r.phase, r.keys, r.keyIndex, r.found, r.foundIDs, r.allComplete = "keys", cached, 0, {}, {}, true
+        r.cached = not (r.inspect or r.item.level or r.item.battlePetSpeciesID)
         r.every, r.shared = every and r.item.kind == "gear", {}
         -- Many versions: their prices first, in one query, and only the versions listed are read
         -- (a deal check: only those within its reach). A ring of 35 versions took 25 s of My
@@ -2201,6 +2424,7 @@ local function startRequest(r, index)
     if byName then
         -- Gear: a browse by name first (its item-key versions), then each version (see AH.lua).
         r.phase, r.keys, r.keyIndex, r.found, r.foundIDs, r.allComplete = "browse", nil, 0, {}, {}, true
+        r.cached = nil
         -- A browse somebody else sent just before may answer in place of this one.
         r.foreign = browseForeign(r.item.id)
         F.Sniper.yield()
@@ -2252,7 +2476,7 @@ end
 function D.enqueue(key, callback, identity, fast, ahead, inspect, purpose)
     local listings = purpose == true or purpose == "listings"
     local dealCheck = purpose == "batch"
-    local dealPages = dealCheck or purpose == "verify"
+    local dealPages = dealCheck or purpose == "verify" or purpose == "selection"
     if D.clearing or not F.AH.isOpen() then
         return false
     end
@@ -2294,18 +2518,6 @@ function D.enqueue(key, callback, identity, fast, ahead, inspect, purpose)
         -- Only a single check asked by a click marks it (not Check all's, which a click starts too).
         r.click = r.click or not fast and F.Engine.interacting()
         addCallback(r, callback, identity)
-        if D.search == r then
-            F.Engine.changed()
-            return true
-        end
-        if D.queued[key] then
-            for i, queued in ipairs(D.requests) do
-                if queued == r then
-                    table.remove(D.requests, i)
-                    break
-                end
-            end
-        end
     else
         r = newRequest(key, callback, "manual", identity, fast, inspect)
         if not r then
@@ -2314,7 +2526,22 @@ function D.enqueue(key, callback, identity, fast, ahead, inspect, purpose)
         r.listings, r.dealCheck, r.dealPages = listings, dealCheck, dealPages
         r.click = not fast and F.Engine.interacting()
     end
-    if D.search and priority(D.search) > priority(r) then
+    if purpose == "selection" then
+        selection, r.selectedAt = r, precise()
+    end
+    if D.search == r then
+        F.Engine.changed()
+        return true
+    end
+    if D.queued[key] then
+        for i, queued in ipairs(D.requests) do
+            if queued == r then
+                table.remove(D.requests, i)
+                break
+            end
+        end
+    end
+    if D.search and before(r, D.search) then
         parkSearch()
     end
     local batch = D.batch
@@ -2567,6 +2794,7 @@ function nextGearKey(s)
             and not s.reused
             and not s.pruned
             and not s.ownSkipped
+            and not s.item.level
             and s.item.name
             and s.item.name ~= ""
             and s.found[1]
@@ -2581,7 +2809,13 @@ function nextGearKey(s)
     end
     -- Yield between versions: the next frame can serve a new click or purchase first.
     s.phase, s.at, s.waitKey = "keys", clock(), true
-    if priority(s) == 0 and (isClick(s) or not F.Scan.blocking()) and not F.Trade.busy() and F.AH.ready() then
+    if
+        priority(s) == 0
+        and (not selection or selection == s)
+        and (isClick(s) or not F.Scan.blocking())
+        and not F.Trade.busy()
+        and F.AH.ready()
+    then
         s.waitKey, s.budgetAt = nil, precise()
         if not pcall(F.AH.searchKey, key, s.inspect) then
             finishSearch(nil, false)
@@ -2615,7 +2849,9 @@ function D.shareSweep(id, done, shared, keys, readAt)
         if
             r.item.kind == "gear"
             and r.item.id == id
+            and not r.item.level
             and r.key ~= done
+            and not r.selectedAt
             and not r.waitKey
             and not r.inspect
             and not r.listings
@@ -2909,6 +3145,7 @@ local function sameKey(a, b)
         and a.itemID == b.itemID
         and (a.itemSuffix or 0) == (b.itemSuffix or 0)
         and (a.itemLevel or 0) == (b.itemLevel or 0)
+        and (a.battlePetSpeciesID or 0) == (b.battlePetSpeciesID or 0)
 end
 
 -- An item-key version holds an auction of the player's own: WoW Forever never answers a search
@@ -2964,6 +3201,19 @@ function D.onResults(itemID, searchKey)
         return
     end
     local s = D.search
+    if s and s.item.id == itemID then
+        -- Late events must not certify a selected listing via the passive
+        -- learning path, or answer a version we have not sent yet.
+        local itemEvent = type(searchKey) == "table"
+        if
+            s.waitKey
+            or itemEvent == (s.item.kind == "commodity")
+            or itemEvent and (searchKey.battlePetSpeciesID or 0) ~= (s.item.battlePetSpeciesID or 0)
+            or s.selectedAt and s.phase and (s.phase ~= "keys" or not sameKey(searchKey, s.keys[s.keyIndex]))
+        then
+            return
+        end
+    end
     if s and s.phase == "keys" and s.item.id == itemID and sameKey(searchKey, s.keys[s.keyIndex]) then
         local ok, rows, complete, count, version = pcall(F.AH.rows, s.item, searchKey, true)
         -- Pages are counted in results (AH.rows), not in the rows kept: a page of only other
@@ -3086,7 +3336,9 @@ function D.learn(itemID, searchKey)
         return
     end
     local keys = {}
-    if kind == "gear" then
+    if type(searchKey) == "table" and (searchKey.battlePetSpeciesID or 0) ~= 0 then
+        keys[1] = F.AH.browseIdentity({ id = itemID, itemKey = searchKey })
+    elseif kind == "gear" then
         local history = F.Data.market(F.db, D.scope).history
         keys = F.Sniper.gearFor(itemID, { scope = D.scope, history = history }) or keys
     else
@@ -3202,6 +3454,7 @@ end
 -- Closing the house cancels queued work too, so reopening cannot replay old selections.
 function D.clear()
     D.browseOffer = nil
+    D.vendorApproval = nil
     D.sureCache = {}
     D.clearing = true
     local active, requests, background = D.search, D.requests, D.backgroundRetry
@@ -3239,8 +3492,7 @@ local function invalidateScanRows(key, id)
     if last.restoreReviews then
         last.restoreReviews.checked[key] = true
     end
-    if last.reviews and (last.reviews.vendor[key] or last.reviews.flip[key]) then
-        last.reviews.vendor[key], last.reviews.flip[key] = nil, nil
+    if last.reviews and clearReviews(last.reviews, key) then
         F.Engine.changed()
     end
     local group = last.groups and last.groups[key]
@@ -3611,7 +3863,7 @@ function D.startBatch(scope, keys, mode, bulk, liveLimit)
     batch.send = send
     local requested = {}
     for i, item in ipairs(batch.items) do
-        if verifyDeals and item.kind == "gear" then
+        if verifyDeals and item.kind == "gear" and not item.level then
             batch.gearByID = batch.gearByID or {}
             local siblings = batch.gearByID[item.id] or {}
             batch.gearByID[item.id] = siblings
@@ -3925,7 +4177,8 @@ local function screenReview(batch, pre, low, i, d, now)
         local t = F.Market.thresholds(settings())
         local gain = d.vendor - unit
         local total = gain * pre.quantities[item.id]
-        if gain >= math.max(1, t.vendorMinProfit) and (total < t.vendorMinDeal or gain / unit < t.vendorMinROI) then
+        local belowUnit = gain < math.max(1, t.vendorMinProfit)
+        if gain > 0 and (belowUnit or total < t.vendorMinDeal or gain / unit < t.vendorMinROI) then
             if item.kind == "gear" then
                 local keys = F.AH.cachedKeys(item)
                 local seen = pre.prices[item.id]
@@ -3935,7 +4188,7 @@ local function screenReview(batch, pre, low, i, d, now)
                     end
                 end
             end
-            d.review = total < t.vendorMinDeal and "total" or "roi"
+            d.review = belowUnit and "unit" or total < t.vendorMinDeal and "total" or "roi"
             return "review"
         end
     end
@@ -4435,6 +4688,7 @@ end
 
 function D.verify(key, callback, source)
     local batch = D.batch
+    local purpose = source == "selection" and "selection" or "verify"
     if
         not callback
         and source ~= "auto"
@@ -4442,7 +4696,7 @@ function D.verify(key, callback, source)
         and batch.verifyDeals
         and (batch.pending[key] or deferred(batch, key))
     then
-        return D.enqueue(key, nil, nil, nil, nil, nil, "verify")
+        return D.enqueue(key, nil, nil, nil, nil, nil, purpose)
     end
     local done = function(k, rows, complete)
         if source ~= "auto" and not (rows and complete) then
@@ -4453,7 +4707,62 @@ function D.verify(key, callback, source)
     if source == "auto" then
         return D.request(key, done, source, true)
     end
-    return D.enqueue(key, done, callback or D.verifyCallback, nil, nil, nil, "verify")
+    return D.enqueue(key, done, callback or D.verifyCallback, nil, nil, nil, purpose)
+end
+
+-- Explicit, one-use exception to the profit thresholds. The item must already
+-- have a real price. Check it again and refuse any increase in cost or quantity.
+function D.approveVendorReview(key)
+    local lead, screen = D.review(key, "vendor"), F.Engine.screen()
+    if
+        not lead
+        or not lead.checkedAt
+        or lead.limitsChanged
+        or lead.provisional
+        or lead.profit <= 0
+        or screen.section ~= "deals"
+        or screen.filter ~= "vendor"
+        or screen.selected ~= key
+        or D.pending(key)
+        or F.Trade.busy()
+        or F.Trade.run
+        or F.Scan.blocking()
+    then
+        return false
+    end
+    local scope = F.Engine.scope()
+    F.Engine.input()
+    return D.verify(key, function(_, _, rows)
+        local current, ui = D.review(key, "vendor"), F.Engine.screen()
+        if
+            not rows
+            or not current
+            or scope ~= F.Engine.scope()
+            or ui.section ~= "deals"
+            or ui.filter ~= "vendor"
+            or ui.selected ~= key
+            or current.vendor ~= lead.vendor
+            or current.qty ~= lead.qty
+            or current.cost > lead.cost
+            or current.maxUnit > lead.maxUnit
+        then
+            return
+        end
+        local usable = F.Sellers.buyRows(rows, current.kind, scope)
+        local d = vendorLead(current.review, current, current.vendor, clock(), usable)
+        if not d or d.cost ~= current.cost or d.qty ~= current.qty then
+            return
+        end
+        D.fitWallet(d)
+        if d.short or d.profit <= 0 or d.kind ~= "commodity" and not d.lots[1].auctionID then
+            F.Engine.notify(d.short and "no_money" or "verify_first")
+            return
+        end
+        d.verified, d.approvedLead = current.checkedAt, current
+        D.vendorApproval = d
+        F.Engine.urgent = true
+        F.Engine.changed()
+    end)
 end
 
 -- A purchase went through: the deal is evaluated again from the rows of its check, less what was
@@ -4468,7 +4777,7 @@ function D.afterPurchase(op)
         F.Scan.last.purchased[op.key] = true
         local reviews = F.Scan.last.reviews
         if reviews then
-            reviews.vendor[op.key], reviews.flip[op.key] = nil, nil
+            clearReviews(reviews, op.key)
         end
     end
     local d = D.get(op.key, "all")
@@ -4521,12 +4830,13 @@ function D.verifyCallback(k, rows, complete, callback)
         end
         if shared and shared.evaluated then
             if callback then
-                callback(shared.live, shared.reason)
+                callback(shared.live, shared.reason, rows)
             end
             return
         end
         local scope, now = F.Engine.scope(), shared and shared.at or clock()
         F.Sellers.observeLow(k, rows, scope, now)
+        F.Shopping.observe(k, rows, scope, now)
         local last = F.Scan.last
         local tracked = last and last.groups and last.groups[k] and last.scope == scope
         if not rows[1] then
@@ -4566,17 +4876,16 @@ function D.verifyCallback(k, rows, complete, callback)
             last.restoreReviews.checked[k] = true
         end
         local slice = reviews and { why = {}, reviews = reviews } or nil
-        local hadReview = reviews and (reviews.vendor[k] or reviews.flip[k])
         local live, reason = D.evaluate(g, F.AH.vendorPrice(item.id), history, now, slice)
+        local changed = slice and slice.hadReview
         if reviews then
-            if reviews.vendor[k] then
-                reviews.vendor[k].checkedAt = now
-            end
-            if reviews.flip[k] then
-                reviews.flip[k].checkedAt = now
+            for _, byKey in pairs(reviews) do
+                if byKey[k] then
+                    byKey[k].checkedAt, changed = now, true
+                end
             end
         end
-        if hadReview or reviews and (reviews.vendor[k] or reviews.flip[k]) then
+        if changed then
             F.Engine.changed()
         end
         if reviews and reviews.flip[k] and reviews.flip[k].pendingDeposit then
@@ -4598,7 +4907,7 @@ function D.verifyCallback(k, rows, complete, callback)
             shared.evaluated, shared.live, shared.reason = true, live, reason
         end
         if callback then
-            callback(live, reason)
+            callback(live, reason, rows)
         end
     elseif callback then
         callback(nil, "search_failed")
@@ -4763,7 +5072,7 @@ function D.step()
     -- between its versions by it gives way to a click.
     local blocking = F.Scan.blocking()
     local first = s and s.waitKey and nextRequest(blocking)
-    if s and s.waitKey and first and (priority(first) < priority(s) or batchHeld(s) or blocking and not isClick(s)) then
+    if s and s.waitKey and first and (before(first, s) or batchHeld(s) or blocking and not isClick(s)) then
         parkSearch()
         s = nil
     end
@@ -4824,7 +5133,19 @@ function D.step()
         nextGearKey(s)
         s = D.search
     end
-    if s and not s.waitKey and s.phase ~= "prices" and now - s.at > (s.fast and D.FAST_WAIT or D.ANSWER_WAIT) then
+    -- If the server ignores an item's zero-level key, let a click resolve
+    -- its real key by name after the usual version wait. This never approves
+    -- a purchase: a matching, complete live answer is still required.
+    local resolve = s
+        and s.item.kind == "item"
+        and not s.byNameTried
+        and (not s.phase or s.selectedAt and s.cached and #s.keys == 1)
+        and F.AH.canSearchGear()
+    local wait = s and (s.fast or s.selectedAt) and D.FAST_WAIT or D.ANSWER_WAIT
+    if resolve and s.selectedAt then
+        wait = D.VERSION_WAIT
+    end
+    if s and not s.waitKey and s.phase ~= "prices" and now - s.at > wait then
         -- Nobody else sells it (only yours): no retry by name, it is answered as such.
         local alone = onlyYours(s.key)
         if s.waitPage or (s.pages or 0) > 0 or (s.keyPages or 0) > 0 then
@@ -4849,9 +5170,12 @@ function D.step()
                 now - s.at
             )
             s.keyPages, s.keyRows, s.waitKey, s.at = 0, nil, true, now
-        elseif not alone and s.item.kind == "item" and not s.phase and F.AH.canSearchGear() and not s.byNameTried then
+        elseif not alone and resolve then
             -- No answer to the plain search: tried again at once by name (a browse lists the
             -- item's exact keys, then each is searched), as gear is. Remembered for next time.
+            if s.cached then
+                F.AH.forgetKeys(s.item.id)
+            end
             D.byName[s.item.id] = true
             s.byNameTried = true
             D.search = nil

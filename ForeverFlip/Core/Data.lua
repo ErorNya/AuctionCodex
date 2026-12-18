@@ -32,6 +32,7 @@ D.DEFAULTS = {
     alertDuration = 4,
     alertMinProfit = 50, -- copper: smaller deals are listed without a notice
     tooltipPrices = true, -- price history lines in item tooltips
+    tooltipCompact = false, -- show only key price, profit and risk tooltip lines
     undercutPercent = 0, -- 0: one legal price step below the cheapest other seller
     minPricePercent = 0, -- never post below this share of the usual price (0 = off)
     maxPricePercent = 2, -- a cheapest seller above this share of the usual price is ignored
@@ -69,6 +70,7 @@ D.DEFAULTS = {
     tellAuctions = true, -- chat lines: an auction undercut, a cancelled one back in the bags
     uiScalePercent = 100, -- relative to the original, automatically fitted windows
     pixelPerfect = false, -- keep the last manual percentage while matching the display
+    windowEdgeDock = true, -- allow the main window to tuck behind a screen edge like TSM
     startTab = "codex",
     logTabMade = false, -- the tab was made once; a closed tab is not made again by itself
     -- A whole vendor deal must bring 10 silver and 5% (Market.THRESHOLDS): smaller ones cost more
@@ -128,6 +130,18 @@ D.PRESETS = {
         itemShare = 0.15,
         alertMinProfit = 100,
     },
+    -- A vendor-hunter profile favours low-risk NPC flips. It keeps auction resale
+    -- selective while allowing small, repeatable vendor opportunities through.
+    vendorHunter = {
+        minROI = 0.15,
+        minProfit = 75,
+        vendorMinProfit = 1,
+        vendorMinDeal = 1,
+        vendorMinROI = 0,
+        spendShare = 0.65,
+        itemShare = 0.35,
+        alertMinProfit = 15,
+    },
 }
 -- A brand-new profile (no saved file) starts on Careful; a profile that exists keeps every value
 -- the player has, so an update never changes thresholds behind the player's back.
@@ -160,6 +174,8 @@ function D.open(saved)
     db.refused = type(db.refused) == "table" and db.refused or {}
     db.markets = type(db.markets) == "table" and db.markets or {}
     db.chars = type(db.chars) == "table" and db.chars or {}
+    db.characterIdentity = type(db.characterIdentity) == "table" and db.characterIdentity or {}
+    db.identityCollisions = type(db.identityCollisions) == "table" and db.identityCollisions or {}
     D.migrate(db)
     return db
 end
@@ -283,6 +299,20 @@ D.MIGRATIONS = {
         s.startTab = "codex"
         s.mode = s.openSimple and "simple" or "expert"
         s.logTabMade = false
+    end,
+    -- 9: per-item posting rules and posting groups were removed. Global selling settings and
+    -- stock positions remain the source of truth, so discard the obsolete saved tables.
+    function(db)
+        db.rules = nil
+        db.groupOf = nil
+        db.groupRules = nil
+    end,
+    -- 10: keep a character's stable GUID and full name beside the legacy owner key.  The
+    -- owner key is still accepted for old files, while a later character with the same first
+    -- name is assigned a GUID suffix instead of silently merging its journal and stock.
+    function(db)
+        db.characterIdentity = type(db.characterIdentity) == "table" and db.characterIdentity or {}
+        db.identityCollisions = type(db.identityCollisions) == "table" and db.identityCollisions or {}
     end,
 }
 D.SCHEMA_VERSION = #D.MIGRATIONS

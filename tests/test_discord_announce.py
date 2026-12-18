@@ -1,6 +1,7 @@
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import discord_announce as announce  # noqa: E402
@@ -53,6 +54,18 @@ class DiscordAnnounceTest(unittest.TestCase):
     def test_only_a_discord_webhook_is_used(self):
         with self.assertRaises(ValueError):
             announce.send("https://example.com/api/webhooks/1/a", {})
+
+    def test_new_posts_use_forever_flip_avatar(self):
+        with mock.patch.dict("os.environ", {}, clear=True):
+            payload = announce.post_payload({"content": "release"})
+        self.assertEqual(payload["username"], "Forever Flip Releases")
+        self.assertEqual(payload["avatar_url"], announce.DEFAULT_RELEASE_AVATAR_URL)
+
+        with mock.patch.dict("os.environ", {"DISCORD_RELEASE_AVATAR_URL": "https://example.test/flip.png"}):
+            self.assertEqual(
+                announce.post_payload({})["avatar_url"],
+                "https://example.test/flip.png",
+            )
 
 
 if __name__ == "__main__":

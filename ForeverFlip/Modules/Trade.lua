@@ -57,6 +57,8 @@ end
 function T.canBuy(deal)
     return deal
         and not deal.review
+        and (not deal.approvedLead or F.Deals.forPurchase(deal.key, "vendor") == deal)
+        and (deal.mode ~= "vendor" or not F.AH.refusedByMerchant(deal))
         and not deal.pendingDeposit
         and not deal.limitsChanged
         and not deal.provisional
@@ -93,10 +95,29 @@ end
 -- The deal's lot can be bought from its check: a commodity always, an item only while its search
 -- is the last item search (the server sells it from that search alone).
 local function lotReady(deal)
-    return deal.kind == "commodity" or F.AH.searchedLast(deal.id)
+    return deal.kind == "commodity" or F.AH.searchedLast(deal.id, deal.key)
 end
 
 -- Selection and mouse movement may prepare read-only data; buying still needs a click.
+-- An explicit row click asks for the exact lots again, even after Check all.
+-- Invalidate every route for this key while the shared request is pending.
+function T.checkSelection(key)
+    if not key or not F.AH.isOpen() then
+        return false
+    end
+    F.Engine.input()
+    T.cancel()
+    F.Deals.vendorApproval = nil
+    local deal = F.Deals.get(key, "all")
+    if deal then
+        for route in F.Deals.eachRoute(deal) do
+            route.verified = nil
+        end
+    end
+    F.Engine.message = nil
+    return F.Deals.verify(key, nil, "selection")
+end
+
 function T.prepareBuy(key, mode)
     local deal = F.Deals.forPurchase(key, mode)
     if not deal or T.busy() or not F.AH.isOpen() then
@@ -151,6 +172,9 @@ end
 
 -- `mode` (optional): the route to buy of a lot that pays both ways (Deals.get); else the page's.
 function T.buy(key, mode)
+    if T.ambiguous and clock() - (T.ambiguous.at or 0) > 30 then
+        T.ambiguous = nil
+    end
     local deal = F.Deals.forPurchase(key, mode)
     if not T.canBuy(deal) then
         return false, "verify_first"
@@ -187,7 +211,7 @@ function T.buy(key, mode)
     if not T.wayFree() then
         return false, "buy_busy"
     end
-    if deal.kind ~= "commodity" and deal.id and not F.AH.searchedLast(deal.id) then
+    if deal.id and not lotReady(deal) then
         -- Another item was searched since this lot was read: the server would drop the purchase.
         -- The lot is read again (it goes first), and the next click buys.
         T.prepareBuy(deal.key, mode)
@@ -223,8 +247,16 @@ function T.buy(key, mode)
         op.shopMin = deal.shopMin
         op.sellerLots = deal.sellerLots
         op.state, op.qty, op.cost, op.estimate = "quote", deal.qty, deal.cost, deal.cost
+        -- Подія ціни може надійти ще до повернення з виклику аукціону.
+        T.op = op
         if not pcall(F.AH.quote, deal.id, deal.qty) then
+            if T.op == op then
+                T.op = nil
+            end
             return false, "error"
+        end
+        if T.op ~= op then
+            return false, op.result or "price_changed"
         end
     else
         local lot = deal.lots and deal.lots[1]
@@ -236,8 +268,8 @@ function T.buy(key, mode)
         if not pcall(F.AH.buyItem, lot.auctionID, lot.unit) then
             return false, "error"
         end
+        T.op = op
     end
-    T.op = op
     -- Money leaving the wallet from now on may be this purchase: an earlier one reported as not gone
     -- through is no longer watched for (T.onMoney).
     T.late = nil
@@ -687,7 +719,7 @@ local function bookPurchase(c, op, name, source)
         strategy = op.strategy,
         plan = op.plan or false,
     })
-    if op.route == "shop" and op.mode == "flip" and not op.plan then
+    if op.route == "shop" and (op.mode == "flip" or op.shoppingRule) and not op.plan then
         F.Shopping.bought(op.key, op.qty, op.strategy, op)
     end
 end
@@ -1128,86 +1160,6 @@ function T.checkPrice(key, callback, fast, ahead)
     end, callback or rememberPrice, fast, ahead)
 end
 
--- Posting rules
--- Per item (F.db.rules[key]): min = never post below, normal = price when nobody else sells or the
--- others ask too much, max = above it the cheapest other seller is ignored, keep = units that stay
--- in the bags. Settings give the defaults: undercut (one legal step or a percent), a minimum and a
--- maximum as a percent of the usual price, and what to do below the minimum (hold or post at it).
--- A rule as saved: whole positive numbers only, nil when nothing is left (one form for an item's rule
--- and a group's).
-local function cleanRule(rule)
-    local clean = {}
-    for _, field in ipairs({ "min", "normal", "max", "keep" }) do
-        local v = rule and rule[field]
-        if U.finite(v) and v > 0 then
-            clean[field] = math.floor(v)
-        end
-    end
-    return next(clean) and clean or nil
-end
-
-function T.rule(key)
-    local r = F.db.rules and F.db.rules[key]
-    if type(r) == "table" then
-        return r
-    end
-    -- Groups: items of one group share its rule (F.db.groupRules[name]) unless they have their own.
-    local group = T.groupOf(key)
-    local g = group and F.db.groupRules and F.db.groupRules[group]
-    return type(g) == "table" and g or nil
-end
-
--- The group an item is in (F.db.groupOf[key] = name), or nil.
-function T.groupOf(key)
-    local g = key and type(F.db.groupOf) == "table" and F.db.groupOf[key]
-    return type(g) == "string" and g ~= "" and g or nil
-end
-
--- Puts an item into a group (an empty name takes it out) and, with `rule`, gives the group that
--- rule: every item of the group posts by it. The item's own rule is dropped, so the group's counts.
-function T.setGroup(key, name, rule)
-    if not key then
-        return
-    end
-    name = type(name) == "string" and name:match("^%s*(.-)%s*$") or ""
-    F.db.groupOf = type(F.db.groupOf) == "table" and F.db.groupOf or {}
-    if name == "" then
-        F.db.groupOf[key] = nil
-        F.Engine.changed()
-        return
-    end
-    local joining = F.db.groupOf[key] ~= name
-    F.db.groupOf[key] = name
-    if rule then
-        F.db.groupRules = type(F.db.groupRules) == "table" and F.db.groupRules or {}
-        local clean = cleanRule(rule)
-        -- Empty fields while joining a group say nothing about it: its rule stays.
-        if clean or not joining then
-            F.db.groupRules[name] = clean
-        end
-        if F.db.rules then
-            F.db.rules[key] = nil
-        end
-    end
-    F.Engine.changed()
-end
-
--- Every group by name, with the keys of its items.
-function T.groups()
-    local out = {}
-    for key, name in pairs(type(F.db.groupOf) == "table" and F.db.groupOf or {}) do
-        out[name] = out[name] or {}
-        table.insert(out[name], key)
-    end
-    return out
-end
-
-function T.setRule(key, rule)
-    F.db.rules = F.db.rules or {}
-    F.db.rules[key] = cleanRule(rule)
-    F.Engine.changed()
-end
-
 function T.undercut(price, kind)
     local step = U.below(price, kind)
     local share = F.db.settings.undercutPercent or 0
@@ -1218,17 +1170,17 @@ function T.undercut(price, kind)
 end
 
 -- A cheapest seller above this is ignored when pricing (setting maxPricePercent of the usual price).
-function T.postLimit(usual, rule)
+function T.postLimit(usual)
     local share = F.db.settings.maxPricePercent or 0
-    return rule and rule.max or (U.finite(usual) and share > 0 and usual * share) or nil
+    return U.finite(usual) and share > 0 and usual * share or nil
 end
 
 local function usualOf(key)
     return F.Deals.usualOf(key)
 end
 
--- Lowest price a post of `item` may use: break-even of the stock, the rule's minimum, the minimum
--- percent of the usual price.
+-- Lowest price a post of `item` may use: break-even of the stock and the global minimum percent
+-- of the usual price.
 function T.floorFor(item)
     local s = F.db.settings
     local position = char().positions[item.key]
@@ -1237,10 +1189,6 @@ function T.floorFor(item)
     local margin = 1 + math.max(0, tonumber(s.sellMinReturn) or 0.05)
     local floor = position and position.qty > 0 and M.breakEven(position.cost / position.qty * margin, 1, item.kind)
         or nil
-    local rule = T.rule(item.key)
-    if rule and rule.min then
-        floor = math.max(floor or 0, rule.min)
-    end
     local usual = usualOf(item.key)
     if usual and (s.minPricePercent or 0) > 0 then
         floor = math.max(floor or 0, U.stepUp(usual * s.minPricePercent, item.kind))
@@ -1411,7 +1359,7 @@ function T.postCap(key, h, strategy)
 end
 
 -- Price of the stock a strategy bought (T.heldStrategy): a market reset at the median, never
--- above the cheapest other lot (undercut). nil: the usual rule decides.
+-- above the cheapest other lot (undercut). nil: the usual market price decides.
 local function strategyPrice(item, h, cheapest)
     if T.heldStrategy(item.key) ~= "median" then
         return nil
@@ -1459,14 +1407,13 @@ function T.suggest(item)
         end
         check = { rows = {}, at = clock() }
     end
-    local rule = T.rule(item.key) or {}
     local usual, h = usualOf(item.key)
-    local normal = rule.normal or usual
-    local cap = T.postLimit(normal, rule)
+    local normal = usual
+    local cap = T.postLimit(normal)
     local cheapest, passed = T.priceLevel(item.key, check.rows)
-    -- One rule with the Resale exit and the tooltip (Market.postPrice); the player's normal price
+    -- One pricing path is shared by the Resale exit and the tooltip (Market.postPrice); the player's normal price
     -- stands over what sales reached, and stock bought by a Deals strategy sells as it planned.
-    local strategy = not rule.normal and T.heldStrategy(item.key)
+    local strategy = T.heldStrategy(item.key)
     local price, why
     if strategy == "median" then
         price, why = strategyPrice(item, h, cheapest)
@@ -1475,7 +1422,7 @@ function T.suggest(item)
         price, why = M.postPrice({
             kind = item.kind,
             usual = normal,
-            cap = not rule.normal and T.postCap(item.key, h, strategy) or nil,
+            cap = T.postCap(item.key, h, strategy),
             cheapest = cheapest,
             limit = cap,
             undercut = T.undercut,
@@ -1511,7 +1458,7 @@ end
 -- One price for an item, the same on every page (the tooltip, the Sell page, its Best column):
 --   post      price each to post at: one step below the cheapest other seller (T.suggest) from a
 --             check or full scan up to 5 minutes old; without one, an estimate from the usual
---             price (why = "estimate"); never below the floor (break-even, the rule's minimum)
+--             price (why = "estimate"); never below the floor (break-even and global settings)
 --   net       what one unit brings after the cut and the deposits expected to be lost (F.Market.advice)
 --   profit    net - what you paid each (stock only)
 -- and the vendor price and disenchanting to compare with. Returns a table (see below) or nil when
@@ -1535,8 +1482,7 @@ function T.quote(key, id, slice)
     local price, floor, cheapest, why = T.suggest(item)
     local live = price ~= nil
     if not price then
-        local rule = T.rule(key) or {}
-        local normal = rule.normal or M.usual(h)
+        local normal = M.usual(h)
         -- The cheapest lot of today's full scan is undercut as a check would (a seller far above
         -- the usual price is ignored): posting above it waits behind it.
         local today = h and type(h.days) == "table" and h.days[#h.days]
@@ -1550,7 +1496,7 @@ function T.quote(key, id, slice)
             local level = scanLevel(key, h)
             low = level and math.max(low, level) or low
         end
-        local strategy = not rule.normal and T.heldStrategy(key)
+        local strategy = T.heldStrategy(key)
         local estimate, how
         if strategy == "median" then
             estimate, how = strategyPrice(item, h, low)
@@ -1559,9 +1505,9 @@ function T.quote(key, id, slice)
             estimate, how = M.postPrice({
                 kind = item.kind,
                 usual = normal,
-                cap = not rule.normal and T.postCap(key, h, strategy) or nil,
+                cap = T.postCap(key, h, strategy),
                 cheapest = low,
-                limit = T.postLimit(normal, rule),
+                limit = T.postLimit(normal),
                 undercut = T.undercut,
             })
         end
@@ -1831,8 +1777,19 @@ function T.post(item, qty, price, duration)
         or not U.finite(duration)
         or duration % 1 ~= 0
         or not T.DURATION_HOURS[duration]
-        or qty > F.AH.postCount(item)
     then
+        T.dismissPostWarning()
+        return false, "values"
+    end
+    -- The Selling row and its ItemLocation may be stale by the time the protected API is
+    -- reached.  Re-read the exact bag slot after validating the user values and before checking
+    -- the available quantity.  This also refreshes item.loc for the call below.
+    local ready, reason = F.AH.postItemReady(item)
+    if not ready then
+        T.dismissPostWarning()
+        return false, reason or "bag_changed"
+    end
+    if qty > F.AH.postCount(item) then
         T.dismissPostWarning()
         return false, "values"
     end
@@ -1925,9 +1882,13 @@ local undoCancel
 function T.onDropped()
     local op = T.op
     if op and op.state == "awaiting" and clock() - op.at <= 3 then
-        T.op = nil
-        F.Engine.notify("buy_dropped")
-        F.Deals.verify(op.key)
+        -- The dropped event carries no request id. Preserve an audit record so a
+        -- late success cannot be attributed to a different purchase, while the
+        -- visible operation is released for a retry.
+        T.ambiguous = { kind = "buy", op = op, at = clock() }
+        -- Keep the operation alive. A payload-less drop may belong to a foreign
+        -- request, and the next success event must still settle our purchase.
+        F.Engine.notify("buy_ambiguous")
         F.Engine.changed()
         return
     end
@@ -2565,7 +2526,7 @@ function T.onBuyerInvoice(inv, link)
         F.Engine.changed()
         return
     end
-    if F.Bids.won(inv.item, true) then
+    if F.Bids.won(inv.item, true, inv.bid) then
         return
     end
     local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
@@ -2806,8 +2767,7 @@ local function postableRoute(b, p, count, auctionOnly, slice)
 end
 
 -- Bought for resale, still in the bags and not yet listed: oldest purchase first. `unposted` is
--- what is left to post of each: the units bought, less those on sale already, at most the units in
--- the bags beyond the keep rule (other units of the item can share its stacks).
+-- what is left to post of each: the units bought, less those on sale already.
 function T.toPost(slice)
     slice = slice or {}
     local c = char()
@@ -2822,8 +2782,7 @@ function T.toPost(slice)
         local own = p and p.mode == "other"
         if p and not own and not T.hidden(b.key) and not seen[b.key] and not F.Transfer.carrying(b.key) then
             seen[b.key] = true
-            local rule = T.rule(b.key)
-            local unposted = math.min(p.qty - (listed[b.key] or 0), bags[b.key] - (rule and rule.keep or 0))
+            local unposted = math.min(p.qty - (listed[b.key] or 0), bags[b.key])
             if unposted >= 1 and postableRoute(b, p, bags[b.key], false, slice) then
                 b.position, b.unposted = p, unposted
                 out[#out + 1] = b
@@ -3175,8 +3134,7 @@ function T.sellWay(key, id, count, slice, loose)
 end
 
 -- Every sellable bag item, not only purchases: vendor-deal stock, stock bought from the shopping
--- list or to disenchant (for the player's own use) and blocked items are left out, and each item's
--- "keep" rule stays in the bags. With `auctionOnly`, items a merchant pays at least as much for
+-- list or to disenchant (for the player's own use) and blocked items are left out. With `auctionOnly`, items a merchant pays at least as much for
 -- (T.bestWay) are left out too: they are better sold to a vendor, as are items the player chose to
 -- sell to one (T.sellWay); an item both routes pay for and no choice yet goes by T.bestWay.
 function T.toPostAll(auctionOnly, slice)
@@ -3187,12 +3145,10 @@ function T.toPostAll(auctionOnly, slice)
     for _, b in ipairs(bags) do
         if not seen[b.key] then
             seen[b.key] = true
-            local rule = T.rule(b.key)
             if
                 not T.hidden(b.key)
                 and not (F.Shopping and F.Shopping.blocked(b.key))
                 and not F.Transfer.carrying(b.key)
-                and not (rule and rule.keep and rule.keep >= counts[b.key])
                 and postableRoute(b, positions[b.key], counts[b.key], auctionOnly, slice)
             then
                 out[#out + 1] = b
@@ -3219,8 +3175,7 @@ end
 
 function T.postAll(auctionOnly)
     return postFirst(U.inOrder(T.toPostAll(auctionOnly), shownOrder("sell")), function(item)
-        local rule = T.rule(item.key)
-        local spare = T.bagCount(item.key) - (rule and rule.keep or 0)
+        local spare = T.bagCount(item.key)
         return math.min(F.AH.postCount(item), spare)
     end)
 end
@@ -3594,7 +3549,7 @@ function T.fightPlan(a)
     local function depositFor(units, at, d)
         return T.depositFor(a.key, units, d or T.durationFor(a.key, units, at)) or 0
     end
-    local deposit = cancelDeposit(char(), a, qty)
+    local deposit, estimated = cancelDeposit(char(), a, qty)
     local okCost, extra = pcall(F.AH.cancelCost, a.auctionID)
     local fee = okCost and U.finite(extra) and extra or 0
     local cancel = deposit + fee -- what cancelling gives up, for the page: the deposit and the fee
@@ -3621,6 +3576,9 @@ function T.fightPlan(a)
         ownAhead = ownAhead,
         floor = floor,
         cancel = cancel,
+        cancelDeposit = deposit,
+        cancelFee = fee,
+        estimatedDeposit = estimated,
         fallback = fallback,
         rate = known and d.perDay or nil,
         sold = d.sold,
@@ -3937,6 +3895,13 @@ function T.fight(plan, id)
         return startFightOrder(plan, plan.auction.price or 0, o.units)
     end
     if id == "raise" then
+        -- The order is checked before the cancel: a refused order (a target with no price below it,
+        -- no units left) after the cancel lost the auction and its deposit and bought nothing.
+        local item = U.parseKey(plan.key)
+        local max = U.finite(o.target) and U.below(o.target, item and item.kind)
+        if not (item and U.finite(max) and max > 0 and U.finite(o.units) and o.units >= 1) then
+            return false, "nothing_to_fight"
+        end
         if not T.cancelAuction(plan.auction) then
             return false, "post_busy"
         end
@@ -4092,13 +4057,13 @@ end
 -- Everything to sell at a merchant, stack by stack: vendor-deal stock (never at a loss), and every
 -- bag item whose Best is "vendor" (Selling page: a merchant pays at least what the auction house
 -- leaves), resale stock included: once its resale no longer pays, the merchant is the better way
--- and the sale closes the position. Left out: hidden items, items with a "keep" rule, and vendor-deal
+-- and the sale closes the position. Left out: hidden items, and vendor-deal
 -- stock a merchant would pay less for than it cost. { bag, slot, key, id, count, price, link },
 -- dearest first.
 --
 -- T.vendorRefusedCount is how many stacks the last call left out because a merchant was seen to
 -- refuse them (the item data prices them all the same), counted from that call's own bag read: the
--- Merchant tab tells them apart from the ones left out for another reason (hidden, a keep rule, a
+-- Merchant tab tells them apart from the ones left out for another reason (hidden, a
 -- bound piece), and asking for the count costs no second read of every bag.
 T.vendorRefusedCount = 0
 
@@ -4137,7 +4102,6 @@ function T.vendorSellList()
         return cache[b.key]
     end
     for _, b in ipairs(items) do
-        local rule = T.rule(b.key)
         local price = F.AH.vendorPrice(b.id, true)
         -- The item data prices some items a merchant refuses (poisons): left off the list rather
         -- than offered and refused, and counted so the page can say why they are missing.
@@ -4145,7 +4109,6 @@ function T.vendorSellList()
         if
             takes
             and not T.hidden(b.key)
-            and not (rule and rule.keep)
             and not b.locked
             and not F.Transfer.carrying(b.key)
             and T.routeChoice(b.key) ~= "auction"
@@ -4168,16 +4131,18 @@ function T.vendorSellList()
                 out[#out + 1] = {
                     bag = b.bag,
                     slot = b.slot,
+                    loc = b.loc,
                     key = b.key,
                     id = b.id,
                     count = b.count,
                     link = b.link,
+                    guid = b.guid,
                     price = price * b.count,
                 }
             end
         elseif not F.AH.accepts(b) and (F.AH.clientVendorPrice(b.id) or 0) > 0 then
             -- Priced by the item data, but a merchant was seen to refuse it: the one case the page
-            -- explains (a hidden item or a keep rule needs no line).
+            -- explains (a hidden item needs no line).
             refused = refused + 1
         end
     end
@@ -4192,8 +4157,8 @@ function T.vendorSellList()
 end
 
 -- Equipment in the bags the class can never use (AH.unusableGear), to sell to a merchant: bound
--- pieces, and pieces the auction house would not pay more for. Hidden items, items with a "keep"
--- rule and resale stock stay. { bag, slot, key, id, count, price, link }, dearest first.
+-- pieces, and pieces the auction house would not pay more for. Hidden items and resale stock stay.
+-- { bag, slot, key, id, count, price, link }, dearest first.
 function T.unusableGearList()
     local c = char()
     local out = {}
@@ -4213,23 +4178,23 @@ function T.unusableGearList()
                 local p = key and c.positions[key]
                 local price = F.AH.vendorPrice(id, true)
                 local auction = not info.isBound and key and (T.routeChoice(key) or T.bestWay(key, id)) == "auction"
-                local rule = key and T.rule(key)
                 if
                     price
                     and price > 0
                     and not auction
                     and not (key and T.hidden(key))
-                    and not (rule and rule.keep)
                     and not (p and p.qty > 0 and p.mode ~= "vendor")
                 then
                     local count = info.stackCount or 1
                     out[#out + 1] = {
                         bag = bag,
                         slot = slot,
+                        loc = ItemLocation and ItemLocation:CreateFromBagAndSlot(bag, slot),
                         key = key or ("i:" .. id),
                         id = id,
                         count = count,
                         link = info.hyperlink,
+                        guid = info.itemGUID,
                         price = price * count,
                     }
                 end
@@ -4257,9 +4222,40 @@ local function preciseNow()
     return GetTime and GetTime() or clock()
 end
 
+local function currentGuid(v, info)
+    local location = v.loc
+    if not location and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+        local ok, value = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, v.bag, v.slot)
+        if ok then
+            location = value
+        end
+    end
+    if C_Item and C_Item.GetItemGUID and location then
+        local ok, value = pcall(C_Item.GetItemGUID, location)
+        if ok and type(value) == "string" and value ~= "" then
+            return value
+        end
+    end
+    if info and type(info.itemGUID) == "string" and info.itemGUID ~= "" then
+        return info.itemGUID
+    end
+end
+
+-- Item ID and quantity alone do not identify a stack.  A replacement with the same ID and count
+-- must never be sold or booked as the queued item.  Hyperlinks distinguish gear suffixes and the
+-- client item GUID closes the same-link case where it is available.
 local function slotHolds(v)
     local info = F.Compat.bagItem(v.bag, v.slot)
-    return info ~= nil and info.itemID == v.id and (info.stackCount or 1) == v.count
+    if not info or info.itemID ~= v.id or (info.stackCount or 1) ~= v.count then
+        return false
+    end
+    if v.link and info.hyperlink and v.link ~= info.hyperlink then
+        return false
+    end
+    if v.guid then
+        return currentGuid(v, info) == v.guid
+    end
+    return true
 end
 
 -- A stack that left its slot: booked (stock as its sale, the buyback entry only matched). A stack

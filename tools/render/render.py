@@ -639,7 +639,7 @@ place(ui.historyFrame, 680, 20)
 local dialog = CreateFrame("Frame", nil, UIParent)
 dialog:SetSize(312, 130)
 dialog.HookScript = dialog.SetScript
-place(dialog, 700, 668)
+place(dialog, 700, 744)
 local label = dialog:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 label:SetPoint("TOP", dialog, "TOP", 0, -25)
 label:SetText("Reset all Forever Flip data?")
@@ -778,7 +778,7 @@ def main(out, what="expert"):
     g = lua.globals()
     # Expert mode is Forever Flip's own window (1180 x 740 where the player left it); the game's frame
     # is out of sight under it, so it is not drawn.
-    sizes = {"merchant": (900, 900), "details": (1460, 830), "expert": (1260, 900), "simple": (1640, 900)}
+    sizes = {"merchant": (900, 900), "details": (1500, 894), "expert": (1260, 900), "simple": (1640, 900)}
     # The simple window is drawn at the UI scale of a 1080p screen (1.2), as it looks in the game.
     zoom = 1.0 if what in sizes else 1.2
     p = Painter(lua, sizes.get(what, (1040, 600)), zoom)

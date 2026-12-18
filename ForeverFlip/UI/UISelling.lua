@@ -26,9 +26,9 @@ UI.FALLBACK_TEXT = {
     cost = "Nobody sells it and there is no price history. Suggested: your cost plus 25%%, %s.",
     vendor = "Nobody sells it and there is no price history. Suggested: 1.5 x the vendor price, %s.",
 }
-local SELL_ROWS = 11 -- a 12th row ran under the For sale / Hidden / Rule / Hide buttons
+local SELL_ROWS = 11
 
--- The button row in three groups, all on one line with the same gaps: Hide and Rule at the left;
+-- The button row in three groups, all on one line with Hide at the left;
 -- the Check Sure box, its button and Reset at the right (Reset undoes the check and the chosen
 -- route); Choose AH and Choose vendor, shown only for a disputed item, centred in the space between.
 -- The right group is chained from the right edge. The box's template draws its border outside the
@@ -299,8 +299,7 @@ function UI.createSell(p)
         end
     end)
 
-    -- For sale and Hidden are the two views of My items in the menu on the left (UI.GROUPS); the
-    -- buttons that act on the selected item, Hide and Rule..., sit at the bottom left of the list.
+    -- For sale and Hidden are the two views of My items in the menu on the left (UI.GROUPS).
     UI.sellView = UI.sellView or "sale"
     UI.sellHide = button(p, "Hide", 80, function()
         local item = UI.sellSelected
@@ -316,77 +315,6 @@ function UI.createSell(p)
         end
         UI.clearSellSelection()
         UI.refresh()
-    end)
-    -- Rule of the selected item (minimum and maximum price, units kept in the bags), in a panel over
-    -- the bottom of the list, opened with "Rule..." beside Hide. Most items need none.
-    local panel = CreateFrame("Frame", nil, p)
-    panel:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 4, 4)
-    panel:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -4, 4)
-    panel:SetHeight(64)
-    if panel.SetFrameLevel and list.GetFrameLevel then
-        panel:SetFrameLevel((list:GetFrameLevel() or 1) + 20)
-    end
-    UI.theme.editor(panel)
-    panel:Hide()
-    UI.rulePanel = panel
-    local help = text(panel, "GameFontHighlightSmall")
-    help:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 8)
-    help:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 8)
-    help:SetText(
-        L("min: never post below this price. max: sellers asking more are ignored. keep: units that stay in the bags.")
-    )
-    local ruleLabel = text(panel, "GameFontNormal")
-    ruleLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -10)
-    ruleLabel:SetText(L("Rule: min"))
-    UI.ruleMin = editbox(panel, 70)
-    UI.ruleMin:SetPoint("LEFT", ruleLabel, "RIGHT", 8, 0)
-    local maxLabel = text(panel, "GameFontNormal")
-    maxLabel:SetPoint("LEFT", UI.ruleMin, "RIGHT", 10, 0)
-    maxLabel:SetText(L("max"))
-    UI.ruleMax = editbox(panel, 70)
-    UI.ruleMax:SetPoint("LEFT", maxLabel, "RIGHT", 8, 0)
-    local keepLabel = text(panel, "GameFontNormal")
-    keepLabel:SetPoint("LEFT", UI.ruleMax, "RIGHT", 10, 0)
-    keepLabel:SetText(L("keep"))
-    UI.ruleKeep = editbox(panel, 40)
-    UI.ruleKeep:SetPoint("LEFT", keepLabel, "RIGHT", 8, 0)
-    -- A group name: the rule is the group's, and every item of the group posts by it.
-    local groupLabel = text(panel, "GameFontNormal")
-    groupLabel:SetPoint("LEFT", UI.ruleKeep, "RIGHT", 10, 0)
-    groupLabel:SetText(L("group"))
-    UI.ruleGroup = editbox(panel, 80)
-    UI.ruleGroup:SetPoint("LEFT", groupLabel, "RIGHT", 8, 0)
-    hint(
-        UI.ruleGroup,
-        "group",
-        "Items with the same group name share one rule: saving it here sets it for all of them. Empty: the item's own rule."
-    )
-    UI.ruleSave = button(panel, "Save rule", 95, function()
-        local item = UI.sellSelected
-        if item then
-            local rule = {
-                min = U.parseMoney(UI.ruleMin:GetText()),
-                max = U.parseMoney(UI.ruleMax:GetText()),
-                keep = tonumber(UI.ruleKeep:GetText()),
-            }
-            local group = UI.ruleGroup:GetText() or ""
-            if group:match("%S") then
-                F.Trade.setGroup(item.key, group, rule)
-            else
-                F.Trade.setGroup(item.key, "")
-                F.Trade.setRule(item.key, rule)
-            end
-            F.Engine.notify("saved")
-            panel:Hide()
-        end
-    end)
-    UI.ruleSave:SetPoint("LEFT", UI.ruleGroup, "RIGHT", 10, 0)
-    UI.ruleToggle = button(p, "Rule", 64, function()
-        if panel:IsShown() then
-            panel:Hide()
-        elseif UI.sellSelected then
-            panel:Show()
-        end
     end)
     -- Check Sure, as on Deals -> Resale: a sell price of the player's own in its own box (not the
     -- posting price below), checked with F.Deals.checkAt; the row's Sure shows the price checked and
@@ -442,7 +370,7 @@ function UI.createSell(p)
     UI.layoutSellButtons()
     list:SetScript("OnSizeChanged", UI.layoutSellButtons)
 
-    -- The model's button row: Hide (and Rule) at the left; the post fields, each with its name in
+    -- The model's button row: Hide at the left; the post fields, each with its name in
     -- small capitals above it, and Post at the right. The selected item's figures, which the model
     -- has no room for, are in the hover of Post and of the chart card.
     local bar = CreateFrame("Frame", nil, p)
@@ -521,10 +449,7 @@ function UI.createSell(p)
         F.Engine.notify(why)
     end)
     UI.postAuction:Hide()
-    UI.buttonRow(p, { UI.sellHide, UI.ruleToggle }, { UI.postButton })
-    -- Rule shares this row with the sale mode selector. The generic
-    -- page button minimum would put its right edge under Quick.
-    UI.ruleToggle:SetWidth(64)
+    UI.buttonRow(p, { UI.sellHide }, { UI.postButton })
     UI.postNext.labelHeight = UI.PAGE_ROW
     UI.postNext:SetSize(UI.PAGE_BUTTON, UI.PAGE_ROW)
     -- Reserve the same space for Post and Post next. A long translation
@@ -674,7 +599,7 @@ function UI.createSell(p)
             end
             return hasFocus and hasFocus(self) or false
         end
-        -- The Sale switch: Quick and Patient, as two cells under their caption, after Rule.
+        -- The Sale switch: Quick and Patient, as two cells under their caption.
         UI.saleModes = {}
         for i, mode in ipairs({ { "quick", "Quick" }, { "patient", "Patient" } }) do
             local b = button(bar, mode[2], CELL - 5, function()
@@ -744,7 +669,7 @@ function UI.createSell(p)
         end)
     end
     -- The bottom row holds the posting buttons; checking the selected item's price sits at the end
-    -- of the rule row above.
+    -- of the action row above.
     -- Check price: reads the selected item's listings again (selecting it already does once).
     UI.sellCheck = CreateFrame("Button", nil, bar)
     UI.sellCheck:SetSize(22, 22)
@@ -768,7 +693,7 @@ function UI.createSell(p)
     UI.tip(UI.sellCheck, "Check price", "Reads the item's current listings again.", "ANCHOR_TOP")
 end
 
--- An item of My items is picked: its price is checked and its rule shown.
+-- An item of My items is picked: its current price is checked.
 function UI.selectSell(item)
     if F.Trade.pendingPost then
         F.Trade.dismissPostWarning()
@@ -781,11 +706,6 @@ function UI.selectSell(item)
             F.Trade.checkPrice(item.key)
         end
         UI.sellQty:SetText(item.count)
-        local rule = F.Trade.rule(item.key) or {}
-        UI.ruleMin:SetText(rule.min and U.plainMoney(rule.min) or "")
-        UI.ruleMax:SetText(rule.max and U.plainMoney(rule.max) or "")
-        UI.ruleKeep:SetText(rule.keep and tostring(rule.keep) or "")
-        UI.ruleGroup:SetText(F.Trade.groupOf(item.key) or "")
     end
     F.Engine.changed()
     UI.refresh()
@@ -1273,15 +1193,6 @@ local function refreshSell(slice)
     UI.sellSureButton:Hide()
     UI.sellSureReset:Hide()
     UI.sellHide:SetEnabled(UI.sellSelected ~= nil)
-    UI.ruleToggle:SetEnabled(UI.sellSelected ~= nil and not hiddenView)
-    -- Hidden items get no rule, and the wider Return to sale needs Rule's place: shown, it sat under
-    -- the Quick and Patient switch.
-    UI.ruleToggle:SetShown(not hiddenView)
-    local rule = UI.sellSelected and F.Trade.rule(UI.sellSelected.key)
-    UI.ruleToggle:SetText(L("Rule") .. (rule and " " .. UI.C.good .. "*|r" or ""))
-    if not UI.sellSelected or hiddenView then
-        UI.rulePanel:Hide()
-    end
 
     -- Check Sure of the selected item (UI.checkSell): its row shows Sure at the price checked and
     -- the price in Note, in blue, as Deals -> Resale shows a checked resale.
@@ -1411,12 +1322,10 @@ local function refreshSell(slice)
         UI.sellSureReset:Disable()
         UI.chooseAH:Hide()
         UI.chooseVendor:Hide()
-        UI.ruleSave:Disable()
         UI.refreshPostAll(slice)
         return
     end
     UI.refreshPostAll(slice)
-    UI.ruleSave:SetEnabled(UI.sellSelected ~= nil)
     local item = UI.sellSelected
     if not item then
         UI.sellBox.set({ measured or L("Select an item. Its current listings are read to suggest a price.") }, "empty")
@@ -1498,7 +1407,7 @@ local function refreshSell(slice)
         elseif UI.sellPrice.SetTextColor then
             UI.sellPrice:SetTextColor(1, 1, 1)
         end
-        -- Every suggestion names the price the box gets: never below the floor (break-even, rule).
+        -- Every suggestion names the price the box gets: never below the global floor.
         if why == "normal" and cheapest then
             lines[#lines + 1] = gold("Price")
                 .. " "
@@ -1595,13 +1504,13 @@ local function refreshSell(slice)
     end
     if floor then
         lines[#lines + 1] = string.format(
-            L("Minimum after the %d%% cut, margin and rules: %s each."),
+            L("Minimum after the %d%% cut, margin and settings: %s each."),
             UI.pct(F.Market.CUT),
             U.money(floor)
         )
         if price and price < floor then
             lines[#lines + 1] = UI.C.bad
-                .. L("The market is below your minimum: wait, change the rule, or choose another sale route.")
+                .. L("The market is below your minimum: wait, change the settings, or choose another sale route.")
                 .. "|r"
         end
     end
@@ -2105,6 +2014,22 @@ local function fightDetails(plan, measured)
         end
     end
     summary("Rivals", rivals, "Cancel cost", U.money(plan.cancel))
+    if plan.cancelDeposit then
+        local cost = string.format(
+            L("Deposit lost %s  •  Cancel fee %s"),
+            (plan.estimatedDeposit and "~" or "") .. U.money(plan.cancelDeposit),
+            U.money(plan.cancelFee or 0)
+        )
+        if plan.undercut and U.finite(plan.undercut.ev) and plan.wait and U.finite(plan.wait.ev) then
+            cost = cost
+                .. "  •  "
+                .. string.format(
+                    L("Repost vs wait, after costs %s"),
+                    UI.signed(math.floor(plan.undercut.ev - plan.wait.ev + 0.5))
+                )
+        end
+        lines[#lines + 1] = cost
+    end
     local rival = UI.rivalLine(plan.key)
     if rival then
         lines[#lines + 1] = rival

@@ -18,12 +18,20 @@ local SUBJECTS = {
 
 -- An auction house mail without cash on delivery, with gold or items to take.
 function Mail.isAuction(i)
-    local _, _, _, subject, money, cod, _, hasItem = GetInboxHeaderInfo(i)
+    local _, _, sender, subject, money, cod, _, hasItem = GetInboxHeaderInfo(i)
     if (cod or 0) > 0 or ((money or 0) <= 0 and not hasItem) then
         return false
     end
-    if GetInboxInvoiceInfo and GetInboxInvoiceInfo(i) then
+    local invoice = GetInboxInvoiceInfo and GetInboxInvoiceInfo(i)
+    if invoice then
         return true
+    end
+    -- A player can use an auction-looking subject. Subject templates alone are
+    -- insufficient for a money-moving action. The sender is optional on a few
+    -- old clients, so an absent sender remains compatible.
+    local auctionSender = _G.AUCTION_HOUSE or _G.AUCTION_HOUSE_MAIL_SUBJECT
+    if type(sender) == "string" and sender ~= "" and sender ~= "Auction House" and sender ~= auctionSender then
+        return false
     end
     for _, name in ipairs(SUBJECTS) do
         local pattern = U.globalPattern(_G[name])
@@ -39,6 +47,7 @@ end
 -- tell which posts failed. A mail is read when its money or items are taken: by the Take auction
 -- mail button or by the game's own mailbox (hooked), each mail once.
 Mail.snap = {}
+Mail.pending = {}
 
 local FAILED = { "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT" }
 
@@ -88,6 +97,8 @@ local function signature(snap)
     }, "\031")
 end
 
+local settleJob
+
 -- Match surviving mail as a multiset: identical letters remain distinct occurrences.
 function Mail.snapshot()
     local previous, current, counts = {}, {}, {}
@@ -118,6 +129,36 @@ function Mail.snapshot()
         end
     end
     Mail.snap = current
+    local job = Mail.job
+    if job and job.taking and settleJob then
+        local sig = job.taking.sig
+        -- Identical letters have the same signature.  A taken one can therefore
+        -- still be present after the inbox update, but the multiset count drops.
+        -- Treat that decrease as confirmation of this take instead of retrying the
+        -- first remaining letter until the run is marked stuck.
+        local before = previous[sig] and previous[sig].count or 0
+        local after = counts[sig] or 0
+        if after < before then
+            settleJob(job, nil)
+            -- A successful take starts a fresh retry budget for the next identical
+            -- letter. Without this reset, eight equal mails look like one refused
+            -- mail after the fifth removal.
+            if job.tries then
+                job.tries[sig] = nil
+            end
+        else
+            local same = false
+            for _, snap in pairs(current) do
+                if signature(snap) == sig then
+                    same = true
+                    break
+                end
+            end
+            if not same then
+                settleJob(job, nil)
+            end
+        end
+    end
 end
 
 local function subjectItem(subject, names)
@@ -187,6 +228,20 @@ local function book(snap)
     if name then
         F.Bids.outbid(name)
     end
+end
+
+settleJob = function(job, sig)
+    local t = job and job.taking
+    if not t or t.sig == sig then
+        return false
+    end
+    job.taking = nil
+    job.gold = job.gold + (t.gold or 0)
+    job.items = job.items + (t.items or 0)
+    if t.snap then
+        book(t.snap)
+    end
+    return true
 end
 
 -- Books mail `i` once.
@@ -262,25 +317,16 @@ end
 -- nothing is counted or booked, and the mail is booked when it is really taken. Booked before the
 -- take, a refused item mail (the bags full but for a quiver) was booked again after a /reload.
 local function settle(job, sig)
-    local t = job.taking
-    if not t or t.sig == sig then
-        return
-    end
-    job.taking = nil
-    job.gold = job.gold + (t.gold or 0)
-    job.items = job.items + (t.items or 0)
-    if t.snap then
-        book(t.snap)
+    if settleJob then
+        settleJob(job, sig)
     end
 end
 
 function Mail.stop(reason)
     local job = Mail.job
     Mail.job = nil
-    -- Closed right after a take, before its answer was seen: the take counts as done.
-    if job and (reason == nil or reason == "mail_closed") then
-        settle(job, nil)
-    end
+    -- Closing the mailbox does not acknowledge the last protected call. Leave the
+    -- pending snapshot untouched so a later inbox update can reconcile it.
     if job and reason then
         F.Engine.notify(reason)
         local L = F.Locale.text
@@ -306,7 +352,8 @@ function Mail.step(now)
             -- The same mail asked for again and again without a change: the game refuses it. The
             -- inbox size tells a look-alike mail that moved up into the place of a taken one apart
             -- (eight identical sale mails stopped the run after five as refused).
-            local sig = table.concat({ n, i, tostring(subject), tostring(money), tostring(hasItem) }, "|")
+            local snap = snapAt(i)
+            local sig = signature(snap or { subject = subject, money = money })
             settle(job, sig)
             job.tries = job.tries or {}
             job.tries[sig] = (job.tries[sig] or 0) + 1
@@ -314,24 +361,24 @@ function Mail.step(now)
                 Mail.stop("mail_stuck")
                 return
             end
-            local take, taking = TakeInboxMoney, { sig = sig, gold = money }
+            local take, taking = TakeInboxMoney, { sig = sig, gold = money, snap = snap }
             if (money or 0) > 0 then
-                Mail.record(i) -- money needs no bag room: booked as it is taken
+                -- Reconcile the invoice after the inbox confirms the money changed.
             elseif F.AH.freeBagSlots() == 0 then
                 -- Not booked yet: the mail stays, and is booked when its item is taken.
                 Mail.stop("bags_full")
                 return
             else
-                take, taking = AutoLootMailItem, { sig = sig, items = 1, snap = snapAt(i) }
+                take, taking = AutoLootMailItem, { sig = sig, items = 1, snap = snap }
             end
             F.Log.devTrace("mail.take", "mail %s, %s", tostring(i), tostring((money or 0) > 0 and money or "item"))
+            job.taking = taking
             ownTake = true
             local ok, err = pcall(take, i)
             ownTake = false
             if not ok then
                 error(err, 0)
             end
-            job.taking = taking
             F.Engine.changed()
             return
         end

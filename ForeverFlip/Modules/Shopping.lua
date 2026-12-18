@@ -253,6 +253,18 @@ end
 -- Units of the item were bought: a buy-out entry counts them down. `strategy`: the purchase's; only
 -- one made for a trip between houses counts toward the trip.
 function S.bought(key, qty, strategy, op)
+    -- Only a purchase from My list uses up a personal target. A later edit of the
+    -- same item, or a purchase for another route, must leave that target intact.
+    if op and op.shoppingRule then
+        local e = S.saved(key)
+        if e == op.shoppingRule and e.qty then
+            e.qty = e.qty - qty
+            if e.qty <= 0 then
+                S.remove(key)
+            end
+        end
+        return
+    end
     if strategy == "transfer" then
         local trip = op and F.Transfer.trip()
         local item = trip and trip.items[key]
@@ -283,6 +295,7 @@ end
 
 function S.remove(key)
     list()[key] = nil
+    S.checked[key] = nil
     F.Deals.removeShop(key)
     F.Engine.changed()
 end
@@ -313,6 +326,159 @@ end
 function S.maxPrice(key)
     local e = F.db and list()[key]
     return e and S.maxOf(e, key)
+end
+
+-- A saved shopping rule can coexist with an order from Selling or a trip.
+-- The list may only offer the route it actually shows.
+function S.savedDeal(key)
+    local d = F.Deals.forPurchase(key, "shop")
+    if d and not (d.order or d.plan or d.transfer) and S.saved(key) and S.rangeAllows(d) then
+        return d
+    end
+end
+
+-- A completed check supersedes today's scan even if nothing was in range.
+-- Keep just the lowest unit price, including an explicit empty market.
+S.checked = {}
+function S.observe(key, rows, scope, now)
+    if F.db.shopping and F.db.shopping[key] then
+        S.checked[key] = { at = now, scope = scope, unit = rows[1] and rows[1].unit }
+    end
+end
+
+function S.cheapest(key, history, now)
+    local checked = S.checked[key]
+    local h = history[key]
+    if
+        checked
+        and checked.scope == F.Engine.scope()
+        and now - checked.at <= 300
+        and (not h or (h.lotsAt or 0) <= checked.at)
+    then
+        return checked.unit, true
+    end
+    local last = h and h.days and h.days[#h.days]
+    return last and last.d == math.floor(now / 86400) and last.min or nil
+end
+
+-- Index the compact profession book once, decoding only the recipes the
+-- player is comparing. The live profession window overrides the book.
+local book
+local function recipesByProduct()
+    if not book then
+        book = {}
+        if not F.AH.isRetail() then
+            for line, spells in pairs(F.Static.recipes) do
+                for spell, packed in pairs(spells) do
+                    local id = tonumber(packed:match("^[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(%d+),"))
+                    if id and id > 0 then
+                        book[id] = book[id] or {}
+                        book[id][spell] = line
+                    end
+                end
+            end
+        end
+    end
+    return book
+end
+
+function S.sourceContext()
+    local saved, by = F.Engine.char().recipes or {}, {}
+    for spell, r in pairs(saved) do
+        if r.out and r.r then
+            by[r.out] = by[r.out] or {}
+            by[r.out][spell] = r
+        end
+    end
+    return { saved = saved, by = by, now = F.Engine.clock(), units = {} }
+end
+
+local function material(id, history, ctx)
+    if ctx.units[id] then
+        return ctx.units[id]
+    end
+    local key = F.AH.keyFor(id)
+    local price = key and S.cheapest(key, history, ctx.now)
+    local vendor = F.Crafting.merchantPrice(id)
+    if not price then
+        price = F.Crafting.buyCost(history, id)
+    elseif vendor then
+        price = math.min(price, vendor)
+    end
+    ctx.units[id] = { key = key, price = price }
+    return ctx.units[id]
+end
+
+-- Compare the materials of one recipe run, divided by its yield. Always
+-- show this option, even if buying the finished item costs less.
+function S.sources(key, history, ctx)
+    local item = U.parseKey(key)
+    local result = {}
+    if not item then
+        return result
+    end
+    local id = item.id
+    result.merchant, result.estimated = F.Crafting.merchantPrice(id)
+    history = history or F.Data.market(F.db, F.Engine.scope()).history
+    ctx = ctx or S.sourceContext()
+    local function compare(spell, n, reagents)
+        if #reagents == 0 then
+            return
+        end
+        local cost, parts = 0, {}
+        for i, m in ipairs(reagents) do
+            local unit = material(m[1], history, ctx)
+            parts[i] = { id = m[1], qty = m[2], key = unit.key, price = unit.price }
+            cost = cost and unit.price and cost + unit.price * m[2]
+        end
+        local each = cost and cost / n
+        if
+            not result.recipe
+            or (each or math.huge) < (result.craft or math.huge)
+            or each == result.craft and spell < result.recipe.spell
+        then
+            result.craft, result.parts = each, parts
+            result.recipe = { spell = spell, out = id, n = n, r = reagents }
+        end
+    end
+    for spell, r in pairs(ctx.by[id] or {}) do
+        compare(spell, math.max(1, r.n or 1), r.r)
+    end
+    for spell, line in pairs(recipesByProduct()[id] or {}) do
+        if not ctx.saved[spell] then
+            local r = F.Levelling.recipe(line, spell)
+            compare(spell, math.max(1, r.makes), r.reagents)
+        end
+    end
+    return result
+end
+
+-- Add whole batches for the selected quantity. Keep existing price rules
+-- and the finished item so the player can still compare both options.
+function S.shopIngredients(key)
+    local e = S.saved(key)
+    local source = e and S.sources(key)
+    if not source or not source.craft then
+        return
+    end
+    local batches = math.ceil((e.qty or 1) / source.recipe.n)
+    local first
+    for _, part in ipairs(source.parts) do
+        local need = batches * part.qty - F.Crafting.have(part.id)
+        if need > 0 and part.key and not S.blocked(part.key) then
+            local old = S.saved(part.key)
+            if not old then
+                S.add(part.key, part.price, need, (U.itemInfo(part.id)))
+            elseif old.qty and not old.resell then
+                old.qty = math.max(old.qty, need)
+            end
+            first = first or part.key
+        end
+    end
+    if first then
+        F.Engine.changed()
+    end
+    return first
 end
 
 function S.keys()
