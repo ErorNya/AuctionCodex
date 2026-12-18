@@ -249,7 +249,7 @@ ForeverFlip.classicWindow(function()
         craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
         open_merchant = "Open a merchant: ForeverFlip's button there sells the junk.",
         not_in_bags = "That item is not in your bags (on auction, in the bank or hidden).",
-        craft_queued = "The crafts are in the queue (Advisor -> Plan): its materials can be bought from there.",
+        materials_bought = "Every material of the plan is in your bags, bank or mail.",
         post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
         sold = "Sale recorded.",
         verify_first = "Checking the current price first...",

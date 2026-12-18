@@ -110,7 +110,6 @@ local ACTION = {
     vendor = "Sell junk to a merchant (%d)",
     undercut = "Repost undercut auctions (%d)",
     liquidate = "Sell stock that loses value (%d)",
-    craft = "Craft the queue (%d)",
     sniper = "Turn on the sniper",
     goodday = "Good day to sell (%d)",
 }
@@ -119,7 +118,6 @@ local GOTO = {
     post = "sell",
     undercut = "undercuts",
     liquidate = "advisor:positions",
-    craft = "crafting",
     goodday = "sell",
     total = "deals:all",
     siteplan = "deals:shop",
@@ -133,15 +131,8 @@ local ACTION_ICON = {
     vendor = "guide-bag",
     undercut = "guide-clock",
     liquidate = "guide-coins",
-    craft = "guide-craft",
     sniper = "guide-target",
     goodday = "guide-calendar",
-}
-
-local MODE = {
-    start = "Under 50 gold: sell your own loot and what you gather first; buy only what sells within a day.",
-    grow = "50 to 250 gold: the sniper and resale pay best; hold only stock that sells within a day or two.",
-    scale = "Over 250 gold: resale alone runs out on one house; Market reset and crafting take the rest.",
 }
 
 local GROUP = { mining = "Mining", herbalism = "Herbalism", skinning = "Skinning", cloth = "Cloth" }
@@ -217,7 +208,7 @@ local function fillRows(t, list, fill)
 end
 
 -- As the model's Advisor pages: the view's table in its card, the view's advice in a card under it,
--- and the button row (Reset figures and the view's own buttons) at the bottom.
+-- and the button row (the view's own buttons) at the bottom.
 UI.ADVISOR_NOTE = 60
 function UI.createAdvisor(p)
     local list = UI.pageList(p, 0, false, UI.PAGE_ROW + UI.PAGE_GAP + UI.ADVISOR_NOTE)
@@ -334,35 +325,9 @@ function UI.createAdvisor(p)
         end
         UI.showSellers(names)
     end)
-    UI.advisorReset = button(p, "Reset figures", 100, function()
-        F.Advisor.resetSniper()
-        UI.refresh()
-    end)
-    UI.tip(
-        UI.advisorReset,
-        nil,
-        "Forgets what the sniper found and what you bought of it, and starts measuring again.",
-        "ANCHOR_TOP"
-    )
-    add("sniper", "Sniper: OFF", 96, function()
-        F.Deals.setSniper(not F.db.settings.sniper)
-        F.Advisor.cache.plan = nil
-        UI.refresh()
-    end)
-    add("adaptive", "Learning prices: OFF", 150, function()
-        F.db.settings.adaptivePrice = not F.db.settings.adaptivePrice
-        UI.refresh()
-    end)
     add("hardcore", "Hardcore limits", 110, function()
         UI.applyPreset("hardcore")
         F.Engine.notify("saved")
-        UI.refresh()
-    end)
-    add("shopQueue", "Shop queued materials", 160, function()
-        UI.openMaterials(F.Advisor.shopQueue())
-    end)
-    add("clearQueue", "Clear queue", 90, function()
-        F.Advisor.clearQueue()
         UI.refresh()
     end)
     -- Gathering
@@ -383,16 +348,12 @@ function UI.createAdvisor(p)
     end)
 end
 
--- Places the buttons of the view shown on the page's button row: Reset figures first (where the
--- view has it, as in the model), then the view's own, left to right.
+-- Places the buttons of the view shown on the page's button row, left to right.
 local function showButtons(ids)
     for _, b in pairs(UI.advisorButtons) do
         b:Hide()
     end
     local row = {}
-    if UI.advisorReset:IsShown() then
-        row[1] = UI.advisorReset
-    end
     for _, id in ipairs(ids) do
         local b = UI.advisorButtons[id]
         b:Show()
@@ -419,11 +380,11 @@ local function advisorRows(t, entries, value, noteHeight)
     local filters = view == "gather" or view == "stock"
     local inset = filters and #entries == 0 and t ~= UI.advisorTables.merchants
     UI.advisorList.footerHeight = inset and UI.PAGE_ROW + 16 or 0
-    local bottom = (view == "plan" or (filters and not inset)) and UI.PAGE_ROW + advisorGap or 0
-    local note = #entries > 0 or view == "plan" or view == "positions" or t == UI.advisorTables.merchants
-    if view == "plan" and t.brief then
-        note = false
-    end
+    -- Plan and Rivals keep their button row clear: the note under Rivals covered Ignore seller.
+    local buttons = view == "rivals" or view == "plan" and UI.advisorPlanButtons or filters and not inset
+    local bottom = buttons and UI.PAGE_ROW + advisorGap or 0
+    -- The Plan's rows say what to do; the money, mode and sniper lines under them were removed.
+    local note = view ~= "plan" and (#entries > 0 or view == "positions" or t == UI.advisorTables.merchants)
     if note then
         local height = noteHeight or UI.ADVISOR_NOTE
         UI.advisorNote:SetHeight(height)
@@ -448,9 +409,18 @@ function refresh.plan(t)
     UI.advisorPlanCount = #rows
     -- Keep imported plans, active production queues and hardcore controls
     -- in view. They need the extra amount column and the full action row.
-    local plans, queue = F.Plans.list(F.Engine.scope()), A.queue()
-    local optional = not (plans[1] or queue[1] or A.hardcore()) and #rows > 0
+    local plans = F.Plans.list(F.Engine.scope())
+    local optional = not (plans[1] or A.hardcore()) and #rows > 0
     t.brief = optional and not UI.planExpanded
+    local ids = {}
+    if optional then
+        UI.advisorButtons.details:SetText(L(t.brief and "Plan details" or "Plan"))
+        ids[#ids + 1] = "details"
+    end
+    if A.hardcore() then
+        ids[#ids + 1] = "hardcore"
+    end
+    UI.advisorPlanButtons = ids[1] ~= nil
     t.columnWidths(t.brief and planWidths or nil)
     local basket = not t.brief and A.basket()
     if basket and basket.deals[1] then
@@ -525,76 +495,8 @@ function refresh.plan(t)
     end)
     t.empty:SetText(L("Nothing to do right now: scan the auction house or check your items."))
     t.empty:SetShown(#rows == 0)
-    local cap = A.capital()
-    local lines = {
-        string.format(
-            L("Money: %s on hand, %s in stock (%d%% of all)."),
-            money(cap.cash),
-            money(cap.stock),
-            UI.pct(cap.stockShare)
-        ),
-        UI.C.soft .. L(MODE[A.mode(cap.total)]) .. "|r",
-    }
-    local found, stats, bought, share = A.sniperRate()
-    if found then
-        lines[#lines + 1] = string.format(
-            L("Sniper: found %s an hour; you bought %d of %d (%s an hour)."),
-            money(found),
-            stats.bought,
-            stats.found,
-            money(bought)
-        )
-    else
-        lines[#lines + 1] = L("Sniper: no measurement yet (it counts after 10 minutes of running).")
-    end
-    local hourly = A.goldPerHour(7)
-    local tail = hourly and string.format(L("At the auction house: %s an hour (7 days)."), signed(hourly)) or ""
-    local holidays = A.holidays()
-    local holiday = holidays[1]
-    if holiday then
-        tail = tail
-            .. " "
-            .. (
-                holiday.day == 0 and string.format(L("Holiday today: %s."), holiday.title)
-                or string.format(L("Holiday soon: %s (in %d days)."), holiday.title, holiday.day)
-            )
-    end
-    if queue[1] then
-        local missing = 0
-        for _, q in ipairs(queue) do
-            missing = missing + #q.missing
-        end
-        tail = tail .. " " .. string.format(L("Queued crafts: %d, materials missing: %d."), #queue, missing)
-    end
-    lines[#lines + 1] = tail
-    for i, line in ipairs(lines) do
-        if i ~= 2 then
-            lines[i] = line:gsub("^([^:|]+:)", UI.C.gold .. "%1|r")
-        end
-    end
-    UI.advisorText:SetText(table.concat(lines, "\n"))
-    local ids = {}
-    if optional then
-        UI.advisorButtons.details:SetText(L(t.brief and "Plan details" or "Plan"))
-        ids[#ids + 1] = "details"
-    end
-    ids[#ids + 1] = "sniper"
-    ids[#ids + 1] = "adaptive"
-    UI.advisorButtons.sniper:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
-    UI.advisorButtons.adaptive:SetText(
-        L(F.db.settings.adaptivePrice and "Learning prices: ON" or "Learning prices: OFF")
-    )
-    if A.hardcore() then
-        ids[#ids + 1] = "hardcore"
-    end
-    if queue[1] then
-        ids[#ids + 1] = "shopQueue"
-        ids[#ids + 1] = "clearQueue"
-    end
-    -- A hardcore realm with a craft queue fills the row.
-    UI.advisorReset:SetShown(not (A.hardcore() and queue[1]))
+    UI.advisorText:SetText("")
     showButtons(ids)
-    return share
 end
 
 function refresh.positions(t)
@@ -854,9 +756,6 @@ function UI.refreshAdvisor()
         return
     end
     local view = UI.advisorView or "plan"
-    if view ~= "plan" then
-        UI.advisorReset:Hide()
-    end
     local name = view
     if view == "stock" then
         name = UI.advisorStock
@@ -933,7 +832,7 @@ function UI.refreshAdvisor()
     -- The empty row carries the diagnostic on hover. Keep the whole card
     -- available for actual advice and any actions relevant to this view.
     local compact = t.count == 0 and t.emptyMessage ~= nil
-    UI.advisorNote:SetShown(not compact and not t.brief)
+    UI.advisorNote:SetShown(not compact and not t.brief and view ~= "plan")
     if compact then
         local detail = t.emptyMessage .. "\n" .. (UI.advisorText:GetText() or "")
         if detail ~= t.advisorDetail then

@@ -343,11 +343,12 @@ local MESSAGES = {
     bag_changed = "The selected bag slot changed. Select the item again before posting.",
     restricted = "The game does not let addons post, buy or cancel right now (combat, a boss, a keystone or a PvP match). Try again once it ends.",
     post_restricted = 'The auction house reported "That action is currently restricted" while posting. Check your auctions before retrying. Type /ff diag for details.',
-    craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
+    craft_saved = "The materials are on the shopping list at their price limits. Buy them here with the Buy button.",
     craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
     open_merchant = "Open a merchant: Forever Flip's button there sells the junk.",
     not_in_bags = "That item is not in your bags (on auction, in the bank or hidden).",
-    craft_queued = "The crafts are in the queue (Advisor -> Plan): its materials can be bought from there.",
+    materials_bought = "Every material of the plan is in your bags, bank or mail.",
+    over_cap = "That is more than the limit you set for this auction on My bids.",
     post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
     sold = "Sale recorded.",
     verify_first = "Checking the current price first...",
@@ -1096,6 +1097,8 @@ end
 -- wheel, one line per step. A line wider than the block goes on in the next rows, indented, its
 -- colour carried over; hovering shows the whole block. box.set(lines) replaces them and keeps the
 -- place when the text stays alike.
+-- The rows of a materials hover (UI.scrollText): the dearest first, the rest counted.
+UI.MATERIAL_TIP_ROWS = 12
 function UI.scrollText(parent, rows, top, bottom, height, spacing, inset)
     local LINE = spacing or 14
     inset = inset or 8
@@ -1253,7 +1256,31 @@ function UI.scrollText(parent, rows, top, bottom, height, spacing, inset)
         local value = table.concat(box.lines, "\n")
         if hoverText ~= value or not GameTooltip:IsOwned(parent) or not GameTooltip:IsShown() then
             GameTooltip:SetOwner(parent, "ANCHOR_TOP")
-            GameTooltip:SetText(value, 1, 1, 1, 1, true)
+            local materials = box.lines.materials
+            if materials then
+                -- A list of materials reads as one row each, name and cost, the most expensive
+                -- first: printed whole, a levelling plan of 30 materials ran down the screen.
+                GameTooltip:SetText(L("Materials to buy"), 1, 0.82, 0)
+                local rows = {}
+                for i, line in ipairs(box.lines) do
+                    if materials[i] then
+                        rows[#rows + 1] = materials[i]
+                    elseif i > 1 then
+                        GameTooltip:AddLine(line, 1, 1, 1, true)
+                    end
+                end
+                table.sort(rows, function(a, b)
+                    return (a.value or 0) > (b.value or 0)
+                end)
+                for i = 1, math.min(UI.MATERIAL_TIP_ROWS, #rows) do
+                    UI.tipPair(GameTooltip, rows[i].label, rows[i].price or rows[i].cost, 1, 1, 1, 1, 1, 1)
+                end
+                if #rows > UI.MATERIAL_TIP_ROWS then
+                    GameTooltip:AddLine(string.format(L("and %d more"), #rows - UI.MATERIAL_TIP_ROWS), 0.7, 0.7, 0.7)
+                end
+            else
+                GameTooltip:SetText(value, 1, 1, 1, 1, true)
+            end
             UI.tipShow(GameTooltip)
             hoverText = value
         end

@@ -52,6 +52,13 @@ function UI.createTransfer(p)
             },
             { "Sells there", 90, nil, "The usual price at the house you sell in." },
             { "Profit", 90 },
+            {
+                "Est./day",
+                66,
+                nil,
+                "Units a day sold at the house you sell in, at its price there; from the site while that house has no sales of its own.",
+            },
+            { "Sure", 102, nil, "The chance a lot sells at that price at the house you sell in." },
         },
         ROWS,
         function(row)
@@ -61,6 +68,7 @@ function UI.createTransfer(p)
         nil,
         UI.PAGE_SIZE
     )
+    UI.addSureBars(state.table, 6)
 
     local bar = UI.dealActionBar(p, state.insight)
     state.route = bar.text
@@ -176,10 +184,17 @@ function UI.refreshTransfer()
             [5] = math.floor(width * 0.17),
         })
     end
+    -- Est./day and Sure are those of the house the goods are sold in (plan.to), at its price there.
+    local now, sells = F.Engine.clock(), {}
+    for _, e in ipairs(list) do
+        local perDay, sure, site = F.Deals.houseSales(plan and plan.to, e.key, e.sell, now)
+        sells[e] = { perDay = perDay, sure = sure, site = site }
+    end
     local shown = t.sort(list, function(e, column)
         local item = U.parseKey(e.key)
         local stored = item and e.name ~= "item:" .. item.id and e.name or nil
-        return ({ S.nameOf(e.key, nil, stored), e.qty, e.max, e.sell, e.profit })[column]
+        local there = sells[e]
+        return ({ S.nameOf(e.key, nil, stored), e.qty, e.max, e.sell, e.profit, there.perDay or -1, there.sure or -1 })[column]
     end)
     local preview, cost, profit, sale = shown[1], 0, 0, 0
     for _, e in ipairs(list) do
@@ -211,6 +226,10 @@ function UI.refreshTransfer()
             r.cols[2]:SetText(U.tableMoney(e.max))
             r.cols[3]:SetText(U.tableMoney(e.sell))
             r.cols[4]:SetText(UI.C.good .. U.tableMoney(e.profit) .. "|r")
+            local there = sells[e]
+            local day = there.perDay and string.format("%.1f", there.perDay) or "-"
+            r.cols[5]:SetText(there.site and there.perDay and UI.C.warn .. "~" .. day .. "|r" or day)
+            UI.showSure(r, 6, there.sure, there.site)
             r:Show()
         else
             UI.bindRowItem(r)
@@ -233,10 +252,10 @@ function UI.refreshTransfer()
             or plan.slots == 1 and L("1 bag slot")
             or string.format(L("%d bag slots"), plan.slots)
         state.route:SetText(route .. "    " .. UI.C.dim .. extra .. "|r")
-        local ages = age(plan.from) .. "     " .. age(plan.to)
-        state.totals:SetText(ages)
-        UI.hoverOnly(state.totals)
-        UI.tip(state.totals, route, ages, "ANCHOR_TOP")
+        -- The scan ages repeated both house names under the route, so they show on its hover only.
+        state.totals:SetText("")
+        UI.hoverOnly(state.route)
+        UI.tip(state.route, route, age(plan.from) .. "\n" .. age(plan.to), "ANCHOR_TOP")
         local here = F.Engine.scope()
         local help
         if not trip and #list == 0 then

@@ -107,12 +107,14 @@ class LostDepositTests(unittest.TestCase):
 class CraftCountTests(unittest.TestCase):
     def test_a_day_of_crafts_divides_by_the_units_made(self):
         run(SETUP + '''local F, UI = ForeverFlip, ForeverFlip.UI
-        local asked, called
-        F.Crafting.shopMaterials = function(_, count) called, asked = true, count; return 1 end
+        local asked
+        F.Crafting.plan = function(_, _, crafts) asked = crafts; return { crafts = crafts, materials = {} } end
+        F.Crafting.canMake = function() return 100 end
         UI.craftSelected = { id = 1, n = 5, perDay = 10 }
-        UI.craftShop:Click()
-        -- The plan counts the crafts (test_crafting.CraftPlanTests): the button passes no count.
-        assert(called and asked == nil, tostring(asked))''')
+        UI.craftCount:SetText('10')
+        UI.craftStartRun()
+        -- The field counts products: ten of a recipe that makes five are two crafts.
+        assert(asked == 2, tostring(asked))''')
 
 
 class AnalyticsDaysTests(unittest.TestCase):

@@ -53,26 +53,22 @@ class SellLineTests(unittest.TestCase):
         F.Compat.buybackGoods=function() return item end
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         local win=UI.merchantWin
-        assert(not win.goods[1].wideStock and win.goods[10].goods==10)
-        assert(not win.buyback[10].wideStock and win.buyback[11].wideStock)
+        -- One list in the narrow window: every row is a full-width row.
+        assert(win.goods[1].wideStock and win.goods[10].wideStock and win.goods[10].goods==10)
+        assert(win.buyback[1].wideStock and win.buyback[11].wideStock)
         win.next:Click()
         local rows=win.goods
-        assert(rows[1].wideStock and rows[4].wideStock and not rows[5]:IsShown())
-        assert(rows[1].name:GetSize()==279 and rows[1].price:GetSize()==212)
-        assert(rows[1].goods==11 and rows[4].goods==14)
-        assert(rows[4].stockTop+rows[4].stockStep >= 422)
+        assert(rows[1].goods==11 and rows[4].goods==14 and not rows[5]:IsShown())
         win.prev:Click()
-        assert(rows[1].name:GetSize()==211 and rows[1].price:GetSize()==211)
-        assert(not rows[1].wideStock and not rows[4].wideStock and rows[10].goods==10)
+        assert(rows[10].goods==10)
         for i=1,12 do
             n,back=math.min(i,10),i
             UI.merchant(true)
             for _,lst in ipairs({rows, win.buyback}) do
                 local goods=lst==rows
                 local count=goods and n or back
-                local endY=lst[count].stockTop+lst[count].stockStep
-                assert(endY <= (goods and 428 or 466) and lst[count].stockStep <= 152)
-                if count>=3 then assert(endY >= (goods and 420 or 458)) end
+                local last=lst[count]
+                assert(last.stockTop+last.stockStep <= (goods and 422 or 460) and last.stockStep <= 56)
                 for j,r in ipairs(lst) do
                     assert(r:IsShown()==(j<=count))
                     if j<=count then assert((goods and r.goods or r.buyback)==j) end
@@ -98,15 +94,15 @@ class SellLineTests(unittest.TestCase):
         for _,r in ipairs({row,back}) do
             assert(r:IsShown() and r.nameMore:IsShown())
             assert(r.name:GetText() .. " " .. r.nameMore:GetText() == name)
-            assert(r.name:GetStringWidth() <= 211 and r.nameMore:GetStringWidth() <= 211)
+            local room = r.name:GetSize()
+            assert(r.name:GetStringWidth() <= room and r.nameMore:GetStringWidth() <= room)
         end
-        assert(row.price:GetText():find("12 left") and row.priceMore:GetText():find("special currency"))
-        assert(row.priceMore:IsShown() and not back.priceMore:IsShown())
-        local tall = row.stockStep
+        assert((row.price:GetText() .. (row.priceMore:GetText() or '')):find("12 left"))
+        assert((row.price:GetText() .. (row.priceMore:GetText() or '')):find("special currency"))
+        assert(not back.priceMore:IsShown())
         item.name, item.extended, item.available = "Thread", false, 0
         UI.merchant(true)
-        local short = row.stockStep
-        assert(short < tall and not row.nameMore:IsShown() and not row.priceMore:IsShown())
+        assert(not row.nameMore:IsShown() and not row.priceMore:IsShown())
         assert(row.name:GetText() == "Thread" and row.price:GetText():find("0 left"))
         assert(not row:IsEnabled())
         ''')

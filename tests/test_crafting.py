@@ -124,7 +124,7 @@ class CraftingTests(unittest.TestCase):
         local function check(route, sure, approx, text, width)
             data.route,data.sure,data.approxSure=route,sure,approx
             UI.refreshCrafting()
-            assert(row.cols[5]:GetText():find(text,1,true), row.cols[5]:GetText())
+            assert(row.cols[7]:GetText():find(text,1,true), row.cols[7]:GetText())
             assert(bar.track:IsShown()==(width~=nil))
             assert(bar.fill:IsShown()==(width~=nil and width>0))
             if width and width>0 then assert(w==width) end
@@ -150,7 +150,7 @@ class CraftingTests(unittest.TestCase):
         F.Crafting.profits=function() return {} end
         UI.refreshCrafting()
         assert(not UI.craftSelected and not asset and opacity==0,'old product stayed on an empty page')
-        assert(view.name:GetText()=='' and not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())''')
+        assert(view.name:GetText()=='' and not UI.craftShop:IsEnabled() and UI.craftQueue==nil)''')
 
     def test_import_help_shows_character_count_and_steps(self):
         run(CRAFT + '''fire('TRADE_SKILL_SHOW')
@@ -427,9 +427,9 @@ class CraftPlanTests(unittest.TestCase):
         assert(UI.craftDetail:IsShown() and position>UI.PAGE_FOOT+UI.PAGE_GAP+UI.DEAL_DETAIL)
         assert(UI.craftTitle:GetText():find('Bolt of Linen Cloth'))
         assert(UI.craftText:GetText():find('Profit per craft'))
-        assert(UI.craftShop:IsEnabled() and UI.craftQueue:IsEnabled())
+        assert(UI.craftShop:IsEnabled() and UI.craftQueue == nil, 'no Queue button')
         cell:Click()
-        assert(not UI.craftDetail:IsShown() and not UI.craftQueue:IsEnabled())
+        assert(not UI.craftDetail:IsShown() and not UI.craftShop:IsEnabled())
         """)
 
     def test_zero_crafts_explain_the_cost_and_cannot_create_orders_or_queue(self):
@@ -440,9 +440,18 @@ class CraftPlanTests(unittest.TestCase):
         UI.craftTable.rows[1]:Click()
         local summary=UI.craftPlanText.full()
         assert(summary:find('0 crafts') and summary:find('Linen Cloth') and summary:find('cheapest materials'),summary)
-        assert(not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())
-        UI.craftQueue:Click()
-        assert(F.Engine.message~='craft_queued')
+        assert(not UI.craftShop:IsEnabled(), 'nothing pays and no products were asked for')
+        StaticPopupDialogs = {}
+        local shown
+        StaticPopup_Show = function(which) shown = which end
+        UI.craftCount:SetText('4'); UI.refreshCrafting()
+        assert(UI.craftShop:IsEnabled(), 'more products than pay can still be bought, after a question')
+        UI.craftShop:Click()
+        local ask = StaticPopupDialogs.FOREVERFLIP_CRAFT_MORE
+        assert(shown == 'FOREVERFLIP_CRAFT_MORE' and ask.text:find('Only 0 of these 4 products') and ask.text:find('Materials in all'), ask and ask.text)
+        assert(not UI.materialRun, 'nothing starts before the answer')
+        ask.OnAccept()
+        assert(UI.materialRun and F.Shopping.saved('c:10').qty == 8, 'the materials of all 4 are on the list')
         """)
 
     def test_missing_prices_and_unlearned_recipes_never_enable_actions(self):
@@ -455,24 +464,30 @@ class CraftPlanTests(unittest.TestCase):
         UI.craftTable.rows[1]:Click()
         local summary=UI.craftPlanText.full()
         assert(summary:find('Coarse Thread') and summary:find('no price') and summary:find('Not learned'),summary)
-        assert(not UI.craftShop:IsEnabled() and not UI.craftQueue:IsEnabled())
+        assert(not UI.craftShop:IsEnabled())
         """)
 
-    def test_all_materials_held_enables_only_the_queue(self):
+    def test_all_materials_held_leaves_nothing_to_buy(self):
         run(self.PLAN + """
         putBag(0,1,10,250)
         local UI=F.UI
         UI.show('crafting')
         UI.craftTable.rows[1]:Click()
-        assert(UI.craftQueue:IsEnabled() and not UI.craftShop:IsEnabled())
+        assert(not UI.craftShop:IsEnabled())
         """)
 
     def test_the_page_shows_the_plan(self):
         run(self.PLAN + """local UI = F.UI; UI.show('crafting'); UI.craftTable.rows[1]:Click(); UI.refresh()
         local t = UI.craftPlanText.full()
         assert(t:find('5 crafts', 1, true) and t:find('buy 10', 1, true), t)
+        assert(UI.craftCount:GetText() == '5', 'the field counts products: ' .. UI.craftCount:GetText())
         UI.craftShop:Click()
-        assert(F.Engine.message == 'craft_saved', tostring(F.Engine.message))""")
+        assert(F.Engine.message == 'craft_saved', tostring(F.Engine.message))
+        assert(UI.section == 'crafting' and UI.materialRun and UI.materialRun.owner == 'craft', 'it stays on Crafting')
+        UI.refresh()
+        assert(UI.craftShop:GetText():find('Buy') and UI.craftStop:IsShown(), UI.craftShop:GetText())
+        UI.craftStop:Click()
+        assert(not UI.materialRun)""")
 
 
 if __name__ == '__main__':

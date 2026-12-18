@@ -281,15 +281,15 @@ class WindowParityTests(unittest.TestCase):
         fire('MERCHANT_SHOW')
         local win, view = UI.merchantWin, UI.merchantView
         local width, height = win.frame:GetSize()
-        assert(width == 600 and height == 560)
+        assert(width == 460 and height == 590)
         local function icons(rows, minimum)
             for _, row in ipairs(rows) do
                 local w, h = row.icon:GetSize()
                 assert(w == h and w >= minimum, 'distorted item icon: '..w..' x '..h)
             end
         end
-        icons(win.goods, 36)
-        icons(win.buyback, 36)
+        icons(win.goods, 30)
+        icons(win.buyback, 30)
         icons(view.sellRows, 20)
         icons(view.rows, 32)
         for _, row in ipairs(view.rows) do

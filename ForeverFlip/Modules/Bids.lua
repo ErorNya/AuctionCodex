@@ -768,6 +768,11 @@ function B.mine()
             live = true,
         }
         row.maxBid = B.maxBid(value)
+        -- The player's own limit for this auction (My bids, Bid up to) caps what the advice bids.
+        row.cap = b.cap
+        if b.cap and (not row.maxBid or b.cap < row.maxBid) then
+            row.maxBid = b.cap
+        end
         if b.outbid then
             row.status = "outbid"
         elseif gone(b) then
@@ -825,6 +830,17 @@ function B.mine()
 end
 
 -- The answer to an outbid: bid the next amount the house takes, or buy the auction out.
+-- The most the player will bid on one of their auctions (nil: no limit of their own).
+function B.setCap(auctionID, cap)
+    local b = char().bids and char().bids[auctionID]
+    if not b then
+        return false
+    end
+    b.cap = U.finite(cap) and cap > 0 and math.floor(cap) or nil
+    F.Engine.changed()
+    return true
+end
+
 function B.answer(auctionID, how)
     local c = char()
     local b = c.bids and c.bids[auctionID]
@@ -841,6 +857,9 @@ function B.answer(auctionID, how)
     local amount = how == "buyout" and b.buyout or b.next
     if not amount then
         return false, "verify_first"
+    end
+    if b.cap and amount > b.cap then
+        return false, "over_cap"
     end
     if amount > F.Engine.wallet() then
         return false, "no_money"

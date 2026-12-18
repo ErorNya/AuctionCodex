@@ -23,8 +23,12 @@ local INSET, LIST_TOP, ACTION_HEIGHT = 12, -46, 32
 local PAD = 20
 -- The height of a card's heading, over its hairline.
 local CARD_HEAD = 32
-local WIN_W, WIN_H, HEAD, TALL_HEAD = 600, 560, 46, 56
+-- 460 wide since 18 December 2026: the goods are one list, as narrow as the game's own window allows
+-- for a name, a price and the count held.
+local WIN_W, WIN_H, HEAD, TALL_HEAD = 460, 590, 46, 56
 local FOOT = 44
+-- The tabs have a row of their own under the name: in the narrow window they took the name's room.
+local TABS = 36
 local MW = {}
 
 -- Sets one line of a buy row: `full` when it fits beside the Buy button, else `short` (a large
@@ -106,7 +110,7 @@ local function arrangeOffers(view, large, stacks, offers, refused)
     local sales = math.min(MERCHANT_SELL_ROWS, stacks or rawget(view, "saleCount") or 4)
     local count = math.min(MERCHANT_BUY_ROWS, offers or rawget(view, "offerCount") or 3)
     local note = refused or rawget(view, "refusals") or 0
-    local head = MW.headerHeight or HEAD
+    local head = (MW.headerHeight or HEAD) + TABS
     if
         view.largeOffers == large
         and view.sharpCards == native
@@ -292,7 +296,7 @@ end
 -- opens on our window.
 UI.merchantWin = MW
 local GOODS_PER_PAGE, GOODS_ROW, GOODS_TOP = 10, 80, 10
-local GOODS_ICON, GOODS_PAD, GOODS_GAP = 42, 10, 11
+local GOODS_ICON, GOODS_PAD, GOODS_GAP = 30, 8, 10
 local GOODS_WIDTH = WIN_W / 2 - INSET - 4 - 2 * GOODS_PAD - GOODS_ICON - GOODS_GAP
 local BUYBACK_ROWS = 12
 
@@ -324,8 +328,10 @@ local function hideNative(hide)
         end
     elseif nativeHidden then
         nativeHidden = nil
-        m:SetScale(nativeScale or 1)
-        m:SetAlpha(nativeAlpha or 1)
+        -- A value read while the game's frame faded in, or while it was already shrunk, would give
+        -- it back invisible: Game window then showed nothing. Only a visible size and alpha return.
+        m:SetScale(nativeScale and nativeScale >= 0.3 and nativeScale or 1)
+        m:SetAlpha(nativeAlpha and nativeAlpha >= 0.5 and nativeAlpha or 1)
         if m.EnableMouse then
             pcall(m.EnableMouse, m, nativeMouse)
         end
@@ -444,6 +450,12 @@ local function stockText(r, g, buyback, wide)
     local currency = not buyback and g.extended and (UI.C.soft .. L("special currency") .. "|r") or ""
     local left = not buyback and g.available >= 0 and (UI.C.dim .. string.format(L("%d left"), g.available) .. "|r")
         or ""
+    -- What the bags, bank and mail already hold of it, which the game's window does not say.
+    local id = tonumber(g.link and g.link:match("item:(%d+)"))
+    local held = not buyback and id and F.Crafting.have(id) or 0
+    if held > 0 then
+        left = join(left, UI.C.dim .. string.format(L("you have %d"), held) .. "|r")
+    end
     local last = rawget(r, "stock")
     if
         last
@@ -463,7 +475,7 @@ local function stockText(r, g, buyback, wide)
     local price = join(join(money, currency), left)
     -- On short pages use the same two columns as an auction row. A long
     -- translated price or name can use a second line without crossing over.
-    local priceWidth = wide and 212 or width
+    local priceWidth = wide and math.floor(width * 0.46) or width
     local nameWidth = wide and width - priceWidth - 12 or width
     local more = splitName(r.name, name, nameWidth)
     if not fitsLine(r.price, price, priceWidth) then
@@ -535,7 +547,7 @@ local function goodsClick(self)
     if not canBuyGoods(g) then
         return
     end
-    local qty = 1
+    local qty = math.max(1, math.floor(tonumber(MW.amount and MW.amount:GetText()) or 1))
     if IsShiftKeyDown and IsShiftKeyDown() then
         local id = tonumber(g.link and g.link:match("item:(%d+)"))
         local most = id and select(8, U.itemInfo(id))
@@ -583,10 +595,9 @@ local function grid(page, count, onClick)
     return list
 end
 
--- Use one column when everything fits, including an unpaired final item.
--- Keep the original item order and never stretch one item to a whole page.
-local function wideStock(list, count, index)
-    return count <= #list / 2 or (index == count and count % 2 == 1)
+-- One column: the narrow window has room for a name, a price and the count held on one row.
+local function wideStock()
+    return true
 end
 
 local function arrangeStock(page, list, count)
@@ -595,9 +606,8 @@ local function arrangeStock(page, list, count)
     end
     local top = GOODS_TOP
     local reserve = list == MW.goods and 42 or 4
-    local rows = count <= #list / 2 and count or math.ceil(count / 2)
-    local room = WIN_H - FOOT - MW.headerHeight - top - reserve
-    local pitch = math.min(152, math.floor(room / rows))
+    local room = WIN_H - FOOT - MW.headerHeight - TABS - top - reserve
+    local pitch = math.min(56, math.floor(room / #list))
     local i = 1
     while i <= count do
         local wide = wideStock(list, count, i)
@@ -652,7 +662,7 @@ local function merchantName(name)
     local function place(fs, y)
         fs:ClearAllPoints()
         fs:SetPoint("LEFT", MW.head, "LEFT", 55, y)
-        fs:SetPoint("RIGHT", MW.tabs.goods, "LEFT", -6, y - 1)
+        fs:SetPoint("RIGHT", MW.game, "LEFT", -8, y - 1)
     end
     place(MW.name, 7)
     local room = MW.name:GetWidth()
@@ -670,9 +680,6 @@ local function merchantName(name)
     if MW.headerHeight ~= height then
         MW.headerHeight = height
         MW.head:SetHeight(height)
-        for _, tab in pairs(MW.tabs) do
-            tab:SetHeight(height - 2)
-        end
     end
 end
 
@@ -748,15 +755,24 @@ local function buildWindow()
     tag:SetWordWrap(false)
     MW.tag = tag
 
+    local strip = CreateFrame("Frame", nil, win)
+    strip:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+    strip:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
+    strip:SetHeight(TABS)
+    local stripRule = T.rect(strip, "ARTWORK", 0, C.line)
+    stripRule:SetHeight(1)
+    stripRule:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 1, 0)
+    stripRule:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", -1, 0)
+    MW.strip = strip
     MW.tabs, MW.pages = {}, {}
     for _, t in ipairs({ { "goods", "Merchant" }, { "buyback", "Buyback" }, { "codex", "Forever Flip" } }) do
         local key = t[1]
-        local b = W.headerTab(head, key, t[2], function()
+        local b = W.headerTab(strip, key, t[2], function()
             MW.page(key)
         end, true)
         MW.tabs[key] = b
         local page = CreateFrame("Frame", nil, win)
-        page:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
+        page:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 0)
         page:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, FOOT)
         page:Hide()
         MW.pages[key] = page
@@ -800,18 +816,18 @@ local function buildWindow()
     end)
     game:SetPoint("RIGHT", close, "LEFT", -8, 0)
     MW.close, MW.game = close, game
-    -- The tabs end 10 before the window's buttons, whatever their captions measure.
-    local right
-    for _, key in ipairs({ "codex", "buyback", "goods" }) do
+    -- The tabs run from the left of their row, whatever their captions measure.
+    local left
+    for _, key in ipairs({ "goods", "buyback", "codex" }) do
         local b = MW.tabs[key]
         b:ClearAllPoints()
-        if right then
-            b:SetPoint("TOPRIGHT", right, "TOPLEFT", -2, 0)
+        if left then
+            b:SetPoint("TOPLEFT", left, "TOPRIGHT", 2, 0)
         else
-            b:SetPoint("TOP", head, "TOP", 0, 0)
-            b:SetPoint("RIGHT", game, "LEFT", -10, 0)
+            b:SetPoint("TOPLEFT", strip, "TOPLEFT", INSET, 0)
         end
-        right = b
+        b:SetHeight(TABS - 2)
+        left = b
     end
 
     -- The footer keeps sale actions away from the tab hit areas.
@@ -866,6 +882,23 @@ local function buildWindow()
     MW.pageText:SetFontObject(T.face("CodexGoodsPager", 12, C.soft, ""))
     MW.prev:SetPoint("RIGHT", MW.pageText, "LEFT", -12, 0)
     MW.next:SetPoint("LEFT", MW.pageText, "RIGHT", 12, 0)
+    -- How many a click buys (the game asks in a picker after a Shift-click); Shift still buys a stack.
+    MW.amount = S.editbox(goods, 44)
+    MW.amount:SetNumeric(true)
+    MW.amount:SetMaxLetters(3)
+    MW.amount:SetJustifyH("RIGHT")
+    MW.amount:SetText("1")
+    MW.amount:SetPoint("RIGHT", goods, "BOTTOMRIGHT", -INSET, 24)
+    MW.amountLabel = text(goods, "GameFontHighlightSmall")
+    MW.amountLabel:SetFontObject(T.face("CodexGoodsAmount", 12, C.soft, ""))
+    MW.amountLabel:SetText(L("A click buys"))
+    MW.amountLabel:SetPoint("RIGHT", MW.amount, "LEFT", -8, 0)
+    UI.tip(
+        MW.amount,
+        "A click buys",
+        "How many a click on the goods buys. Shift-click buys a full stack.",
+        "ANCHOR_TOP"
+    )
     goods:EnableMouseWheel(true)
     goods:SetScript("OnMouseWheel", function(_, delta)
         MW.goodsPage = math.max(1, MW.goodsPage - delta)
@@ -884,6 +917,13 @@ local function buildWindow()
 end
 
 -- UI.merchantSelect(true) opens the Forever Flip page, (false) the goods.
+-- Opens a tab of our merchant window by its key ("goods", "buyback", "codex").
+function UI.merchantPage(key)
+    if MW.frame and MW.pages[key] then
+        MW.page(key)
+    end
+end
+
 function UI.merchantSelect(on, closing)
     if not MW.frame then
         return

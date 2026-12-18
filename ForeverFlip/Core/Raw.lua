@@ -433,11 +433,12 @@ local function import(over, rest)
         return scopes[scope]
     end
     local series = {} -- scope -> { { at, units = { key = n } } }, for the community's sales
-    local function merge(snap, from, revision, previousSiteAt)
+    local function merge(snap, from, revision, previousSiteAt, since)
         local ctx, why = F.Share.mergeBegin(snap, from, from, revision)
         if not ctx then
             return nil, why
         end
+        ctx.siteSince = since
         if U.finite(previousSiteAt) then
             local hour = math.floor(previousSiteAt / 3600)
             if hour < math.floor(snap.at / 3600) and hour > math.floor(ctx.now / 3600) - F.Market.HOURS_KEPT then
@@ -511,7 +512,25 @@ local function import(over, rest)
         snap.scope = scope
         local own = not site and sent[raw .. "@" .. at]
         local from = own and "own" or "community"
-        local ok, why = merge(snap, from, revision, site and market.siteAt)
+        -- The pack is replaced every hour and holds 30 days of every item. When the previous one was
+        -- merged whole (its revision kept: Data.fitSave forgets it when it trims the charts), only the
+        -- days since then are read; reading all of them took two minutes and 200 MB at every login.
+        local since
+        if
+            site
+            and type(market.siteRevision) == "string"
+            and market.siteRevision:sub(1, 4) == "30d:"
+            and U.finite(market.siteAt)
+            and market.siteAt < at
+            and at - market.siteAt < F.Scan.DAYS * 86400
+            and next(market.history)
+        then
+            since = {
+                days = math.floor(at / 86400) - math.floor(market.siteAt / 86400),
+                hours = math.floor(at / 3600) - math.floor(market.siteAt / 3600),
+            }
+        end
+        local ok, why = merge(snap, from, revision, site and market.siteAt, since)
         if own then
             info.own = info.own + 1
             if ok then

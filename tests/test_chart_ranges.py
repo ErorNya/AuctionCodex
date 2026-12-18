@@ -348,5 +348,78 @@ class ChartRanges(unittest.TestCase):
         self.assertEqual(out, '23 0 6 400 29')
 
 
+class HourlyPacks(unittest.TestCase):
+    """The website pack comes every hour with the whole month of every item. Once one is merged,
+    the next login reads only what is new: reading all of it took two minutes and 200 MB."""
+
+    def test_the_next_pack_adds_only_its_new_days_and_hours(self):
+        run("""
+            local F, S, scope = ForeverFlip, ForeverFlip.Share, ForeverFlip.Engine.scope()
+            local day = math.floor(now / 86400)
+            local t0 = day * 86400 + 7200
+            now = t0 + 3600 + 60
+            F.db.settings.shareReceive = false
+            local function pack(at, base, keys, rev)
+                local items = {}
+                for _, key in ipairs(keys) do
+                    local days = {}
+                    for o = 0, 29 do days[#days + 1] = {o=o, m=base-o, min=base-o, n=2, s=0} end
+                    items[#items + 1] = {key=key, m=base, min=base, n=2, days=days}
+                end
+                local hours = {}
+                for o = 0, 23 do hours[#hours + 1] = S.enc(o)..'.'..S.enc(base-100-o) end
+                -- One item: its hours follow its days.
+                local text = S.encode({scope=scope, at=at, history=true, items=items})..'//'..table.concat(hours, '/')
+                ForeverFlipShared = {scans={text}, official={[scope]=at}, revisions={[scope]=rev}}
+            end
+            local function dayOf(h, d)
+                for _, r in ipairs(h.days) do if r.d == d then F.Util.dayOpen(r) return r end end
+            end
+            pack(t0, 500, {'c:10'}, 'ab.01')
+            assert(F.Raw.importCommunity() == 1)
+            local h = F.db.markets[scope].history['c:10']
+            assert(#h.days == F.Scan.DAYS and dayOf(h, day - 3).m == 497)
+            local hours = h.siteHours
+            -- An hour later the collector sends other figures for every day: only today's is new.
+            pack(t0 + 3600, 900, {'c:10'}, 'cd.01')
+            assert(F.Raw.importCommunity() == 1)
+            assert(dayOf(h, day).cm == 900, dayOf(h, day).cm)
+            assert(dayOf(h, day - 3).m == 497, 'an older day is not read again')
+            assert(h.siteHours ~= hours and h.shared.m == 900)
+            assert(F.db.markets[scope].siteRevision == '30d:cd')
+            -- Charts trimmed at logout (Data.fitSave forgets the revision): the whole month again.
+            F.db.markets[scope].siteRevision = nil
+            pack(t0 + 3600 + 1800, 700, {'c:10'}, 'ef.01')
+            now = t0 + 3600 + 1800 + 60
+            assert(F.Raw.importCommunity() == 1)
+            assert(dayOf(h, day - 3).cm == 697, dayOf(h, day - 3).cm)
+        """)
+
+    def test_an_item_new_to_the_history_gets_its_whole_month(self):
+        run("""
+            local F, S, scope = ForeverFlip, ForeverFlip.Share, ForeverFlip.Engine.scope()
+            local day = math.floor(now / 86400)
+            local t0 = day * 86400 + 7200
+            now = t0 + 3600 + 60
+            F.db.settings.shareReceive = false
+            local function pack(at, keys, rev)
+                local items = {}
+                for _, key in ipairs(keys) do
+                    local days = {}
+                    for o = 0, 29 do days[#days + 1] = {o=o, m=500-o, min=500-o, n=2, s=0} end
+                    items[#items + 1] = {key=key, m=500, min=500, n=2, days=days}
+                end
+                ForeverFlipShared = {scans={S.encode({scope=scope, at=at, history=true, items=items})},
+                    official={[scope]=at}, revisions={[scope]=rev}}
+            end
+            pack(t0, {'c:10'}, 'ab.01')
+            assert(F.Raw.importCommunity() == 1)
+            pack(t0 + 3600, {'c:10', 'c:11'}, 'cd.01')
+            assert(F.Raw.importCommunity() == 1)
+            local h = F.db.markets[scope].history['c:11']
+            assert(#h.days == F.Scan.DAYS and h.sharedDays, #h.days)
+        """)
+
+
 if __name__ == '__main__':
     unittest.main()

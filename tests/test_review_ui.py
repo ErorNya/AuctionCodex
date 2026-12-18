@@ -127,7 +127,7 @@ class BidsPageTests(unittest.TestCase):
         UI.show('mybids'); UI.myBidTable.rows[1]:Click(); UI.refresh()
         assert(UI.myBidBuyout:IsEnabled(), 'a running auction can be bought out')
         now = now + 60; myBids = {}; fire('BIDS_UPDATED'); UI.refresh() -- gone from the list: it ended
-        assert(UI.myBidTable.rows[1].cols[5]:GetText():find('ended', 1, true))
+        assert(UI.myBidTable.rows[1].cols[7]:GetText():find('ended', 1, true))
         assert(not UI.myBidBuyout:IsEnabled(), 'the auction is over')''')
 
     def test_an_open_bid_without_a_name_does_not_break_the_bids_page(self):

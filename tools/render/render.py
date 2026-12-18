@@ -6,7 +6,8 @@ its fonts, and anything that needs the client; those places stay empty here.
 
     python tools/render/render.py OUT.png [what]
 
-what: expert (Deals, default), simple, details (export, history, tooltip and confirmation), merchant.
+what: expert (Deals, default), simple, details (export, history, tooltip and confirmation), merchant
+(merchant:goods, merchant:buyback for those tabs).
 """
 
 import math
@@ -710,6 +711,9 @@ def build(lua, what):
     lua.execute(DATA)
     if what in {"details", "merchant"}:
         lua.execute(DETAILS if what == "details" else MERCHANT)
+        # "merchant:goods" and "merchant:buyback" draw those tabs of our merchant window.
+        if what == "merchant" and page:
+            lua.execute("ForeverFlip.UI.merchantPage(%r)" % page)
         return
     # The game's own size of the auction house window (Blizzard_AuctionHouseFrame.xml).
     lua.execute("AuctionHouseFrame.width, AuctionHouseFrame.height = 800, 538")
@@ -774,7 +778,7 @@ def settle(lua):
 def main(out, what="expert"):
     lua = load()
     build(lua, what)
-    what = what.partition(":")[0] if what.startswith("expert") else what
+    what = what.partition(":")[0] if what.startswith(("expert", "merchant")) else what
     g = lua.globals()
     # Expert mode is Forever Flip's own window (1180 x 740 where the player left it); the game's frame
     # is out of sight under it, so it is not drawn.

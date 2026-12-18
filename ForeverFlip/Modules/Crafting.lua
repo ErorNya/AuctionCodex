@@ -367,9 +367,11 @@ function C.buyCost(history, id)
     return ah, ah and "auction" or nil
 end
 
--- A material the character can make is priced by its own materials when that is cheaper, two steps
--- deep. Recipes with a cooldown of a day or more are left out: they cannot supply a run of crafts.
-C.CRAFT_DEPTH = 2
+-- A material the character can make is priced by its own materials when that is cheaper, three steps
+-- deep, so a material made of another made material (bar, then part, then the product) is costed
+-- from what is bought. Recipes with a cooldown of a day or more are left out: they cannot supply a
+-- run of crafts.
+C.CRAFT_DEPTH = 3
 C.COOLDOWN = {}
 for _, id in ipairs({ 11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 18560, 25146 }) do
     C.COOLDOWN[id] = true -- transmutes and Mooncloth
@@ -646,9 +648,6 @@ function C.onCast(spellID)
     if type(r) ~= "table" or type(r.r) ~= "table" or not r.out then
         return nil
     end
-    if F.Advisor then
-        F.Advisor.crafted(spellID)
-    end
     -- Retail can report the successful cast before the result and bag delta. Keep
     -- the plan pending until the result event identifies the actual yield.
     if F.AH.isRetail and F.AH.isRetail() then
@@ -751,7 +750,11 @@ local function lotsOf(key, id, history, ctx, product)
     return rows, estimated
 end
 
-function C.plan(recipeID, row, requested)
+-- `opts.anySales`: no cap from the product's sales (how many could be made at a profit at all, the
+-- page's Can make). `opts.force`: exactly `requested` crafts while lots last, profit and money
+-- unchecked, for a player who chose to make more than pays (asked first on the page).
+function C.plan(recipeID, row, requested, opts)
+    opts = opts or {}
     local r = recipes()[recipeID]
     if not r then
         return nil, "unknown"
@@ -783,7 +786,9 @@ function C.plan(recipeID, row, requested)
     }
     -- How many crafts the sales take.
     local cap, capLimit = C.PLAN_MAX, "max"
-    if row.route == "auction" then
+    if opts.force and requested and requested > 0 then
+        cap, capLimit = requested, "selected"
+    elseif row.route == "auction" and not opts.anySales then
         if not row.perDay then
             cap, capLimit = 1, "unknown_sales"
         else
@@ -797,7 +802,7 @@ function C.plan(recipeID, row, requested)
             end
         end
     end
-    if requested and requested > 0 then
+    if requested and requested > 0 and not opts.force then
         cap = math.min(cap, requested)
         if capLimit == "max" then
             capLimit = "selected"
@@ -902,11 +907,11 @@ function C.plan(recipeID, row, requested)
             limit = "supply"
             break
         end
-        if row.value - cost < row.value * C.PLAN_RETURN then
+        if not opts.force and row.value - cost < row.value * C.PLAN_RETURN then
             limit = plan.crafts == 0 and "no_profit" or "price"
             break
         end
-        if plan.spend + spend > money then
+        if not opts.force and plan.spend + spend > money then
             limit = "money"
             break
         end
@@ -931,6 +936,71 @@ function C.plan(recipeID, row, requested)
     return plan
 end
 
+-- What a plan (C.plan) buys, in order: { key, id, name, qty, max } for each material, the materials of
+-- what it makes taking the place of the made ones (C.expand, down to C.CRAFT_DEPTH). One entry a key.
+function C.materialOrder(plan)
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local wanted, order, made = {}, {}, {}
+    local function want(key, id, max, qty, name)
+        local w = wanted[key]
+        if not w then
+            w = { key = key, id = id, max = 0, qty = 0 }
+            wanted[key], order[#order + 1] = w, w
+        end
+        w.max, w.qty, w.name = math.max(w.max, max), w.qty + qty, w.name or name
+    end
+    for _, mat in ipairs(plan and plan.materials or {}) do
+        if mat.buy > 0 and mat.key and mat.maxPrice then
+            want(mat.key, mat.id, mat.maxPrice, mat.buy, mat.name)
+        end
+        if mat.make > 0 then
+            made[mat.id] = mat.make
+        end
+    end
+    local parts = C.expand(made, history)
+    local ids = {}
+    for id in pairs(parts) do
+        ids[#ids + 1] = id
+    end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local kind = F.AH.kindOf(id)
+        local unit = C.buyCost(history, id)
+        if kind and kind ~= "gear" and unit and parts[id] > 0 then
+            want(U.key(kind, id), id, unit, parts[id], U.itemInfo(id))
+        end
+    end
+    return order
+end
+
+-- The dearest the materials of one craft may cost while it still pays (C.PLAN_RETURN of what the
+-- product brings stays as profit): the page's Up to beside the cheapest cost.
+function C.breakEven(row)
+    if not row or not U.finite(row.value) or row.value <= 0 then
+        return nil
+    end
+    return math.floor(row.value * (1 - C.PLAN_RETURN))
+end
+
+-- Products that can be made at a profit from the lots, merchants and stock there are now, whatever
+-- the product sells a day (C.plan with anySales). Kept a few seconds a recipe: the page asks on
+-- every redraw for each row in view.
+C.canMakeCache = {}
+function C.canMake(row, now)
+    if not row or row.missing or not row.value then
+        return nil
+    end
+    now = now or F.Engine.clock()
+    local hit = C.canMakeCache[row.id]
+    if hit and hit.row == row and now - hit.at < 5 then
+        return hit.n
+    end
+    local plan = C.plan(row.id, row, nil, { anySales = true })
+    local n = plan and plan.output or nil
+    C.canMakeCache[row.id] = { row = row, at = now, n = n }
+    return n
+end
+
 -- Puts the materials of the plan (C.plan) on the shopping list: each the units to buy, at the
 -- price limit that keeps the crafts paying. Returns the entries added and the plan. With `count`,
 -- the materials of that many crafts at their usual cost, less what the bags and the bank hold.
@@ -944,43 +1014,10 @@ function C.shopMaterials(recipeID, count)
         if not plan then
             return 0, nil, why
         end
-        -- What the plan buys, and the materials of what it makes.
-        local history = F.Data.market(F.db, F.Engine.scope()).history
-        local wanted, order, made = {}, {}, {}
-        local function want(key, max, qty, name)
-            local w = wanted[key]
-            if not w then
-                w = { max = 0, qty = 0 }
-                wanted[key], order[#order + 1] = w, key
-            end
-            w.max, w.qty, w.name = math.max(w.max, max), w.qty + qty, w.name or name
-        end
-        for _, mat in ipairs(plan.materials) do
-            if mat.buy > 0 and mat.key and mat.maxPrice then
-                want(mat.key, mat.maxPrice, mat.buy, mat.name)
-            end
-            if mat.make > 0 then
-                made[mat.id] = mat.make
-            end
-        end
-        local parts = C.expand(made, history)
-        local ids = {}
-        for id in pairs(parts) do
-            ids[#ids + 1] = id
-        end
-        table.sort(ids)
-        for _, id in ipairs(ids) do
-            local kind = F.AH.kindOf(id)
-            local unit = C.buyCost(history, id)
-            if kind and kind ~= "gear" and unit and parts[id] > 0 then
-                want(U.key(kind, id), unit, parts[id], U.itemInfo(id))
-            end
-        end
         local added, first = 0
-        for _, key in ipairs(order) do
-            local w = wanted[key]
-            if F.Shopping.widen(key, w.max, w.qty, w.name) then
-                first = first or key
+        for _, w in ipairs(C.materialOrder(plan)) do
+            if F.Shopping.widen(w.key, w.max, w.qty, w.name) then
+                first = first or w.key
                 added = added + 1
             end
         end
@@ -1004,28 +1041,35 @@ end
 -- by its materials, C.expand): needs[itemID] = units to buy. Returns
 -- how many entries the list took and the first key to show.
 function C.shopNeeds(needs)
+    local added, first = 0
+    for _, w in ipairs(C.needOrder(needs)) do
+        -- An entry already there is widened, its quantity not added to: an entry never counts
+        -- down as units are bought (F.Shopping.bought), so each click would grow it by a day of
+        -- materials.
+        if F.Shopping.widen(w.key, w.max, w.qty, w.name) then
+            first = first or w.key
+            added = added + 1
+        end
+    end
+    return added, first
+end
+
+-- needs[itemID] = units to buy, as { key, id, name, qty, max } in item order, what is cheaper to make
+-- replaced by its materials (C.expand), each at its usual cost; gear and unpriced items left out.
+function C.needOrder(needs)
     local history = F.Data.market(F.db, F.Engine.scope()).history
     needs = C.expand(needs, history)
-    local ids = {}
+    local ids, out = {}, {}
     for id in pairs(needs) do
         ids[#ids + 1] = id
     end
     table.sort(ids)
-    local added, first = 0
     for _, id in ipairs(ids) do
         local kind = F.AH.kindOf(id)
         local unit = C.buyCost(history, id)
-        local need = needs[id]
-        if kind and kind ~= "gear" and unit and need > 0 then
-            -- An entry already there is widened, its quantity not added to: an entry never counts
-            -- down as units are bought (F.Shopping.bought), so each click would grow it by a day of
-            -- materials.
-            local key = U.key(kind, id)
-            if F.Shopping.widen(key, unit, need, (U.itemInfo(id))) then
-                first = first or key
-                added = added + 1
-            end
+        if kind and kind ~= "gear" and unit and needs[id] > 0 then
+            out[#out + 1] = { key = U.key(kind, id), id = id, name = U.itemInfo(id), qty = needs[id], max = unit }
         end
     end
-    return added, first
+    return out
 end

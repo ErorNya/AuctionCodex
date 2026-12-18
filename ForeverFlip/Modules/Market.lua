@@ -3610,6 +3610,12 @@ function M.evaluate(rows, ctx, why)
                 local d = M.demandAt(ctx.history, exit)
                 -- Own results: stock of this item that did not sell lowers the scan estimate.
                 d.perDay = d.perDay * (ctx.trust or 1)
+                -- No scan pair of its own yet: the site's hourly data is the sales figure, so the
+                -- row has an Est./day and a Sure instead of waiting in review (ctx.siteDemand,
+                -- set by Deals; own full and quick scans take over once they measure a pair).
+                if d.pairs < 1 and ctx.siteDemand then
+                    d = ctx.siteDemand(exit) or d
+                end
                 if d.pairs < 1 then
                     reason, stop, vendorSmall = "collecting", true, false
                     break
@@ -3643,7 +3649,19 @@ function M.evaluate(rows, ctx, why)
                 elseif profit >= thresholds.minProfit and roi >= thresholds.minROI then
                     -- Sure of selling them at the price: the money expected, not hoped for.
                     queue = queueAfterPurchase(ctx.history, ctx.now, rows, i, take, queue)
-                    local sure = M.confidence(ctx.history, exit, qty + held, ctx.now, ctx.trust, queue, ctx.rounds)
+                    local sure = M.confidence(
+                        ctx.history,
+                        exit,
+                        qty + held,
+                        ctx.now,
+                        ctx.trust,
+                        queue,
+                        ctx.rounds,
+                        d.site and d.perDay or nil
+                    )
+                    if not U.finite(sure) and d.site and ctx.siteSure then
+                        sure = ctx.siteSure(exit, qty + held)
+                    end
                     if U.finite(sure) then
                         sure = math.max(0, math.min(1, sure))
                     else
@@ -3666,6 +3684,7 @@ function M.evaluate(rows, ctx, why)
                             roi = roi,
                             maxUnit = r.unit,
                             perDay = d.perDay,
+                            siteSales = d.site or nil,
                             expected = expected,
                             risk = risk,
                             ev = M.expectedProfit(profit, risk, sure),

@@ -490,11 +490,15 @@ function UI.buildInsight(p, bottom)
     metrics:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -16, 6)
     local metricValues, metricCaptions, metricGlyphs, metricRules, metricNotes = {}, {}, {}, {}, {}
     local METRIC_VIEWS = { "buy", "sell", "sales", "history" }
-    local metricLabels = { "Best time to buy", "Best time to sell", "Sells in", "Price swing" }
+    -- Short captions, because "Best time to buy" left "~Sun…" of the weekday and time; the hover
+    -- tooltip keeps the full title.
+    local metricLabels = { "Buy on", "Sell on", "Sells in", "Price swing" }
+    local metricTitles = { "Best time to buy", "Best time to sell", "Sells in", "Price swing" }
     -- Each metric has the concept's line icon in front of its name.
     local metricIcons = { "time-buy", "time-sell", "clock", "swing" }
     local row = (UI.DEAL_DETAIL - 12) / #metricLabels
-    for i, label in ipairs(metricLabels) do
+    for i, caption0 in ipairs(metricLabels) do
+        local label = metricTitles[i]
         local y = (i - 0.5) * row
         local icon = metrics:CreateTexture(nil, "ARTWORK")
         icon:SetSize(16, 16)
@@ -502,7 +506,7 @@ function UI.buildInsight(p, bottom)
         icon:SetPoint("LEFT", metrics, "TOPLEFT", 0, -y)
         local caption = text(metrics, "GameFontHighlightSmall")
         caption:SetPoint("LEFT", icon, "RIGHT", 9, 0)
-        caption:SetText(L(label))
+        caption:SetText(L(caption0))
         caption:SetFontObject(UI.theme.text("CodexInsightMetric" .. i, 11.88, UI.theme.rgb.soft))
         -- Leave enough room for the translated weekday, time and percentage.
         if (caption:GetStringWidth() or 0) > 110 then
@@ -1420,12 +1424,21 @@ function UI.strategyHint(page, insight, label)
     return hint
 end
 
-function UI.materialLine(lines, line, id, label, action, each, cost, qty)
+-- `value` (copper) and `price` (its text alone) order and label the row in the hover (UI.scrollText).
+function UI.materialLine(lines, line, id, label, action, each, cost, qty, value, price)
     local n = #lines + 1
     lines[n] = line
     lines.materials = lines.materials or {}
-    lines.materials[n] =
-        { id = id, qty = qty, label = label, action = action or "", each = each or "", cost = cost or "" }
+    lines.materials[n] = {
+        id = id,
+        qty = qty,
+        label = label,
+        action = action or "",
+        each = each or "",
+        cost = cost or "",
+        value = value,
+        price = price,
+    }
 end
 
 local function materialRows(detail, box, spacing)
@@ -2438,8 +2451,10 @@ local function dealOutlook(d)
     return string.format(L("Return %d%%."), UI.pct(roi))
 end
 
+-- A review row shows its Est./day and Sure too (from the site while the item has no sales of its
+-- own); it still stays out of the totals and cannot be bought.
 local function saleEstimate(d, history, now)
-    if d.review or d.mode ~= "flip" then
+    if d.mode ~= "flip" then
         return { known = false }
     end
     return F.Deals.rateOf(d.key, history[d.key], d.exit, now, F.Deals.sellQty(d))
@@ -2448,7 +2463,11 @@ end
 -- The deal's Sure, or the one of the item's other endings when it has none (approx = true).
 function UI.dealSure(d, now)
     if d and d.review then
-        return nil, false
+        if d.mode ~= "flip" or not U.finite(d.exit) then
+            return nil, false
+        end
+        local sure = F.Deals.sureOf(d.key, d.exit, F.Deals.sellQty(d), now)
+        return sure, true
     end
     local sure = F.Deals.sure(d, now)
     if U.finite(sure) or not d or (d.mode ~= "flip" and d.mode ~= "median") then
@@ -4257,17 +4276,155 @@ function UI.refreshDeals(scrolled)
     UI.fastCheck:SetEnabled(F.AH.isOpen() and not F.Scan.blocking() and not F.Trade.busy())
 end
 
+-- What a planned entry waits for, in its Status cell (F.Shopping.waiting).
+local PARTS = { "night", "morning", "day", "evening" }
+function UI.shopWaitText(why, arg)
+    local text = why == "hours" and string.format(L("waits until %02d:00"), arg or 0)
+        or why == "best" and string.format(L("waits for the %s"), L(PARTS[arg] or "day"))
+        or why == "budget" and L("budget spent")
+        or why == "today" and L("today's buys made")
+        or L("waiting")
+    return UI.C.soft .. text .. "|r"
+end
+
+-- The purchase plan of the selected entry: hours, its cheapest time of day, a budget, buys a day.
+function UI.createShopPlanner(p)
+    local f = CreateFrame("Frame", nil, p)
+    f:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, UI.PAGE_FOOT + UI.PAGE_GAP)
+    f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, UI.PAGE_FOOT + UI.PAGE_GAP)
+    f:SetHeight(UI.DEAL_DETAIL)
+    f:SetFrameLevel((p:GetFrameLevel() or 1) + 20)
+    UI.theme.panel(f, UI.theme.rgb.panel, UI.theme.rgb.line)
+    f:EnableMouse(true)
+    f:Hide()
+    UI.shopPlanner = f
+    f.title = text(f, "GameFontHighlight")
+    f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -12)
+    local function label(caption, x, y)
+        local fs = text(f, "GameFontHighlightSmall")
+        fs:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
+        fs:SetText(L(caption))
+        return fs
+    end
+    local function box(width, anchor)
+        local e = editbox(f, width)
+        e:ClearAllPoints()
+        e:SetPoint("LEFT", anchor, "RIGHT", 8, 0)
+        e:SetHeight(UI.PAGE_ROW)
+        return e
+    end
+    local between = label("Buy between", 16, -48)
+    f.from = box(40, between)
+    f.from:SetNumeric(true)
+    f.from:SetMaxLetters(2)
+    local andLabel = text(f, "GameFontHighlightSmall")
+    andLabel:SetPoint("LEFT", f.from, "RIGHT", 8, 0)
+    andLabel:SetText(L("and"))
+    f.to = box(40, andLabel)
+    f.to:SetNumeric(true)
+    f.to:SetMaxLetters(2)
+    local hours = text(f, "GameFontHighlightSmall")
+    hours:SetPoint("LEFT", f.to, "RIGHT", 6, 0)
+    hours:SetText(L("h, your computer's time"))
+    local budget = label("Budget for the item", 360, -48)
+    f.budget = box(110, budget)
+    local perDay = label("Buys a day", 16, -88)
+    f.perDay = box(40, perDay)
+    f.perDay:SetNumeric(true)
+    f.perDay:SetMaxLetters(3)
+    f.best = button(f, "Only at its cheapest time of day", 250, function()
+        f.bestOn = not f.bestOn
+        UI.theme.variant(f.best, f.bestOn and "cell-on" or "cell", true)
+    end)
+    f.best:SetPoint("LEFT", f.perDay, "RIGHT", 24, 0)
+    f.state = text(f, "GameFontHighlightSmall")
+    f.state:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
+    f.state:SetPoint("RIGHT", f, "RIGHT", -330, 0)
+    f.state:SetJustifyH("LEFT")
+    f.save = button(f, "Save plan", 104, function()
+        local key = f.key
+        if not key then
+            return
+        end
+        local plan = {
+            from = f.from:GetText() ~= "" and tonumber(f.from:GetText()) or nil,
+            to = f.to:GetText() ~= "" and tonumber(f.to:GetText()) or nil,
+            best = f.bestOn or nil,
+            budget = f.budget:GetText() ~= "" and U.parseMoney(f.budget:GetText()) or nil,
+            perDay = f.perDay:GetText() ~= "" and tonumber(f.perDay:GetText()) or nil,
+        }
+        F.Shopping.setPlan(key, plan)
+        UI.shopPlanOpen = nil
+        F.Engine.notify("saved")
+        UI.refresh()
+    end)
+    UI.theme.variant(f.save, "primary", true)
+    f.save:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
+    f.clear = button(f, "No plan", 96, function()
+        if f.key then
+            F.Shopping.setPlan(f.key, nil)
+        end
+        UI.shopPlanOpen = nil
+        UI.refresh()
+    end)
+    f.clear:SetPoint("RIGHT", f.save, "LEFT", -8, 0)
+    f.close = button(f, "Close", 80, function()
+        UI.shopPlanOpen = nil
+        UI.refresh()
+    end)
+    f.close:SetPoint("RIGHT", f.clear, "LEFT", -8, 0)
+end
+
+-- Fills the planner with the selected entry's plan when it opens (or the entry changes).
+function UI.refreshShopPlanner()
+    local f, key = UI.shopPlanner, UI.shopSelected
+    local e = key and not UI.shopHidden and F.Shopping.saved(key)
+    local open = UI.shopPlanOpen and e and true or false
+    f:SetShown(open)
+    if UI.shopInsight and UI.shopInsight.frame then
+        UI.shopInsight.frame:SetShown(not open)
+    end
+    UI.shopPlanButton:SetEnabled(e and true or false)
+    if not open then
+        f.key = nil
+        return
+    end
+    f.title:SetText(string.format(L("Purchase plan: %s"), nameOf(key, nil, e.name)))
+    local p = e.plan or {}
+    if f.key ~= key then
+        f.key = key
+        f.from:SetText(p.from and tostring(p.from) or "")
+        f.to:SetText(p.to and tostring(p.to) or "")
+        f.budget:SetText(p.budget and U.plainMoney(p.budget) or "")
+        f.perDay:SetText(p.perDay and tostring(p.perDay) or "")
+        f.bestOn = p.best == true
+        UI.theme.variant(f.best, f.bestOn and "cell-on" or "cell", true)
+    end
+    local lines = {}
+    if p.budget then
+        lines[#lines + 1] = string.format(L("Spent %s of %s"), U.money(p.spent or 0), U.money(p.budget))
+    end
+    if p.perDay then
+        local today = p.day == math.floor(F.Engine.clock() / 86400) and p.today or 0
+        lines[#lines + 1] = string.format(L("%d of %d buys today"), today, p.perDay)
+    end
+    local waits, opens = F.Shopping.waiting(key)
+    lines[#lines + 1] = waits and UI.shopWaitText(waits, opens) or UI.C.good .. L("may be bought now") .. "|r"
+    f.state:SetText(table.concat(lines, "   ·   "))
+end
+
 -- Shopping list page
 local SHOP_ROWS = 10 -- the model: 31 + 10 x 35 under the item field, over the chart and the buttons
 function UI.createShop(p)
     -- The model's page: the item field on top (with the price and quantity it is bought at), the
     -- list, the chart of the selected item, and Export, Import ... Ignore item, Remove, Add.
     UI.shopItem = UI.inputRow(p, "Item name, e.g. Silk Cloth")
-    UI.shopQty = editbox(p, 70)
+    -- Narrow price and quantity boxes leave the item field most of the row.
+    UI.shopQty = editbox(p, 60)
     UI.shopQty:ClearAllPoints()
     UI.shopQty:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
     UI.shopQty:SetHeight(UI.PAGE_ROW)
-    UI.shopMax = editbox(p, 110)
+    UI.shopMax = editbox(p, 96)
     UI.shopMax:ClearAllPoints()
     UI.shopMax:SetPoint("RIGHT", UI.shopQty, "LEFT", -8, 0)
     UI.shopMax:SetHeight(UI.PAGE_ROW)
@@ -4479,6 +4636,27 @@ function UI.createShop(p)
             UI.shopSelected = nil
         end
     end)
+    UI.shopRemoveAll = button(p, "Remove all", 104, function()
+        local n = #F.Shopping.keys()
+        if n == 0 or not StaticPopupDialogs or not StaticPopup_Show then
+            return
+        end
+        StaticPopupDialogs.FOREVERFLIP_SHOP_CLEAR = {
+            text = string.format(L("Remove all %d items from the shopping list?"), n),
+            button1 = L("Remove all"),
+            button2 = L("Cancel"),
+            OnAccept = function()
+                F.Shopping.removeAll()
+                UI.shopSelected = nil
+                F.Engine.notify("saved")
+                UI.refresh()
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+        }
+        UI.popup("FOREVERFLIP_SHOP_CLEAR", true)
+    end)
     UI.shopExport = button(p, "Export", 90, function()
         UI.showText(L("Shopping list as text: press Ctrl+C to copy."), F.Shopping.export())
     end)
@@ -4497,6 +4675,18 @@ function UI.createShop(p)
     UI.hiddenRefresh = button(p, "Refresh", 90, function()
         UI.refreshShop()
     end)
+    -- The selected entry's purchase plan (F.Shopping.setPlan), over the chart while it is open.
+    UI.shopPlanButton = button(p, "Plan", 90, function()
+        UI.shopPlanOpen = not UI.shopPlanOpen and UI.shopSelected ~= nil or nil
+        UI.refresh()
+    end)
+    UI.tip(
+        UI.shopPlanButton,
+        "Plan",
+        "When the selected item may be bought: between set hours, only at its cheapest time of day, within a total budget or a number of buys a day. Outside its plan it is not offered and makes no alert.",
+        "ANCHOR_TOP"
+    )
+    UI.createShopPlanner(p)
     UI.hiddenRemove = button(p, "Remove", 90, function()
         if UI.shopHidden and UI.shopSelected then
             F.Shopping.unblock(UI.shopSelected)
@@ -4507,6 +4697,8 @@ function UI.createShop(p)
     local function buttons()
         UI.shopRemove:SetText(L(UI.shopHidden and "Show again" or "Remove"))
         if UI.shopHidden then
+            UI.shopRemoveAll:Hide()
+            UI.shopPlanButton:Hide()
             UI.buttonRow(p, { UI.hiddenRefresh }, { UI.shopRemove, UI.hiddenRemove })
             UI.shopRemove:resetLabel()
             UI.shopRemove:SetWidth(math.max(95, math.ceil(UI.labelWidth(UI.shopRemove)) + 20))
@@ -4514,14 +4706,16 @@ function UI.createShop(p)
             UI.theme.footerButton(UI.hiddenRefresh, "first")
             UI.theme.footerButton(UI.hiddenRemove, "secondLast")
         else
-            local left = { UI.shopExport, UI.shopImport }
+            local left = { UI.shopExport, UI.shopImport, UI.shopPlanButton }
             if UI.shopAuctionator:IsShown() then
                 left[#left + 1] = UI.shopAuctionator
             end
             if UI.shopDrafts:IsShown() then
                 left[#left + 1] = UI.shopDrafts
             end
-            UI.buttonRow(p, left, { UI.shopIgnore, UI.shopRemove })
+            UI.shopRemoveAll:Show()
+            UI.shopPlanButton:Show()
+            UI.buttonRow(p, left, { UI.shopIgnore, UI.shopRemoveAll, UI.shopRemove })
             UI.theme.footerButton(UI.shopExport, "first")
             UI.theme.footerButton(UI.shopImport, "second")
             UI.theme.footerButton(UI.shopIgnore, "thirdLast")
@@ -4646,8 +4840,10 @@ function UI.refreshShop()
                 r.cols[1]:SetText(limit)
                 r.cols[2]:SetText(e.qty or L("any"))
                 r.cols[3]:SetText(cheap)
+                local waits, opens = F.Shopping.waiting(e.key)
                 r.cols[4]:SetText(
-                    F.Deals.pending(e.key) and L("checking...")
+                    waits and UI.shopWaitText(waits, opens)
+                        or F.Deals.pending(e.key) and L("checking...")
                         or e.live and UI.C.good .. L("for sale now") .. "|r"
                         or not e.cheap and UI.C.dim .. L("not on sale") .. "|r"
                         or e.min and e.cheap < e.min and L("below your minimum")
@@ -4701,6 +4897,8 @@ function UI.refreshShop()
     UI.hiddenRemove:SetShown(UI.shopHidden)
     UI.hiddenRemove:SetEnabled(UI.shopSelected ~= nil)
     UI.shopRemove:SetEnabled(UI.shopSelected ~= nil)
+    UI.shopRemoveAll:SetEnabled(not UI.shopHidden and F.Shopping.keys()[1] ~= nil)
+    UI.refreshShopPlanner()
     UI.shopIgnore:SetEnabled(UI.shopSelected ~= nil or UI.shopItem:GetText() ~= "")
     if UI.shopHidden then
         if #rows == 0 then
@@ -5121,12 +5319,14 @@ function UI.createMyBids(p)
         list,
         {
             { "Name" },
-            { "Qty", 60 },
-            { "My bid", 100 },
-            { "Next bid", 100 },
-            { "Worth", 100 },
-            { "Status", 90, "LEFT" },
-            { "Advice", 120, "LEFT" },
+            { "Qty", 50 },
+            { "My bid", 92 },
+            { "Next bid", 92 },
+            { "Up to", 92, nil, "Your own limit for this auction (Bid up to below); Bid again stops at it." },
+            { "Worth", 92 },
+            { "Time left", 78 },
+            { "Status", 84, "LEFT" },
+            { "Advice", 112, "LEFT" },
         },
         MY_BID_ROWS,
         function(row)
@@ -5174,6 +5374,29 @@ function UI.createMyBids(p)
         end)
     end
     UI.buttonRow(p, { UI.myBidRefresh }, { UI.myBidBuyout, UI.myBidAgain })
+    -- Bid up to: the most the selected auction may cost; Enter keeps it, an empty box removes it.
+    UI.myBidCapLabel = text(p, "GameFontHighlightSmall")
+    UI.myBidCapLabel:SetText(L("Bid up to"))
+    UI.myBidCapLabel:SetPoint("LEFT", UI.myBidRefresh, "RIGHT", 16, 0)
+    UI.myBidCap = editbox(p, 110)
+    UI.myBidCap:ClearAllPoints()
+    UI.myBidCap:SetPoint("LEFT", UI.myBidCapLabel, "RIGHT", 8, 0)
+    UI.myBidCap:SetHeight(UI.PAGE_ROW)
+    UI.myBidCap:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        if UI.myBidSelected then
+            local text = self:GetText()
+            F.Bids.setCap(UI.myBidSelected, text ~= "" and U.parseMoney(text) or nil)
+            F.Engine.notify("saved")
+            UI.refresh()
+        end
+    end)
+    UI.tip(
+        UI.myBidCap,
+        "Bid up to",
+        "The most you will bid on the selected auction. Press Enter to keep it; empty removes it.",
+        "ANCHOR_TOP"
+    )
     UI.theme.footerButton(UI.myBidRefresh, "first")
     UI.theme.footerButton(UI.myBidBuyout, "secondLast")
     UI.theme.footerButton(UI.myBidAgain, "primary")
@@ -5182,7 +5405,17 @@ end
 function UI.refreshMyBids()
     local order = { outbid = 1, leading = 2, ended = 3, won = 4, lost = 5 }
     local list = UI.myBidTable.sort(F.Bids.mine(), function(b, column)
-        return ({ nameOf(b.key or "", nil, b.name), b.qty, b.mine, b.next, b.value, order[b.status] or 9, b.profit })[column]
+        return ({
+            nameOf(b.key or "", nil, b.name),
+            b.qty,
+            b.mine,
+            b.next,
+            b.cap or -1,
+            b.value,
+            b.band or 9,
+            order[b.status] or 9,
+            b.profit,
+        })[column]
     end)
     local selected
     for i, r in ipairs(UI.myBidTable.rows) do
@@ -5195,11 +5428,15 @@ function UI.refreshMyBids()
             r.cols[1]:SetText(b.qty)
             r.cols[2]:SetText(b.mine and U.money(b.mine) or "-")
             r.cols[3]:SetText(b.next and U.money(b.next) or "-")
-            r.cols[4]:SetText(b.value and U.money(b.value) or "-")
+            local over = b.cap and b.next and b.next > b.cap
+            r.cols[4]:SetText(b.cap and ((over and UI.C.bad or "") .. U.money(b.cap) .. (over and "|r" or "")) or "-")
+            r.cols[5]:SetText(b.value and U.money(b.value) or "-")
+            local band = b.band and ({ [0] = "Short", "Medium", "Long", "Very long" })[b.band]
+            r.cols[6]:SetText(band and L(band) or "-")
             local st = MY_BID_STATUS[b.status] or { "", b.status or "" }
-            r.cols[5]:SetText(st[1] .. L(st[2]) .. "|r")
+            r.cols[7]:SetText(st[1] .. L(st[2]) .. "|r")
             local ad = b.advice and MY_BID_ADVICE[b.advice]
-            r.cols[6]:SetText(ad and ad[1] .. string.format(L(ad[2]), b.price and U.money(b.price) or "") .. "|r" or "")
+            r.cols[8]:SetText(ad and ad[1] .. string.format(L(ad[2]), b.price and U.money(b.price) or "") .. "|r" or "")
             if b.auctionID == UI.myBidSelected and b.live then
                 r.selected:Show()
                 selected = b
@@ -5213,6 +5450,13 @@ function UI.refreshMyBids()
             r:Hide()
         end
     end
+    -- The limit box shows the selected auction's own limit when another is selected.
+    local chosen = selected and selected.auctionID
+    if UI.myBidCapFor ~= chosen then
+        UI.myBidCapFor = chosen
+        UI.myBidCap:SetText(selected and selected.cap and U.plainMoney(selected.cap) or "")
+    end
+    UI.myBidCap:SetEnabled(selected ~= nil)
     local empty = UI.myBidTable.empty
     if #list == 0 then
         UI.myBidTable.emptyHint(

@@ -77,6 +77,104 @@ function UI.buyShopping()
     end
 end
 
+-- Buying materials where they are planned (Crafting, Levelling): the run puts each material on the
+-- shopping list at its price limit, then each click of the page's Buy button does the next step
+-- of the current material as the Shopping list's Buy does (check the price, ask the price, confirm
+-- it). A material is done once the bags, bank and mail hold what was asked or its entry is gone.
+-- Nothing is bought without a click.
+function UI.startMaterialRun(owner, items)
+    local run = { owner = owner, items = {}, i = 1 }
+    for _, it in ipairs(items or {}) do
+        if it.key and it.qty and it.qty > 0 and not S.blocked(it.key) then
+            S.widen(it.key, it.max, it.qty, it.name)
+            if S.saved(it.key) then
+                it.target = F.Crafting.have(it.id) + it.qty
+                run.items[#run.items + 1] = it
+            end
+        end
+    end
+    if not run.items[1] then
+        UI.materialRun = nil
+        F.Engine.notify("craft_nothing")
+        return nil
+    end
+    UI.materialRun = run
+    -- The first material's price check clears the status line: the message goes after it.
+    UI.materialRunCurrent()
+    F.Engine.notify("craft_saved")
+    return run
+end
+
+-- The material the run buys now, past those already held or taken off the list; nil once done.
+function UI.materialRunCurrent(owner)
+    local run = UI.materialRun
+    if not run or owner and run.owner ~= owner then
+        return nil
+    end
+    while run.items[run.i] do
+        local it = run.items[run.i]
+        if S.saved(it.key) and F.Crafting.have(it.id) < it.target then
+            if run.checked ~= it.key then
+                run.checked = it.key
+                F.Trade.checkSelection(it.key)
+            end
+            return it, run
+        end
+        run.i = run.i + 1
+    end
+    UI.materialRun = nil
+    F.Engine.notify("materials_bought")
+    return nil
+end
+
+function UI.stopMaterialRun()
+    UI.materialRun = nil
+    F.Trade.cancel()
+    UI.refresh()
+end
+
+-- One click of the run's Buy button: the next step of the current material's purchase.
+function UI.materialRunStep(owner)
+    local it = UI.materialRunCurrent(owner)
+    if not it then
+        UI.refresh()
+        return
+    end
+    local key, T = it.key, F.Trade
+    local d, op = S.savedDeal(key), T.op
+    if op then
+        if d and op.shoppingRule == S.saved(key) and T.matchesQuote(key, "shop") then
+            T.confirmClick()
+        end
+        return
+    end
+    if not d or not T.readyToBuy(d) then
+        T.checkSelection(key)
+        UI.refresh()
+        return
+    end
+    local ok, why = T.buy(key, "shop")
+    if ok then
+        T.op.shoppingRule = S.saved(key)
+    else
+        F.Engine.notify(why)
+    end
+end
+
+-- The Buy button's label for the run: "Buy Copper Bar (2/5)", "Confirm", or nil when no run.
+function UI.materialRunLabel(owner)
+    local run = UI.materialRun
+    local it = run and run.owner == owner and run.items[run.i]
+    if not it then
+        return nil
+    end
+    if F.Trade.op and F.Trade.op.key == it.key then
+        return L("Confirm purchase")
+    end
+    local name = it.name or U.itemInfo(it.id) or it.key
+    return string.format(L("Buy %s (%d/%d)"), name, run.i, #run.items)
+end
+
 -- A separate action row keeps the list controls available on small windows.
 function UI.createShoppingActions(p, list)
     local bar = CreateFrame("Frame", nil, p)

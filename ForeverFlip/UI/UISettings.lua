@@ -1777,7 +1777,7 @@ function UI.createGeneralSettings(p, safety, presets, parent)
     local vendor = block(safety, "Vendor safeguards", 1, 2)
     local reset = block(safety, "Market reset", 1, 3)
     local prices = block(safety, "Sale prices", 2, 4)
-    local posting = block(safety, "Posting options", 2, 2)
+    local posting = block(safety, "Posting options", 2, 3)
     vendor.compact = true
     UI.scanOptions = {}
     local function option(c, key, label, help, description)
@@ -1839,6 +1839,15 @@ function UI.createGeneralSettings(p, safety, presets, parent)
         "Keep items below their floor",
         nil,
         "Keep items in the bags when the market is below their floor"
+    )
+    -- Was "Learning prices" on the Advisor's Plan, where its name did not say what it changes.
+    choice(
+        safety,
+        posting,
+        "adaptivePrice",
+        "Post higher when nearly all sold",
+        nil,
+        "When 9 of 10 of at least 5 posts of an item sold, post the next up to 10% above the cheapest other seller, never above the usual price"
     )
     UI.settingBoxes = {}
     local byKey = {}

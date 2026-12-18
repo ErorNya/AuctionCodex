@@ -256,21 +256,15 @@ class LimitedMerchantTests(unittest.TestCase):
 
 
 class CraftQueueTests(unittest.TestCase):
-    def test_a_queued_craft_counts_down_with_each_cast(self):
+    def test_the_removed_craft_queue_leaves_no_saved_queue_and_no_plan_row(self):
         run(ADVISOR + '''
         c.recipes = { [500] = { name = 'Bolt of Linen', out = 30, n = 1, r = { { 10, 2 } } } }
-        A.queueCraft(500, 3)
-        local q = A.queue()[1]
-        assert(q.left == 3 and q.missing[1].id == 10 and q.missing[1].need == 6)
-        F.Crafting.onCast(500)
-        assert(A.queue()[1].left == 2)
-        A.clearQueue()
-        assert(#A.queue() == 0)
-        c.recipes[501] = { name = 'Linen Shirt', out = 31, n = 1, r = { { 10, 2 } } }
-        F.Compat.itemCount = function() return 2 end
-        A.queueCraft(500, 1); A.queueCraft(501, 1)
-        local q2 = A.queue()
-        assert(#q2[1].missing == 0 and q2[2].missing[1].need == 2, 'the stock serves one recipe only')''')
+        c.craftQueue = { [500] = 3 }
+        F.db.schemaVersion = #F.Data.MIGRATIONS - 1
+        F.Data.migrate(F.db)
+        assert(c.craftQueue == nil and F.db.schemaVersion == #F.Data.MIGRATIONS)
+        assert(A.queueCraft == nil and A.queue == nil and A.shopQueue == nil)
+        for _, a in ipairs(A.plan()) do assert(a.id ~= 'craft', 'no queue row') end''')
 
 
 class HouseTests(unittest.TestCase):
@@ -348,7 +342,7 @@ class PageTests(unittest.TestCase):
         if UI.advisorButtons.details:IsShown() then
             assert(t.brief and not UI.advisorNote:IsShown() and not t.headers[2]:IsShown())
             UI.advisorButtons.details:Click()
-            assert(not t.brief and UI.advisorNote:IsShown() and t.headers[2]:IsShown())
+            assert(not t.brief and not UI.advisorNote:IsShown() and t.headers[2]:IsShown(), 'the Plan has no note')
         end
         local row
         for _, r in ipairs(UI.advisorTables.plan.rows) do
@@ -402,7 +396,15 @@ class PageTests(unittest.TestCase):
         UI.show('advisor:rivals'); UI.refresh()
         assert(UI.advisorTables.rivals.rows[1].name:GetText() == 'Bob')
         UI.advisorStock = 'merchants'; UI.show('advisor:stock'); UI.refresh()
-        UI.show('advisor:plan'); UI.advisorButtons.adaptive:Click()
+        UI.show('advisor:plan'); UI.refresh()
+        assert(not UI.advisorButtons.adaptive and not UI.advisorButtons.sniper and not UI.advisorReset,
+            'the Plan has no sniper, learning prices or reset buttons')
+        assert(not UI.advisorNote:IsShown() and UI.advisorText:GetText() == '', 'no money and sniper block')
+        local box
+        UI.show('settings:safety')
+        for _, w in ipairs(widgets) do if rawget(w, 'setting') == 'adaptivePrice' then box = w end end
+        assert(box, 'Learning prices moved to Settings')
+        box:SetChecked(true); box:Click()
         assert(F.db.settings.adaptivePrice == true)''')
 
 
@@ -468,8 +470,7 @@ class ImprovementTests(unittest.TestCase):
         local row = A.compareHouses()[1]
         assert(row and row.fresh == false and row.at == now - 2 * 86400)
         A.stats().found = 9
-        F.UI.show('advisor:plan'); F.UI.refresh()
-        F.UI.advisorReset:Click()
+        A.resetSniper()
         assert(A.stats().found == 0)''')
 
     def test_a_stock_row_opens_the_item_on_my_items(self):

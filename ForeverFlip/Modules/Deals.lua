@@ -221,6 +221,12 @@ local function evaluation(g, history, now, slice)
         deposit = F.AH.depositFn(g.id, g.kind, duration),
         duration = duration,
         settings = settings(),
+        siteDemand = function(price)
+            return D.siteDemand(g.key, history, price, now)
+        end,
+        siteSure = function(price, qty)
+            return D.siteSure(g.key, price, qty, now)
+        end,
     }
 end
 
@@ -1044,6 +1050,19 @@ function importedRate(key, h, price, now, history)
     return D.communityRate(h, price, now), c.at
 end
 
+-- The site's sales of an item at `price` in the shape of Market.demandAt, for an item no scan pair of
+-- the player's has measured: units a day from the community's hours (importedRate), the units it saw
+-- leave the listings as `sold`. A day of watching counts as two pairs, less as one, so a thin site
+-- sample still buys at most 2 units (Market.evaluate). Nil without a current site rate.
+function D.siteDemand(key, h, price, now)
+    local rate = importedRate(key, h, price, now or clock())
+    local c = rate and h.community
+    if not c then
+        return nil
+    end
+    return { pairs = c.h >= 24 and 2 or 1, perDay = rate, sold = c.s * D.COMMUNITY_SHARE, hours = c.h, site = true }
+end
+
 -- Est./day of an item at `price` (Market.saleability), the one figure the Deals column, the deal
 -- detail, Check Sure and the tooltip show. A plain item or commodity with lots watched leans on
 -- similar items (D.peerRate, Market.withPeers) always: their weight fades as its own hours add up.
@@ -1209,6 +1228,34 @@ function D.siteSure(key, price, qty, now)
     local sure = rate and F.Market.rateConfidence(h, rate, c.h, price, qty, now, siteAt, D.trust(key, now))
     slots[price] = { at = now, sure = sure or false }
     return sure
+end
+
+-- Est./day and Sure of an item at another auction house than the one in use (Between houses sells
+-- where it does not buy): that house's own sales first, its site rate when it has none. Returns
+-- perDay, sure, site (true when the site's figure stands in); nil, nil without either.
+function D.houseSales(scope, key, price, now)
+    if not scope or not key or not U.finite(price) or price <= 0 then
+        return nil
+    end
+    now = now or clock()
+    local market = F.db.markets and F.db.markets[scope]
+    local h = market and market.history and market.history[key]
+    if type(h) ~= "table" then
+        return nil
+    end
+    local sale = F.Market.saleability(h, price, now)
+    local community = D.communityRate(h, price, now)
+    local perDay = sale.known and U.finite(sale.perDay) and sale.perDay or nil
+    local site = false
+    if not perDay and community then
+        perDay, site = community, true
+    end
+    local sure = F.Market.confidence(h, price, 1, now, nil, nil, nil, community)
+    if not U.finite(sure) and community then
+        sure = F.Market.rateConfidence(h, community, h.community.h, price, 1, now, h.community.at)
+        site = site or U.finite(sure)
+    end
+    return perDay, U.finite(sure) and sure or nil, site
 end
 
 -- Est./day as every page shows it: D.saleability, else D.otherEstimate (`sibling`: its count).
@@ -5391,7 +5438,15 @@ function D.alert(d)
     end
     D.alerted[d.key] = { at = clock(), profit = d.profit }
     local L = F.Locale.text
-    local name = d.link or d.key
+    -- Commodities have no link: their key ("c:2772") reached the notice in place of a name.
+    local item = U.parseKey(d.key)
+    local name = d.link or d.name or item and U.itemInfo(item.id) or item and item.name
+    if not name or name == "" then
+        if item then
+            F.AH.requestItem(item.id)
+        end
+        name = L("New deal")
+    end
     local msg = string.format(
         L("Forever Flip: deal %s • profit %s (%s)"),
         name,

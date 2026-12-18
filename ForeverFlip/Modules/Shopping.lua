@@ -209,7 +209,110 @@ local function resolved(key, e)
     if not e or not e.percent then
         return e
     end
-    return { min = e.min, max = S.maxOf(e, key), percent = e.percent, qty = e.qty, name = e.name }
+    return { min = e.min, max = S.maxOf(e, key), percent = e.percent, qty = e.qty, name = e.name, plan = e.plan }
+end
+
+-- Purchase planner: when a saved entry may be bought. e.plan = { from, to (hours of the day, the
+-- window wraps past midnight when from > to), best (only in the item's cheapest part of the day,
+-- Market.timing), budget (copper for the whole entry), spent, perDay (buys a day), day, today }.
+-- Nothing is bought by itself: outside its plan an entry makes no deal and no alert, and its row
+-- says when it will.
+local function hourOf(now)
+    local t = date("*t", now)
+    return t and t.hour or 0
+end
+
+function S.cleanPlan(plan)
+    if type(plan) ~= "table" then
+        return nil
+    end
+    local function hour(v)
+        v = tonumber(v)
+        return v and v >= 0 and v <= 23 and math.floor(v) or nil
+    end
+    local out = {
+        from = hour(plan.from),
+        to = hour(plan.to),
+        best = plan.best == true or nil,
+        budget = U.finite(plan.budget) and plan.budget > 0 and math.floor(plan.budget) or nil,
+        spent = U.finite(plan.spent) and plan.spent > 0 and math.floor(plan.spent) or nil,
+        perDay = U.finite(plan.perDay) and plan.perDay >= 1 and math.floor(plan.perDay) or nil,
+        day = plan.day,
+        today = plan.today,
+    }
+    if not out.from or not out.to or out.from == out.to then
+        out.from, out.to = nil, nil
+    end
+    if not (out.from or out.best or out.budget or out.perDay) then
+        return nil
+    end
+    return out
+end
+
+function S.setPlan(key, plan)
+    local e = list()[key]
+    if not e then
+        return false
+    end
+    local old = e.plan
+    plan = S.cleanPlan(plan)
+    if plan and old then
+        plan.spent, plan.day, plan.today = old.spent, old.day, old.today
+    end
+    e.plan = plan
+    F.Engine.changed()
+    return true
+end
+
+-- Why the entry waits now, or nil when it may be bought: "hours" (and the hour it opens), "best"
+-- (and the part of the day, 1 night .. 4 evening), "budget", "today" (the day's buys are made).
+function S.waiting(key, now, e)
+    e = e or S.saved(key)
+    local p = e and e.plan
+    if type(p) ~= "table" then
+        return nil
+    end
+    now = now or F.Engine.clock()
+    if p.budget and (p.spent or 0) >= p.budget then
+        return "budget"
+    end
+    if p.perDay and p.day == math.floor(now / 86400) and (p.today or 0) >= p.perDay then
+        return "today"
+    end
+    if p.from and p.to then
+        local h = hourOf(now)
+        local inside
+        if p.from < p.to then
+            inside = h >= p.from and h < p.to
+        else
+            inside = h >= p.from or h < p.to
+        end
+        if not inside then
+            return "hours", p.from
+        end
+    end
+    if p.best then
+        local h = F.db and F.Data.market(F.db, F.Engine.scope()).history[key]
+        local t = h and F.Market.timing(h, now)
+        if t and t.ready and t.low and t.low.p then
+            local _, part = F.Market.slot(now)
+            if part ~= t.low.p then
+                return "best", t.low.p
+            end
+        end
+    end
+    return nil
+end
+
+-- The units the plan still lets the entry buy, at most `qty`: what is left of its budget at its
+-- price limit.
+local function plannedQty(e, max, qty)
+    local p = e and e.plan
+    if type(p) ~= "table" or not p.budget or not U.finite(max) or max <= 0 then
+        return qty
+    end
+    local left = math.floor((p.budget - (p.spent or 0)) / max)
+    return qty and math.min(qty, left) or left
 end
 
 function S.validRange(min, max)
@@ -245,6 +348,8 @@ function S.add(key, max, qty, name, resell, percent, min)
         qty = U.finite(qty) and qty > 0 and math.floor(qty) or nil,
         name = name,
         resell = U.finite(resell) and resell > 0 and math.floor(resell) or nil,
+        -- An edit of the price or quantity keeps the entry's purchase plan.
+        plan = type(old) == "table" and old.plan or nil,
     }
     F.Engine.changed()
     return true
@@ -257,6 +362,16 @@ function S.bought(key, qty, strategy, op)
     -- same item, or a purchase for another route, must leave that target intact.
     if op and op.shoppingRule then
         local e = S.saved(key)
+        local p = e == op.shoppingRule and e.plan
+        if p then
+            -- The plan counts its money and its buys of the day.
+            p.spent = (p.spent or 0) + (U.finite(op.cost) and op.cost or 0)
+            local today = math.floor(F.Engine.clock() / 86400)
+            if p.day ~= today then
+                p.day, p.today = today, 0
+            end
+            p.today = (p.today or 0) + 1
+        end
         if e == op.shoppingRule and e.qty then
             e.qty = e.qty - qty
             if e.qty <= 0 then
@@ -300,6 +415,17 @@ function S.remove(key)
     F.Engine.changed()
 end
 
+-- Every saved rule of this house at once (the page's Remove all, asked first). Orders from Selling,
+-- trips and site plans are not the player's list and stay.
+function S.removeAll()
+    local n = 0
+    for _, key in ipairs(S.keys()) do
+        S.remove(key)
+        n = n + 1
+    end
+    return n
+end
+
 -- Session-only purchase intents from Selling/Undercuts never overwrite saved shopping rules.
 S.orders = {}
 function S.orderEntry(key)
@@ -314,7 +440,33 @@ function S.order(key, max, qty, name, resell)
 end
 function S.entry(key)
     -- The player's own rule comes before a site plan's row (F.Plans) for the same item.
-    return S.orders[key] or F.db and (F.Transfer.order(key) or resolved(key, list()[key]) or F.Plans.order(key)) or nil
+    if S.orders[key] then
+        return S.orders[key]
+    end
+    if not F.db then
+        return nil
+    end
+    local transfer = F.Transfer.order(key)
+    if transfer then
+        return transfer
+    end
+    local own = list()[key]
+    if own and own.plan then
+        -- A planned entry outside its hours, best time, budget or day's buys is no deal now.
+        if S.waiting(key, nil, own) then
+            return nil
+        end
+        local e = resolved(key, own)
+        local qty = plannedQty(own, e.max, e.qty)
+        if qty and qty < 1 then
+            return nil
+        end
+        if qty ~= e.qty then
+            e = { min = e.min, max = e.max, percent = e.percent, qty = qty, name = e.name, plan = e.plan }
+        end
+        return e
+    end
+    return resolved(key, own) or F.Plans.order(key) or nil
 end
 
 -- The rule the player saved for the item, never a session order: what the list page shows and

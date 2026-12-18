@@ -33,6 +33,7 @@ D.DEFAULTS = {
     alertMinProfit = 50, -- copper: smaller deals are listed without a notice
     tooltipPrices = true, -- price history lines in item tooltips
     tooltipCompact = false, -- show only key price, profit and risk tooltip lines
+    tooltipShift = false, -- tooltip lines show without holding Shift
     undercutPercent = 0, -- 0: one legal price step below the cheapest other seller
     minPricePercent = 0, -- never post below this share of the usual price (0 = off)
     maxPricePercent = 2, -- a cheapest seller above this share of the usual price is ignored
@@ -313,6 +314,15 @@ D.MIGRATIONS = {
     function(db)
         db.characterIdentity = type(db.characterIdentity) == "table" and db.characterIdentity or {}
         db.identityCollisions = type(db.identityCollisions) == "table" and db.identityCollisions or {}
+    end,
+    -- 11: the craft queue was removed (Crafting buys the materials of its products on the page):
+    -- each character's saved queue goes, so no Advisor row points at crafts that cannot be shown.
+    function(db)
+        for _, c in pairs(type(db.chars) == "table" and db.chars or {}) do
+            if type(c) == "table" then
+                c.craftQueue = nil
+            end
+        end
     end,
 }
 D.SCHEMA_VERSION = #D.MIGRATIONS

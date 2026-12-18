@@ -181,25 +181,52 @@ end
 
 -- Only website packs carry a full month and the optional "//age.price/..."
 -- hourly tail. Keep older prices and hours compact and out of trading records.
-local function dayRecords(text, noSales, site)
+-- `since` = { days, hours }: only what a website pack added since the one merged before (days and
+-- hours 0..since, and the chart days that left the records since); the rest is already in the history.
+-- The pack lists both newest first, so the reading stops at the first older one. The text is read in
+-- place: cutting it into records made about 5 KB of garbage an item, 200 MB at a login.
+local function dayRecords(text, noSales, site, since)
     local days, chart, hours = {}, nil, nil
+    text = text or ""
+    local newDays, newHours = since and since.days, since and since.hours
     local split = site and text:find("//", 1, true)
+    local stop = split and split - 1 or #text -- the last character of the day records
     if split then
-        for record in text:sub(split + 2):gmatch("[^/]+") do
-            local o, m = record:match("^(%w+)%.(%w+)$")
-            local offset, value = o and S.dec(o), price(m)
-            if U.finite(offset) and offset >= 0 and offset < F.Market.HOURS_KEPT and value then
-                hours = hours or {}
-                hours[offset] = value
+        local pos, last = split + 2, #text
+        while pos <= last do
+            local after = text:find("/", pos, true) or last + 1
+            local o, m, to = text:match("^(%w+)%.(%w+)()", pos)
+            if to == after then
+                local offset, value = S.dec(o), price(m)
+                if newHours and U.finite(offset) and offset > newHours then
+                    break
+                end
+                if U.finite(offset) and offset >= 0 and offset < F.Market.HOURS_KEPT and value then
+                    hours = hours or {}
+                    hours[offset] = value
+                end
             end
+            pos = after + 1
         end
-        text = text:sub(1, split - 1)
     end
     local limit = site and F.Market.MONTH_KEPT or S.HISTORY_DAYS
-    for record in (text or ""):gmatch("[^/]+") do
-        local o, min, m, n, s = record:match("^(%w+)%.(%w+)%.(%w+)%.(%w+)%.(%w+)$")
-        local offset = o and S.dec(o)
-        if U.finite(offset) and offset >= 0 and offset < limit then
+    local pos = 1
+    while pos <= stop do
+        local after = text:find("/", pos, true)
+        if not after or after > stop then
+            after = stop + 1
+        end
+        local o, min, m, n, s, to = text:match("^(%w+)%.(%w+)%.(%w+)%.(%w+)%.(%w+)()", pos)
+        local offset = to == after and S.dec(o)
+        if newDays and U.finite(offset) and offset >= F.Scan.DAYS + newDays then
+            break
+        end
+        if
+            U.finite(offset)
+            and offset >= 0
+            and offset < limit
+            and (not newDays or offset <= newDays or offset >= F.Scan.DAYS)
+        then
             if site and offset >= F.Scan.DAYS then
                 chart = chart or {}
                 chart[offset] = price(m)
@@ -208,6 +235,7 @@ local function dayRecords(text, noSales, site)
                     { o = offset, min = price(min), m = price(m), n = S.dec(n) or 0, s = not noSales and S.dec(s) or 0 }
             end
         end
+        pos = after + 1
     end
     return days, chart, hours
 end
@@ -531,7 +559,9 @@ function S.mergeSome(ctx, done)
         local current = trusted(it.m) and { m = it.m, min = trusted(it.min) and it.min or nil, n = units(it.n) }
         local records, chart, hours = it.days
         if it.siteHistory then
-            records, chart, hours = dayRecords(it.siteHistory, snap.oldSales, true)
+            -- An item the history lacks gets the whole month, not just the new days.
+            local since = type(history[it.key]) == "table" and ctx.siteSince or nil
+            records, chart, hours = dayRecords(it.siteHistory, snap.oldSales, true, since)
         end
         local days = {}
         for _, d in ipairs(records or {}) do

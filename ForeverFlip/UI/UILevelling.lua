@@ -77,8 +77,11 @@ function UI.createLevelling(p)
             { "Name" },
             { "Skill", 70 },
             { "Crafts", 90, nil, "On average, and how many to be ready for so it is enough 49 times in 50." },
-            { "Each", 112, nil, "Materials of one craft at today's prices." },
-            { "To learn", 177, "LEFT" },
+            { "Each", 100, nil, "Materials of one craft at today's prices." },
+            { "To learn", 150, "LEFT" },
+            { "Sells at", 92, nil, "What the product sells for on the auction house." },
+            { "Est./day", 66, nil, "Units a day of the product sold on the auction house." },
+            { "Sure", 96, nil, "The chance a lot of the product sells at that price." },
         },
         ROWS,
         function(row)
@@ -93,6 +96,7 @@ function UI.createLevelling(p)
         function() end,
         UI.PAGE_SIZE
     )
+    UI.addSureBars(UI.levelTable, 7)
     UI.levelBuyTable = table_(
         state.buyFrame,
         {
@@ -174,7 +178,13 @@ function UI.createLevelling(p)
         state.step, state.material = nil, nil
         UI.refresh()
     end)
+    -- Shop materials buys the plan's materials right here (UI.startMaterialRun): the first click
+    -- puts them on the shopping list, each later click is the next step of a purchase.
     UI.levelShop = UI.strategyAction(bar, "Shop materials", function()
+        if UI.materialRun and UI.materialRun.owner == "level" then
+            UI.materialRunStep("level")
+            return
+        end
         if not state.plan then
             return
         end
@@ -184,8 +194,13 @@ function UI.createLevelling(p)
                 needs[row.item] = row.buy
             end
         end
-        UI.openMaterials(F.Crafting.shopNeeds(needs))
+        UI.startMaterialRun("level", F.Crafting.needOrder(needs))
+        UI.refresh()
     end)
+    -- While a run buys, Stop buying takes the place of Plan.
+    UI.levelStop = button(controls, "Stop buying", 110, UI.stopMaterialRun)
+    UI.levelStop:SetPoint("RIGHT", UI.levelPlan, "RIGHT", 0, 0)
+    UI.levelStop:Hide()
     UI.buttonRow(bar, { UI.levelView }, { UI.levelShop })
 
     -- Keep the table directly under the totals, as on the other strategy pages.
@@ -304,7 +319,9 @@ local function overview(plan, rows, materials, total, need, missing, short)
                     UI.C.dim .. L("Buy") .. "|r    " .. action,
                     each,
                     cost,
-                    row.buy
+                    row.buy,
+                    row.cost,
+                    price(row.cost)
                 )
             end
         end
@@ -412,6 +429,24 @@ local function fill(t, shown, draw)
     end
 end
 
+-- What a step's product brings on the auction house: its sell price (Deals.sellPriceOf, after the
+-- cut as every page reads it), Est./day and Sure there; nil for what is not sold there (gear,
+-- items with no price).
+local function productSale(id)
+    local key = F.AH.keyFor(id)
+    if not key then
+        return nil
+    end
+    local price, h = F.Deals.sellPriceOf(key)
+    if not U.finite(price) or price <= 0 then
+        return nil
+    end
+    local now = F.Engine.clock()
+    local sale = F.Deals.rateOf(key, h, price, now, 1)
+    local sure, approx = F.Deals.sureOf(key, price, 1, now)
+    return { price = price, perDay = sale.known and sale.perDay or nil, sure = sure, approx = approx }
+end
+
 function UI.refreshLevelling()
     if not state.line then
         choose(firstLine())
@@ -449,7 +484,17 @@ function UI.refreshLevelling()
         end
     end
     UI.levelView:SetEnabled(#rows > 0)
-    UI.levelShop:SetEnabled(canShop)
+    local running = UI.materialRunCurrent("level") ~= nil
+    local label = running and UI.materialRunLabel("level") or L("Shop materials")
+    if UI.levelShop:GetText() ~= label then
+        UI.levelShop:SetText(label)
+        if UI.levelShop.fitLabel then
+            UI.levelShop:fitLabel()
+        end
+    end
+    UI.levelStop:SetShown(running)
+    UI.levelPlan:SetShown(not running)
+    UI.levelShop:SetEnabled(running or canShop)
     state.summary(#rows, plan and total, plan and plan.training, plan and plan.vendorBack)
     local first = rows[1]
     local id = first and first.item
@@ -482,6 +527,14 @@ function UI.refreshLevelling()
                 s.costPerCraft and U.tableMoney(math.floor(s.costPerCraft)) or s.kind == "rank" and "" or "?"
             )
             r.cols[4]:SetText(learnText(s))
+            local sale = s.kind ~= "rank"
+                and s.recipe
+                and s.recipe.item
+                and s.recipe.item > 0
+                and productSale(s.recipe.item)
+            r.cols[5]:SetText(sale and U.tableMoney(sale.price) or "-")
+            r.cols[6]:SetText(sale and sale.perDay and string.format("%.1f", sale.perDay) or "-")
+            UI.showSure(r, 7, sale and sale.sure, sale and sale.approx)
         end)
     else
         fill(UI.levelBuyTable, UI.levelBuyTable.sort(rows, materialValue), function(r, e)

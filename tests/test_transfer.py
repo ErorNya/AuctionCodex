@@ -53,7 +53,9 @@ class TransferTests(unittest.TestCase):
         local t=UI.transferState
         local r=t.table.rows[1]
         assert(t.route.parent==t.take.parent and t.totals.parent==t.swap.parent and t.route.parent==t.swap.parent)
-        assert(t.route:GetText():find('Alliance AH.*Neutral AH') and t.totals:GetText():find('never scanned'))
+        assert(t.route:GetText():find('Alliance AH.*Neutral AH') and t.totals:GetText()=='', 'no second line of house names')
+        tooltipLines={};t.route.scripts.OnEnter(t.route)
+        assert(table.concat(tooltipLines,'|'):find('never scanned'), 'the scan ages show on the route hover')
         assert(t.take:IsEnabled() and t.swap:IsShown() and UI.transferCount()==1)
         assert(r.name:GetText()=='Cloth' and r.cols[1]:GetText()=='10')
         assert(r.cols[2]:GetText()==F.Util.tableMoney(160) and r.cols[3]:GetText()==F.Util.tableMoney(260))

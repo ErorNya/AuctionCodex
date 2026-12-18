@@ -111,7 +111,6 @@ ForeverFlip.classicWindow(function()
         vendor = "Sell junk to a merchant (%d)",
         undercut = "Repost undercut auctions (%d)",
         liquidate = "Sell stock that loses value (%d)",
-        craft = "Craft the queue (%d)",
         sniper = "Turn on the sniper",
         goodday = "Good day to sell (%d)",
     }
@@ -120,7 +119,6 @@ ForeverFlip.classicWindow(function()
         post = "sell",
         undercut = "undercuts",
         liquidate = "advisor:positions",
-        craft = "crafting",
         goodday = "sell",
         total = "deals:all",
     }
@@ -132,7 +130,6 @@ ForeverFlip.classicWindow(function()
         vendor = "Interface\\Icons\\INV_Misc_Bag_08",
         undercut = "Interface\\Icons\\INV_Misc_PocketWatch_01",
         liquidate = "Interface\\Icons\\INV_Misc_Coin_06",
-        craft = "Interface\\Icons\\Trade_BlackSmithing",
         sniper = "Interface\\Icons\\Ability_Marksmanship",
         goodday = "Interface\\Icons\\INV_Misc_PocketWatch_02",
     }
@@ -334,14 +331,6 @@ ForeverFlip.classicWindow(function()
             F.Engine.notify("saved")
             UI.refresh()
         end)
-        add("shopQueue", "Shop queued materials", 160, function()
-            local n = F.Advisor.shopQueue()
-            F.Engine.notify(n > 0 and "craft_saved" or "craft_nothing")
-        end)
-        add("clearQueue", "Clear queue", 90, function()
-            F.Advisor.clearQueue()
-            UI.refresh()
-        end)
         -- Gathering
         for _, g in ipairs(F.Advisor.GATHER_ORDER) do
             add("gather_" .. g, GROUP[g], 90, function()
@@ -469,14 +458,6 @@ ForeverFlip.classicWindow(function()
                     or string.format(L("Holiday soon: %s (in %d days)."), holiday.title, holiday.day)
                 )
         end
-        local queue = A.queue()
-        if queue[1] then
-            local missing = 0
-            for _, q in ipairs(queue) do
-                missing = missing + #q.missing
-            end
-            tail = tail .. " " .. string.format(L("Queued crafts: %d, materials missing: %d."), #queue, missing)
-        end
         lines[#lines + 1] = tail
         for i, line in ipairs(lines) do
             if i ~= 2 then
@@ -492,13 +473,8 @@ ForeverFlip.classicWindow(function()
         if A.hardcore() then
             ids[#ids + 1] = "hardcore"
         end
-        if queue[1] then
-            ids[#ids + 1] = "shopQueue"
-            ids[#ids + 1] = "clearQueue"
-        end
         showButtons(ids)
-        -- A hardcore realm with a craft queue fills the row.
-        UI.advisorReset:SetShown(not (A.hardcore() and queue[1]))
+        UI.advisorReset:Show()
         return share
     end
 

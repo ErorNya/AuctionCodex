@@ -78,21 +78,11 @@ ForeverFlip.classicWindow(function()
             end
         end)
         UI.craftShop:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
-        -- The plan's crafts go to the Advisor's queue (Advisor -> Plan): its materials are bought from
-        -- there, and each cast of the recipe takes one off.
-        UI.craftQueue = button(bar, "Queue", 80, function()
-            local r = UI.craftSelected
-            if r then
-                local plan = F.Crafting.plan(r.id, r, tonumber(UI.craftCount and UI.craftCount:GetText() or ""))
-                F.Advisor.queueCraft(r.id, plan and plan.crafts > 0 and plan.crafts or 1)
-                F.Engine.notify("craft_queued")
-            end
-        end)
         UI.craftCount = editbox(bar, 54)
         UI.craftCount:SetNumeric(true)
         UI.craftCount:SetMaxLetters(3)
         UI.craftCount:SetJustifyH("RIGHT")
-        UI.craftCount:SetPoint("BOTTOMRIGHT", UI.craftQueue, "BOTTOMLEFT", -8, 0)
+        UI.craftCount:SetPoint("BOTTOMRIGHT", UI.craftShop, "BOTTOMLEFT", -8, 0)
         UI.craftCountLabel = text(bar, "GameFontDisableSmall")
         UI.craftCountLabel:SetText(L("Crafts"))
         UI.craftCountLabel:SetPoint("BOTTOMLEFT", UI.craftCount, "TOPLEFT", 0, 5)
@@ -103,7 +93,6 @@ ForeverFlip.classicWindow(function()
                 UI.refreshCrafting()
             end
         end)
-        UI.craftQueue:SetPoint("RIGHT", UI.craftShop, "LEFT", -4, 0)
     end
 
     function UI.refreshCrafting()

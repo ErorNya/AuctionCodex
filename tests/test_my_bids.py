@@ -134,11 +134,25 @@ class MyBidsTests(unittest.TestCase):
         run(BIDS + '''live(700, 650, 'Player-2')
         UI.show('mybids'); UI.refresh()
         local r = UI.myBidTable.rows[1]
-        assert(r:IsShown() and r.cols[5]:GetText():find('outbid'), r.cols[5]:GetText())
+        assert(r:IsShown() and r.cols[7]:GetText():find('outbid'), r.cols[7]:GetText())
         r.scripts.OnClick(r); UI.refresh()
         assert(UI.myBidAgain:IsEnabled() and UI.myBidText:GetText():find('Worth bidding up to'))
         UI.myBidAgain:Click()
         assert(lastCall('PlaceBid')[3] == 700)''')
+
+    def test_a_limit_of_your_own_stops_bid_again_and_shows_on_the_row(self):
+        run(BIDS + '''live(700, 650, 'Player-2')
+        UI.show('mybids'); UI.refresh()
+        local r = UI.myBidTable.rows[1]
+        r.scripts.OnClick(r); UI.refresh()
+        UI.myBidCap:SetText('6s'); UI.myBidCap.scripts.OnEnterPressed(UI.myBidCap); UI.refresh()
+        assert(c.bids[77].cap == 600 and r.cols[4]:GetText():find('6'), r.cols[4]:GetText())
+        local ok, why = F.Bids.answer(77, 'rebid')
+        assert(not ok and why == 'over_cap', tostring(why))
+        UI.myBidCap:SetText(''); UI.myBidCap.scripts.OnEnterPressed(UI.myBidCap)
+        assert(c.bids[77].cap == nil)
+        UI.myBidAgain:Click()
+        assert(lastCall('PlaceBid')[3] == 700, 'without a limit Bid again bids')''')
 
     def test_the_bids_list_is_asked_for_while_a_bid_runs(self):
         run(BIDS + '''calls = {}
