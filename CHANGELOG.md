@@ -7,6 +7,14 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sync finds your characters' auction houses again.** It compared the game's folder
+  `Lasqa-Twinpeaks` with the name the addon saves, `Lasqa Twinpeaks`, found no match and so had no
+  house for site prices ("No character market found") or the community scan column.
+- **Sync no longer lists old duplicates as refused uploads.** A scan the data repository already
+  had counts as published, and a real refusal shows for a week.
+
 ### Development
 
 - A release attaches only the addon zip and `ForeverFlipSync.exe`. The two source archives and
