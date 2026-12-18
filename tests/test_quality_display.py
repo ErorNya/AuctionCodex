@@ -4,7 +4,7 @@ check on Analytics, the log defaults, /ff stats rollback and the Scan button dur
 
 import unittest
 
-from test_addon import SETUP, clean, run
+from test_addon import SETUP, TOOLTIP, clean, run
 
 
 BASE = SETUP + '''local F, M, D, UI = ForeverFlip, ForeverFlip.Market, ForeverFlip.Deals, ForeverFlip.UI
@@ -51,16 +51,11 @@ class CheckLinesTests(unittest.TestCase):
 
 
 class TooltipTests(unittest.TestCase):
-    TIP = '''
-    tooltipLines = {}
-    GameTooltip.itemLink = link(10)
-    for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-    return table.concat(tooltipLines, ' ## ')'''
 
     def test_few_pairs_in_the_tooltip_give_the_number_marked_and_the_reason(self):
         text = clean(run(BASE + '''fullScan()
         local h = market.history['c:10']
-        h.sales = nil; M.recordSales(h, {[100] = 2}, 900, now); D.sureCache = {}''' + self.TIP))
+        h.sales = nil; M.recordSales(h, {[100] = 2}, 900, now); D.sureCache = {}''' + TOOLTIP))
         # The same Est./day as the Deals column, marked "~", and why it is thin.
         self.assertRegex(text, r'Estimated sales / day = ~[\d.]+')
         self.assertIn('too few scan pairs compared yet', text)
@@ -68,7 +63,7 @@ class TooltipTests(unittest.TestCase):
 
     def test_an_item_the_auction_house_never_takes_has_no_demand(self):
         # A soulbound dungeon drop showed Est./day and Sure, though nobody can buy it there.
-        tip = self.TIP.replace('for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end',
+        tip = TOOLTIP.replace('for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end',
                                'for _, fn in ipairs(tooltipCalls) do fn(GameTooltip, data) end')
         setup = BASE + '''fullScan()
         local h = market.history['c:10']

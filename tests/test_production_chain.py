@@ -7,18 +7,13 @@ route the tooltip says so. The comparison is kept per item until new scan data c
 
 import unittest
 
-from test_addon import SETUP, clean, run
+from test_addon import SETUP, clean, run, TOOLTIP
 from test_crafting import CRAFT
 
 
 PURE = SETUP + '''local M = ForeverFlip.Market
 '''
 
-TIP = '''
-tooltipLines = {}
-GameTooltip.itemLink = link(10)
-for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-return table.concat(tooltipLines, ' ## ')'''
 
 
 class RoutesTests(unittest.TestCase):
@@ -46,7 +41,7 @@ class RoutesTests(unittest.TestCase):
 
 class TooltipTests(unittest.TestCase):
     def test_the_tooltip_shows_the_chain_with_the_craft(self):
-        text = clean(run(CRAFT + "fire('TRADE_SKILL_SHOW')" + TIP))
+        text = clean(run(CRAFT + "fire('TRADE_SKILL_SHOW')" + TOOLTIP))
         # The chain's best route is the recommendation; the craft value has its own line.
         self.assertRegex(text, r'Craft = \(Bolt of Linen Cloth\)  \d')
         self.assertIn('Recommendation = Craft: Bolt of Linen Cloth', text)
@@ -71,7 +66,7 @@ class TooltipTests(unittest.TestCase):
         F.Trade.quote = function() return nil end
         F.Crafting.profits = function() return {} end
         local h = F.Data.market(F.db, F.Engine.scope()).history['c:10']
-        assert(h, 'scanned')''' + TIP))
+        assert(h, 'scanned')''' + TOOLTIP))
         self.assertNotIn('Recommendation', text)
         self.assertIn('Median AH price', text)
 

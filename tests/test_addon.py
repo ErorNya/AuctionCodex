@@ -122,6 +122,15 @@ class MarketTests(unittest.TestCase):
         p=M.breakEven(1000,1);assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)''')
 
 
+# Shared tooltip invocation used by tests that compare the rendered lines.
+# Keeping this in one fixture avoids tiny setup copies drifting apart.
+TOOLTIP = '''
+tooltipLines = {}
+GameTooltip.itemLink = link(10)
+for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
+return table.concat(tooltipLines, ' ## ')'''
+
+
 SETUP = '''
 ForeverFlip.db.settings.autoVerify=false;ForeverFlip.db.settings.autoScan=false
 ForeverFlip.db.settings.sniper=false
@@ -141,6 +150,11 @@ addAuction(30,30000,1)
 # SETUP with the automatic checks and the sniper off: a test then sends only its own queries.
 QUIET_SETUP = SETUP + '''local F, D, T, UI = ForeverFlip, ForeverFlip.Deals, ForeverFlip.Trade, ForeverFlip.UI
 F.db.settings.autoVerify = false; F.db.settings.sniper = false
+'''
+
+# Shared quiet state for tests that exercise an individual Deals/Trade check.
+CHECK_SETUP = SETUP + '''local F=ForeverFlip;local D,T=F.Deals,F.Trade
+F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
 '''
 
 # A merchant's axe (no stack), for merchant purchases; axeOffer(qty) is the offer to buy it.

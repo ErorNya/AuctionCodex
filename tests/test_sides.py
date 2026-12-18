@@ -5,20 +5,15 @@ server house. Each keeps its own prices, cut and tooltip header."""
 import re
 import unittest
 
-from test_addon import SETUP, clean, run
+from test_addon import SETUP, clean, run, TOOLTIP
 
-TIP = """
-    tooltipLines = {}
-    GameTooltip.itemLink = link(10)
-    for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-    return table.concat(tooltipLines, ' ## ')"""
 
 # Retail: no Forever experience presets, so one house serves both factions.
 RETAIL = "Enum.ForeverExperiencePreset = nil; C_GameRules = nil\n"
 
 
 def tip(code):
-    return clean(run(SETUP + code + TIP))
+    return clean(run(SETUP + code + TOOLTIP))
 
 
 RULE_TEXTURE = re.compile(r'\|TInterface\\AddOns\\ForeverFlip\\Media\\Codex-tooltip-rule:2:(\d+)\|t')

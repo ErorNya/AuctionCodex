@@ -2,17 +2,14 @@
 
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import CHECK_SETUP, run
 
 
-BASE = SETUP + '''local F=ForeverFlip;local D,T=F.Deals,F.Trade
-F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
-'''
 
 
 class SearchStallTests(unittest.TestCase):
     def test_selected_level_and_species_never_use_another_version_cached_for_the_id(self):
-        run(BASE + '''enableBrowse()
+        run(CHECK_SETUP + '''enableBrowse()
         F.AH.rememberKey({itemID=20,itemLevel=12})
         F.AH.rememberKey({itemID=30,battlePetSpeciesID=7})
         local sent;C_AuctionHouse.SendSearchQuery=function(key) sent=key end
@@ -41,7 +38,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_selected_item_without_a_plain_key_resolves_its_real_key_immediately(self):
-        run(BASE + '''enableBrowse()
+        run(CHECK_SETUP + '''enableBrowse()
         F.Shopping.add('i:30',31000,1,'Linen Bag')
         local info=C_AuctionHouse.GetItemKeyInfo
         C_AuctionHouse.GetItemKeyInfo=function(key)
@@ -68,7 +65,7 @@ class SearchStallTests(unittest.TestCase):
         for cached in (False, True):
             with self.subTest(cached=cached):
                 remember = "F.AH.rememberKey({itemID=30,itemLevel=5})" if cached else ""
-                run(BASE + '''enableBrowse()
+                run(CHECK_SETUP + '''enableBrowse()
                 F.Shopping.add('i:30',31000,1,'Linen Bag')
                 ''' + remember + '''
                 T.checkSelection('i:30')
@@ -82,7 +79,7 @@ class SearchStallTests(unittest.TestCase):
                 ''')
 
     def test_latest_selection_precedes_unsent_checks_and_preserves_callbacks(self):
-        run(BASE + '''throttleReady=false
+        run(CHECK_SETUP + '''throttleReady=false
         local UI=F.UI
         F.Shopping.add('c:10',90,1,'Linen Cloth')
         F.Shopping.add('i:30',31000,1,'Linen Bag')
@@ -101,7 +98,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_older_dropped_selection_yields_before_retry_and_cannot_answer_new_selection(self):
-        run(BASE + '''T.checkSelection('c:10');T.checkSelection('i:30')
+        run(CHECK_SETUP + '''T.checkSelection('c:10');T.checkSelection('i:30')
         assert(D.search.key=='c:10' and D.checkProgress('i:30')=='queued')
         D.onDropped();run(0.3)
         assert(D.search.key=='i:30' and D.pending('c:10'))
@@ -113,7 +110,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_selection_yields_between_versions_but_not_while_waiting_for_a_reply(self):
-        run(BASE + '''enableBrowse()
+        run(CHECK_SETUP + '''enableBrowse()
         local key='g:20:northern shortsword of healing'
         F.AH.gearKeys=function() return {{itemID=20,itemLevel=1},{itemID=20,itemLevel=2}} end
         F.AH.rows=function() return {{unit=500,qty=1}},true end
@@ -130,7 +127,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_selected_shopping_price_stays_unverified_during_a_stalled_page(self):
-        run(BASE + '''F.Shopping.add('c:10',90,1,'Linen Cloth')
+        run(CHECK_SETUP + '''F.Shopping.add('c:10',90,1,'Linen Cloth')
         T.checkSelection('c:10');answer()
         local deal=F.Shopping.savedDeal('c:10')
         assert(T.readyToBuy(deal))
@@ -147,7 +144,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_owned_gear_key_does_not_replace_discovery_of_other_versions(self):
-        run(BASE + '''enableBrowse()
+        run(CHECK_SETUP + '''enableBrowse()
         owned={{auctionID=70,itemKey={itemID=20,itemLevel=1,itemSuffix=0},
             itemLink=link(20,'Northern Shortsword of Healing'),quantity=1,buyoutAmount=9800,status=0}}
         fire('OWNED_AUCTIONS_UPDATED')
@@ -156,7 +153,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_intentional_pause_between_versions_does_not_use_reply_budget(self):
-        run(BASE + '''enableBrowse();local completed=0
+        run(CHECK_SETUP + '''enableBrowse();local completed=0
         F.AH.gearKeys=function() return {{itemID=20,itemLevel=1}} end
         F.AH.rows=function() return {{unit=500,qty=1}},true end
         D.enqueue('g:20:northern shortsword of healing',function(_,rows,full) assert(full);completed=completed+1 end,'paused',true)
@@ -169,7 +166,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_late_browse_after_timeout_cannot_prove_next_item_is_absent(self):
-        run(BASE + '''enableBrowse();local answered,complete
+        run(CHECK_SETUP + '''enableBrowse();local answered,complete
         D.byName[30]=true
         D.enqueue('g:20:northern shortsword of healing',function() end,'first',true)
         D.enqueue('i:30',function(_,rows,full) answered,complete=rows,full end,'next',true)
@@ -180,7 +177,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_slow_versions_cannot_hold_every_other_item_for_minutes(self):
-        run(BASE + '''enableBrowse();local complete;local finished=0
+        run(CHECK_SETUP + '''enableBrowse();local complete;local finished=0
         local key='g:20:northern shortsword of healing'
         F.AH.gearKeys=function() local keys={} for i=1,60 do keys[i]={itemID=20,itemLevel=i} end return keys end
         F.AH.rows=function() return {{unit=500,qty=1}},true end
@@ -197,7 +194,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_timed_out_cached_key_is_forgotten_before_a_later_retry(self):
-        run(BASE + '''enableBrowse();F.db.itemKeys={[30]={at=now,list={{l=5,s=0}}}}
+        run(CHECK_SETUP + '''enableBrowse();F.db.itemKeys={[30]={at=now,list={{l=5,s=0}}}}
         D.byName[30]=true
         T.checkPrice('i:30',function() end,true);run(0.3);run(11)
         assert(not F.AH.cachedKeys(F.Util.parseKey('i:30')),'a silent stale key must not be reused forever')
@@ -206,7 +203,7 @@ class SearchStallTests(unittest.TestCase):
     def test_a_sold_out_remembered_version_is_dropped_by_one_price_query(self):
         # Check all's last vendor deals each waited 13 s on a second remembered version that had
         # sold out: WoW Forever does not answer the search of a version nobody sells.
-        run(BASE + '''enableBrowse();F.db.itemKeys={[30]={at=now,list={{l=5,s=0},{l=7,s=0}}}}
+        run(CHECK_SETUP + '''enableBrowse();F.db.itemKeys={[30]={at=now,list={{l=5,s=0},{l=7,s=0}}}}
         local asked,sent=0,{}
         F.AH.searchVersions=function(keys) asked=#keys end
         F.AH.browseFull=function() return true end
@@ -223,7 +220,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_owned_recipe_uses_its_real_key_without_plain_search_timeout(self):
-        run(BASE + '''enableBrowse()
+        run(CHECK_SETUP + '''enableBrowse()
         addItem(12226,'Recipe: Crispy Bat Wing',10,'item');addAuction(12226,9799,1)
         local info=C_AuctionHouse.GetItemKeyInfo
         C_AuctionHouse.GetItemKeyInfo=function(key)
@@ -242,7 +239,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_recipe_browse_key_is_reused_for_the_next_check(self):
-        run(BASE + '''enableBrowse();addItem(12226,'Recipe: Crispy Bat Wing',10,'item')
+        run(CHECK_SETUP + '''enableBrowse();addItem(12226,'Recipe: Crispy Bat Wing',10,'item')
         C_AuctionHouse.GetBrowseResults=function() return {{itemKey={itemID=12226,itemLevel=1,itemSuffix=0}}} end
         F.AH.browseAnswer(true)
         local sent;C_AuctionHouse.SendSearchQuery=function(key) sent=key end
@@ -251,7 +248,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_item_added_page_completes_price_check_and_releases_next_item(self):
-        run(BASE + '''local full=false;local completed=0;local more=0
+        run(CHECK_SETUP + '''local full=false;local completed=0;local more=0
         C_AuctionHouse.RequestMoreItemSearchResults=function() more=more+1 end
         F.AH.rows=function(item) return {{unit=300,qty=1,auctionID=1}},full end
         T.checkPrice('i:30',function() completed=completed+1 end,true)
@@ -264,7 +261,7 @@ class SearchStallTests(unittest.TestCase):
         ''')
 
     def test_commodity_added_page_completes_price_check(self):
-        run(BASE + '''local full=false;local completed=0
+        run(CHECK_SETUP + '''local full=false;local completed=0
         C_AuctionHouse.RequestMoreCommoditySearchResults=function() end
         F.AH.rows=function() return {{unit=300,qty=1}},full end
         T.checkPrice('c:10',function() completed=completed+1 end,true)

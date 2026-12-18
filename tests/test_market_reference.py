@@ -9,7 +9,7 @@ the history window show it for the open house only."""
 
 import unittest
 
-from test_addon import SETUP, clean, run
+from test_addon import SETUP, clean, run, TOOLTIP
 
 BASE = SETUP + '''local F, M = ForeverFlip, ForeverFlip.Market
 local today = math.floor(now / 86400)
@@ -135,11 +135,6 @@ class UndervaluedTests(unittest.TestCase):
         assert(not M.sourcesDisagree(h, now))''')
 
 
-TIP = '''
-tooltipLines = {}
-GameTooltip.itemLink = link(10)
-for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-return table.concat(tooltipLines, ' ## ')'''
 
 
 class TooltipTests(unittest.TestCase):
@@ -150,7 +145,7 @@ class TooltipTests(unittest.TestCase):
         h.days = days(7, 100, true, true)
         h.days[#h.days].lmin = keep.lmin
         h.shared = { at = now - 3600, m = 100, min = 90, n = 12, from = 'community' }
-        F.UI.referenceCache = {}''' + TIP))
+        F.UI.referenceCache = {}''' + TOOLTIP))
         self.assertIn('References', text)
         self.assertIn('Community data = median 1s 00c • 7 d', text)
         self.assertIn('14-day median / mean = 1s 00c / 1s 00c', text)
@@ -164,7 +159,7 @@ class TooltipTests(unittest.TestCase):
         h.days = days(7, 100, true, true)
         h.shared = { at = now - 60, m = 100, min = 90, n = 12, from = 'community' }
         h.lp, h.lpAt = 40, now - 8 * 86400
-        F.UI.referenceCache = {}''' + TIP))
+        F.UI.referenceCache = {}''' + TOOLTIP))
         self.assertIn('30-day price = 40c', text)
         self.assertIn('50% above its 30-day price: a peak', text)
 
@@ -173,14 +168,14 @@ class TooltipTests(unittest.TestCase):
         local other = F.Data.market(F.db, 'Elsewhere-Horde').history
         other['c:10'] = { days = days(10, 777777, true, true), scan = { at = now, market = 777777, low = 777777 },
             shared = { at = now, m = 777777, min = 777777, n = 5 } }
-        F.UI.referenceCache = {}''' + TIP))
+        F.UI.referenceCache = {}''' + TOOLTIP))
         self.assertIn('References', text)
         self.assertNotIn('77g', text)
         self.assertIn('Community data = no data', text)
 
     def test_out_of_date_data_show_no_reference(self):
         text = clean(run(BASE + '''fullScan()
-        F.Data.market(F.db, F.Engine.scope()).scannedAt = F.Engine.clock() - 24 * 3600''' + TIP))
+        F.Data.market(F.db, F.Engine.scope()).scannedAt = F.Engine.clock() - 24 * 3600''' + TOOLTIP))
         self.assertIn('data out of date, not shown', text)
         self.assertNotIn('Market reference', text)
 

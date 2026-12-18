@@ -4,13 +4,8 @@ three different prices for one item."""
 
 import unittest
 
-from test_addon import SETUP, clean, run
+from test_addon import SETUP, clean, run, TOOLTIP
 
-TIP = """
-    tooltipLines = {}
-    GameTooltip.itemLink = link(10)
-    for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-    return table.concat(tooltipLines, ' ## ')"""
 
 
 class PostPriceTests(unittest.TestCase):
@@ -81,12 +76,12 @@ class TooltipTests(unittest.TestCase):
         F.Deals.get = function() return { key = 'c:10', kind = 'commodity', mode = 'flip', qty = 2, exit = 75,
             exitWhy = 'undercut', exitNext = 76, profit = 30 } end
         F.Deals.sure = function() return 0.5 end
-        F.Market.env.vendorPrice = function() return 1, 'client' end''' + TIP))
+        F.Market.env.vendorPrice = function() return 1, 'client' end''' + TOOLTIP))
         self.assertIn('Recommendation = Auction at 75c', text)
         self.assertNotIn('Why ', text, 'no reason when no other route comes close')
 
     def test_a_clear_route_is_one_short_line(self):
-        text = clean(run(SETUP + 'fullScan()' + TIP))
+        text = clean(run(SETUP + 'fullScan()' + TOOLTIP))
         rec = text.split('Recommendation')[1].split('Demand')[0]
         self.assertTrue(rec.startswith(' = Vendor at 1s 00c ## '), text)
         self.assertNotIn('Why ', rec)

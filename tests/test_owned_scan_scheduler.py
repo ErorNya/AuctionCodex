@@ -1,16 +1,13 @@
 """Own-auction checks must keep moving beside paused work from other pages."""
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import CHECK_SETUP, run
 
-BASE = SETUP + '''local F=ForeverFlip;local D,T=F.Deals,F.Trade
-F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
-'''
 
 
 class OwnedScanSchedulerTests(unittest.TestCase):
     def test_owned_check_promotes_a_shared_key_from_a_paused_batch(self):
-        run(BASE + '''throttleReady=false
+        run(CHECK_SETUP + '''throttleReady=false
         D.startBatch('deals:all',{'c:10','i:30'},false)
         F.UI.show('auctions')
         owned={{auctionID=1,itemKey={itemID=10},quantity=1,buyoutAmount=150,status=0}}
@@ -21,7 +18,7 @@ class OwnedScanSchedulerTests(unittest.TestCase):
         ''')
 
     def test_paused_gear_between_versions_does_not_block_owned_checks(self):
-        run(BASE + '''enableBrowse();addItem(40,'Wool Cloth',300,'commodity');addAuction(40,200,1)
+        run(CHECK_SETUP + '''enableBrowse();addItem(40,'Wool Cloth',300,'commodity');addAuction(40,200,1)
         local key='g:20:northern shortsword of healing'
         D.startBatch('deals:all',{key},false)
         browseAnswer();assert(D.search and D.search.waitKey)
@@ -35,7 +32,7 @@ class OwnedScanSchedulerTests(unittest.TestCase):
         ''')
 
     def test_paused_deal_batch_does_not_block_owned_checks(self):
-        run(BASE + '''addItem(40,'Wool Cloth',300,'commodity');addAuction(40,200,1)
+        run(CHECK_SETUP + '''addItem(40,'Wool Cloth',300,'commodity');addAuction(40,200,1)
         throttleReady=false
         D.startBatch('deals:all',{'c:10','i:30'},false)
         F.UI.show('auctions')
