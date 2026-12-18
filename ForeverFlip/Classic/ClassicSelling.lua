@@ -44,18 +44,7 @@ ForeverFlip.classicWindow(function()
     UI.SELL_BOX_GAP = 10 -- around the Check Sure box (its border is drawn outside it)
     UI.SELL_MIN_SPACE = 12 -- the least space between two groups
 
-    -- SetText fits the label to the button's old width (cut and in the small font when it was the
-    -- short one): the label is measured whole again, the button sized to it, and then fitted anew.
-    local function labelButton(b, text)
-        b:SetText(L(text))
-        if b.resetLabel then
-            b:resetLabel()
-        end
-        b:SetWidth(math.ceil(UI.labelWidth(b)) + 24)
-        if b.fitLabel then
-            b:fitLabel()
-        end
-    end
+    local labelButton = UI.common.labelButton
 
     function UI.layoutSellButtons()
         local list = UI.sellButtonsList
@@ -509,38 +498,7 @@ ForeverFlip.classicWindow(function()
         return lines
     end
 
-    -- Bag items for sale, or (hidden = true) the hidden items, also those no longer in the bags.
-    local function sellItems(hidden)
-        local positions = F.Engine.char().positions
-        local items, byKey = {}, {}
-        for _, b in ipairs(F.AH.bagItems()) do
-            if F.Trade.hidden(b.key) == (hidden and true or false) then
-                local merged = byKey[b.key]
-                if merged then
-                    merged.count = merged.count + b.count
-                else
-                    b.position = positions[b.key]
-                    items[#items + 1] = b
-                    byKey[b.key] = b
-                end
-            end
-        end
-        if hidden then
-            for _, h in ipairs(F.Trade.hiddenItems()) do
-                if not byKey[h.key] then
-                    local item = U.parseKey(h.key)
-                    items[#items + 1] = { key = h.key, id = item and item.id, count = 0, name = h.name, away = true }
-                end
-            end
-        end
-        table.sort(items, function(a, b)
-            if (a.position ~= nil) ~= (b.position ~= nil) then
-                return a.position ~= nil
-            end
-            return a.key < b.key
-        end)
-        return items
-    end
+    local sellItems = UI.common.sellItems
 
     -- Capture every item in the selected category, independently of pagination and later updates.
     function UI.statusTargets()
@@ -608,53 +566,9 @@ ForeverFlip.classicWindow(function()
         UI.refresh()
     end
 
-    -- My items' Best column: the route alone (its price is in Sells at).
-    local function routeText(w)
-        local label = UI.routeLabel(w.name)
-        if not label then
-            -- No auction price yet but a guess or a merchant's price: the likely route, greyed with a
-            -- "?" so the row is never empty (the merchant's list and Post AH-worthy do not act on it).
-            local q = w.quote
-            if q and U.finite(q.net) and q.net > 0 and not (U.finite(q.vendor) and q.vendor >= q.net) then
-                return UI.C.dim .. L("AH") .. "?|r"
-            elseif q and U.finite(q.vendor) and q.vendor > 0 then
-                return UI.C.dim .. L("Vendor") .. "?|r"
-            end
-            return UI.C.dim .. "-|r"
-        end
-        return label
-    end
-
-    -- What one unit sells for on a route: the auction house's price (the one the Price each box
-    -- gets) or what a vendor pays. Nil when the route has no price.
-    local function routePrice(w, way)
-        local q = w.quote
-        if not q then
-            return nil
-        end
-        if way == "vendor" then
-            return U.finite(q.vendor) and q.vendor > 0 and q.vendor or nil
-        elseif way == "auction" then
-            return not q.guess and U.finite(q.post) and q.post > 0 and q.post or nil
-        end
-    end
-    -- The Sells at column: one unit's price on the chosen route, both when the player still has to
-    -- choose; a guess (no auction price yet) greyed with "~". The profit is on hover and below.
-    local function priceText(w)
-        if w.name == "undecided" then
-            local a, v = routePrice(w, "auction"), routePrice(w, "vendor")
-            return (a and U.money(a) or "-") .. " / " .. (v and U.money(v) or "-")
-        end
-        local x = routePrice(w, w.name)
-        if not x and w.name == "unknown" and w.quote then
-            local q = w.quote
-            local unit = U.finite(q.post) and q.post > 0 and q.post or U.finite(q.vendor) and q.vendor > 0 and q.vendor
-            if unit then
-                return UI.C.dim .. "~|r" .. U.money(unit)
-            end
-        end
-        return x and U.money(x) or "-"
-    end
+    local routeText = UI.common.routeText
+    local routePrice = UI.common.routePrice
+    local priceText = UI.common.priceText
     local function sortPrice(w)
         if w.name == "undecided" then
             return math.max(routePrice(w, "auction") or -math.huge, routePrice(w, "vendor") or -math.huge)

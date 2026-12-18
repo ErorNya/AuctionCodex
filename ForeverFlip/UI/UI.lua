@@ -7,6 +7,8 @@ local L = function(s)
     return F.Locale.text(s)
 end
 local UI = {}
+-- Helpers the Classic window uses from this window's files (Classic.lua keeps the table).
+UI.common = {}
 
 -- The tooltip keeps the game's item data and text layout.
 function UI.tipShow(tip, item)
@@ -3620,3 +3622,9 @@ UI.shared.atlas = atlas
 UI.shared.table_ = table_
 UI.shared.dropSelection = dropSelection
 UI.shared.footer = footer
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.describeTexture = describeTexture
+UI.common.editbox = editbox
+UI.common.nativeCategoryButton = nativeCategoryButton
+UI.common.nativeTexture = nativeTexture

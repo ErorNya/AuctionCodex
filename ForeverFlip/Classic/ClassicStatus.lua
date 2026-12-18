@@ -62,19 +62,7 @@ ForeverFlip.classicWindow(function()
         return line, total > 0 and done / total or 0
     end
 
-    local function quickWork()
-        local quickItems, quickFound, quickLeft = F.Sniper.quickProgress()
-        if not quickItems then
-            return nil
-        end
-        local line = quickLeft and string.format(L("Quick scan: %d found • checking, %d left"), quickFound, quickLeft)
-            or string.format(L("Quick scan: %d items read • %d found"), quickItems, quickFound)
-        local why = F.Sniper.quickPaused()
-        if why then
-            line = line .. " • " .. L(why)
-        end
-        return line, 0
-    end
+    local quickWork = UI.common.quickWork
 
     local function batchWork()
         local done, total, active = F.Deals.batchProgress()
@@ -89,14 +77,7 @@ ForeverFlip.classicWindow(function()
         return line, total > 0 and done / total or 0
     end
 
-    local function ownedWork()
-        local left = F.Trade.checksRemaining()
-        if left <= 0 then
-            return nil
-        end
-        local total = math.max(F.Trade.checkTotal or left, left)
-        return string.format(L("Checking prices of your auctions: %d/%d"), total - left, total), (total - left) / total
-    end
+    local ownedWork = UI.common.ownedWork
 
     function UI.runningWork()
         for _, work in ipairs({ scanWork, quickWork, batchWork, ownedWork }) do
@@ -466,32 +447,7 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    -- Deals in the game's Buy tab ------------------------------------------------------------------------
-    -- Rows of the game's browse results get a green mark when the item has a deal now, or when its
-    -- lowest price is at or below what the sniper would check. Only reads what the game shows.
-    -- A row is marked when its price is at or below what can still hold a deal (the sniper's threshold:
-    -- vendor price, resale, shopping list, disenchant), or, in the item list, when the item has a deal.
-    local function dealItem(id, price, link, perRow)
-        if not id then
-            return false
-        end
-        if not perRow then
-            for _, d in ipairs(F.Deals.list) do
-                if d.id == id then
-                    return true
-                end
-            end
-        end
-        if not price or price <= 0 then
-            return false
-        end
-        local key = F.AH.keyFor(id, link)
-        if not key and F.AH.kindOf(id) ~= "gear" then
-            key = U.key(F.AH.kindOf(id) or "item", id)
-        end
-        local limit = key and F.Sniper.threshold(key, id, F.Data.market(F.db, F.Engine.scope()).history)
-        return limit ~= nil and price <= limit
-    end
+    local dealItem = UI.common.dealItem
 
     -- The game's lists: browse results (one row per item), the auctions of an item, the price tiers of
     -- a commodity.
@@ -535,31 +491,8 @@ ForeverFlip.classicWindow(function()
     -- ScrollBox:GetFrames() (the view's list; the widget is not a Lua table, so not ScrollTarget),
     -- their data is only read (rawget), and the marks are kept here (in `marks`, above highlightBrowse).
 
-    -- Walk the rows of a shared ScrollBox. It is a frame of the client, not a Lua table: a field read
-    -- with rawget returns nothing, so it is only asked for its own method (tests pass plain tables).
-    local function eachRow(box, fn)
-        local get = rawget(box, "GetFrames")
-        if type(get) ~= "function" then
-            return
-        end
-        local ok, frames = pcall(get, box)
-        if not ok or type(frames) ~= "table" then
-            return
-        end
-        for _, row in ipairs(frames) do
-            fn(row)
-        end
-    end
-
-    -- `button.rowData` and `button.elementData`, as the game's own row code reads them (the shared ScrollBox
-    -- view stores the element data where the frames it made keep their data).
-    local function rowData(row)
-        local data = rawget(row, "rowData")
-        if type(data) ~= "table" then
-            data = rawget(row, "elementData")
-        end
-        return data
-    end
+    local eachRow = UI.common.eachRow
+    local rowData = UI.common.rowData
 
     -- The mark of a row of the game's Buy tab (tests and the off switch).
     function UI.markOf(row)

@@ -1240,3 +1240,10 @@ end
 function UI.drawPriceChart(w, series)
     return F.drawHistoryChart(w, series, chartTexture)
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.dealItem = dealItem
+UI.common.eachRow = eachRow
+UI.common.ownedWork = ownedWork
+UI.common.quickWork = quickWork
+UI.common.rowData = rowData

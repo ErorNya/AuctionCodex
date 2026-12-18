@@ -71,18 +71,7 @@ ForeverFlip.classicWindow(function()
         UI.tipPair(tooltip, left, right, r or 0.6, g or 0.6, b or 0.6)
     end
 
-    local function ownSelling(key)
-        local units, price = 0, nil
-        for _, a in ipairs(F.Trade.owned or {}) do
-            if a.key == key and not a.sold then
-                units = units + (a.qty or 1)
-                if a.price then
-                    price = price and math.min(price, a.price) or a.price -- the price of one unit
-                end
-            end
-        end
-        return units, price
-    end
+    local ownSelling = UI.common.ownSelling
 
     -- ForeverFlip's tooltip block is replaced by a short warning once the house's scan data
     -- are a day old. Fresh data come either way, and either is enough: a complete full scan in the
@@ -209,14 +198,7 @@ ForeverFlip.classicWindow(function()
         return price, at, own
     end
 
-    -- The lowest price of a plain (not gear) item by its ID alone.
-    local function lowestOf(history, id, now)
-        local kind = F.AH.kindOf(id)
-        if not kind or kind == "gear" then
-            return nil
-        end
-        return UI.lowestFor(history, U.key(kind, id), id, now)
-    end
+    local lowestOf = UI.common.lowestOf
 
     -- The recipes the item is a material of (learned, every material priced), best first: { value,
     -- name, low } per unit of the item; low counts the product at its lowest auction house price now
@@ -336,18 +318,7 @@ ForeverFlip.classicWindow(function()
         return (x < 0 and "-" or "+") .. p .. "%"
     end
 
-    local function sourceText(s)
-        if (s.n or 0) == 0 then
-            return s.seen and string.format(L("no daily prices yet, seen %s"), UI.age(s.seen)) or L("no data")
-        end
-        return string.format(
-            L("median %s • mean %s • %d d • seen %s"),
-            U.money(s.median),
-            U.money(s.mean),
-            s.n,
-            s.seen and UI.age(s.seen) or "-"
-        )
-    end
+    local sourceText = UI.common.sourceText
 
     local UNDER_REASONS = {
         no_current = "Undervalued check: no own scan with a price of the item",
@@ -410,13 +381,7 @@ ForeverFlip.classicWindow(function()
         return rows
     end
 
-    local function joinMoney(values)
-        local parts = {}
-        for _, v in ipairs(values) do
-            parts[#parts + 1] = U.money(math.floor(v + 0.5))
-        end
-        return table.concat(parts, " " .. L("or") .. " ")
-    end
+    local joinMoney = UI.common.joinMoney
 
     -- A route in a few words: "Auction at 5g", "Vendor at 75c", "Craft: Smelt Silver".
     local function shortLabel(r)
@@ -449,16 +414,7 @@ ForeverFlip.classicWindow(function()
     -- How many items the tooltip is for: the game's own Sell Price line is for the whole stack
     -- (tooltip data, read only); 1 when there is none.
     local SELL_PRICE_LINE = 11 -- Enum.TooltipDataLineType.SellPrice
-    -- The newest sale of the item in the character's journal (its last 500 entries).
-    local function lastSale(key)
-        local journal = F.Engine.char().journal
-        for i = #journal, 1, -1 do
-            local e = journal[i]
-            if e.kind == "sell" and e.key == key and (e.qty or 0) > 0 and (e.amount or 0) > 0 then
-                return e
-            end
-        end
-    end
+    local lastSale = UI.common.lastSale
 
     local function stackOf(data, id)
         -- A row of My items shows the units it holds, as the bag's own tooltip of the stack does.

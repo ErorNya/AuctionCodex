@@ -1528,3 +1528,10 @@ function UI.tooltips()
         GameTooltip:HookScript("OnTooltipSetItem", safe)
     end
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.joinMoney = joinMoney
+UI.common.lastSale = lastSale
+UI.common.lowestOf = lowestOf
+UI.common.ownSelling = ownSelling
+UI.common.sourceText = sourceText

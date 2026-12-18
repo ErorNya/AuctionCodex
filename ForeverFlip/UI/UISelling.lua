@@ -2415,3 +2415,10 @@ function UI.refreshAuctions()
         UI.fillInsight(UI.auctionInsight, nil, nil, F.Engine.clock())
     end
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.labelButton = labelButton
+UI.common.priceText = priceText
+UI.common.routePrice = routePrice
+UI.common.routeText = routeText
+UI.common.sellItems = sellItems

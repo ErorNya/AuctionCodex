@@ -793,3 +793,9 @@ function UI.showText(title, value, onImport)
     w.box:SetFocus()
     w.box:HighlightText()
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.dumpFrame = dumpFrame
+UI.common.num = num
+UI.common.pointsOf = pointsOf
+UI.common.regionLine = regionLine

@@ -98,6 +98,7 @@ function F.selectInterface()
         saleLine = true,
         TIP_PAIR_GAP = true,
         -- The same code serves both windows: these read only shared state and helpers.
+        common = true,
         aimDisenchant = true,
         bidCheckResult = true,
         buyDeal = true,

@@ -5546,3 +5546,7 @@ end
 
 -- Locals later UI files share.
 S.gold = gold
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.bidOf = bidOf
+UI.common.bidUnitPrice = bidUnitPrice

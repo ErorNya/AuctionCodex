@@ -19,16 +19,7 @@ ForeverFlip.classicWindow(function()
     local MERCHANT_SELL_ROWS, MERCHANT_BUY_ROWS = 5, 4
     local MERCHANT_BUY_HEIGHT = 44
 
-    -- Sets one line of a buy row: `full` when it fits beside the Buy button, else `short` (a large
-    -- price ran onto a second line, over the next row).
-    local function fitLine(fs, full, short)
-        fs:SetText(full)
-        local room = fs:GetWidth() or 0
-        local need = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
-        if room > 0 and need > room then
-            fs:SetText(short)
-        end
-    end
+    local fitLine = UI.common.fitLine
 
     local function merchantRow(parent, y, withButton)
         local row = CreateFrame("Frame", nil, parent)

@@ -1678,3 +1678,6 @@ end
 
 -- Locals later UI files share.
 S.slotName = slotName
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.percent = percent

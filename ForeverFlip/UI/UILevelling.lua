@@ -564,3 +564,7 @@ function UI.refreshLevelling()
         empty:Hide()
     end
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.firstLine = firstLine
+UI.common.stepName = stepName

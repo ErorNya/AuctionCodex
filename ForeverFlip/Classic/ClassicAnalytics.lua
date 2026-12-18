@@ -301,14 +301,7 @@ ForeverFlip.classicWindow(function()
         UI.marketText:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -8, 6)
     end
 
-    local function percent(x)
-        if not x then
-            return "-"
-        end
-        local v = x * 100
-        v = v >= 0 and math.floor(v + 0.5) or -math.floor(-v + 0.5)
-        return string.format("%+d%%", v)
-    end
+    local percent = UI.common.percent
 
     function UI.refreshAnalytics()
         local days = UI.analyticsDays or 7

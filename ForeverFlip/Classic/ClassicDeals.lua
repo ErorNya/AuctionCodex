@@ -1529,22 +1529,8 @@ ForeverFlip.classicWindow(function()
         UI.bidCheckReset:SetPoint("LEFT", UI.bidCheckButton, "RIGHT", 4, 0)
     end
 
-    local function bidOf(key)
-        for _, c in ipairs(F.Bids.current()) do
-            if c.key == key then
-                return c
-            end
-        end
-    end
-
-    -- One unit of a bid at the item's usual price (the price box's start), or its worth.
-    local function bidUnitPrice(c)
-        local usual = F.Deals.sellPriceOf(c.key)
-        if U.finite(usual) and usual > 0 then
-            return U.stepDown(usual)
-        end
-        return math.floor((c.value or 0) / math.max(1, c.count or 1))
-    end
+    local bidOf = UI.common.bidOf
+    local bidUnitPrice = UI.common.bidUnitPrice
 
     function UI.refreshBids()
         local now = F.Engine.clock()

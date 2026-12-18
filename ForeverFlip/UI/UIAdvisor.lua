@@ -841,3 +841,8 @@ function UI.refreshAdvisor()
         end
     end
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.ago = ago
+UI.common.sellsIn = sellsIn
+UI.common.signed = signed

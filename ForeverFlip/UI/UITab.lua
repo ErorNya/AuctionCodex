@@ -768,3 +768,6 @@ function UI.age(at, brief)
     end
     return string.format(L("%d d ago"), math.floor(s / 86400))
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.bestReason = bestReason

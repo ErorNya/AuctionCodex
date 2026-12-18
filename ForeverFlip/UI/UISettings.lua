@@ -2699,3 +2699,6 @@ function UI.confirmResetSettings()
     }
     UI.popup("FOREVERFLIP_RESET_SETTINGS", true)
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.typedNumber = typedNumber

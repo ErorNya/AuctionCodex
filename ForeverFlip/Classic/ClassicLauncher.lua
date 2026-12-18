@@ -11,14 +11,7 @@ ForeverFlip.classicWindow(function()
 
     local LOGO = "Interface\\AddOns\\ForeverFlip\\Media\\Logo"
 
-    local function label(parent, font, x, y, value)
-        local t = parent:CreateFontString(nil, "OVERLAY", font)
-        t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        t:SetPoint("RIGHT", parent, "RIGHT", -x, 0)
-        t:SetJustifyH("LEFT")
-        t:SetText(value)
-        return t
-    end
+    local label = UI.common.label
 
     function UI.showReport()
         UI.showText(L("Bug report: press Ctrl+C to copy, then paste it into your message."), F.Report.text())
@@ -85,13 +78,7 @@ ForeverFlip.classicWindow(function()
         b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
     end
 
-    local function drag(b)
-        local x, y = GetCursorPosition()
-        local cx, cy = Minimap:GetCenter()
-        local scale = Minimap:GetEffectiveScale()
-        F.db.settings.minimapAngle = math.deg(math.atan2(y / scale - cy, x / scale - cx))
-        place(b)
-    end
+    local drag = UI.common.drag
 
     function UI.updateMinimap()
         if not Minimap or not F.db then

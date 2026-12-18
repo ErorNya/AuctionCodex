@@ -146,39 +146,9 @@ ForeverFlip.classicWindow(function()
         return U.finite(c) and U.money(math.floor(c + 0.5)) or "-"
     end
 
-    local function signed(c)
-        if not U.finite(c) then
-            return "-"
-        end
-        if c < 0 then
-            return UI.C.bad .. "-" .. U.money(math.floor(-c + 0.5)) .. "|r"
-        end
-        return UI.C.good .. U.money(math.floor(c + 0.5)) .. "|r"
-    end
-
-    local function ago(at)
-        if not U.finite(at) then
-            return "-"
-        end
-        local s = math.max(0, F.Engine.clock() - at)
-        if s < 3600 then
-            return string.format(L("%d min ago"), math.floor(s / 60))
-        elseif s < 86400 then
-            return string.format(L("%d h ago"), math.floor(s / 3600))
-        end
-        return string.format(L("%d days ago"), math.floor(s / 86400))
-    end
-
-    local function sellsIn(days)
-        if not U.finite(days) then
-            return "-"
-        elseif days <= 0 then
-            return L("at once")
-        elseif days < 1 then
-            return string.format(L("%d h"), math.max(1, math.floor(days * 24 + 0.5)))
-        end
-        return string.format("%.1f %s", days, L("days"))
-    end
+    local signed = UI.common.signed
+    local ago = UI.common.ago
+    local sellsIn = UI.common.sellsIn
 
     -- Profit against cost: "+35%", and from ten times the money on, "x12".
     local function returnText(ratio)

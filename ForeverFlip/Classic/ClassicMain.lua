@@ -336,19 +336,7 @@ ForeverFlip.classicWindow(function()
         return UI.skin("button", b)
     end
 
-    local function editbox(parent, width)
-        local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-        e:SetSize(width or 80, 20)
-        e:SetAutoFocus(false)
-        e:SetScript("OnEnterPressed", function(self)
-            self:ClearFocus()
-        end)
-        e:SetScript("OnEscapePressed", function(self)
-            self:ClearFocus()
-        end)
-        UI.padBox(e)
-        return UI.skin("editbox", e)
-    end
+    local editbox = UI.common.editbox
 
     local function inset(parent, atlas)
         local f = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
@@ -579,37 +567,8 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    local function nativeTexture(frame, kind)
-        local field = rawget(frame, kind .. "Texture")
-        if type(field) == "table" and field.GetTexture then
-            return field
-        end
-        local get = frame["Get" .. kind .. "Texture"]
-        if type(get) == "function" then
-            local ok, t = pcall(get, frame)
-            if ok and type(t) == "table" then
-                return t
-            end
-        end
-    end
-
-    local function nativeCategoryButton()
-        local list = AuctionHouseFrame and rawget(AuctionHouseFrame, "CategoriesList")
-        if type(list) ~= "table" then
-            return nil, nil
-        end
-        local box = rawget(list, "ScrollBox")
-        local target = type(box) == "table" and rawget(box, "ScrollTarget") or nil
-        if not target or not target.GetChildren then
-            return nil, list
-        end
-        for _, child in ipairs({ target:GetChildren() }) do
-            if nativeTexture(child, "Normal") then
-                return child, list
-            end
-        end
-        return nil, list
-    end
+    local nativeTexture = UI.common.nativeTexture
+    local nativeCategoryButton = UI.common.nativeCategoryButton
 
     -- The first FontString with text inside a frame (a row of the results list keeps its texts in cells).
     local function firstText(frame, depth)
@@ -689,45 +648,7 @@ ForeverFlip.classicWindow(function()
         return true
     end
 
-    -- /ff look: what the Buy tab's first category button is made of (each texture layer, the font)
-    -- and what the copy did, to match it exactly.
-    local function describeTexture(t)
-        if not t or not t.GetTexture then
-            return "none"
-        end
-        local parts = {}
-        local atlas = t.GetAtlas and t:GetAtlas()
-        parts[#parts + 1] = atlas and ("atlas " .. tostring(atlas)) or ("file " .. tostring(t:GetTexture()))
-        if t.GetTexCoord then
-            local c = { t:GetTexCoord() }
-            for i, v in ipairs(c) do
-                c[i] = string.format("%.3f", tonumber(v) or 0)
-            end
-            parts[#parts + 1] = "coords " .. table.concat(c, ",")
-        end
-        if t.GetDrawLayer then
-            local layer, sub = t:GetDrawLayer()
-            parts[#parts + 1] = "layer " .. tostring(layer) .. ":" .. tostring(sub)
-        end
-        if t.GetVertexColor then
-            local r, g, b, a = t:GetVertexColor()
-            parts[#parts + 1] = string.format(
-                "color %.2f,%.2f,%.2f,%.2f",
-                tonumber(r) or 1,
-                tonumber(g) or 1,
-                tonumber(b) or 1,
-                tonumber(a) or 1
-            )
-        end
-        if t.GetSize then
-            local w, h = t:GetSize()
-            parts[#parts + 1] = string.format("size %.0fx%.0f", tonumber(w) or 0, tonumber(h) or 0)
-        end
-        if t.IsShown then
-            parts[#parts + 1] = t:IsShown() and "shown" or "hidden"
-        end
-        return table.concat(parts, "; ")
-    end
+    local describeTexture = UI.common.describeTexture
 
     function UI.lookReport()
         local out = {}

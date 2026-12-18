@@ -1952,3 +1952,6 @@ function UI.refreshSimple()
     end
     primaryArt(w.main)
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.refreshProgress = refreshProgress

@@ -683,28 +683,7 @@ ForeverFlip.classicWindow(function()
         return L("Each click cancels one undercut auction.")
     end
 
-    local function refreshProgress(w)
-        local line, share = UI.runningWork()
-        local running = line ~= nil
-        if not line then
-            local cooldown = math.floor(F.Scan.cooldown())
-            local last = F.Scan.last
-            line = last and string.format(L("Last full scan: %s"), UI.age(last.at)) or L("No full scan yet.")
-            if cooldown > 0 then
-                share = math.max(0, 1 - cooldown / F.Scan.window())
-                line = line
-                    .. "  •  "
-                    .. string.format(L("Full scan in %d:%02d"), math.floor(cooldown / 60), cooldown % 60)
-            end
-        end
-        if running then
-            w.progress:SetStatusBarColor(0.8, 0.6, 0.05)
-        else
-            w.progress:SetStatusBarColor(0.15, 0.3, 0.45)
-        end
-        w.progress:SetValue(share or 0)
-        w.progress.text:SetText(line)
-    end
+    local refreshProgress = UI.common.refreshProgress
 
     function UI.refreshSimple()
         local w = UI.simple

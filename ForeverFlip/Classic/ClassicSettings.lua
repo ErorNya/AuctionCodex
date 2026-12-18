@@ -87,15 +87,7 @@ ForeverFlip.classicWindow(function()
         return box
     end
 
-    -- A number as typed in a settings box, a decimal comma ("12,5") and a percent sign ("15%") allowed.
-    -- Nil for anything else, a negative or an endless number: that box keeps its value, and Save says so.
-    local function typedNumber(s)
-        local plain = tostring(s or ""):gsub(",", "."):gsub("%%", "")
-        local v = tonumber(plain)
-        if U.finite(v) and v >= 0 then
-            return v
-        end
-    end
+    local typedNumber = UI.common.typedNumber
 
     -- The pages in menu order (UI.GROUPS has the same ids as settings:<id>).
     UI.SETTING_PAGES = { "general", "auto", "display", "presets", "keys", "share", "messages", "data" }

@@ -1369,3 +1369,6 @@ function UI.merchant(open)
     view.pager[2]:SetEnabled(view.buyOffset + MERCHANT_BUY_ROWS < #offers)
     view.buyNote:SetText(L("Nothing here sells for more on the auction house."))
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.fitLine = fitLine

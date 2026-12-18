@@ -18,12 +18,6 @@ ForeverFlip.classicWindow(function()
     local ROWS = 14
     local ROUTE_LABELS = { cheapest = "Cheapest", balanced = "Balanced", fastest = "Fastest" }
 
-    local function spellName(spell, r)
-        return F.Compat.spellName(spell)
-            or r and r.item > 0 and U.itemInfo(r.item)
-            or string.format(L("Recipe %d"), spell)
-    end
-
     local function itemName(id)
         return U.itemInfo(id) or string.format(L("Item %d"), id)
     end
@@ -31,14 +25,7 @@ ForeverFlip.classicWindow(function()
     local state = { line = nil, route = "cheapest", view = "route" }
     UI.levelling = state
 
-    local function firstLine()
-        for _, line in ipairs(F.Levelling.LINES) do
-            if F.Levelling.skillOf(line) then
-                return line
-            end
-        end
-        return F.Levelling.LINES[1]
-    end
+    local firstLine = UI.common.firstLine
 
     function UI.planLevelling()
         local from = tonumber(UI.levelFrom:GetText())
@@ -135,20 +122,7 @@ ForeverFlip.classicWindow(function()
         UI.levelShop:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
     end
 
-    local function stepName(s)
-        if s.kind == "rank" then
-            local rank = s.rank
-            local how = rank.how == "book" and L("from a book")
-                or rank.how == "quest" and L("from a quest")
-                or L("at the trainer")
-            local line = string.format(L("Skill cap %d: %s rank"), rank.cap, L(rank.name)) .. ", " .. how
-            if s.levelShort then
-                line = line .. ", " .. string.format(L("needs level %d"), rank.level)
-            end
-            return line
-        end
-        return spellName(s.spell, s.recipe)
-    end
+    local stepName = UI.common.stepName
 
     local function learnText(s)
         if s.kind == "rank" then

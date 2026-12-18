@@ -267,3 +267,7 @@ function UI.enteredWorld()
     UI.updateMinimap()
     UI.initBroker()
 end
+
+-- Shared with the Classic window (Classic.lua keeps UI.common).
+UI.common.drag = drag
+UI.common.label = label
