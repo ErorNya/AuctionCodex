@@ -352,14 +352,6 @@ ForeverFlip.classicWindow(function()
         return bad
     end
 
-    function UI.loadSafety()
-        for _, e in ipairs(UI.safetyBoxes or {}) do
-            e:SetText(tostring(F.db.settings[e.field[1]] or 0))
-            e.saved = e:GetText()
-        end
-        UI.updateSave()
-    end
-
     -- True when a box of the page holds other text than was loaded into it: only then has Save
     -- something to do (the check boxes and presets are saved at once).
     function UI.settingsChanged()
@@ -536,58 +528,9 @@ ForeverFlip.classicWindow(function()
         { "FOREVERFLIP_CANCEL", "Cancel the next undercut auction" },
         { "FOREVERFLIP_SCAN", "Full scan" },
     }
-    local MODIFIER_KEYS = {
-        LSHIFT = true,
-        RSHIFT = true,
-        LCTRL = true,
-        RCTRL = true,
-        LALT = true,
-        RALT = true,
-        UNKNOWN = true,
-    }
 
     function UI.bindingKey(command)
         return GetBindingKey and GetBindingKey(command) or nil
-    end
-
-    -- Binds `key` to `command` in the character's (or account's) binding set; nil key clears it.
-    function UI.setBinding(command, key)
-        if InCombatLockdown and InCombatLockdown() then
-            F.Engine.notify("combat")
-            return false
-        end
-        local old = UI.bindingKey(command)
-        while old do
-            SetBinding(old)
-            local again = UI.bindingKey(command)
-            if again == old then
-                break
-            end
-            old = again
-        end
-        if key then
-            SetBinding(key, command)
-        end
-        if SaveBindings and GetCurrentBindingSet then
-            SaveBindings(GetCurrentBindingSet())
-        end
-        F.Engine.changed()
-        return true
-    end
-
-    -- A key press as the game names it in bindings: "CTRL-SHIFT-B".
-    function UI.keyName(key)
-        local prefix = ""
-        if IsAltKeyDown and IsAltKeyDown() then
-            prefix = prefix .. "ALT-"
-        end
-        if IsControlKeyDown and IsControlKeyDown() then
-            prefix = prefix .. "CTRL-"
-        end
-        if IsShiftKeyDown and IsShiftKeyDown() then
-            prefix = prefix .. "SHIFT-"
-        end
-        return prefix .. key
     end
 
     -- The capture ends without a key: the key page was left, or the auction house closed with it.
@@ -596,49 +539,6 @@ ForeverFlip.classicWindow(function()
         if UI.keyCatcher then
             UI.keyCatcher:Hide()
         end
-    end
-
-    function UI.captureKey(command)
-        UI.capturing = command
-        local c = UI.keyCatcher
-        if not c then
-            -- A child of the key page that still covers the whole screen: when the page goes (another
-            -- page, the game's own tab, the auction house closed) the catcher goes with it, and the next
-            -- key the player presses walks or casts again instead of being bound and saved.
-            c = CreateFrame("Frame", nil, UI.settingFrames.keys)
-            c:SetAllPoints(UIParent)
-            c:SetFrameStrata("TOOLTIP")
-            if c.EnableKeyboard then
-                c:EnableKeyboard(true)
-            end
-            if c.SetPropagateKeyboardInput then
-                c:SetPropagateKeyboardInput(false)
-            end
-            c:SetScript("OnKeyDown", function(_, key)
-                UI.onCapturedKey(key)
-            end)
-            -- The game runs OnHide when a parent hides too. The catcher then hides by its own flag as
-            -- well, or it would come back with the page and swallow a key with nothing waiting for it.
-            c:SetScript("OnHide", UI.cancelCapture)
-            UI.keyCatcher = c
-        end
-        c:Show()
-        UI.refresh()
-    end
-
-    function UI.onCapturedKey(key)
-        local command = UI.capturing
-        if not command or MODIFIER_KEYS[key] then
-            return
-        end
-        UI.capturing = nil
-        if UI.keyCatcher then
-            UI.keyCatcher:Hide()
-        end
-        if key ~= "ESCAPE" then
-            UI.setBinding(command, UI.keyName(key))
-        end
-        UI.refresh()
     end
 
     function UI.createKeySettings(p)
@@ -681,16 +581,6 @@ ForeverFlip.classicWindow(function()
                 "Click a button, then press the key (with Shift, Ctrl or Alt if you like). Right-click clears a key; Escape cancels. The same keys are in the game's Key Bindings window under AddOns."
             )
         )
-    end
-
-    function UI.refreshKeys()
-        for _, b in ipairs(UI.keyButtons or {}) do
-            if UI.capturing == b.command then
-                b:SetText(UI.C.gold .. L("Press a key...") .. "|r")
-            else
-                b:SetText(UI.bindingKey(b.command) or L("Not bound"))
-            end
-        end
     end
 
     -- Sharing full scans with other players.
@@ -1317,16 +1207,6 @@ ForeverFlip.classicWindow(function()
             "Crafting lists only the recipes this character has learned. The Crafting page has the same switch.",
         },
     }
-
-    function UI.optionChecked(setting)
-        if setting == "belowMin" then
-            return F.db.settings.belowMin == "hold"
-        end
-        if setting == "minimapButton" then
-            return UI.minimapWanted and UI.minimapWanted() or false
-        end
-        return F.db.settings[setting] and true or false
-    end
 
     function UI.optionSet(setting, on)
         if setting == "sniper" then

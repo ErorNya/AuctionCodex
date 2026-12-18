@@ -387,45 +387,6 @@ ForeverFlip.classicWindow(function()
         return InCombatLockdown and InCombatLockdown() or false
     end
 
-    function UI.updateDisenchantButton()
-        local b = UI.deButton
-        if not b then
-            return 0
-        end
-        local n = #F.Disenchant.queue()
-        b:SetText(string.format(L("Disenchant bought (%d)"), n))
-        if not inCombat() then
-            if F.Disenchant.canDisenchant() then
-                b:Show()
-            else
-                b:Hide()
-            end
-        end
-        return n
-    end
-
-    -- Sets the button's cast for the first item of the queue; none when it is empty or a cast or loot
-    -- window is still running (that click would be lost on a busy cast).
-    function UI.aimDisenchant(b)
-        if inCombat() then
-            return nil
-        end
-        local busy = (UnitCastingInfo and UnitCastingInfo("player"))
-            or (GetNumLootItems and (GetNumLootItems() or 0) > 0)
-        local nextItem = not busy and F.Disenchant.canDisenchant() and F.Disenchant.queue()[1] or nil
-        if nextItem then
-            b:SetAttribute("type", "spell")
-            b:SetAttribute("spell", F.Disenchant.SPELL)
-            b:SetAttribute("target-bag", nextItem.bag)
-            b:SetAttribute("target-slot", nextItem.slot)
-        else
-            b:SetAttribute("type", nil)
-            b:SetAttribute("target-bag", nil)
-            b:SetAttribute("target-slot", nil)
-        end
-        return nextItem
-    end
-
     function UI.professionBook()
         local book = ProfessionsBookFrame
         if UI.deButton or not book or inCombat() then

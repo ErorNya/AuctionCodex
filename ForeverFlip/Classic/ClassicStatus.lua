@@ -400,27 +400,6 @@ ForeverFlip.classicWindow(function()
         UI.summary:SetText(UI.summaryLines == 0 and "" or summary)
     end
 
-    -- Sniper figures for the summary on the left.
-    function UI.sniperSummary()
-        if not F.db.settings.sniper then
-            return "\n\n" .. L("Sniper: off")
-        end
-        if not F.Sniper.active() then
-            return "\n\n" .. string.format(L("Sniper: %d checks"), F.Deals.snipes or 0)
-        end
-        if F.Sniper.paused() then
-            return "\n\n" .. L(F.Sniper.paused())
-        end
-        return "\n\n"
-            .. string.format(
-                L("Sniper: %d rounds\nRead %d • found %d\nChecks: %d"),
-                F.Sniper.rounds,
-                F.Sniper.items,
-                F.Sniper.found,
-                F.Deals.snipes or 0
-            )
-    end
-
     function UI.refresh()
         if UI.refreshSimple then
             UI.refreshSimple()

@@ -118,8 +118,8 @@ class MarketTests(unittest.TestCase):
 
     def test_break_even_covers_the_cut(self):
         run('''local M=ForeverFlip.Market
-        local p=M.breakEven(1000,1,'gear');assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)
-        p=M.breakEven(1000,1,'commodity');assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)''')
+        local p=M.breakEven(1000,1);assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)
+        p=M.breakEven(1000,1);assert(M.net(p,1)>=1000 and M.net(p-1,1)<1000)''')
 
 
 SETUP = '''
@@ -318,7 +318,7 @@ class TradeTests(unittest.TestCase):
         local item=ForeverFlip.AH.bagItems()[1];assert(item.key=='i:30')
         assert(ForeverFlip.Trade.checkPrice('i:30'));answer()
         local price,floor,cheapest=ForeverFlip.Trade.suggest(item)
-        assert(cheapest==30000 and price==29999 and floor==ForeverFlip.Market.breakEven(20000*1.05,1,'item'))
+        assert(cheapest==30000 and price==29999 and floor==ForeverFlip.Market.breakEven(20000*1.05,1))
         local ok,why=ForeverFlip.Trade.post(item,1,29900,3);assert(ok and why=='post_sent')
         assert(lastCall('PostItem')[6]==29900)
         assert(#c.listings==0,'booked when the game creates the auction');fire('AUCTION_HOUSE_AUCTION_CREATED',777)
@@ -608,7 +608,7 @@ class FeatureTests(unittest.TestCase):
         ForeverFlip.Data.addPosition(c,'i:30','Linen Bag',1,40000,'flip',29900,now-60)
         putBag(0,1,30,1);local T=ForeverFlip.Trade;T.postNext();answer();T.postNext()
         -- The floor: the real cost plus the selling margin of Settings (5%).
-        assert(lastCall('PostItem')[6]==ForeverFlip.Market.breakEven(40000*1.05,1,'item'))''')
+        assert(lastCall('PostItem')[6]==ForeverFlip.Market.breakEven(40000*1.05,1))''')
 
     def test_unsold_stock_lowers_the_sales_estimate(self):
         run(SETUP + '''local c=ForeverFlip.Data.char(ForeverFlip.db,ForeverFlip.Engine.owner())

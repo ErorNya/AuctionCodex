@@ -104,7 +104,7 @@ function UI.purchaseRisk(d, op, h, now)
         U.money(qty * d.exit - net),
         UI.pct(m.CUT),
         U.money(risk),
-        U.money(m.breakEven(cost, qty, d.kind)),
+        U.money(m.breakEven(cost, qty)),
         UI.signed(net - cost - risk),
         UI.signed(net - cost)
     )

@@ -1333,9 +1333,8 @@ end
 --   "sales"     at most what buyers really paid (o.cap, M.saleCap): asking prices above it do not sell
 --   "usual"     one step under the usual price, when no lot is to undercut
 -- o: kind, usual (the usual price, or the player's normal price), cap, cheapest, limit, undercut
--- (function(price, kind), U.below by default). Returns price, why; nil without any price.
+-- (function(price), U.below by default). Returns price, why; nil without any price.
 function M.postPrice(o)
-    local kind = o.kind
     local cap = U.finite(o.cap) and o.cap > 0 and o.cap or nil
     local sells, sellsWhy = U.finite(o.usual) and o.usual > 0 and o.usual or nil, "usual"
     if cap and (not sells or cap < sells) then
@@ -2518,7 +2517,7 @@ function M.auctionNet(id, kind, key, price, units)
 end
 
 -- Lowest legal listing price that returns `cost` for `qty` units after the cut.
-function M.breakEven(cost, qty, kind)
+function M.breakEven(cost, qty)
     -- Not below the cost itself. The cut is rounded, so the price that returns the cost can be a
     -- step or two below cost / (1 - CUT): from there, down while a step lower still returns it,
     -- then up until it does (net only grows with the price). Stepping up from the cost took half

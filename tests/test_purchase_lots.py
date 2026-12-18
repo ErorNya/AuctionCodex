@@ -37,7 +37,7 @@ class PurchaseLotTests(unittest.TestCase):
         F.Data.addCost(c, 'i:30', 1000, now)
         F.db.settings.sellMinReturn = 0.1
         local floor = T.floorFor({ key = 'i:30', kind = 'item' })
-        assert(floor == F.Market.breakEven(21000 * 1.1, 1, 'item'), tostring(floor))
+        assert(floor == F.Market.breakEven(21000 * 1.1, 1), tostring(floor))
         assert(F.Market.net(floor, 1) >= 21000 * 1.1)''')
 
     def test_old_trades_become_lots_from_the_journal(self):

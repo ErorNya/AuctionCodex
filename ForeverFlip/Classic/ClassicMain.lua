@@ -109,68 +109,6 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    -- Every bulk button (Check all, Post all, Post AH-worthy, Post next bought, Check prices, Answer
-    -- next, Cancel next undercut) works down its list as the player sorted it, top to bottom. A page's
-    -- list: the table that shows it, and the keys of one row (an item key; an auction's ID as well, for
-    -- the buttons that act per auction; a recipe's product and its materials).
-    local ORDER_TABLES = {
-        sell = "sellTable",
-        auctions = "auctionTable",
-        undercuts = "undercutTable",
-        shop = "shopTable",
-        bids = "bidTable",
-        crafting = "craftTable",
-        journal = "lotTable",
-    }
-    local ORDER_KEYS = {
-        auctions = function(a)
-            return { a.key, a.auctionID }
-        end,
-        undercuts = function(plan)
-            local a = plan.auction or {}
-            return { a.key, a.auctionID }
-        end,
-        crafting = function(e)
-            local keys = { e.out and F.AH.keyFor(e.out) }
-            for _, m in ipairs(e.reagents or {}) do
-                keys[#keys + 1] = F.AH.keyFor(m[1])
-            end
-            return keys
-        end,
-    }
-    local orderCache = {}
-    -- { [key] = row } of the list `name` (deals, sell, auctions, undercuts, shop, bids, crafting,
-    -- journal) as last drawn; nil before the page was drawn.
-    function UI.order(name)
-        local list
-        if name == "deals" then
-            list = UI.dealSorted
-        else
-            local t = ORDER_TABLES[name] and UI[ORDER_TABLES[name]]
-            list = t and t.sorted
-        end
-        if type(list) ~= "table" then
-            return nil
-        end
-        local cached = orderCache[name]
-        if cached and cached.list == list then
-            return cached.rank
-        end
-        local rank, n = {}, 0
-        local keysOf = ORDER_KEYS[name]
-        for _, e in ipairs(list) do
-            local keys = keysOf and keysOf(e) or { e.key }
-            for i = 1, table.maxn(keys) do
-                local k = keys[i]
-                if k ~= nil and rank[k] == nil then
-                    n = n + 1
-                    rank[k] = n
-                end
-            end
-        end
-        orderCache[name] = { list = list, rank = rank }
-        return rank
-    end
     F.Engine.listen("select", function(key)
         UI.selected = key
     end)
@@ -321,17 +259,6 @@ ForeverFlip.classicWindow(function()
     -- The wrapper sits on our own button only; the game's frames are never touched.
     local SMALL = { "GameFontNormalSmall", "GameFontHighlightSmall", "GameFontDisableSmall" }
     local NORMAL = { "GameFontNormal", "GameFontHighlight", "GameFontDisable" }
-    function UI.labelWidth(b)
-        local fs = b.GetFontString and b:GetFontString()
-        local need = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
-        if not need or need <= 0 then
-            need = fs and fs.GetStringWidth and fs:GetStringWidth()
-        end
-        if not need or need <= 0 then
-            need = #((b.GetText and b:GetText()) or "") * 7
-        end
-        return need, fs
-    end
     local function fonts(b, set)
         local normal, highlight, disabled = _G[set[1]], _G[set[2]], _G[set[3]]
         if normal and b.SetNormalFontObject then
@@ -545,40 +472,10 @@ ForeverFlip.classicWindow(function()
         row.label:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     end
 
-    -- A cell of a table row with a tooltip of its own: it takes the hover only, so a click on it still
-    -- selects the row under it (EnableMouse took the clicks too, and a row could not be picked through
-    -- its Best or Note cell). Every tooltip region inside a row goes through here.
-    function UI.hoverOnly(region)
-        if region.EnableMouseMotion then
-            region:EnableMouseMotion(true)
-        elseif region.EnableMouse then
-            region:EnableMouse(true)
-        end
-        if region.SetMouseClickEnabled then
-            region:SetMouseClickEnabled(false)
-        end
-        if region.SetPropagateMouseClicks then
-            region:SetPropagateMouseClicks(true)
-        end
-    end
-
     -- A tooltip line of a label and a value. A double line never wraps, so a long one (a long
     -- recommendation, Ukrainian text) widened the tooltip past the screen and every wrapped line with
     -- it: past UI.TIP_PAIR_MAX letters it becomes one wrapped line, the value after the label.
     UI.TIP_PAIR_MAX = 60
-    -- Letters as shown: colour codes are not shown, and a coin icon (|T...|t) takes about two.
-    local function letters(s)
-        s = tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
-        return select(2, s:gsub("[^\128-\191]", ""))
-    end
-    function UI.tipPair(tip, left, right, lr, lg, lb, rr, rg, rb)
-        right = right or ""
-        if letters(left) + letters(right) <= UI.TIP_PAIR_MAX then
-            tip:AddDoubleLine(left, right, lr, lg, lb, rr or 1, rg or 1, rb or 1)
-        else
-            tip:AddLine(left .. (right ~= "" and ("  " .. UI.C.white .. right .. "|r") or ""), lr, lg, lb, true)
-        end
-    end
 
     -- The tooltip of a frame: a gold title and a white body (no title: the body alone), to the right
     -- unless `anchor` says otherwise. Every fixed explanation on a button, a box or a column header

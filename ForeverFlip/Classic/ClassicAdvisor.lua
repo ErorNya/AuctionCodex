@@ -708,23 +708,6 @@ ForeverFlip.classicWindow(function()
         t.empty:SetShown(#all == 0)
     end
 
-    -- The warning on My items and Undercuts when a seller not worth fighting is the cheapest.
-    function UI.rivalLine(key)
-        local name, under = F.Advisor.rivalOn(key)
-        if not name then
-            return nil
-        end
-        return UI.C.bad
-            .. string.format(
-                L(
-                    "%s undercut you %d times in 7 days and is the cheapest now: posting again will likely only lower the price."
-                ),
-                name,
-                under
-            )
-            .. "|r"
-    end
-
     function UI.refreshAdvisor()
         if not UI.advisorTables then
             return

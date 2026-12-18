@@ -20,30 +20,6 @@ ForeverFlip.classicWindow(function()
 
     -- Deals page -------------------------------------------------------------------------------------
     local DEAL_ROWS = 13
-    -- The Buy button of the Deals page and of the simple window. Gear and items in one click; a
-    -- commodity in two, as the game wants (the first asks the price, the second buys).
-    function UI.buyDeal(key, mode)
-        local op = F.Trade.op
-        if op and (op.state == "quote" or op.state == "quoted") and not F.Trade.matchesQuote(key, mode) then
-            F.Trade.cancel()
-            return
-        end
-        if op and op.state == "quoted" then
-            F.Trade.confirmClick()
-            return
-        end
-        if key then
-            local ok, why = F.Trade.buy(key, mode)
-            if ok and not mode and F.Trade.op then
-                F.Trade.op.dealSelection = true
-            elseif not ok then
-                if why == "verify_first" then
-                    F.Deals.verify(key)
-                end
-                F.Engine.notify(why)
-            end
-        end
-    end
 
     -- Its label for the deal `d`, and whether a click goes through.
     function UI.buyState(d)
@@ -426,25 +402,6 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    -- Why the Disenchant page has no deal, and what to do about it (F.Disenchant.status).
-    local NO_DISENCHANT = {
-        unlearned = "This character has not learned Disenchant (Enchanting), so no disenchant deal is looked for. Log in with your enchanter, or learn Enchanting from a trainer.",
-        noscan = "No full scan of this auction house yet. Press Full scan: disenchant deals are found in it.",
-        noprices = "No disenchanting material has a known price yet (dusts, essences, shards). They are learned from full scans: run one with the materials on the auction house.",
-    }
-    function UI.noDisenchantText()
-        local why = F.Disenchant.status(F.Scan.last ~= nil)
-        if why then
-            return L(NO_DISENCHANT[why])
-        end
-        return string.format(
-            L(
-                "No gear on the auction house sells now below what its materials bring after the cut, less your minimum profit (%s). Deals appear here after a full scan finds one."
-            ),
-            U.money(F.Market.thresholds(F.db.settings).minProfit)
-        )
-    end
-
     -- Check Sure on the selected resale at the price typed (`price`, as the price boxes read it).
     function UI.checkDeal(price)
         local d = UI.selected and F.Deals.get(UI.selected)
@@ -502,23 +459,6 @@ ForeverFlip.classicWindow(function()
         end
         F.Engine.changed()
         UI.refresh()
-    end
-
-    -- Why a resale sells at its price, one line for the Resale panel and the tooltip: the reason
-    -- Market.postPrice gave (d.exitWhy), the same rule as the Sell page's suggested price.
-    function UI.exitWhy(d, h)
-        if d.mode ~= "flip" or not U.finite(d.exit) then
-            return nil
-        end
-        local how = d.exitWhy
-        if not how then
-            -- An entry made before exitWhy was kept: read the reason from the prices.
-            local usual, cap = F.Market.usual(h), F.Market.saleCap(h)
-            how = U.finite(d.exitNext) and U.below(d.exitNext) <= d.exit and "undercut"
-                or cap and U.finite(usual) and cap < usual and "sales"
-                or "usual"
-        end
-        return UI.priceWhy(d.exit, how, d.exitNext, h)
     end
 
     local function dealStatus(d)
@@ -668,41 +608,11 @@ ForeverFlip.classicWindow(function()
         return v < 0.05 and "0" or string.format("%.1f", v)
     end
 
-    -- Est./day as every page shows it: the same number (F.Deals.saleability at the price, one
-    -- formula; thin gear data leans on similar gear), the same format, and "~" before it while the
-    -- sample is below the thresholds
-    -- (UI.noReliable says why). A thin sample still gives the best estimate there is (sales over the
-    -- hours watched plus M.PRIOR_HOURS, which pulls a few early sales towards 0); hiding it on one page
-    -- and showing it on another made two answers to one question.
-    function UI.perDayText(perDay, q, sale)
-        if not U.finite(perDay) then
-            return "-"
-        end
-        if sale and sale.siteAt then
-            return (sale.stale and UI.C.dim or UI.C.warn) .. "~" .. rate(perDay) .. "|r"
-        end
-        if q and not q.reliable then
-            return UI.C.warn .. "~|r" .. rate(perDay)
-        end
-        return rate(perDay)
-    end
-
     function UI.dailyCell(perDay, sale, approximate)
         if sale and sale.siteAt then
             return UI.perDayText(perDay, nil, sale)
         end
         return perDay and string.format(approximate and "~%.1f" or "%.1f", perDay) or "-"
-    end
-
-    -- Disappearing listings are weaker evidence than the local lot history.
-    -- Label an estimate even when no full scan exists to compare against it.
-    function UI.rateSource(sale, compact)
-        if sale and sale.siteAt then
-            local label = sale.siteOnly and L("Site") or L("FF + Site")
-            return not compact and sale.stale and label .. L(" (old data)") or label
-        elseif sale and sale.sibling then
-            return L("Similar items")
-        end
     end
 
     function UI.siteDemandNote()
@@ -724,19 +634,6 @@ ForeverFlip.classicWindow(function()
             return "-"
         end
         return string.format(L("Sure %d%%"), UI.pct(sure))
-    end
-
-    -- "6 scan pairs, 2.5 hours: reliable" or the reason it is not.
-    function UI.sampleLine(q)
-        if not q then
-            return nil
-        end
-        return string.format(
-            L("%d scan pairs, %s hours: %s"),
-            q.pairs or 0,
-            string.format("%.1f", U.finite(q.watched) and q.watched or 0),
-            q.reliable and L("reliable") or UI.qualityReason(q)
-        )
     end
 
     -- What the Sure number of a resale is made of, in one line.
@@ -821,30 +718,6 @@ ForeverFlip.classicWindow(function()
         return (mark ~= "" and UI.C.warn .. mark .. "|r" or "") .. value
     end
 
-    -- The sales an estimate rests on, in words: units, buys, how sure, prices (UI.saleEvidenceLine).
-    function UI.saleEvidenceLine(h, floor)
-        local seen = UI.C.gold .. L("Seen") .. "|r"
-        local e = h and F.Market.saleEvidence(h, floor)
-        if not e then
-            return seen .. " " .. L("No purchase seen at this price yet.")
-        end
-        local line = string.format(
-            L("%s %d purchases, %d units (%d from lots bought in part, %d whole lots)  •  paid %s - %s, median %s"),
-            seen,
-            e.buys,
-            math.floor(e.units + 0.5),
-            math.floor(e.sure + 0.5),
-            math.floor(e.lots + 0.5),
-            U.money(e.low),
-            U.money(e.high),
-            U.money(e.median)
-        )
-        if e.sweeps > 0 then
-            line = line .. " " .. string.format(L("%d one-off sweeps counted at a ceiling."), e.sweeps)
-        end
-        return line
-    end
-
     local function dealSentence(d)
         if d.mode == "disenchant" then
             return string.format(
@@ -883,71 +756,6 @@ ForeverFlip.classicWindow(function()
             UI.pct(F.Market.CUT),
             U.money(d.profit)
         )
-    end
-
-    -- A span of time in words: "40 min", "3.5 h", "2.1 days".
-    function UI.duration(seconds)
-        if not U.finite(seconds) or seconds < 0 then
-            return "?"
-        end
-        local hours = seconds / 3600
-        if hours < 1 then
-            return string.format(L("%d min"), math.max(1, math.floor(hours * 60 + 0.5)))
-        elseif hours < 48 then
-            return string.format(L("%.1f h"), hours)
-        end
-        return string.format(L("%.1f days"), hours / 24)
-    end
-
-    -- The lines of a Check Sure (F.Deals.checkAt): what the price gives, and a plain warning when too
-    -- few sales were seen to judge it, instead of a figure that reads as certain.
-    function UI.checkLines(c)
-        -- Below the sample thresholds the figures are not shown as numbers.
-        local q = c.quality
-        local unreliable = q and not q.reliable
-        local perDay = c.sale and c.sale.known and UI.perDayText(c.sale.perDay, q, c.sale) or "-"
-        local source = UI.rateSource(c.sale)
-        local line = UI.C.info
-            .. L("Check")
-            .. "|r "
-            .. string.format(
-                L("at %s each: Sure %s, about %s a day sell, %s after the cut"),
-                U.money(c.price),
-                -- Too few sales to trust: the figure is still shown, marked "?", so a new price visibly
-                -- moves it.
-                unreliable and (U.finite(c.sure) and UI.sureText(c.sure) .. "?" or "-") or UI.sureText(c.sure),
-                perDay,
-                U.money(c.net)
-            )
-        if source then
-            line = line .. "  •  " .. source
-        end
-        if c.profit then
-            line = line .. L("  •  ") .. L("Profit") .. " " .. UI.signed(math.floor(c.profit + 0.5))
-        end
-        local lines = { line }
-        if c.sale and c.sale.siteAt then
-            lines[#lines + 1] = UI.siteDemandNote()
-        end
-        if unreliable then
-            lines[#lines + 1] = UI.noReliable(q)
-        elseif q then
-            local shown = {}
-            shown[#shown + 1] = UI.estimateLimits(q)
-            if U.finite(c.sure) then
-                shown[#shown + 1] = UI.sureLimitsText(c.sure)
-            end
-            shown[#shown + 1] = UI.sampleLine(q)
-            lines[#lines + 1] = UI.C.dim .. table.concat(shown, "  •  ") .. "|r"
-        end
-        if c.thin then
-            lines[#lines + 1] = UI.C.warn
-                .. L("Too few sales were seen at this price to judge it: these figures are a guess, not a promise.")
-                .. "|r"
-        end
-        lines[#lines + 1] =
-            L("Only this check uses the price: market data and the deal stay as they were. Reset goes back.")
-        return lines
     end
 
     local function gold(s)
@@ -1736,28 +1544,6 @@ ForeverFlip.classicWindow(function()
             return U.stepDown(usual)
         end
         return math.floor((c.value or 0) / math.max(1, c.count or 1))
-    end
-
-    -- Sure, sales and profit of the selected bid sold again at `price` (one unit, as typed).
-    function UI.checkBid(price)
-        local c = UI.bidSelected and bidOf(UI.bidSelected)
-        local value = U.parseMoney(price or "")
-        if not c or not value or value <= 0 then
-            return false
-        end
-        UI.bidChecked = { key = c.key, price = value }
-        F.Engine.changed()
-        UI.refresh()
-        return true
-    end
-
-    function UI.bidCheckResult(c, now)
-        local check = UI.bidChecked
-        if not check or not c or check.key ~= c.key then
-            return nil
-        end
-        local o = F.Bids.offer(c.key)
-        return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, now)
     end
 
     function UI.refreshBids()

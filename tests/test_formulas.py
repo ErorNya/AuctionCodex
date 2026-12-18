@@ -101,8 +101,8 @@ class LostDepositTests(unittest.TestCase):
 
     def test_break_even_is_the_lowest_price_that_returns_the_cost(self):
         run(SETUP + '''local M = ForeverFlip.Market
-        assert(M.breakEven(9, 1, 'commodity') == 9, tostring(M.breakEven(9, 1, 'commodity')))
-        assert(M.net(M.breakEven(1000, 1, 'commodity'), 1) >= 1000)''')
+        assert(M.breakEven(9, 1) == 9, tostring(M.breakEven(9, 1)))
+        assert(M.net(M.breakEven(1000, 1), 1) >= 1000)''')
 
 
 class CraftCountTests(unittest.TestCase):

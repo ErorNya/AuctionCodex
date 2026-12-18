@@ -125,7 +125,7 @@ end
 
 -- What a plan says about selling an item: the floor (break-even of its buy price) and the target,
 -- or nil for an item no plan resells.
-function P.sell(key, kind)
+function P.sell(key)
     local plan, row = P.find(key)
     if not row or row.action ~= "buy_and_sell" then
         return nil
@@ -133,7 +133,7 @@ function P.sell(key, kind)
     local max, target = tonumber(row.max), tonumber(row.target)
     return {
         plan = plan,
-        floor = max and max > 0 and F.Market.breakEven(max, 1, kind) or nil,
+        floor = max and max > 0 and F.Market.breakEven(max, 1) or nil,
         target = target and target > 0 and math.floor(target) or nil,
     }
 end

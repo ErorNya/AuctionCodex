@@ -10,20 +10,6 @@ ForeverFlip.classicWindow(function()
     local L = S.L
     local slotName = S.slotName
 
-    local QUOTE_WHY = {
-        undercut = "one step below the cheapest seller %s",
-        normal = "normal price: the cheapest seller %s asks too much",
-        estimate = "usual price; the AH check gives the exact one",
-        sales = "what buyers really paid lately; asking prices above it rarely sell",
-        median = "bought for a market reset: the median price",
-        last = "your last price",
-        aux = "auxForever's usual price",
-        history = "the item's older market price",
-        similar = "the usual price of other versions of the item",
-        cost = "guess: your cost plus 25%",
-        vendor = "guess: 1.5 x the vendor price",
-        adaptive = "above the cheapest seller %s: your posts of it nearly always sell",
-    }
     -- "Why <price>: <reason>", grey: the one argument for a sell price, on the tooltip and the Resale
     -- panel alike. how: Market.postPrice's reason ("undercut", "sales", "usual"; "normal" and
     -- "estimate" read as "usual"); cheapest: the lot undercut; h: the item's history.
@@ -64,21 +50,6 @@ ForeverFlip.classicWindow(function()
             text = string.format(L("Why %s: just under the usual price (%s)."), U.money(price), U.money(usual))
         end
         return text and (UI.C.dim .. text .. "|r") or nil
-    end
-
-    function UI.quoteWhy(q)
-        if q.belowFloor then
-            return string.format(L("the market %s is below your minimum"), U.money(q.market))
-        end
-        -- The normal price also stands when nobody else sells the item: there is no seller to name.
-        if q.why == "normal" and not q.cheapest then
-            return L("normal price: nobody else sells it now")
-        end
-        local text = L(QUOTE_WHY[q.why] or QUOTE_WHY.estimate)
-        if text:find("%%s") then
-            return string.format(text, U.money(q.cheapest))
-        end
-        return text
     end
 
     -- Money with a sign, green when it gains and red when it loses.
@@ -282,27 +253,6 @@ ForeverFlip.classicWindow(function()
     -- The best recipe the item is a material of: { value, name }, or nil.
     function UI.craftRoute(id)
         return UI.craftRoutes(id, 1)[1]
-    end
-
-    -- What disenchanting one brings with each material at its lowest auction house price now (after
-    -- the cut); nil when it cannot be disenchanted or a likely material has no lowest price.
-    function UI.disenchantLow(id, now)
-        local _, _, quality, level, _, _, _, _, _, _, _, classID = U.itemInfo(id)
-        local outcomes = F.Disenchant.outcomes(quality, level, classID)
-        if not outcomes then
-            return nil
-        end
-        local history = F.Data.market(F.db, F.Engine.scope()).history
-        local total = 0
-        for _, o in ipairs(outcomes) do
-            local price = lowestOf(history, o[1], now)
-            if price then
-                total = total + F.Market.net(price, 1) * o[2]
-            elseif o[2] >= 0.1 then
-                return nil
-            end
-        end
-        return math.floor(total)
     end
 
     function UI.chainFor(key, id, advice, now, qty)
@@ -1019,23 +969,6 @@ ForeverFlip.classicWindow(function()
             colour = colour,
         }
         UI.tipBlock(target, tooltip.calls, house, colour)
-    end
-
-    -- The market warnings of an item (F.Market.warnings) as lines of a tooltip.
-    function UI.warningLines(h, now)
-        local w, lines = F.Market.warnings(h, now), {}
-        if w.flood then
-            lines[#lines + 1] = string.format(L("Flooded: %d listed, usually %d"), w.flood.units, w.flood.usual)
-        end
-        if w.crowd then
-            lines[#lines + 1] =
-                string.format(L("%d sellers, usually %d: expect undercuts"), w.crowd.sellers, w.crowd.usual)
-        end
-        if w.drop then
-            lines[#lines + 1] =
-                string.format(L("Price fell %d%% since the scan before"), UI.pct(1 - w.drop.now / w.drop.was))
-        end
-        return lines
     end
 
     function UI.tooltips()

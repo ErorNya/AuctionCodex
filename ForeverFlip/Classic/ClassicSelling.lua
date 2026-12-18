@@ -428,31 +428,6 @@ ForeverFlip.classicWindow(function()
         UI.refresh()
     end
 
-    -- Check Sure on the selected item of My items at `price` (as the price box reads it), for the
-    -- quantity in the box (else every unit held). What the units cost is known for bought stock.
-    function UI.checkSell(price)
-        local item = UI.sellSelected
-        local value = U.parseMoney(price or "")
-        if not item or UI.sellView == "hidden" or not value or value <= 0 then
-            return false
-        end
-        UI.sellSureCheck = { key = item.key, price = value }
-        F.Engine.changed()
-        UI.refresh()
-        return true
-    end
-
-    function UI.sellCheckResult(item)
-        local c = UI.sellSureCheck
-        if not c or not item or c.key ~= item.key then
-            return nil
-        end
-        local qty = tonumber(UI.sellQty:GetText()) or item.count or 1
-        local p = item.position
-        local cost = p and p.qty and p.qty > 0 and p.cost / p.qty * qty or nil
-        return F.Deals.checkAt(item.key, c.price, qty, cost, nil, F.Engine.clock())
-    end
-
     -- Why an item is "AH / V": both routes for the `n` units held, as sums of the analytics, and what
     -- the auction house is expected to bring once the chance it sells is counted.
     --   AH      n x post - cut - deposits expected lost - cost = profit
@@ -567,27 +542,6 @@ ForeverFlip.classicWindow(function()
         return items
     end
 
-    -- Opens My items on the item `key` (Advisor -> Stock review); says so when the bags lack it.
-    function UI.sellStock(key)
-        for _, item in ipairs(sellItems()) do
-            if item.key == key then
-                UI.show("sell")
-                for i, e in ipairs(UI.sellTable.sorted or {}) do
-                    if e.key == key then
-                        UI.sellTable.offset = i - 1 -- the list scrolls to it
-                        item = e
-                        break
-                    end
-                end
-                UI.selectSell(item)
-                return true
-            end
-        end
-        F.Engine.notify("not_in_bags")
-        UI.refresh()
-        return false
-    end
-
     -- Capture every item in the selected category, independently of pagination and later updates.
     function UI.statusTargets()
         ---@type boolean|fun(key: string, complete: function): boolean
@@ -652,16 +606,6 @@ ForeverFlip.classicWindow(function()
         F.Deals.startBatch(scope, keys, verifyDeals)
         F.Engine.changed()
         UI.refresh()
-    end
-
-    -- A Best column's route, the same on My items and Crafting: AH green, Vendor orange, "AH / V" for
-    -- an open choice (Market.routeVerdict left it undecided). Nil for an unknown route.
-    function UI.routeLabel(way)
-        if way == "undecided" then
-            return UI.C.good .. L("AH") .. "|r / " .. UI.C.vendor .. L("V") .. "|r"
-        end
-        local r = UI.ROUTE[way]
-        return r and r[1] .. L(r[2]) .. "|r" or nil
     end
 
     -- My items' Best column: the route alone (its price is in Sells at).

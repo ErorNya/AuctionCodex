@@ -24,18 +24,6 @@ ForeverFlip.classicWindow(function()
         UI.showText(L("Bug report: press Ctrl+C to copy, then paste it into your message."), F.Report.text())
     end
 
-    -- Opening --------------------------------------------------------------------------------------------
-    function UI.openOptions()
-        if InCombatLockdown and InCombatLockdown() then
-            return false
-        end
-        if UI.optionsCategory and Settings and Settings.OpenToCategory then
-            local ok = pcall(Settings.OpenToCategory, UI.optionsCategory:GetID())
-            return ok
-        end
-        return false
-    end
-
     -- The ForeverFlip tab while the auction house is open, else the Options page.
     function UI.openFromButton(mouse)
         if mouse ~= "RightButton" and F.AH.isOpen() and UI.tab then
@@ -88,16 +76,6 @@ ForeverFlip.classicWindow(function()
         if GameTooltip then
             GameTooltip:Hide()
         end
-    end
-
-    -- Minimap button -------------------------------------------------------------------------------------
-    -- Without a choice of the player's it shows only where the client has no add-on compartment.
-    function UI.minimapWanted()
-        local chosen = F.db.settings.minimapButton
-        if chosen == nil then
-            return AddonCompartmentFrame == nil
-        end
-        return chosen == true
     end
 
     local function place(b)

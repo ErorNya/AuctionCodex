@@ -1199,14 +1199,13 @@ function T.floorFor(item)
     -- The stock's real cost per unit (its price plus the deposits and cancel fees its posts lost,
     -- Data.addCost) and the least margin a sale must bring over it (Settings, 5% by default).
     local margin = 1 + math.max(0, tonumber(s.sellMinReturn) or 0.05)
-    local floor = position and position.qty > 0 and M.breakEven(position.cost / position.qty * margin, 1, item.kind)
-        or nil
+    local floor = position and position.qty > 0 and M.breakEven(position.cost / position.qty * margin, 1) or nil
     local usual = usualOf(item.key)
     if usual and (s.minPricePercent or 0) > 0 then
         floor = math.max(floor or 0, U.stepUp(usual * s.minPricePercent))
     end
     -- A site plan that resells the item: never below what its buy price needs to break even.
-    local plan = F.Plans.sell(item.key, item.kind)
+    local plan = F.Plans.sell(item.key)
     if plan and plan.floor then
         floor = math.max(floor or 0, plan.floor)
     end
@@ -1321,7 +1320,7 @@ function T.fallbackPrice(item)
     end
     local position = char().positions[item.key]
     if position and position.qty > 0 then
-        return math.floor(M.breakEven(position.cost / position.qty, 1, item.kind) * 1.25), "cost"
+        return math.floor(M.breakEven(position.cost / position.qty, 1) * 1.25), "cost"
     end
     local vendor = F.AH.vendorPrice(item.id)
     if vendor then
@@ -1542,7 +1541,7 @@ function T.quote(key, id, slice)
         floor = floor,
         guess = T.GUESSES[why] or false,
     }
-    local plan = F.Plans.sell(key, item.kind)
+    local plan = F.Plans.sell(key)
     if plan then
         q.planTitle, q.planTarget = plan.plan.title, plan.target
     end
@@ -1553,7 +1552,7 @@ function T.quote(key, id, slice)
     local position = char().positions[key]
     if position and position.qty > 0 then
         q.cost = position.cost / position.qty
-        q.breakEven = M.breakEven(q.cost, 1, item.kind)
+        q.breakEven = M.breakEven(q.cost, 1)
     end
     -- A guessed price is only a starting point for the Sell page: it brings no money in any sum.
     local advice = M.advice(id, key, h, not q.guess and price or nil, slice)
