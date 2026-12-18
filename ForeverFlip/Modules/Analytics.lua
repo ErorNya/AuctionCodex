@@ -84,24 +84,7 @@ function A.dayStart(now)
     return start, midnight(start + 36 * 3600)
 end
 
--- Adds one journal entry to a day's totals, as Data's daily records do (Data.addDay).
-local function addEntry(d, e)
-    if e.kind == "buy" then
-        d.spent, d.buys = d.spent + (e.amount or 0), d.buys + 1
-    elseif e.kind == "sell" or e.kind == "vendor" then
-        local profit = e.profit or 0
-        d.earned, d.profit, d.sales = d.earned + (e.amount or 0), d.profit + profit, d.sales + 1
-        d.cost = d.cost + ((e.amount or 0) - profit)
-        d.wins = d.wins + (profit > 0 and 1 or 0)
-        if e.kind == "vendor" then
-            d.vendor = d.vendor + profit
-        else
-            d.auction = d.auction + profit
-        end
-    elseif LOSS[e.kind] and U.finite(e.profit) then
-        d.profit = d.profit + e.profit
-    end
-end
+local addEntry = F.Data.addEntry
 
 -- Own results over `days` days: totals, per-day profit, return, hit rate and the best and worst
 -- items. Profit is booked when a sale is recorded (cost of the units sold is subtracted), and when

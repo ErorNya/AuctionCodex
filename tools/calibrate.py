@@ -111,7 +111,7 @@ def addon_estimates(lua, scope: str | None, gear=False) -> tuple[str, list[dict]
         if not usual:
             continue
         at = max(h.scan and h.scan.at or 0, h.sales and h.sales.at or 0, h.flow and h.flow.at or 0)
-        sale = D.saleability(key, h, usual, at, 1, history)  # Est./day as the pages show it
+        sale = D.saleability(key, h, usual, at, history)  # Est./day as the pages show it
         lots = M.lotDemand(h, usual)
         sure = M.confidence(h, usual, 1, at)
         sure = sure[0] if isinstance(sure, tuple) else sure

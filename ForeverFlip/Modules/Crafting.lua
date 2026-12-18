@@ -578,13 +578,13 @@ function C.computeProfits(countUnlearned, now, history)
                 local auction, perDay, deposit
                 local key = F.AH.keyFor(r.out)
                 if price then
-                    local s = key and F.Deals.saleability(key, h, price, now, r.n, history) or {}
+                    local s = key and F.Deals.saleability(key, h, price, now, history) or {}
                     perDay = s.known and s.perDay or nil
                     local kind = key and U.parseKey(key)
                     local left, _, paid = F.Market.auctionNet(r.out, kind and kind.kind, key, price, r.n)
                     auction, deposit = left, paid
                     -- Sure of selling one craft's products at the usual price (as Selling's).
-                    row.sure = key and F.Deals.sureAt(key, price, r.n) or nil
+                    row.sure = key and F.Deals.sureAt(key, price) or nil
                     -- Watched long enough and nobody bought one: its asking price earns nothing.
                     if perDay == 0 and (F.Market.watched(h) or F.Market.watched({ sales = h and h.flow })) then
                         auction, row.sure, row.neverSold = nil, nil, true

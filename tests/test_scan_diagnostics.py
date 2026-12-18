@@ -183,19 +183,19 @@ class GearEstimateTests(unittest.TestCase):
         M.saleability=function(_,p) return {known=true,perDay=p} end
         M.confidence=function(_,p) count=count+1 return p/100 end
         debugprofilestop=function() t=t+3 return t end
-        assert(not D.siblingEstimate('g:500:new',1,now))
+        assert(not D.siblingEstimate('g:500:new',now))
         assert(count>0 and count<40)
-        assert(not D.peerEstimate(20,1,now))
+        assert(not D.peerEstimate(20,now))
         for _=1,4 do D.step() end
-        local e=assert(D.siblingEstimate('g:500:new',1,now))
+        local e=assert(D.siblingEstimate('g:500:new',now))
         assert(count==40 and e.n==40 and e.perDay==20.5 and e.sure==.2)
-        local p=assert(D.peerEstimate(16,1,now))
+        local p=assert(D.peerEstimate(16,now))
         assert(p.n==25 and p.perDay==20 and p.sure==.2 and count==40)
         F.Scan.last={at=now+1}
         h['g:500:sample 41']={scan={market=41}}
-        assert(not D.siblingEstimate('g:500:new',1,now+1))
+        assert(not D.siblingEstimate('g:500:new',now+1))
         for _=1,4 do D.step() end
-        assert(D.siblingEstimate('g:500:new',1,now+1).n==41)
+        assert(D.siblingEstimate('g:500:new',now+1).n==41)
         """)
 
 

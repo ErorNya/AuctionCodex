@@ -1088,8 +1088,9 @@ local function dayOf(char, at)
     return d
 end
 
-local function addDay(char, e)
-    local d = dayOf(char, e.at)
+-- One journal entry booked into a record of totals: a day of D.daily, or the Today view and its
+-- hours in Analytics.
+function D.addEntry(d, e)
     if e.kind == "buy" then
         d.spent, d.buys = d.spent + (e.amount or 0), d.buys + 1
     elseif e.kind == "sell" or e.kind == "vendor" then
@@ -1102,11 +1103,15 @@ local function addDay(char, e)
         else
             d.auction = d.auction + profit
         end
-    elseif FAILED_KINDS[e.kind] and e.profit then
+    elseif FAILED_KINDS[e.kind] and U.finite(e.profit) then
         -- A deposit or fee lost while none of the item was held (D.addCost); one lost on stock joins
         -- its cost and reaches the profit with the sale.
         d.profit = d.profit + e.profit
     end
+end
+
+local function addDay(char, e)
+    D.addEntry(dayOf(char, e.at), e)
 end
 
 -- The character's daily totals, built once from the journal when they do not exist yet.

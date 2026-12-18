@@ -651,7 +651,7 @@ function UI.chainFor(key, id, advice, now, qty, crafts)
     -- Demand line, the deal line and Selling -> My items.
     local sure
     if U.finite(post) then
-        sure = F.Deals.sureAt(key, post, qty, now)
+        sure = F.Deals.sureAt(key, post, now)
     end
     -- A minimum above the market only lifts the price posted: the route is judged at the market
     -- (as Market.sellRoutes and the Best column), or a vendor item would read as an auction one.
@@ -1217,7 +1217,7 @@ local function tooltipLines(tooltip, data)
         if not view.review and (view.mode == "vendor" or view.mode == "flip") then
             line("Sure", view.approx and view.sure and ("~" .. UI.pct(view.sure) .. "%") or UI.sureText(view.sure))
             if view.mode == "flip" then
-                local sure, parts = F.Deals.sureAt(key, view.exit, 1, now)
+                local sure, parts = F.Deals.sureAt(key, view.exit, now)
                 local war = UI.warNote(sure, parts)
                 if war then
                     tooltip:AddLine("  " .. UI.C.warn .. war .. "|r")
@@ -1297,7 +1297,7 @@ local function tooltipLines(tooltip, data)
                 text = L("Sure") .. " " .. (approx and ("~" .. UI.pct(sure) .. "%") or UI.sureText(sure))
             end
             line("Sure", string.format(L("Sells at %s - %s"), U.money(at), text))
-            local _, parts = F.Deals.sureAt(key, at, 1, now)
+            local _, parts = F.Deals.sureAt(key, at, now)
             local war = UI.warNote(sure, parts)
             if war then
                 tooltip:AddLine("  " .. UI.C.warn .. war .. "|r")
@@ -1400,10 +1400,9 @@ local function tooltipLines(tooltip, data)
         -- other endings, else of gear of about the same price, as My items shows them (~).
         local item = U.parseKey(key)
         local at = chainAdvice and chainAdvice.post or advice and advice.post
-        local qty = math.max(1, sellQty or 1)
-        local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, qty, now)
+        local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, now)
         if not other and item and item.kind == "gear" and U.finite(at) and at > 0 then
-            other = F.Deals.peerEstimate(at, qty, now)
+            other = F.Deals.peerEstimate(at, now)
         end
         if other then
             section("Demand")

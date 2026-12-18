@@ -24,20 +24,20 @@ D.siblingCache = {}
 
 class SiblingEstimateTests(unittest.TestCase):
     def test_a_new_ending_takes_the_average_demand_and_median_sure_of_the_others(self):
-        run(BASE + r'''local e = D.siblingEstimate('g:500:sword of the eagle', 1, now)
+        run(BASE + r'''local e = D.siblingEstimate('g:500:sword of the eagle', now)
         assert(e and e.n == 3 and math.abs(e.perDay - 2) < 1e-9 and e.sure == 0.6, e and e.perDay)
-        local own = D.siblingEstimate('g:500:sword of the owl', 1, now)
+        local own = D.siblingEstimate('g:500:sword of the owl', now)
         assert(own.n == 2, 'an ending does not count itself')
-        assert(D.siblingEstimate('g:501:axe of the owl', 1, now) == nil, 'no other ending: nothing')
-        assert(D.siblingEstimate('c:10', 1, now) == nil, 'only gear')''')
+        assert(D.siblingEstimate('g:501:axe of the owl', now) == nil, 'no other ending: nothing')
+        assert(D.siblingEstimate('c:10', now) == nil, 'only gear')''')
 
     def test_gear_with_no_other_ending_takes_gear_of_about_its_price(self):
         run(BASE + r'''history['g:502:pauldrons of the champion'] = { scan = { at = now, market = 18000 } }
-        local e = D.siblingEstimate('g:502:pauldrons of the champion', 1, now)
+        local e = D.siblingEstimate('g:502:pauldrons of the champion', now)
         assert(e and e.peers and e.n == 3 and e.sure == 0.6, e and e.n)
         history['g:503:lonely'] = { scan = { at = now, market = 9000000 } }
         D.siblingCache = {}
-        assert(D.siblingEstimate('g:503:lonely', 1, now) == nil, 'nothing alike: nothing')''')
+        assert(D.siblingEstimate('g:503:lonely', now) == nil, 'nothing alike: nothing')''')
 
     def test_the_deals_page_shows_it_greyed_with_a_tilde(self):
         run(BASE + r'''local d = { key = 'g:500:sword of the eagle', mode = 'flip', strategy = 'median', qty = 1, exit = 25000 }

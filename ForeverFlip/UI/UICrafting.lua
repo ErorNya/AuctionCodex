@@ -162,7 +162,7 @@ function UI.createCrafting(p)
         "ANCHOR_TOP"
     )
     UI.craftCountRecipe = nil
-    UI.craftCount:SetScript("OnTextChanged", function(self, userInput)
+    UI.craftCount:SetScript("OnTextChanged", function(_, userInput)
         if userInput then
             UI.craftCountRecipe = UI.craftSelected and UI.craftSelected.id or UI.craftCountRecipe
             UI.refreshCrafting()

@@ -450,7 +450,7 @@ ForeverFlip.classicWindow(function()
         local qty = tonumber(UI.sellQty:GetText()) or item.count or 1
         local p = item.position
         local cost = p and p.qty and p.qty > 0 and p.cost / p.qty * qty or nil
-        return F.Deals.checkAt(item.key, c.price, qty, cost, nil, 0, F.Engine.clock())
+        return F.Deals.checkAt(item.key, c.price, qty, cost, nil, F.Engine.clock())
     end
 
     -- Why an item is "AH / V": both routes for the `n` units held, as sums of the analytics, and what
@@ -503,7 +503,7 @@ ForeverFlip.classicWindow(function()
                 m(v.profit),
                 L("at once")
             )
-        local sure = post > 0 and F.Deals.sureAt(item.key, post, n) or nil
+        local sure = post > 0 and F.Deals.sureAt(item.key, post) or nil
         if U.finite(sure) then
             local expected = sure * (a.revenue - a.cut) + (1 - sure) * v.revenue - a.lost - a.cost
             local pace = a.perDay and a.perDay > 0 and string.format(L("about %.1f days to sell %d"), n / a.perDay, n)

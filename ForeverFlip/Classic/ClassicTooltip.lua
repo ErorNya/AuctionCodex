@@ -317,7 +317,7 @@ ForeverFlip.classicWindow(function()
         -- Demand line, the deal line and Selling -> My items.
         local sure
         if advice and U.finite(advice.post) then
-            sure = F.Deals.sureAt(key, advice.post, qty, now)
+            sure = F.Deals.sureAt(key, advice.post, now)
         end
         -- A minimum above the market only lifts the price posted: the route is judged at the market
         -- (as Market.sellRoutes and the Best column), or a vendor item would read as an auction one.
@@ -933,10 +933,9 @@ ForeverFlip.classicWindow(function()
             -- other endings, else of gear of about the same price, as My items shows them (~).
             local item = U.parseKey(key)
             local at = chainAdvice and chainAdvice.post or advice and advice.post
-            local qty = math.max(1, sellQty or 1)
-            local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, qty, now)
+            local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, now)
             if not other and item and item.kind == "gear" and U.finite(at) and at > 0 then
-                other = F.Deals.peerEstimate(at, qty, now)
+                other = F.Deals.peerEstimate(at, now)
             end
             if other then
                 section("Demand")

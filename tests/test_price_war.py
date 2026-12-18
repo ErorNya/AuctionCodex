@@ -40,11 +40,11 @@ class PriceWar(unittest.TestCase):
         local sure,parts=D.sure(d,t)
         assert(parts.war and parts.beforeWar>sure and parts.warRisk>0 and parts.warRisk<=0.5)
         assert(UI.sureSentence(d,t):find("Price war") and UI.warNote(sure,parts):find("Sure"))
-        local _,lo,hi=D.sureRange(key,d.exit,1,t)
+        local _,lo,hi=D.sureRange(key,d.exit,t)
         assert(lo<=sure and hi>=sure and lo>=0 and hi<=1)
         local v=deal(10,"vendor")
         assert(D.sure(v,t)==1 and not UI.warNote(D.sure(v,t)))
-        assert(D.sureAt(key,d.exit,100,t)==sure)
+        assert(D.sureAt(key,d.exit,t)==sure)
         local _,_,_,war=UI.purchaseSummary(d)
         assert(war:find("Price war"))
         local before=parts.beforeWar
@@ -57,12 +57,12 @@ class PriceWar(unittest.TestCase):
         run(WAR + """
         observe(t-900,0)
         observe(t,0)
-        local before=D.sureAt(key,100,1,t)
+        local before=D.sureAt(key,100,t)
         F.db.fights={[key]={t-86401,t-86400,t-1800,t-900,t+600}}
         assert(F.Trade.rounds(key,t)==3)
-        local lower,parts=D.sureAt(key,100,1,t)
+        local lower,parts=D.sureAt(key,100,t)
         assert(lower<before and parts.war)
-        local calm,clear=D.sureAt(key,100,1,t+1)
+        local calm,clear=D.sureAt(key,100,t+1)
         assert(not clear.war and calm>lower)
         """)
 

@@ -163,7 +163,7 @@ class SiteDemand(unittest.TestCase):
     def test_stale_site_demand_is_muted_and_never_blends_into_a_fresh_local_sample(self):
         run(SITE + '''
         local later=at+4*3600
-        local c=D.checkAt(key,100,2,nil,nil,0,later)
+        local c=D.checkAt(key,100,2,nil,nil,later)
         local text=table.concat(UI.checkLines(c),' | ')
         assert(text:find(UI.C.dim..'~4.0|r',1,true) and text:find('Site (old data)',1,true),text)
         local v=UI.insights[1]
@@ -228,7 +228,7 @@ class SiteDemand(unittest.TestCase):
 
     def test_check_history_and_cards_share_the_same_estimate_without_inventing_sales(self):
         run(SITE + '''
-        local c=D.checkAt(key,100,2,nil,nil,0,now)
+        local c=D.checkAt(key,100,2,nil,nil,now)
         assert(c.sale.perDay==4 and c.thin and not c.sure and not c.quality.reliable)
         assert(table.concat(UI.checkLines(c),' '):find('Site',1,true))
         UI.showHistory(key)

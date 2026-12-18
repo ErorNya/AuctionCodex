@@ -347,7 +347,7 @@ function Mail.step(now)
     local n = GetInboxNumItems() or 0
     for i = 1, n do
         if Mail.isAuction(i) then
-            local _, _, _, subject, money, _, _, hasItem = GetInboxHeaderInfo(i)
+            local _, _, _, subject, money = GetInboxHeaderInfo(i)
             job.next = now + Mail.PACE
             -- The same mail asked for again and again without a change: the game refuses it. The
             -- inbox size tells a look-alike mail that moved up into the place of a taken one apart

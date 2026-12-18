@@ -48,7 +48,7 @@ function V.offers(now)
                 ---@diagnostic disable-next-line: param-type-mismatch
                 local reference = U.finite(low) and math.min(market, low) or market
                 reference = math.min(reference, F.Market.saleCap(h) or reference)
-                local exit = U.below(reference, item.kind)
+                local exit = U.below(reference)
                 local unit = price / quantity
                 local each = M.unitNet(id, item.kind, key, exit) - unit
                 local d = F.Deals.saleability(key, h, exit, now)

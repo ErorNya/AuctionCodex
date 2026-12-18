@@ -15,8 +15,8 @@ F.Scan.last.groups=nil -- these tests read prices by search (T.scanPrice is test
 class RuleTests(unittest.TestCase):
     def test_percent_undercut(self):
         run(SELL + '''F.db.settings.undercutPercent=0.1
-        assert(T.undercut(1000,'commodity')==900 and T.undercut(30000,'item')==27000)
-        F.db.settings.undercutPercent=0;assert(T.undercut(1000,'commodity')==999)''')
+        assert(T.undercut(1000)==900 and T.undercut(30000)==27000)
+        F.db.settings.undercutPercent=0;assert(T.undercut(1000)==999)''')
 
     def test_per_item_rule_api_is_removed(self):
         run(SELL + '''assert(T.rule == nil and T.setRule == nil and T.setGroup == nil and T.groupOf == nil)''')

@@ -724,7 +724,7 @@ function D.sure(d, now)
     if d.mode ~= "flip" or not U.finite(d.exit) then
         return nil
     end
-    return D.sureAt(d.key, d.exit, 1, now)
+    return D.sureAt(d.key, d.exit, now)
 end
 
 -- The units a deal leaves to sell: a resale's units plus those of it already held; otherwise the
@@ -743,7 +743,7 @@ end
 -- used to read 26% at 8s98c beside 41% at 9s57c); how many sell is Est./day's to say. Kept
 -- D.SURE_KEEP seconds; it changes with the sales data and with the lots of the last scan, which are
 -- the queue in front of the price (Market.listedBelow). D.sureRange reads the same entry.
-function D.sureAt(key, price, qty, now)
+function D.sureAt(key, price, now)
     if not key or not U.finite(price) or price <= 0 then
         return nil
     end
@@ -806,10 +806,10 @@ function D.sureAt(key, price, qty, now)
 end
 
 -- T32: Sure with its 80% limits (Market.sureLimits), kept in the same entry as the Sure of that
--- price and quantity. Returns sure, low, high; nil when there is no Sure.
-function D.sureRange(key, price, qty, now)
+-- price. Returns sure, low, high; nil when there is no Sure.
+function D.sureRange(key, price, now)
     now = now or clock()
-    local sure = D.sureAt(key, price, qty, now)
+    local sure = D.sureAt(key, price, now)
     if not U.finite(sure) then
         return nil
     end
@@ -927,7 +927,7 @@ local function gearEstimates(now)
     end
 end
 
-function D.siblingEstimate(key, qty, now)
+function D.siblingEstimate(key, now)
     if type(key) ~= "string" or key:sub(1, 2) ~= "g:" or not F.db then
         return nil
     end
@@ -965,7 +965,7 @@ function D.siblingEstimate(key, qty, now)
     return value or nil
 end
 
-function D.peerEstimate(price, qty, now)
+function D.peerEstimate(price, now)
     local data = gearEstimates(now)
     return data and data.bands[math.floor(math.log(price) / LOG_TWO + 0.5)] or nil
 end
@@ -1072,7 +1072,7 @@ end
 -- (D.siblingEstimate) instead of on none: one scan pair read 0 a day for gear whose kind sells
 -- every day. The more hours its own lots were watched, the less the others count
 -- (Market.withPrior). `history` (optional) is the scope's history.
-function D.saleability(key, h, price, now, qty, history)
+function D.saleability(key, h, price, now, history)
     now = now or clock()
     local sale = F.Market.saleability(h, price, now)
     local own = sale.known and U.finite(sale.perDay) and F.Market.lotDemand(h, price)
@@ -1090,7 +1090,7 @@ function D.saleability(key, h, price, now, qty, history)
     elseif sale.known and U.finite(sale.perDay) then
         local q = F.Market.quality(h, price, now)
         if not q.reliable then
-            local other = D.siblingEstimate(key, qty or 1, now)
+            local other = D.siblingEstimate(key, now)
             local community, siteAt = importedRate(key, h, price, now, history)
             if other and U.finite(other.perDay) and other.perDay > 0 then
                 sale.perDay = F.Market.withPrior(sale.perDay, sale.hours, other.perDay)
@@ -1169,13 +1169,13 @@ end
 -- No sales figure of its own: gear reads the item's other endings, else gear of about `price`;
 -- a plain item or commodity reads similar items (itemPeerEstimate).
 function D.otherEstimate(key, price, qty, now)
-    local other = D.siblingEstimate(key, qty, now)
+    local other = D.siblingEstimate(key, now)
     local item = not other and U.parseKey(key)
     if not item or not U.finite(price) or price <= 0 then
         return other
     end
     if item.kind == "gear" then
-        other = D.peerEstimate(price, math.max(1, qty or 1), now)
+        other = D.peerEstimate(price, now)
     elseif F.db then
         other = itemPeerEstimate(key, price, math.max(1, qty or 1), now or clock())
     end
@@ -1185,7 +1185,7 @@ end
 -- Sure of `qty` units at `price` as every page shows it: the item's own (D.sureAt), else the
 -- approximation of D.otherEstimate. Returns sure, approx.
 function D.sureOf(key, price, qty, now)
-    local sure = U.finite(price) and price > 0 and D.sureAt(key, price, qty, now) or nil
+    local sure = U.finite(price) and price > 0 and D.sureAt(key, price, now) or nil
     if U.finite(sure) then
         return sure, false
     end
@@ -1261,7 +1261,7 @@ end
 -- Est./day as every page shows it: D.saleability, else D.otherEstimate (`sibling`: its count).
 function D.rateOf(key, h, price, now, qty)
     now = now or clock()
-    local e = D.saleability(key, h, price, now, qty)
+    local e = D.saleability(key, h, price, now)
     if not e.known and U.finite(price) and price > 0 then
         local rate, siteAt = importedRate(key, h, price, now)
         if rate and siteAt then
@@ -1317,16 +1317,15 @@ end
 -- A sell price of the player's own, checked ("Check Sure" on Deals -> Resale and Selling -> My
 -- items): Sure, the units sold a day and the money at that price. Nothing is stored and the market
 -- data stays as it is. `cost` is what the units cost (nil: unknown, no profit), `risk` the
--- deposits expected to be lost, `held` units of it already in the bags (they sell first, as in
--- D.sure). `thin`: the sales seen are too few to judge the price, and the page says so.
-function D.checkAt(key, price, qty, cost, risk, held, now)
+-- deposits expected to be lost. `thin`: the sales seen are too few to judge the price, and the page says so.
+function D.checkAt(key, price, qty, cost, risk, now)
     if not key or not U.finite(price) or price <= 0 then
         return nil
     end
     now = now or clock()
     qty = math.max(1, math.floor(qty or 1))
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
-    local sure, parts = D.sureAt(key, price, qty + (held or 0), now)
+    local sure, parts = D.sureAt(key, price, now)
     local sale = D.rateOf(key, h, price, now, qty)
     local out = { key = key, price = price, qty = qty, sure = sure, parts = parts, sale = sale }
     out.net = F.Market.net(price, qty)
@@ -1339,7 +1338,7 @@ function D.checkAt(key, price, qty, cost, risk, held, now)
     -- T32: the sample behind the figures and their 80% limits.
     out.quality = D.qualityAt(key, price, now)
     if U.finite(sure) then
-        local _, low, high = D.sureRange(key, price, qty + (held or 0), now)
+        local _, low, high = D.sureRange(key, price, now)
         out.sureLow, out.sureHigh = low, high
     end
     return out
@@ -1352,8 +1351,7 @@ function D.checkDeal(d, price, now)
     end
     local qty = d.qty or 1
     local risk = U.finite(d.exit) and math.max(0, F.Market.net(d.exit, qty) - d.cost - d.profit) or 0
-    local p = F.Engine.char().positions[d.key]
-    return D.checkAt(d.key, price, qty, d.cost, risk, p and p.qty or 0, now)
+    return D.checkAt(d.key, price, qty, d.cost, risk, now)
 end
 
 local function order(a, b)

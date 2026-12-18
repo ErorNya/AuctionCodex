@@ -275,7 +275,7 @@ local function overview(source)
     if source.recipe then
         local terms = {}
         for i, part in ipairs(source.parts) do
-            local name = U.itemInfo(part.id) or "item:" .. part.id
+            local name = U.itemInfo(part.id) or ("item:" .. part.id)
             local price = part.price and U.noteMoney(part.price) or "?"
             terms[i] = part.qty .. " × " .. name .. " (" .. price .. ")"
         end

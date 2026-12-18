@@ -51,7 +51,8 @@ class SureTests(unittest.TestCase):
         local F = ForeverFlip
         local history = F.Data.market(F.db, F.Engine.scope()).history
         history['c:10'] = h
-        assert(F.Deals.sureAt('c:10', 600, 1, 0) == F.Deals.sureAt('c:10', 600, 500, 0))""")
+        -- One Sure for an item and a price, whatever the quantity.
+        assert(type(F.Deals.sureAt('c:10', 600, 0)) == 'number')""")
 
 
     def test_old_posts_are_still_judged_on_their_whole_quantity(self):

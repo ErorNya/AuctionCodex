@@ -13,7 +13,6 @@ local hint = S.hint
 local icon = S.icon
 local nameOf = S.nameOf
 local table_ = S.table_
-local footer = S.footer
 local gold = S.gold
 
 -- Sell page
@@ -733,7 +732,7 @@ function UI.sellCheckResult(item)
     local qty = tonumber(UI.sellQty:GetText()) or item.count or 1
     local p = item.position
     local cost = p and p.qty and p.qty > 0 and p.cost / p.qty * qty or nil
-    return F.Deals.checkAt(item.key, c.price, qty, cost, nil, 0, F.Engine.clock())
+    return F.Deals.checkAt(item.key, c.price, qty, cost, nil, F.Engine.clock())
 end
 
 -- Why an item is "AH / V": both routes for the `n` units held, as sums of the analytics, and what
@@ -798,7 +797,7 @@ function UI.choiceLines(item, w)
     end
     local sure = r.sure
     if not r.both and post > 0 then
-        sure = F.Deals.sureAt(item.key, post, n)
+        sure = F.Deals.sureAt(item.key, post)
     end
     if U.finite(sure) then
         local expected = sure * (a.revenue - a.cut) + (1 - sure) * v.revenue - a.lost - a.cost
@@ -1835,7 +1834,7 @@ function UI.createUndercuts(p)
         end
         return out
     end
-    function box.formatRow(i, line, index)
+    function box.formatRow(i, _, index)
         local row, cell = box.columns[index], cells[i]
         cell.bg:SetShown(row and row.best or false)
         cell.mark:SetShown(row and row.best or false)

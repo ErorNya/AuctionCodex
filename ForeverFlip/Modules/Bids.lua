@@ -91,7 +91,7 @@ function B.value(key, id, history)
         local s = F.Market.saleability(h, market, F.Engine.clock())
         if s.known and s.perDay >= 0.5 then
             local item = U.parseKey(key)
-            local net = F.Market.unitNet(id, item and item.kind, key, U.stepDown(market, item and item.kind))
+            local net = F.Market.unitNet(id, item and item.kind, key, U.stepDown(market))
             value = math.max(value, net)
         end
     end

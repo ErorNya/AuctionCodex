@@ -75,7 +75,7 @@ class MarketTests(unittest.TestCase):
         run('''local U=ForeverFlip.Util
         assert(U.parseMoney('1g 20s 5c')==12005 and U.parseMoney('20s')==2000 and U.parseMoney('15')==1500)
         assert(U.parseMoney(U.plainMoney(12345))==12345)
-        assert(U.below(900,'gear')==899 and U.below(950,'gear')==949 and U.below(950,'commodity')==949)
+        assert(U.below(900)==899 and U.below(950)==949 and U.below(950)==949)
         assert(U.key('gear',2078,'Northern Shortsword of Healing')=='g:2078:northern shortsword of healing')
         local k=U.parseKey('g:2078:northern shortsword of healing');assert(k.kind=='gear' and k.id==2078 and k.name=='northern shortsword of healing')''')
 

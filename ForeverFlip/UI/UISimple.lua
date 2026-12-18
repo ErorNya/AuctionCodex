@@ -1834,7 +1834,7 @@ function UI.refreshSimple()
     if state.selected then
         local found = false
         for _, e in ipairs(rows) do
-            if (e.key or "i:" .. e.id) == state.selected then
+            if (e.key or ("i:" .. e.id)) == state.selected then
                 found = true
                 break
             end
@@ -1863,7 +1863,7 @@ function UI.refreshSimple()
     for i, r in ipairs(w.rows) do
         local e = i <= ROWS and rows[i + state.offset]
         if e then
-            local key = e.key or "i:" .. e.id
+            local key = e.key or ("i:" .. e.id)
             local item = U.parseKey(key)
             if state.tab == "buy" then
                 UI.bindDeal(r, e, nil, nil, UI.dealSure(e, F.Engine.clock()))

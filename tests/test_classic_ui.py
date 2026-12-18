@@ -449,7 +449,7 @@ class ClassicUI(unittest.TestCase):
             local msg=UI.sellBox.full()
             assert(msg:find(UI.siteDemandNote(),1,true),msg)
             assert(msg:find(UI.C.warn..'~2.0|r',1,true),msg)
-            local check=table.concat(UI.checkLines(D.checkAt(key,100,2,nil,nil,0,at+4*3600)),' | ')
+            local check=table.concat(UI.checkLines(D.checkAt(key,100,2,nil,nil,at+4*3600)),' | ')
             assert(check:find(UI.C.dim..'~4.0|r',1,true) and check:find('Site (old data)',1,true),check)
             M.recordSales(h,{},900,now)
             UI.showHistory(key,link(10))

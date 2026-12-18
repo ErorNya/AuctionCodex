@@ -69,7 +69,7 @@ function A.estimate(key, history)
     if not U.finite(usual) or usual <= 0 then
         return nil
     end
-    local sale = F.Deals.saleability(key, h, usual, clock(), 1, history)
+    local sale = F.Deals.saleability(key, h, usual, clock(), history)
     local perDay = sale.known and U.finite(sale.perDay) and sale.perDay or nil
     return usual, perDay, h
 end
@@ -395,7 +395,7 @@ function A.adaptivePrice(item, price, cheapest, usual)
     if U.finite(usual) and usual > 0 then
         up = math.min(up, usual)
     end
-    up = U.stepDown(up, item.kind)
+    up = U.stepDown(up)
     if not U.finite(up) or up <= price then
         return nil
     end

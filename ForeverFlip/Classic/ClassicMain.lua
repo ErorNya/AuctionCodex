@@ -707,7 +707,6 @@ ForeverFlip.classicWindow(function()
             return nil, list
         end
         for _, child in ipairs({ target:GetChildren() }) do
-            ---@cast child Button
             if nativeTexture(child, "Normal") then
                 return child, list
             end
@@ -759,7 +758,6 @@ ForeverFlip.classicWindow(function()
         end
         local native
         for _, child in ipairs({ target:GetChildren() }) do
-            ---@cast child Button
             if nativeTexture(child, "Normal") and firstText(child, 0) then
                 native = child
                 break
@@ -768,7 +766,6 @@ ForeverFlip.classicWindow(function()
         if not native then
             return false
         end
-        ---@cast native Button
         local font = firstText(native, 0)
         local path, size, flags
         if font then
@@ -862,7 +859,6 @@ ForeverFlip.classicWindow(function()
             out[#out + 1] = "list elements: " .. table.concat(kinds, " ")
         end
         if native then
-            ---@cast native Button
             local w, h = native:GetSize()
             out[#out + 1] = string.format(
                 "button size %.0fx%.0f, type %s",
@@ -876,7 +872,6 @@ ForeverFlip.classicWindow(function()
             for i, region in ipairs({ native:GetRegions() }) do
                 local kind = region.GetObjectType and region:GetObjectType()
                 if kind == "Texture" then
-                    ---@cast region Texture
                     out[#out + 1] = "region "
                         .. i
                         .. " "
@@ -884,7 +879,6 @@ ForeverFlip.classicWindow(function()
                         .. ": "
                         .. describeTexture(region)
                 elseif kind == "FontString" then
-                    ---@cast region FontString
                     local path, size, flags = region:GetFont()
                     local r, g, b = region:GetTextColor()
                     out[#out + 1] = string.format(
@@ -923,7 +917,6 @@ ForeverFlip.classicWindow(function()
         if not native then
             return false
         end
-        ---@cast native Button
         for _, c in ipairs(UI.categories or {}) do
             copyTexture(c.normal, nativeTexture(native, "Normal"))
             copyTexture(c.highlight, nativeTexture(native, "Highlight"))

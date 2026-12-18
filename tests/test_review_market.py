@@ -153,7 +153,7 @@ class BreakEvenTests(unittest.TestCase):
                 local qty=math.random()<0.7 and 1 or math.random(1,50)
                 local cost=math.random(0,3000000)*(math.random()<0.3 and 1.05 or 1)
                 local p=M.breakEven(cost,qty,kind)
-                local low=math.max(step,U.stepUp(cost/qty,kind))
+                local low=math.max(step,U.stepUp(cost/qty))
                 assert(p>=low and p%step==0 and M.net(p,qty)>=cost,cut..' '..kind..' '..cost)
                 assert(p==low or M.net(p-step,qty)<cost,cut..' '..kind..' '..cost..' -> '..p)
             end

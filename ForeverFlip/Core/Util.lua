@@ -390,7 +390,7 @@ end
 -- buyouts in a full scan of 8 December). Retail takes whole silver only (told by its version,
 -- AH.readPriceStep): its server drops a copper price without an answer.
 U.priceGrid = 1
-function U.stepDown(price, kind)
+function U.stepDown(price)
     if not U.finite(price) or price <= 0 then
         return 0
     end
@@ -398,7 +398,7 @@ function U.stepDown(price, kind)
     return math.floor(price / s) * s
 end
 
-function U.stepUp(price, kind)
+function U.stepUp(price)
     if not U.finite(price) or price <= 0 then
         return 0
     end
@@ -407,7 +407,7 @@ function U.stepUp(price, kind)
 end
 
 -- The highest legal price strictly below `price`.
-function U.below(price, kind)
+function U.below(price)
     local s = U.priceGrid
     return math.max(0, (math.ceil(price / s) - 1) * s)
 end

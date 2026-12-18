@@ -1471,7 +1471,7 @@ local function materialRows(detail, box, spacing)
             end
         end
     end
-    local function column(line, font, align)
+    local function column(font, align)
         local fs = detail:CreateFontString(nil, "OVERLAY")
         fs:SetFontObject(font)
         fs:SetWordWrap(false)
@@ -1504,11 +1504,11 @@ local function materialRows(detail, box, spacing)
         cell.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 2, 1)
         cell.icon:SetSize(16, 16)
         cell.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-        cell.name = column(line, body, "LEFT")
+        cell.name = column(body, "LEFT")
         cell.name:SetPoint("TOPLEFT", line, "TOPLEFT", 25, 0)
-        cell.action = column(line, note, "LEFT")
-        cell.each = column(line, body, "RIGHT")
-        cell.cost = column(line, body, "RIGHT")
+        cell.action = column(note, "LEFT")
+        cell.each = column(body, "RIGHT")
+        cell.cost = column(body, "RIGHT")
         cell.cost:SetPoint("TOPRIGHT", line, "TOPRIGHT", -5, 0)
         cells[i] = cell
     end
@@ -1544,7 +1544,7 @@ local function materialRows(detail, box, spacing)
         end
         return out
     end
-    function box.formatRow(i, line, index)
+    function box.formatRow(i, _, index)
         local row, c = box.columns[index], cells[i]
         local target, material = c.target, box.materials[index]
         local previous = rawget(target, "material")
@@ -1735,6 +1735,19 @@ local function scrollDeals(view)
     return true
 end
 
+-- The four figures over a deal list (Deals and My bids), filled by the page's refresh.
+local function dealKpis(p)
+    local bar = UI.theme.kpis(p, {
+        { "list", L("Deals"), "blue" },
+        { "wallet", L("All: cost"), "info" },
+        { "trending-up", L("Profit"), "green" },
+        { "target", L("Expected"), "amber" },
+    }, UI.KPI_HEIGHT)
+    bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+    bar:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+    return bar
+end
+
 function UI.createDeals(p)
     if p.EnableKeyboard and p.SetPropagateKeyboardInput then
         p:EnableKeyboard(true)
@@ -1751,14 +1764,7 @@ function UI.createDeals(p)
     -- The page's figures in four tiles over the table, as on the site (refreshDeals fills them).
     local top = 0
     if UI.theme and UI.theme.kpis then
-        UI.kpis = UI.theme.kpis(p, {
-            { "list", L("Deals"), "blue" },
-            { "wallet", L("All: cost"), "info" },
-            { "trending-up", L("Profit"), "green" },
-            { "target", L("Expected"), "amber" },
-        }, UI.KPI_HEIGHT)
-        UI.kpis:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        UI.kpis:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+        UI.kpis = dealKpis(p)
         UI.kpis.tiles[4]:EnableMouse(true)
         top = UI.KPI_HEIGHT + 10
     end
@@ -2348,7 +2354,7 @@ function UI.exitWhy(d, h)
     if not how then
         -- An entry made before exitWhy was kept: read the reason from the prices.
         local usual, cap = F.Market.usual(h), F.Market.saleCap(h)
-        how = U.finite(d.exitNext) and U.below(d.exitNext, d.kind) <= d.exit and "undercut"
+        how = U.finite(d.exitNext) and U.below(d.exitNext) <= d.exit and "undercut"
             or cap and U.finite(usual) and cap < usual and "sales"
             or "usual"
     end
@@ -3542,7 +3548,7 @@ function UI.previewMarket(view, key, price, preview, id, name)
     UI.fillInsight(view, {
         key = key,
         id = id,
-        name = name or not key and (U.itemInfo(id) or "item:" .. id) or nil,
+        name = name or not key and (U.itemInfo(id) or ("item:" .. id)) or nil,
         price = price,
         preview = preview,
         market = true,
@@ -4958,14 +4964,7 @@ local BID_ROWS = 15
 function UI.createBids(p)
     local top = 0
     if UI.theme and UI.theme.kpis then
-        UI.bidKpis = UI.theme.kpis(p, {
-            { "list", L("Deals"), "blue" },
-            { "wallet", L("All: cost"), "info" },
-            { "trending-up", L("Profit"), "green" },
-            { "target", L("Expected"), "amber" },
-        }, UI.KPI_HEIGHT)
-        UI.bidKpis:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        UI.bidKpis:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+        UI.bidKpis = dealKpis(p)
         top = UI.KPI_HEIGHT + 10
     end
     local list = CreateFrame("Frame", nil, p)
@@ -5075,10 +5074,9 @@ end
 
 -- One unit of a bid at the item's usual price (the price box's start), or its worth.
 local function bidUnitPrice(c)
-    local item = U.parseKey(c.key)
     local usual = F.Deals.sellPriceOf(c.key)
     if U.finite(usual) and usual > 0 then
-        return U.stepDown(usual, item and item.kind)
+        return U.stepDown(usual)
     end
     return math.floor((c.value or 0) / math.max(1, c.count or 1))
 end
@@ -5102,8 +5100,7 @@ function UI.bidCheckResult(c, now)
         return nil
     end
     local o = F.Bids.offer(c.key)
-    local p = F.Engine.char().positions[c.key]
-    return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, p and p.qty or 0, now)
+    return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, now)
 end
 
 function UI.refreshBids()

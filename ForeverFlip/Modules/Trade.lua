@@ -1173,11 +1173,11 @@ function T.checkPrice(key, callback, fast, ahead)
     end, callback or rememberPrice, fast, ahead)
 end
 
-function T.undercut(price, kind)
-    local step = U.below(price, kind)
+function T.undercut(price)
+    local step = U.below(price)
     local share = F.db.settings.undercutPercent or 0
     if share > 0 then
-        return math.min(step, U.stepDown(price * (1 - share), kind))
+        return math.min(step, U.stepDown(price * (1 - share)))
     end
     return step
 end
@@ -1204,7 +1204,7 @@ function T.floorFor(item)
         or nil
     local usual = usualOf(item.key)
     if usual and (s.minPricePercent or 0) > 0 then
-        floor = math.max(floor or 0, U.stepUp(usual * s.minPricePercent, item.kind))
+        floor = math.max(floor or 0, U.stepUp(usual * s.minPricePercent))
     end
     -- A site plan that resells the item: never below what its buy price needs to break even.
     local plan = F.Plans.sell(item.key, item.kind)
@@ -1381,9 +1381,9 @@ local function strategyPrice(item, h, cheapest)
     if not U.finite(target) or target <= 0 then
         return nil
     end
-    local price, why = U.stepDown(target, item.kind), "median"
+    local price, why = U.stepDown(target), "median"
     if U.finite(cheapest) then
-        local under = T.undercut(cheapest, item.kind)
+        local under = T.undercut(cheapest)
         if under and under < price then
             price, why = under, "undercut"
         end
@@ -1454,11 +1454,11 @@ function T.suggest(item)
     if not price then
         local fallback, source = T.fallbackPrice(item)
         if fallback then
-            price, why = U.stepDown(fallback, item.kind), source
+            price, why = U.stepDown(fallback), source
         end
     end
     if price and cap and price > cap then
-        price, why = U.stepDown(cap, item.kind), why == "undercut" and "normal" or why
+        price, why = U.stepDown(cap), why == "undercut" and "normal" or why
     end
     if price and price < U.priceGrid then
         price = U.priceGrid
@@ -1531,7 +1531,7 @@ function T.quote(key, id, slice)
         else
             local fallback, source = T.fallbackPrice(item)
             if fallback then
-                price, why = U.stepDown(fallback, item.kind), source
+                price, why = U.stepDown(fallback), source
             end
         end
     end
@@ -1549,7 +1549,7 @@ function T.quote(key, id, slice)
     end
     if price and floor and price < floor then
         q.market, q.belowFloor = price, true
-        price = U.stepUp(floor, item.kind)
+        price = U.stepUp(floor)
     end
     local position = char().positions[key]
     if position and position.qty > 0 then
@@ -1807,7 +1807,7 @@ function T.post(item, qty, price, duration)
         return false, "values"
     end
     -- On the game's price grid (U.stepDown): a price off it is dropped by the server without an answer.
-    price = U.stepDown(price, item.kind)
+    price = U.stepDown(price)
     if price < U.priceGrid then
         T.dismissPostWarning()
         return false, "values"
@@ -2880,7 +2880,7 @@ function T.clickPrice(item)
         if F.db.settings.belowMin == "hold" then
             return nil, why
         end
-        price = U.stepUp(floor, item.kind)
+        price = U.stepUp(floor)
     end
     return price, why
 end
@@ -3106,7 +3106,7 @@ function T.sellWay(key, id, count, slice, loose)
         -- when the player chose, so the page knows the choice settled a doubtful item.
         local post = q.belowFloor and q.marketPost or q.post
         local h = F.Data.market(F.db, F.Engine.scope()).history[key]
-        local sure = F.Deals.sureAt(key, post, n)
+        local sure = F.Deals.sureAt(key, post)
         local quality = F.Deals.qualityAt(key, post, clock())
         verdict = M.routeVerdict(routes, {
             sure = sure,
@@ -3204,7 +3204,7 @@ function T.undercutList()
         local item = status == "undercut" and U.parseKey(a.key)
         if item then
             local floor = T.floorFor({ key = a.key, kind = item.kind })
-            if not floor or T.undercut(cheapest, item.kind) >= floor then
+            if not floor or T.undercut(cheapest) >= floor then
                 out[#out + 1] = a
             end
         end
@@ -3555,7 +3555,7 @@ function T.fightPlan(a)
     end
     local ownAhead = ownBelow(price)
     local rivalQty = rows[1] and rows[1].qty or 1
-    local new = T.undercut(cheapest, item.kind)
+    local new = T.undercut(cheapest)
     local floor = T.floorFor({ key = a.key, kind = item.kind })
     -- A post of `units` at `at` pays the deposit the post itself books (T.depositFor, for the
     -- duration T.post would pick); cancelling gives up the deposit the cancel books (T.cancel).
@@ -3666,7 +3666,7 @@ function T.fightPlan(a)
     -- Raise: clear the shelf below a higher target, then post everything at the target.
     if known then
         local cap = M.saleCap(h)
-        local target = wall and U.below(wall, item.kind) or nil
+        local target = wall and U.below(wall) or nil
         if cap then
             target = target and math.min(target, cap) or cap
         end
@@ -3845,16 +3845,7 @@ function T.fightOrderClick()
 end
 
 local function startFightOrder(plan, target, units)
-    local item = U.parseKey(plan.key)
-    if
-        not F.Shopping.order(
-            plan.key,
-            U.below(target, item and item.kind),
-            units,
-            U.linkName(plan.auction.link),
-            target
-        )
-    then
+    if not F.Shopping.order(plan.key, U.below(target), units, U.linkName(plan.auction.link), target) then
         return false
     end
     T.fightOrder = { key = plan.key, auctionID = plan.auction.auctionID, cheapest = plan.cheapest }
@@ -3911,7 +3902,7 @@ function T.fight(plan, id)
         -- The order is checked before the cancel: a refused order (a target with no price below it,
         -- no units left) after the cancel lost the auction and its deposit and bought nothing.
         local item = U.parseKey(plan.key)
-        local max = U.finite(o.target) and U.below(o.target, item and item.kind)
+        local max = U.finite(o.target) and U.below(o.target)
         if not (item and U.finite(max) and max > 0 and U.finite(o.units) and o.units >= 1) then
             return false, "nothing_to_fight"
         end

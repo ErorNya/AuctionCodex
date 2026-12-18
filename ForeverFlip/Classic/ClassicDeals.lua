@@ -514,7 +514,7 @@ ForeverFlip.classicWindow(function()
         if not how then
             -- An entry made before exitWhy was kept: read the reason from the prices.
             local usual, cap = F.Market.usual(h), F.Market.saleCap(h)
-            how = U.finite(d.exitNext) and U.below(d.exitNext, d.kind) <= d.exit and "undercut"
+            how = U.finite(d.exitNext) and U.below(d.exitNext) <= d.exit and "undercut"
                 or cap and U.finite(usual) and cap < usual and "sales"
                 or "usual"
         end
@@ -1009,7 +1009,7 @@ ForeverFlip.classicWindow(function()
         lines[#lines + 1] = UI.expectedLine(d, d.perDay)
         local risk = gold("Risk") .. " " .. UI.sureLimitsText(d.sure)
         if not U.finite(d.sure) then
-            local other = F.Deals.siblingEstimate(d.key, d.qty, F.Engine.clock())
+            local other = F.Deals.siblingEstimate(d.key, F.Engine.clock())
             if other then
                 risk = gold("Risk")
                     .. " "
@@ -1730,10 +1730,9 @@ ForeverFlip.classicWindow(function()
 
     -- One unit of a bid at the item's usual price (the price box's start), or its worth.
     local function bidUnitPrice(c)
-        local item = U.parseKey(c.key)
         local usual = F.Deals.sellPriceOf(c.key)
         if U.finite(usual) and usual > 0 then
-            return U.stepDown(usual, item and item.kind)
+            return U.stepDown(usual)
         end
         return math.floor((c.value or 0) / math.max(1, c.count or 1))
     end
@@ -1757,8 +1756,7 @@ ForeverFlip.classicWindow(function()
             return nil
         end
         local o = F.Bids.offer(c.key)
-        local p = F.Engine.char().positions[c.key]
-        return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, p and p.qty or 0, now)
+        return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, now)
     end
 
     function UI.refreshBids()

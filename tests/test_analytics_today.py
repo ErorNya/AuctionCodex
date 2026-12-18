@@ -35,6 +35,22 @@ class TodayTests(unittest.TestCase):
         local later = A.results(1, stop + 1)
         assert(later.profit == 0 and later.sales == 0, later.profit)''')
 
+    def test_today_and_the_daily_record_book_a_lost_deposit_alike(self):
+        # One rule books an entry into Today and into the daily records: a lost deposit counts in
+        # both, and a profit that is not a number in neither.
+        run(BASE + '''local start = A.dayStart(now)
+        sell(start + 60, 300, 'c:20')
+        F.Data.log(c, { at = start + 120, kind = 'expired', key = 'c:30', name = 'Wool Cloth', qty = 1,
+            amount = 0, profit = -40 })
+        F.Data.log(c, { at = start + 180, kind = 'cancel', key = 'c:40', name = 'Silk Cloth', qty = 1,
+            amount = 0, profit = 0 / 0 })
+        local r = A.results(1, now)
+        assert(r.profit == 260, 'today: ' .. tostring(r.profit))
+        local day = F.Data.daily(c)[math.floor((start + 60) / 86400)]
+        local day2 = F.Data.daily(c)[math.floor((start + 180) / 86400)]
+        local booked = day.profit + (day2 ~= day and day2.profit or 0)
+        assert(booked == 260, 'daily record: ' .. tostring(booked))''')
+
     def test_today_is_split_by_the_hour_for_the_chart(self):
         run(BASE + '''local start = A.dayStart(now)
         sell(start + 60, 300, 'c:20')            -- 00:01

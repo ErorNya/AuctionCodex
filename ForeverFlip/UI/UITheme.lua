@@ -3706,7 +3706,7 @@ function T.tipRule(width)
 end
 
 -- The status line: gold text in a box of its own with a dark border.
-function T.statusBox(label, parent)
+function T.statusBox(label)
     if type(label) ~= "table" or rawget(label, "codexBox") then
         return
     end

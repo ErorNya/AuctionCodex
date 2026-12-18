@@ -10,8 +10,8 @@ RETAIL = "C_AuctionHouse.SupportsCopperValues=function() return false end;F.AH.r
 class PriceGridTests(unittest.TestCase):
     def test_forever_undercuts_commodities_by_one_copper(self):
         run(POST + """F.AH.readPriceStep();local U=F.Util
-        assert(U.priceGrid==1 and U.below(20400,'commodity')==20399)
-        assert(U.below(20400,'gear')==20399)
+        assert(U.priceGrid==1 and U.below(20400)==20399)
+        assert(U.below(20400)==20399)
         """)
 
     def test_a_retail_client_steps_in_silver_whatever_the_copper_call_says(self):
@@ -28,9 +28,9 @@ class PriceGridTests(unittest.TestCase):
     def test_retail_undercuts_commodities_by_whole_silver(self):
         run(POST + RETAIL + """local U=F.Util
         assert(U.priceGrid==100)
-        assert(U.below(20400,'commodity')==20300 and U.below(20399,'commodity')==20300)
-        assert(U.stepDown(20399,'commodity')==20300 and U.stepUp(20301,'commodity')==20400)
-        assert(U.below(20400,'gear')==20300 and U.stepDown(20399,'item')==20300)
+        assert(U.below(20400)==20300 and U.below(20399)==20300)
+        assert(U.stepDown(20399)==20300 and U.stepUp(20301)==20400)
+        assert(U.below(20400)==20300 and U.stepDown(20399)==20300)
         """)
 
     def test_retail_commodity_post_is_sent_in_whole_silver(self):

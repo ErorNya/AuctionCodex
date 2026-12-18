@@ -645,7 +645,6 @@ local function nativeCategoryButton()
         return nil, list
     end
     for _, child in ipairs({ target:GetChildren() }) do
-        ---@cast child Button
         if nativeTexture(child, "Normal") then
             return child, list
         end
@@ -718,7 +717,6 @@ function UI.lookReport()
         out[#out + 1] = "list elements: " .. table.concat(kinds, " ")
     end
     if native then
-        ---@cast native Button
         local w, h = native:GetSize()
         out[#out + 1] = string.format(
             "button size %.0fx%.0f, type %s",
@@ -732,7 +730,6 @@ function UI.lookReport()
         for i, region in ipairs({ native:GetRegions() }) do
             local kind = region.GetObjectType and region:GetObjectType()
             if kind == "Texture" then
-                ---@cast region Texture
                 out[#out + 1] = "region "
                     .. i
                     .. " "
@@ -740,7 +737,6 @@ function UI.lookReport()
                     .. ": "
                     .. describeTexture(region)
             elseif kind == "FontString" then
-                ---@cast region FontString
                 local path, size, flags = region:GetFont()
                 local r, g, b = region:GetTextColor()
                 out[#out + 1] = string.format(
@@ -2236,7 +2232,7 @@ function UI.create()
     UI.placeHouse()
     UI.status:SetWordWrap(false)
     if UI.theme then
-        UI.theme.statusBox(UI.status, toolbar)
+        UI.theme.statusBox(UI.status)
     end
     -- The status line is cut to one line: hovering it shows all of it.
     UI.statusHover = CreateFrame("Frame", nil, toolbar)

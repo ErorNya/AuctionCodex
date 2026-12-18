@@ -378,9 +378,9 @@ class SureCacheTests(unittest.TestCase):
         run(BASE + '''fullScan()
         local n, conf = 0, F.Market.confidence
         F.Market.confidence = function(...) n = n + 1; return conf(...) end
-        for _ = 1, 3 do D.sureAt('c:10', 100, 1, now); D.sureAt('c:10', 100, 15, now) end
+        for _ = 1, 3 do D.sureAt('c:10', 100, now); D.sureAt('c:10', 100, now) end
         assert(n == 1, n)
-        D.sureAt('c:10', 100, 1, now + D.SURE_KEEP)
+        D.sureAt('c:10', 100, now + D.SURE_KEEP)
         assert(n == 2, 'still expires')''')
 
     def test_equal_time_corrections_and_clock_rollback_invalidate_cached_sure(self):
@@ -388,7 +388,7 @@ class SureCacheTests(unittest.TestCase):
         F.Data.market(F.db, F.Engine.scope()).history["c:10"] = h
         local n = 0
         F.Market.confidence = function() n = n + 1; return n/10 end
-        local function read(t) return D.sureAt("c:10",100,1,t or now) end
+        local function read(t) return D.sureAt("c:10",100,t or now) end
         assert(read() == 0.1 and read() == 0.1)
         h.sales = {pairs=2, at=now, watched=1}
         assert(read() == 0.2)
@@ -397,7 +397,7 @@ class SureCacheTests(unittest.TestCase):
         h.sales.watched = 2
         assert(read() == 0.4)
         assert(read(now-1) == 0.5 and read() == 0.5)
-        assert(D.sureAt("c:10",nil,1,now) == nil)
+        assert(D.sureAt("c:10",nil,now) == nil)
         D.clear()
         assert(not next(D.sureCache))''')
 

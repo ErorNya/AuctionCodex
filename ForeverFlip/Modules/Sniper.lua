@@ -224,7 +224,7 @@ end
 -- disenchant value and the shopping price change without the history (item data that loads, a
 -- merchant seen): they are read at every row.
 local exits = setmetatable({}, { __mode = "k" })
-local function exitOf(h, kind)
+local function exitOf(h)
     local scan, shared, sales, flow = h.scan, h.shared, h.sales, h.flow
     local salesAt = type(sales) == "table" and sales.at or nil
     local flowAt = type(flow) == "table" and flow.at or nil
@@ -247,10 +247,10 @@ local function exitOf(h, kind)
             local d = F.Market.saleability(h, price, F.Engine.clock())
             return d.known and d.perDay >= 0.5
         end
-        exit = U.stepDown(math.min(market, F.Market.saleCap(h) or market), kind)
+        exit = U.stepDown(math.min(market, F.Market.saleCap(h) or market))
         sells = sellsAt(exit)
         if not sells then
-            exit = U.stepDown(F.Market.salePrice(h) or market, kind)
+            exit = U.stepDown(F.Market.salePrice(h) or market)
             sells = sellsAt(exit)
         end
     end
@@ -285,7 +285,7 @@ function S.threshold(key, id, history, ctx)
     local h = history[key]
     local exit, sells
     if type(h) == "table" then
-        exit, sells = exitOf(h, kind)
+        exit, sells = exitOf(h)
     end
     if sells then
         local buy = F.Market.maxBuy(F.Market.unitNet(id, kind, key, exit), "auction", s, true)

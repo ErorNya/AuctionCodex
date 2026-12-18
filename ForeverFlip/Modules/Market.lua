@@ -1343,12 +1343,12 @@ function M.postPrice(o)
     end
     local price, why
     if U.finite(o.cheapest) and not (sells and U.finite(o.limit) and o.cheapest > o.limit) then
-        price, why = (o.undercut or U.below)(o.cheapest, kind), "undercut"
+        price, why = (o.undercut or U.below)(o.cheapest), "undercut"
     elseif sells then
-        price, why = U.stepDown(sells, kind), sellsWhy
+        price, why = U.stepDown(sells), sellsWhy
     end
-    if price and cap and price > U.stepDown(cap, kind) then
-        price, why = U.stepDown(cap, kind), "sales"
+    if price and cap and price > U.stepDown(cap) then
+        price, why = U.stepDown(cap), "sales"
     end
     return price, why
 end
@@ -2043,7 +2043,7 @@ function M.advice(id, key, h, post, slice)
     local vendor, vendorHow = M.env.vendorPrice(id, true)
     local out = { vendor = vendor, vendorHow = vendorHow }
     local price = post or (h and M.usual(h))
-    price = U.finite(price) and U.stepDown(price, item.kind) or 0
+    price = U.finite(price) and U.stepDown(price) or 0
     if price > 0 then
         local d = M.duration(key, item.kind == "commodity" and M.STACK or 1, price, slice)
         local one = M.unitDeposit(id, item.kind, d)
@@ -2524,8 +2524,8 @@ function M.breakEven(cost, qty, kind)
     -- then up until it does (net only grows with the price). Stepping up from the cost took half
     -- a million steps for a 1000-gold commodity.
     local step = U.priceGrid
-    local low = math.max(step, U.stepUp(cost / qty, kind))
-    local price = math.max(low, U.stepUp(cost / qty / (1 - M.CUT), kind))
+    local low = math.max(step, U.stepUp(cost / qty))
+    local price = math.max(low, U.stepUp(cost / qty / (1 - M.CUT)))
     while price - step >= low and M.net(price - step, qty) >= cost do
         price = price - step
     end
@@ -2776,7 +2776,7 @@ function M.evaluateMedian(rows, ctx)
     if U.finite(gap) and gap > 0 and gap < target and not (U.finite(paid) and paid > gap) then
         target = gap
     end
-    local exit = U.stepDown(target, kind)
+    local exit = U.stepDown(target)
     if ctx.excludedUnit and exit and ctx.excludedUnit < exit then
         return nil, "blocked"
     end
@@ -2937,7 +2937,7 @@ function M.ringPut(text, slot, value, size)
                 return slot .. ":" .. (body:match("^(.*,)") or "") .. value
             end
             local first = 1
-            for i = 1, shift do
+            for _ = 1, shift do
                 first = body:find(",", first, true) + 1
             end
             return slot .. ":" .. body:sub(first) .. string.rep(",", shift) .. value
@@ -3338,8 +3338,7 @@ function M.listingLead(rows, ctx)
     end
     local price = math.min(ctx.usual, nextLot.unit, ctx.excludedUnit or math.huge, ctx.limit or math.huge)
     local gap = M.gapPrice(ctx.allListings or rows)
-    local exit =
-        math.min(U.stepDown(math.min(price, gap or price), kind), (ctx.undercut or U.below)(nextLot.unit, kind))
+    local exit = math.min(U.stepDown(math.min(price, gap or price)), (ctx.undercut or U.below)(nextLot.unit))
     if not exit or exit <= first.unit or exit < nextLot.unit * 0.8 then
         return
     end
@@ -3555,7 +3554,7 @@ function M.evaluate(rows, ctx, why)
     -- On a peak (M.longTrend) an exit above the top of the long price's band is less sure to sell,
     -- and that top is tried as an exit of its own: the surer price wins when it brings more.
     local trend, trendRatio, long = M.longTrend(ctx.history, ctx.now)
-    local peakTop = trend == "peak" and U.stepDown(long * M.PEAK_RATIO, kind) or nil
+    local peakTop = trend == "peak" and U.stepDown(long * M.PEAK_RATIO) or nil
     local flip, flipCount, flipLastQty, queue
     local qty, cost = 0, 0
     local post = { kind = kind }
@@ -3564,7 +3563,7 @@ function M.evaluate(rows, ctx, why)
     else
         post.usual, post.cap = market, market
     end
-    local saleExit = U.finite(ctx.saleCap) and ctx.saleCap > 0 and U.stepDown(ctx.saleCap, kind) or nil
+    local saleExit = U.finite(ctx.saleCap) and ctx.saleCap > 0 and U.stepDown(ctx.saleCap) or nil
     local top, topWhy
     for i, r in ipairs(rows) do
         local take = r.qty

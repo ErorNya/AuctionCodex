@@ -28,7 +28,7 @@ end
 class CheckLinesTests(unittest.TestCase):
     def test_a_reliable_sample_shows_one_rate_and_the_sample(self):
         text = clean(run(BASE + '''sales(8)
-        local c = D.checkAt('c:10', 100, 1, nil, 0, 0, now)
+        local c = D.checkAt('c:10', 100, 1, nil, 0, now)
         assert(c.quality.reliable, c.quality.reason)
         return table.concat(UI.checkLines(c), ' ## ')'''))
         self.assertRegex(text, r'Est\./day [\d.]+')
@@ -38,7 +38,7 @@ class CheckLinesTests(unittest.TestCase):
 
     def test_one_pair_says_no_reliable_data_and_why_instead_of_numbers(self):
         text = clean(run(BASE + '''sales(1)
-        local c = D.checkAt('c:10', 100, 1, nil, 0, 0, now)
+        local c = D.checkAt('c:10', 100, 1, nil, 0, now)
         return table.concat(UI.checkLines(c), ' ## ')'''))
         # Sure and Est./day are shown with a question mark (a guess from too few pairs): the
         # same numbers as the Deals columns.
@@ -47,7 +47,7 @@ class CheckLinesTests(unittest.TestCase):
 
     def test_legacy_sales_say_an_older_version_measured_them(self):
         text = clean(run(BASE + '''local h = sales(8); h.sales.legacy = true
-        return table.concat(UI.checkLines(D.checkAt('c:10', 100, 1, nil, 0, 0, now)), ' ## ')'''))
+        return table.concat(UI.checkLines(D.checkAt('c:10', 100, 1, nil, 0, now)), ' ## ')'''))
         self.assertIn('measured by an older version; new scans will update it', text)
 
     def test_sure_limits_text(self):
