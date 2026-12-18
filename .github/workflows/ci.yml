@@ -27,12 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check out the matching Sync revision
-        if: inputs.sync_ref != ''
+      # The release tools read the version names from Sync (tools/version_names.py): Sync is
+      # checked out on every run, at sync_ref when one is given.
+      - name: Check out Sync
         uses: actions/checkout@v7
         with:
           repository: ${{ vars.SYNC_REPOSITORY || 'ErorNya/ForeverFlipSync' }}
-          ref: ${{ inputs.sync_ref }}
+          ref: ${{ inputs.sync_ref || 'main' }}
           path: sync
           persist-credentials: false
 
@@ -89,12 +90,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check out the matching Sync revision
-        if: inputs.sync_ref != ''
+      # The release tools read the version names from Sync (tools/version_names.py): Sync is
+      # checked out on every run, at sync_ref when one is given.
+      - name: Check out Sync
         uses: actions/checkout@v7
         with:
           repository: ${{ vars.SYNC_REPOSITORY || 'ErorNya/ForeverFlipSync' }}
-          ref: ${{ inputs.sync_ref }}
+          ref: ${{ inputs.sync_ref || 'main' }}
           path: sync
           persist-credentials: false
 
