@@ -653,7 +653,7 @@ for i, text in ipairs({ "Reset", "Cancel" }) do
     dialog.Buttons[i] = button
 end
 ui.theme.popup(dialog, true)
-local tip = CreateFrame("GameTooltip", "CodexPreviewTooltip", UIParent)
+local tip = CreateFrame("GameTooltip", "ForeverFlipPreviewTooltip", UIParent)
 tip:SetSize(468, 250)
 tip.HookScript = tip.SetScript
 place(tip, 20, 462)
