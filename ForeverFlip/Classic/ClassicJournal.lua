@@ -149,6 +149,42 @@ ForeverFlip.classicWindow(function()
 
     -- Each line is one observed movement, with the purchase's original intent kept on the buy.
     -- Old aggregate totals are never presented as invented historical transactions.
+    local function lotEventLine(e, lot, chains, labels)
+        local label = L(labels[e.kind] or "Purchase")
+        if e.chain and e.chain ~= chains[#chains] then
+            chains[#chains + 1] = e.chain
+        end
+        if e.kind == "buy" and (e.source == "disenchant" or e.source == "craft") then
+            label = L(e.source == "disenchant" and "Made by disenchanting" or "Made by crafting")
+        elseif e.kind == "buy" then
+            label = L(e.source == "buyer_invoice" and "Purchase confirmed by mail" or e.bid and "Bid won" or "Buyout")
+                .. " • "
+                .. L(
+                    e.mode == "vendor" and "intended for vendor"
+                        or e.mode == "flip" and lot.strategy == "median" and "intended for a market reset"
+                        or e.mode == "flip" and lot.strategy == "transfer" and "intended for the other auction house"
+                        or e.mode == "flip" and "intended for resale"
+                        or e.mode == "disenchant" and "intended for disenchanting"
+                        or e.mode == "shop" and "from the shopping list"
+                        or "purchase intent unknown"
+                )
+        end
+        local detail = string.format(
+            "%s • %s • %d × • %s%s",
+            e.at and U.stamp(e.at) or "?",
+            label,
+            e.qty or 0,
+            e.estimated and "~" or "",
+            U.money(e.amount or 0)
+        )
+        if e.kind == "post" and e.deposit then
+            detail = detail .. " • " .. string.format(L("deposit %s (held)"), U.money(e.deposit))
+        elseif e.kind == "return" and e.accounted then
+            detail = detail .. " • " .. L("loss already recorded")
+        end
+        return detail
+    end
+
     function UI.lotHistory(lot)
         local lines = { lot.name or nameOf(lot.key or "") }
         if lot.historyIncomplete then
@@ -170,39 +206,7 @@ ForeverFlip.classicWindow(function()
             chains[1] = lot.chain
         end
         for _, e in ipairs(lot.events or {}) do
-            local label = L(labels[e.kind] or "Purchase")
-            if e.chain and e.chain ~= chains[#chains] then
-                chains[#chains + 1] = e.chain
-            end
-            if e.kind == "buy" and (e.source == "disenchant" or e.source == "craft") then
-                label = L(e.source == "disenchant" and "Made by disenchanting" or "Made by crafting")
-            elseif e.kind == "buy" then
-                label = L(
-                    e.source == "buyer_invoice" and "Purchase confirmed by mail" or e.bid and "Bid won" or "Buyout"
-                ) .. " • " .. L(
-                    e.mode == "vendor" and "intended for vendor"
-                        or e.mode == "flip" and lot.strategy == "median" and "intended for a market reset"
-                        or e.mode == "flip" and lot.strategy == "transfer" and "intended for the other auction house"
-                        or e.mode == "flip" and "intended for resale"
-                        or e.mode == "disenchant" and "intended for disenchanting"
-                        or e.mode == "shop" and "from the shopping list"
-                        or "purchase intent unknown"
-                )
-            end
-            local detail = string.format(
-                "%s • %s • %d × • %s%s",
-                e.at and U.stamp(e.at) or "?",
-                label,
-                e.qty or 0,
-                e.estimated and "~" or "",
-                U.money(e.amount or 0)
-            )
-            if e.kind == "post" and e.deposit then
-                detail = detail .. " • " .. string.format(L("deposit %s (held)"), U.money(e.deposit))
-            elseif e.kind == "return" and e.accounted then
-                detail = detail .. " • " .. L("loss already recorded")
-            end
-            lines[#lines + 1] = detail
+            lines[#lines + 1] = lotEventLine(e, lot, chains, labels)
         end
         if lot.reconciled then
             local label = lot.reconciled == "vendor" and "Vendor sold"
