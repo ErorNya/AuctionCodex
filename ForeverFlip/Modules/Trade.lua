@@ -145,10 +145,9 @@ function T.readyToBuy(deal)
         and lotReady(deal)
 end
 
--- The same test without its side effect, for buttons: a post, cancel or answer button is enabled
--- only while its click would go through (pressing it several times did nothing in game: "the
--- auction house is busy"). The selling pages hold background searches (Deals.holding), so the
--- buttons come back within a second or two.
+-- The same test without its side effect. Buttons use T.wayShown: pressing one several times did
+-- nothing in game ("the auction house is busy") before a refused click made background work rest
+-- (T.wayFree); now the click after it goes through.
 -- `peek` false (a click): the throttle watchdog is kept up to date (AH.ready).
 function T.wayReady(peek)
     return F.AH.isOpen()
@@ -158,6 +157,20 @@ function T.wayReady(peek)
         and not F.Deals.searching()
         and not F.Sniper.inFlight()
         and F.AH.ready(peek ~= false)
+end
+
+-- Whether a button that needs the way is shown pressable. Background searches (Check all, the
+-- sniper) turn the throttle off and on every half second, and Post, Cancel and Bid blinked with
+-- it. Their clicks go through T.wayFree, which makes the background work rest: such a button stays
+-- on while only background work holds the way. A search the player asked for still turns it off.
+function T.wayShown()
+    if not F.AH.isOpen() or F.AH.restricted() or T.busy() or T.postingNow() then
+        return false
+    end
+    if T.wayReady(true) then
+        return true
+    end
+    return not F.Deals.foreground()
 end
 
 -- The way to the server is free: no search waits for its answer and the throttle is ready. When it

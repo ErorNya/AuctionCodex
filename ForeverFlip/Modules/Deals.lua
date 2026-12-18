@@ -1119,12 +1119,46 @@ function D.communityRate(h, price, now)
     return rate > 0 and rate or nil
 end
 
--- Gear with no sales figure of its own: the item's other endings, else gear of about `price`.
+-- A plain item or commodity with no sales figure of its own: the units a day of similar items
+-- (D.peerRate), less above its usual price, read as a Sure over D.PEER_HOURS of watching. Many
+-- deals showed "-" under Est./day and Sure; this fills them, greyed with "~" as an approximation.
+D.PEER_HOURS = 24
+D.itemPeerCache = {}
+local function itemPeerEstimate(key, price, qty, now)
+    local slots = D.itemPeerCache[key]
+    local hit = slots and slots[price]
+    if hit and now >= hit.at and now - hit.at < D.SURE_KEEP then
+        return hit.value or nil
+    end
+    local h = F.Data.market(F.db, F.Engine.scope()).history[key]
+    local rate, n = D.peerRate(key, h)
+    local value = false
+    if U.finite(rate) and rate > 0 then
+        local usual = F.Market.usual(h)
+        if U.finite(usual) and usual > 0 and price > usual then
+            rate = rate * usual / price
+        end
+        local sure = F.Market.rateConfidence(h, rate, D.PEER_HOURS, price, qty, now, nil, D.trust(key, now))
+        value = { perDay = rate, sure = sure, n = n, peers = true }
+    end
+    slots = slots or {}
+    slots[price] = { at = now, value = value }
+    D.itemPeerCache[key] = slots
+    return value or nil
+end
+
+-- No sales figure of its own: gear reads the item's other endings, else gear of about `price`;
+-- a plain item or commodity reads similar items (itemPeerEstimate).
 function D.otherEstimate(key, price, qty, now)
     local other = D.siblingEstimate(key, qty, now)
     local item = not other and U.parseKey(key)
-    if item and item.kind == "gear" and U.finite(price) and price > 0 then
+    if not item or not U.finite(price) or price <= 0 then
+        return other
+    end
+    if item.kind == "gear" then
         other = D.peerEstimate(price, math.max(1, qty or 1), now)
+    elseif F.db then
+        other = itemPeerEstimate(key, price, math.max(1, qty or 1), now or clock())
     end
     return other
 end
@@ -5345,7 +5379,7 @@ function D.alert(d)
                 pcall(FlashClientIcon)
             end
         end
-        F.Engine.emit("dealNotice", name, d.profit)
+        F.Engine.emit("dealNotice", name, d.profit, d.key)
     end
     return true
 end

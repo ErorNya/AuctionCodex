@@ -71,8 +71,13 @@ history, because the listings are separate, and counts the 15% cut.
 
 ## Simple and expert mode
 
-The first time you open the auction house, a welcome page says what Forever Flip does and asks how you
-want to work. You can switch at any time.
+The first time you open the auction house, the welcome window walks through a short setup in five
+steps: **Welcome** (what is new), **Look** (Modern or Classic 3.5, simple or expert mode, window size),
+**Trading** (one of the five presets), **Limits** (gold per visit and the share one deal may use) and
+**Helpers** (sniper, deal banner and sound, prices in tooltips, automatic scan). A preset, limit or
+helper applies at once; the mode on **Finish**, and Classic 3.5 after a reload. **Skip setup** keeps
+the defaults. After an update the window opens once on what is new. You can switch at any time, and
+open the window again from the launcher's **Welcome window** button.
 
 - **Simple mode** puts a compact window beside Forever Flip Buy. It has
   **Full scan**, a progress bar (it fills while the next full scan recharges), and three tabs, **Buy**, **Sell** and **My auctions**, each with one big button. Pick a deal and press

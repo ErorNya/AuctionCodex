@@ -88,7 +88,7 @@ namespace, here written as `F`.
 | `UIMerchant.lua` | `F.UI` | The Forever Flip tab of the merchant window. |
 | `UILauncher.lua` | `F.UI` | Add-on compartment and minimap button, the page in the game's Options, bug report window. |
 | `UITransfer.lua` | `F.UI` | The Between houses page. |
-| `UISimple.lua` | `F.UI` | Simple mode's window and the welcome page; `Engine.screen` reports it (`simple`) while it is the window in use. |
+| `UISimple.lua` | `F.UI` | Simple mode's window and the welcome window (setup, and the notes of `Data/Changes.lua` after an update); `Engine.screen` reports it (`simple`) while it is the window in use. |
 
 `Core.lua` and the UI files load last, because they wire the other modules together. The UI page
 files load after `UI.lua` in the order above: each starts with `local S = UI.shared` and takes the

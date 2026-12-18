@@ -28,6 +28,7 @@ Data\Suffixes.lua
 Data\NoDisenchant.lua
 Data\Supplies.lua
 Data\RecipeBook.lua
+Data\Changes.lua
 Core\Compat.lua
 Locale\Locale.lua
 Core\Log.lua

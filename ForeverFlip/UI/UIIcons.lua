@@ -88,7 +88,9 @@ function ForeverFlip.UI.iconPixels(n, width)
     local x, y = n % 8 * 64, math.floor(n / 8) * 64
     if n >= 37 and n <= 39 then
         local slot = coins[#coins]
-        local pixels = math.floor(width + 0.5)
+        -- The next cell up: a coin drawn a little smaller than its cell stays sharp, one stretched
+        -- to a fraction of a pixel more than its cell blurred in the tables at 80% and 117% scale.
+        local pixels = math.ceil(width - 0.05)
         for _, candidate in ipairs(coins) do
             if candidate[1] >= pixels then
                 slot = candidate

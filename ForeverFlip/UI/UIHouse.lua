@@ -1075,7 +1075,7 @@ local function buyListings(p, fav, close)
             if not canBid or not bidUntil or F.Engine.clock() > bidUntil or op then
                 bidConfirm = nil
             end
-            bidButton:SetEnabled(canBid and T.wayReady() or false)
+            bidButton:SetEnabled(canBid and T.wayShown() or false)
             bidButton:SetText(bidConfirm and L("Confirm bid") or L("Bid"))
             minimum:SetText(
                 bid and string.format(L("Next bid %s"), U.tradeMoney(bid.bid)) or picked and L("Buyout only") or ""
@@ -2331,7 +2331,7 @@ local function sell()
         if request and not posting and not valid then
             abandon()
         end
-        create:SetEnabled(valid and not checking and T.wayReady() or false)
+        create:SetEnabled(valid and not checking and T.wayShown() or false)
         local confirm = request and T.pendingPost == request
         create:SetText(L(confirm and "Confirm" or "Create Auction"))
         if not request then
@@ -2626,7 +2626,7 @@ local function mine()
         refresh:SetEnabled(not (waiting or pending))
         cancel:SetShown(not bids)
         cancel:SetText(L(accepted and "Confirm" or "Cancel Auction"))
-        cancel:SetEnabled(not bids and selected and fee ~= nil and T.wayReady() or false)
+        cancel:SetEnabled(not bids and selected and fee ~= nil and T.wayShown() or false)
         draw(data)
     end
     function p.reset()

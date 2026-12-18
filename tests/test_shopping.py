@@ -52,6 +52,8 @@ class ShoppingTests(unittest.TestCase):
         answer(); UI.refresh()
         assert(UI.shopBuy:IsEnabled())
         UI.shopTable.rows[1]:Click()
+        assert(not D.pending('i:30') and UI.shopBuy:IsEnabled(), 'a second click keeps the fresh check')
+        UI.shopCheck:Click()
         assert(D.pending('i:30') and not UI.shopBuy:IsEnabled())
         run(1)
         answer(); UI.refresh(); UI.shopBuy:Click()

@@ -49,7 +49,7 @@ def load():
             lua.execute((ADDON / line.strip().replace("\\", "/")).read_text(encoding="utf-8"))
     lua.execute("fire('ADDON_LOADED','ForeverFlip')")
     lua.execute("local s=ForeverFlip.db.settings;s.sniper=false;s.mode='expert'")
-    lua.execute("ForeverFlip.db.introSeen=true")
+    lua.execute("ForeverFlip.db.introSeen=true ForeverFlip.db.seenVersion=ForeverFlip.version")
     return lua
 
 

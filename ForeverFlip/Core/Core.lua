@@ -1258,7 +1258,13 @@ function E.update(elapsed)
         part(dev, "UI.highlightBrowse", F.UI.highlightBrowse)
     end
     paint = paint + (elapsed or 0)
-    if E.dirty and paint >= 0.25 and F.UI and F.UI.refresh then
+    -- While Check all or the sniper answers in the background, every answer marked the page for a
+    -- repaint and the lists and buttons redrew four times a second: they repaint twice a second
+    -- then, and at once after the player's own click.
+    local batch = F.Deals.batch
+    local background = batch and batch.active or F.Sniper.inFlight()
+    local gap = background and not E.urgent and not E.interacting() and 0.5 or 0.25
+    if E.dirty and paint >= gap and F.UI and F.UI.refresh then
         paint, E.dirty = 0, false
         part(dev, "UI.refresh", F.UI.refresh)
     end

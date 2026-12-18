@@ -183,10 +183,23 @@ class RouteCoverageTests(unittest.TestCase):
 
 
 class CheckAllControls(unittest.TestCase):
-    def test_check_all_verifies_every_survivor_by_default(self):
+    def test_check_all_screens_prices_and_verifies_the_leading_rows_by_default(self):
+        run(BULK + """
+        list(48)
+        local UI=F.UI
+        for _,d in ipairs(D.list) do d.cost,d.qty,d.found=300,5,now end
+        UI.show('deals:all')
+        UI.bulkButton:Click()
+        assert(D.batch.bulk)
+        finishLive()
+        assert(D.lastBatch.exact==D.BULK_LIVE and D.lastBatch.provisional==48-D.BULK_LIVE)
+        """)
+
+    def test_check_all_verifies_every_survivor_with_the_listings_setting(self):
         run(BULK + """
         local keys=list(48)
         local UI=F.UI
+        F.db.settings.checkAllListings=true
         for _,d in ipairs(D.list) do d.cost,d.qty,d.found=300,5,now end
         UI.show('deals:all')
         UI.bulkButton:Click()

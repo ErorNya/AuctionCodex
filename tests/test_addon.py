@@ -58,7 +58,7 @@ def runtime(open_ah=True):
     # The tests were written before the whole-deal vendor minimum and with the sniper off on a new
     # profile; both have their own tests (test_advisor.py).
     lua.execute("local s=ForeverFlip.db.settings;s.vendorMinDeal=0;s.vendorMinROI=0;s.sniper=false;s.mode='expert'")
-    lua.execute("ForeverFlip.db.introSeen=true")
+    lua.execute("ForeverFlip.db.introSeen=true ForeverFlip.db.seenVersion=ForeverFlip.version")
     # Money as letters (1g 20s 5c): the texts compared in the tests; the coins have their own test.
     lua.execute("ForeverFlip.Util.coins=false")
     if open_ah:

@@ -12,9 +12,17 @@ local icon = S.icon
 
 local SIDE_NAMES = { Alliance = "Alliance AH", Horde = "Horde AH", Neutral = "Neutral AH" }
 
+-- Each house in its faction's colour, as the header's house mark (UIStatus).
+local SIDE_COLORS = { Alliance = "6F9BFF", Horde = "F0625A", Neutral = "E0BE5C" }
+
 local function houseOf(scope)
     local side = scope and scope:match("%-(%a+)$")
-    return side and L(SIDE_NAMES[side] or side) or "?"
+    if not side then
+        return "?"
+    end
+    local name = L(SIDE_NAMES[side] or side)
+    local color = SIDE_COLORS[side]
+    return color and ("|cff" .. color .. name .. "|r") or name
 end
 
 -- Between houses

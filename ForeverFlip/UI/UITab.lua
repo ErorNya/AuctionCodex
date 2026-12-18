@@ -310,9 +310,9 @@ function UI.refreshPostAll(slice)
         return L(name) .. " (" .. #list .. ")"
     end
     UI.postAll:SetText(label("Post all", allList))
-    UI.postAll:SetEnabled(all > 0 and not F.Trade.posting and F.Trade.wayReady())
+    UI.postAll:SetEnabled(all > 0 and not F.Trade.posting and F.Trade.wayShown())
     UI.postAuction:SetText(label("Post AH-worthy", worthyList))
-    UI.postAuction:SetEnabled(worthy > 0 and not F.Trade.posting and F.Trade.wayReady())
+    UI.postAuction:SetEnabled(worthy > 0 and not F.Trade.posting and F.Trade.wayShown())
 end
 
 -- The Best column of the Sell page: where one unit brings the most, and how much.
@@ -723,7 +723,7 @@ end
 function UI.refreshPostNext(slice)
     local queue = F.Trade.toPost(slice)
     UI.postNext:SetText(L("Post next"))
-    UI.postNext:SetEnabled(#queue > 0 and not F.Trade.posting and F.Trade.wayReady())
+    UI.postNext:SetEnabled(#queue > 0 and not F.Trade.posting and F.Trade.wayShown())
     return queue
 end
 

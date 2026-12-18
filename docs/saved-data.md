@@ -50,6 +50,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `trip` | table, while a trip is under way | `{ direction = "out" \| "back", from, to, at, items = { [key] = { name, qty, bought, max, sell, net } } }` (Between houses). |
 | `carried` | table | `carried[key]` = the auction house scope stock of a trip was bought for; cleared when the trip ends. |
 | `introSeen` | boolean | The welcome page of the first opening was shown. |
+| `seenVersion` | string | The version whose notes the welcome window last showed; another version opens it on what is new. |
 | `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/ff trace off`. |
 | `traceStats` | table | Measurements by kind: `{ [kind] = { n, total, max, maxAt } }`; values are milliseconds unless the kind specifies seconds. |
 | `traceSlow` | array | Up to 25 slowest searches, sorted by duration: `{ ms, key, name, why, at }`. |

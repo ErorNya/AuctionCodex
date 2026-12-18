@@ -13,6 +13,8 @@ class ModeTests(unittest.TestCase):
         run(SIMPLE + """F.db.introSeen = nil
         UI.auctionHouseShown()
         UI.welcomeFrame.simpleChoice:Click()
+        UI.welcomeFrame.go(5)
+        UI.welcomeFrame.nextButton:Click()
         assert(F.db.settings.openSimple and UI.simple:IsShown())
         fire('AUCTION_HOUSE_CLOSED')
         assert(not UI.simple:IsShown())
@@ -25,6 +27,7 @@ class ModeTests(unittest.TestCase):
         UI.auctionHouseShown()
         assert(UI.welcomeFrame:IsShown() and F.db.introSeen)
         UI.welcomeFrame.expertChoice:Click()
+        UI.welcomeFrame.skip:Click()
         assert(not UI.welcomeFrame:IsShown() and F.db.settings.mode == 'expert')
         UI.auctionHouseShown()
         assert(not UI.welcomeFrame:IsShown() and not (UI.simple and UI.simple:IsShown()))""")

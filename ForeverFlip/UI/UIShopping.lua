@@ -5,13 +5,24 @@ local button, text, edit = UI.shared.button, UI.shared.text, UI.shared.editbox
 local icon = UI.shared.icon
 local S = F.Shopping
 
--- Selecting a row asks about this exact key, including an equipment suffix.
--- Re-selecting it repeats the check. It never submits a purchase.
-function UI.selectShopping(key)
+-- Selecting a row asks about this exact key, including an equipment suffix. It never submits a
+-- purchase. Clicking the selected row again, or Buy while the server is busy, left a check under
+-- way or a fresh one alone: each click threw the checked lots away and searched again, and the list
+-- kept showing "checking". Check price (`force`) always checks again.
+function UI.selectShopping(key, force)
     if not key or not S.saved(key) or UI.shopHidden then
         return
     end
+    local again = UI.shopSelected == key
     UI.shopSelected, UI.shopSelectedAt = key, F.Engine.clock()
+    if not force and again then
+        local d = S.savedDeal(key)
+        local fresh = d and d.verified and F.Engine.clock() - d.verified <= F.Deals.FRESH
+        if F.Deals.pending(key) or fresh then
+            UI.refresh()
+            return
+        end
+    end
     F.Trade.checkSelection(key)
     UI.refresh()
 end
@@ -104,7 +115,7 @@ function UI.createShoppingActions(p, list)
         UI.theme.variant(UI.shopBuy, "primary", true)
     end
     UI.shopCheck = action("Check price", 111, UI.shopBuy, function()
-        UI.selectShopping(UI.shopSelected)
+        UI.selectShopping(UI.shopSelected, true)
     end)
     UI.shopCancel = action("Cancel", 94, UI.shopBuy, function()
         F.Trade.cancel()

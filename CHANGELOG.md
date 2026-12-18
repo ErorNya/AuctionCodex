@@ -7,6 +7,35 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A setup window on the first visit to the auction house, and what is new after each update.**
+  Five steps: the release notes, the look (Modern or Classic 3.5, simple or expert mode, window
+  size), a trading preset, spending limits and helpers (sniper, deal banner, sound, tooltip prices,
+  automatic scan). **Skip setup** keeps the defaults; after an update the window opens once on the
+  notes, and **Next** walks through the setup again.
+- **A click on the deal banner opens that deal.** Deals opens on All with the deal selected,
+  scrolled into view and checked, so Buy is the next click. Pointing at the banner keeps it on
+  screen; a right-click closes it. A shopping-list find opens the Shopping list.
+- **Est./day and Sure show an estimate for plain items with no sales of their own,** from similar
+  items at about the same price, greyed with ~. Many deals showed only "-" there.
+
+### Changed
+
+- **Check all on a large Deals list checks every price in one query and the listings of the 10
+  leading offers,** as the guide says. It checked each of 110 listings one by one, which took minutes.
+  Shift-click still checks every listing, and buying always checks its own lots first.
+- **Neutral, Alliance and Horde auction houses have their colours** on Between houses' route line.
+- **Post, Cancel and Bid stay pressable while Check all or the sniper search in the background,**
+  because they blinked on and off with every search. A click while the server is busy makes the
+  background searches rest, and the next click goes through.
+- **Clicking the selected Shopping list row again keeps its fresh check** instead of searching again,
+  so the list no longer stays on "checking". **Check price** still checks again.
+- Pages redraw twice a second while Check all or the sniper work in the background (four times
+  before), and at once after your own click.
+- Coins in tables use the next sharper picture size, because a coin stretched a fraction of a pixel
+  past its picture looked blurred at 80% and 117% window size.
+
 ### Fixed
 
 - **Sync finds your characters' auction houses again.** It compared the game's folder

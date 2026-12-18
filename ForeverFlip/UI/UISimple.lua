@@ -138,83 +138,556 @@ function UI.setMode(mode)
     end
 end
 
-local STEPS = {
-    { "scan-search", "Scan the market", "Start a full scan to compare prices across the auction house." },
-    { "shopping-cart", "Check an offer", "Select a deal to check the live listings before you buy." },
-    { "tag", "Set a price", "Review the suggested price and duration before posting." },
+-- The welcome window: the first opening walks through a short setup, and after an update it opens
+-- on what is new. Five steps on a rail at the left: Welcome (the release notes), Look (interface,
+-- workspace, window size), Trading (the five presets), Limits (spending) and Helpers (sniper, deal
+-- banner, tooltip prices, automatic scan). A choice of preset, limit or helper applies at once; the
+-- workspace on Finish, and the interface after a reload, as Settings does. Nothing here buys or posts.
+local WELCOME_W, WELCOME_H, RAIL_W = 760, 548, 186
+local WELCOME_STEPS = {
+    { "sparkles", "Welcome" },
+    { "layout-grid", "Look" },
+    { "target", "Trading" },
+    { "wallet", "Limits" },
+    { "settings", "Helpers" },
+}
+local PRESET_NOTES = {
+    careful = { "target", "Higher margins" },
+    balanced = { "chart-no-axes-column-increasing", "Moderate limits" },
+    aggressive = { "trending-up", "More opportunities" },
+    hardcore = { "wallet", "Keep more gold" },
+    vendorHunter = { "shopping-bag", "Small vendor profits" },
+}
+local SHARES = { 0.25, 0.4, 0.65, 0.8, 0.95 }
+local SCALES = { 80, 90, 100, 110 }
+local HELPERS = {
+    { "sniper", "Sniper", "Looks for cheap new listings between full scans." },
+    { "alerts", "Deal banner", "A banner for each new deal. Click it to open the deal." },
+    { "alertSound", "Deal sound", "A sound and a taskbar flash when a deal appears." },
+    { "tooltipPrices", "Prices in tooltips", "Price history and sales lines in item tooltips." },
+    { "autoScan", "Automatic full scan", "A full scan every 15 minutes while the auction house is open." },
 }
 
-function UI.showWelcome()
+-- A selectable card: a panel with an icon, a title and a line under it, tinted when chosen.
+local function welcomeCard(parent, th, iconName, title, detail, width, height, onClick)
+    local c = th.rgb
+    local card = CreateFrame("Button", nil, parent)
+    card:SetSize(width, height)
+    th.panel(card, c.ink, c.line)
+    local hover = th.rect(card, "HIGHLIGHT", 0, c.white, 0.05)
+    hover:SetAllPoints(card)
+    local tint = th.rect(card, "ARTWORK", 0, c.blue, 0.14)
+    tint:SetAllPoints(card)
+    local edge = th.rect(card, "ARTWORK", 1, c.blue)
+    edge:SetPoint("BOTTOMLEFT", 1, 1)
+    edge:SetPoint("BOTTOMRIGHT", -1, 1)
+    edge:SetHeight(2)
+    local picture = card:CreateTexture(nil, "OVERLAY")
+    th.asset(picture, "icon-" .. iconName, 16, 16)
+    picture:SetSize(16, 16)
+    picture:SetPoint("TOPLEFT", 12, -12)
+    local name = card:CreateFontString(nil, "OVERLAY")
+    name:SetFontObject(th.strong("CodexWelcomeCardName", 13, c.white))
+    name:SetPoint("TOPLEFT", 36, -11)
+    name:SetPoint("RIGHT", card, "RIGHT", -8, 0)
+    name:SetJustifyH("LEFT")
+    name:SetWordWrap(false)
+    name:SetText(L(title))
+    local line = card:CreateFontString(nil, "OVERLAY")
+    line:SetFontObject(th.text("CodexWelcomeCardLine", 11, c.muted))
+    line:SetPoint("TOPLEFT", 12, -36)
+    line:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+    line:SetJustifyH("LEFT")
+    line:SetJustifyV("TOP")
+    line:SetText(L(detail))
+    card.line = line
+    function card.select(on)
+        tint:SetShown(on)
+        edge:SetShown(on)
+        local color = on and c.word or c.white
+        picture:SetVertexColor(color[1], color[2], color[3])
+        name:SetTextColor(color[1], color[2], color[3])
+    end
+    card:SetScript("OnClick", function(self)
+        F.Engine.input()
+        onClick(self)
+    end)
+    card.select(false)
+    return card
+end
+
+-- A row of small toggle buttons (window size, share per deal): the chosen one shows as on.
+local function chips(parent, th, values, label, width, onPick)
+    local row = {}
+    for i, value in ipairs(values) do
+        local b = button(parent, label(value), width, function()
+            onPick(value)
+        end)
+        b:SetHeight(28)
+        if i > 1 then
+            b:SetPoint("LEFT", row[i - 1], "RIGHT", 6, 0)
+        end
+        b.value = value
+        row[i] = b
+    end
+    function row.select(current)
+        for _, b in ipairs(row) do
+            th.variant(b, b.value == current and "cell-on" or "cell", true)
+        end
+    end
+    return row
+end
+
+-- The reload question of Settings -> Interface, for a change of interface made here.
+local function askReload()
+    if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
+        F.Engine.notify(L("Applies after /reload"))
+        return
+    end
+    StaticPopupDialogs.FOREVERFLIP_INTERFACE = {
+        text = L("Interface saved for all Forever Flip windows. Reload now to apply it?"),
+        button1 = L("Reload now"),
+        button2 = L("Later"),
+        OnAccept = function()
+            ReloadUI()
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    StaticPopup_Show("FOREVERFLIP_INTERFACE")
+end
+
+local function buildWelcome()
+    local th = UI.theme
+    local c = th.rgb
+    local w = window("ForeverFlipWelcome", WELCOME_W, WELCOME_H, U.name)
+    UI.scaleWindow(w, WELCOME_W, WELCOME_H)
+    w:SetFrameStrata("DIALOG")
+    w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    w.choice = {}
+    local function fs(parent, font, value, justify)
+        local f = parent:CreateFontString(nil, "OVERLAY")
+        f:SetFontObject(font)
+        f:SetJustifyH(justify or "LEFT")
+        f:SetJustifyV("TOP")
+        f:SetText(value and L(value) or "")
+        return f
+    end
+    local title = th.strong("CodexWelcomeHeading", 18, c.white)
+    local sub = th.text("CodexWelcomeSub", 12, c.muted)
+    local body = th.text("CodexWelcomeBody", 12, c.soft)
+    local section = th.strong("CodexWelcomeSection", 12, c.word)
+
+    -- The rail: the steps, the current one marked.
+    local rail = CreateFrame("Frame", nil, w)
+    rail:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -60)
+    rail:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 66)
+    rail:SetWidth(RAIL_W)
+    th.panel(rail, c.plate, c.line)
+    local version = fs(rail, th.text("CodexWelcomeVersion", 11, c.dim), nil, "LEFT")
+    version:SetPoint("BOTTOMLEFT", rail, "BOTTOMLEFT", 14, 12)
+    version:SetText(U.name .. " " .. tostring(F.version))
+    w.stepButtons = {}
+    for i, step in ipairs(WELCOME_STEPS) do
+        local b = CreateFrame("Button", nil, rail)
+        b:SetSize(RAIL_W - 12, 38)
+        b:SetPoint("TOPLEFT", rail, "TOPLEFT", 6, -8 - (i - 1) * 42)
+        local hover = th.rect(b, "HIGHLIGHT", 0, c.white, 0.05)
+        hover:SetAllPoints(b)
+        local on = th.rect(b, "ARTWORK", 0, c.blue, 0.16)
+        on:SetAllPoints(b)
+        local bar = th.rect(b, "ARTWORK", 1, c.blue)
+        bar:SetPoint("TOPLEFT", 0, 0)
+        bar:SetPoint("BOTTOMLEFT", 0, 0)
+        bar:SetWidth(3)
+        local number = fs(b, th.text("CodexWelcomeStepNo", 11, c.dim), nil, "CENTER")
+        number:SetPoint("LEFT", b, "LEFT", 12, 0)
+        number:SetSize(16, 16)
+        number:SetJustifyV("MIDDLE")
+        number:SetText(tostring(i))
+        local picture = b:CreateTexture(nil, "OVERLAY")
+        th.asset(picture, "icon-" .. step[1], 16, 16)
+        picture:SetSize(16, 16)
+        picture:SetPoint("LEFT", b, "LEFT", 34, 0)
+        local name = fs(b, th.strong("CodexWelcomeStep", 13, c.white), step[2])
+        name:SetPoint("LEFT", b, "LEFT", 58, 0)
+        name:SetJustifyV("MIDDLE")
+        function b.select(active)
+            on:SetShown(active)
+            bar:SetShown(active)
+            local color = active and c.word or c.muted
+            picture:SetVertexColor(color[1], color[2], color[3])
+            name:SetTextColor(
+                active and c.white[1] or c.muted[1],
+                active and c.white[2] or c.muted[2],
+                active and c.white[3] or c.muted[3]
+            )
+        end
+        b:SetScript("OnClick", function()
+            F.Engine.input()
+            w.go(i)
+        end)
+        w.stepButtons[i] = b
+    end
+
+    -- The pages, each filling the area right of the rail.
+    w.pages = {}
+    local function page(i, heading, lead)
+        local p = CreateFrame("Frame", nil, w)
+        p:SetPoint("TOPLEFT", rail, "TOPRIGHT", 22, 0)
+        p:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -22, 66)
+        p.heading = fs(p, title, heading)
+        p.heading:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -2)
+        p.heading:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+        p.lead = fs(p, sub, lead)
+        p.lead:SetPoint("TOPLEFT", p.heading, "BOTTOMLEFT", 0, -6)
+        p.lead:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+        p:Hide()
+        w.pages[i] = p
+        return p
+    end
+    local span = WELCOME_W - RAIL_W - 16 - 44
+
+    -- 1. Welcome: three steps of trading for a new player, the release notes for everyone.
+    local hello =
+        page(1, "Welcome to Forever Flip", "A few choices and you are ready. Every trade still needs your click.")
+    w.hello = hello
+    local notes = CreateFrame("Frame", nil, hello)
+    notes:SetPoint("TOPLEFT", hello, "TOPLEFT", 0, -62)
+    notes:SetPoint("BOTTOMRIGHT", hello, "BOTTOMRIGHT", 0, 0)
+    th.panel(notes, c.ink, c.line)
+    w.notes = notes
+    w.noteLines = {}
+    function w.fillNotes(mode)
+        for _, line in ipairs(w.noteLines) do
+            line:Hide()
+        end
+        local index = 0
+        local function add(font, value, indent, gap)
+            index = index + 1
+            local line = w.noteLines[index]
+            if not line then
+                line = notes:CreateFontString(nil, "OVERLAY")
+                line:SetJustifyH("LEFT")
+                line:SetJustifyV("TOP")
+                w.noteLines[index] = line
+            end
+            line:SetFontObject(font)
+            line:ClearAllPoints()
+            if index == 1 then
+                line:SetPoint("TOPLEFT", notes, "TOPLEFT", 16 + indent, -14)
+            else
+                line:SetPoint(
+                    "TOPLEFT",
+                    w.noteLines[index - 1],
+                    "BOTTOMLEFT",
+                    indent - (w.noteLines[index - 1].indent or 0),
+                    -gap
+                )
+            end
+            line.indent = indent
+            line:SetWidth(span - 32 - indent)
+            line:SetText(value)
+            line:Show()
+        end
+        local entries = F.changesSince and F.changesSince(mode == "update" and F.db.seenVersion or nil, 2) or {}
+        for n, entry in ipairs(entries) do
+            add(section, string.format(L("What's new in %s"), entry.version), 0, n > 1 and 14 or 0)
+            for _, item in ipairs(entry.lines) do
+                add(body, "•  " .. L(item), 0, 7)
+            end
+        end
+        if #entries == 0 then
+            add(body, L("No release notes for this version."), 0, 0)
+        end
+    end
+
+    -- 2. Look: interface, workspace and window size.
+    local look = page(2, "How Forever Flip looks", "Pick the interface and the workspace you start in.")
+    local half = math.floor((span - 12) / 2)
+    local styleHead = fs(look, section, "Interface")
+    styleHead:SetPoint("TOPLEFT", look, "TOPLEFT", 0, -62)
+    w.modernCard = welcomeCard(
+        look,
+        th,
+        "sparkles",
+        "Modern",
+        "The dark Forever Flip window with charts and tiles.",
+        half,
+        78,
+        function()
+            w.choice.classic = false
+            w.refreshPage()
+        end
+    )
+    w.modernCard:SetPoint("TOPLEFT", styleHead, "BOTTOMLEFT", 0, -8)
+    w.classicCard = welcomeCard(
+        look,
+        th,
+        "book",
+        "Classic 3.5",
+        "The game's own frames and colours. Applies after a reload.",
+        half,
+        78,
+        function()
+            w.choice.classic = true
+            w.refreshPage()
+        end
+    )
+    w.classicCard:SetPoint("LEFT", w.modernCard, "RIGHT", 12, 0)
+    local modeHead = fs(look, section, "Workspace")
+    modeHead:SetPoint("TOPLEFT", w.modernCard, "BOTTOMLEFT", 0, -18)
+    w.simpleCard = welcomeCard(
+        look,
+        th,
+        "list",
+        "Simple mode",
+        "A compact list beside Buy for quick purchases and sales.",
+        half,
+        78,
+        function()
+            w.choice.mode = "simple"
+            w.refreshPage()
+        end
+    )
+    w.simpleCard:SetPoint("TOPLEFT", modeHead, "BOTTOMLEFT", 0, -8)
+    w.expertCard = welcomeCard(
+        look,
+        th,
+        "expert",
+        "Expert mode",
+        "All strategies, price charts and detailed trading controls.",
+        half,
+        78,
+        function()
+            w.choice.mode = "expert"
+            w.refreshPage()
+        end
+    )
+    w.expertCard:SetPoint("LEFT", w.simpleCard, "RIGHT", 12, 0)
+    local sizeHead = fs(look, section, "Window size")
+    sizeHead:SetPoint("TOPLEFT", w.simpleCard, "BOTTOMLEFT", 0, -18)
+    w.scaleChips = chips(
+        look,
+        th,
+        SCALES,
+        function(v)
+            return v .. "%"
+        end,
+        64,
+        function(v)
+            UI.setUIScale(v)
+            w.refreshPage()
+        end
+    )
+    w.scaleChips[1]:SetPoint("TOPLEFT", sizeHead, "BOTTOMLEFT", 0, -8)
+
+    -- 3. Trading: the five presets of Settings -> Presets.
+    local trade =
+        page(3, "Your trading profile", "Sets the eight deal thresholds. You can fine-tune them in Settings later.")
+    w.presetCards = {}
+    local third = math.floor((span - 24) / 3)
+    for i, name in ipairs(UI.PRESET_ORDER or {}) do
+        local spec, note = UI.PRESETS[name], PRESET_NOTES[name] or { "target", "" }
+        local detail = L(note[2])
+            .. "\n"
+            .. string.format(L("%d%% ROI · %d%% per deal"), spec.minROI * 100, spec.spendShare * 100)
+        local card = welcomeCard(trade, th, note[1], UI.PRESET_LABELS[name], detail, third, 86, function()
+            UI.applyPreset(name)
+            w.refreshPage()
+        end)
+        card.line:SetText(detail)
+        local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+        card:SetPoint("TOPLEFT", trade, "TOPLEFT", col * (third + 12), -62 - row * 98)
+        card.preset = name
+        w.presetCards[#w.presetCards + 1] = card
+    end
+
+    -- 4. Limits: what a visit may spend and what one deal may take of the money on hand.
+    local limits = page(4, "Spending limits", "Forever Flip never buys above these, whatever the deal.")
+    local visitHead = fs(limits, section, "Gold one auction house visit may spend")
+    visitHead:SetPoint("TOPLEFT", limits, "TOPLEFT", 0, -62)
+    w.visit = editbox(limits, 120)
+    w.visit:SetPoint("TOPLEFT", visitHead, "BOTTOMLEFT", 4, -10)
+    w.visit:SetNumeric(true)
+    local function saveVisit(self)
+        local gold = tonumber(self:GetText())
+        F.db.settings.spendLimit = gold and math.max(0, math.floor(gold)) or 0
+        self:SetText(tostring(F.db.settings.spendLimit))
+    end
+    w.visit:SetScript("OnEditFocusLost", saveVisit)
+    w.visit:SetScript("OnTextChanged", function(self, typed)
+        local gold = typed and tonumber(self:GetText())
+        if gold then
+            F.db.settings.spendLimit = math.max(0, math.floor(gold))
+        end
+    end)
+    w.visit:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+    end)
+    local visitNote = fs(limits, sub, "Gold. 0 means no limit.")
+    visitNote:SetPoint("LEFT", w.visit, "RIGHT", 12, 0)
+    local shareHead = fs(limits, section, "Share of your gold one deal may use")
+    shareHead:SetPoint("TOPLEFT", w.visit, "BOTTOMLEFT", -4, -22)
+    w.shareChips = chips(
+        limits,
+        th,
+        SHARES,
+        function(v)
+            return math.floor(v * 100 + 0.5) .. "%"
+        end,
+        64,
+        function(v)
+            F.db.settings.spendShare = v
+            if F.Scan.onSettings then
+                F.Scan.onSettings(true)
+            end
+            w.refreshPage()
+        end
+    )
+    w.shareChips[1]:SetPoint("TOPLEFT", shareHead, "BOTTOMLEFT", 0, -8)
+    local limitNote = fs(limits, sub, "A smaller share keeps more gold in your bags for the next deal.")
+    limitNote:SetPoint("TOPLEFT", w.shareChips[1], "BOTTOMLEFT", 0, -14)
+    limitNote:SetPoint("RIGHT", limits, "RIGHT", 0, 0)
+
+    -- 5. Helpers: what runs for you while the auction house is open.
+    local helpers = page(5, "Helpers", "Turn on what should work for you. Each one can be changed in Settings.")
+    w.helperCards = {}
+    for i, h in ipairs(HELPERS) do
+        local card = welcomeCard(
+            helpers,
+            th,
+            i == 1 and "crosshair" or i == 4 and "search" or i == 5 and "refresh-cw" or "sparkles",
+            h[2],
+            h[3],
+            half,
+            62,
+            function()
+                UI.optionSet(h[1], not UI.optionChecked(h[1]))
+                w.refreshPage()
+            end
+        )
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        card:SetPoint("TOPLEFT", helpers, "TOPLEFT", col * (half + 12), -62 - row * 72)
+        card.setting = h[1]
+        w.helperCards[i] = card
+    end
+
+    -- The foot: Skip on the left, Back and Next (Finish on the last step) on the right.
+    local foot = th.rect(w, "ARTWORK", 0, c.line)
+    foot:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 58)
+    foot:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -16, 58)
+    foot:SetHeight(1)
+    w.skip = button(w, "Skip setup", 120, function()
+        w.finish()
+    end)
+    w.skip:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 16)
+    w.nextButton = button(w, "Next", 140, function()
+        if w.step >= #WELCOME_STEPS then
+            w.finish()
+        else
+            w.go(w.step + 1)
+        end
+    end)
+    w.nextButton:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -16, 16)
+    th.variant(w.nextButton, "primary", true)
+    w.back = button(w, "Back", 100, function()
+        w.go(w.step - 1)
+    end)
+    w.back:SetPoint("RIGHT", w.nextButton, "LEFT", -8, 0)
+    w.dots = fs(w, th.text("CodexWelcomeDots", 11, c.dim), nil, "CENTER")
+    w.dots:SetPoint("BOTTOM", w, "BOTTOM", RAIL_W / 2, 26)
+
+    function w.refreshPage()
+        local s = F.db.settings
+        for i, b in ipairs(w.stepButtons) do
+            b.select(i == w.step)
+        end
+        for i, p in ipairs(w.pages) do
+            p:SetShown(i == w.step)
+        end
+        local classic = w.choice.classic
+        if classic == nil then
+            classic = s.classicUI == true
+        end
+        w.modernCard.select(not classic)
+        w.classicCard.select(classic)
+        local mode = w.choice.mode or (s.openSimple and "simple" or "expert")
+        w.simpleCard.select(mode == "simple")
+        w.expertCard.select(mode == "expert")
+        local scale = UI.uiScalePercent and UI.uiScalePercent() or 100
+        w.scaleChips.select(scale)
+        local active = UI.currentPreset and UI.currentPreset()
+        for _, card in ipairs(w.presetCards) do
+            card.select(card.preset == active)
+        end
+        if not w.visit:HasFocus() then
+            w.visit:SetText(tostring(tonumber(s.spendLimit) or 0))
+        end
+        w.shareChips.select(s.spendShare)
+        for _, card in ipairs(w.helperCards) do
+            card.select(UI.optionChecked(card.setting))
+        end
+        w.back:SetEnabled(w.step > 1)
+        w.nextButton:SetText(L(w.step >= #WELCOME_STEPS and "Finish" or "Next"))
+        w.dots:SetText(string.format(L("Step %d of %d"), w.step, #WELCOME_STEPS))
+    end
+    function w.go(i)
+        w.step = math.max(1, math.min(#WELCOME_STEPS, i))
+        w.refreshPage()
+    end
+    -- Finish (or Skip): the workspace chosen opens now, a new interface after the reload question.
+    function w.finish()
+        local s = F.db.settings
+        if w.visit:HasFocus() then
+            w.visit:ClearFocus()
+        end
+        saveVisit(w.visit)
+        F.db.introSeen, F.db.seenVersion = true, F.version
+        w:Hide()
+        local mode = w.choice.mode
+        if mode then
+            s.openSimple = mode == "simple"
+            s.startTab = "codex"
+            UI.setMode(mode)
+        end
+        local classic = w.choice.classic
+        if classic ~= nil and classic ~= (s.classicUI == true) then
+            s.classicUI = classic or nil
+            askReload()
+        end
+        UI.refresh()
+    end
+    -- The two workspace cards stand for the old page's two choices (simpleChoice, expertChoice).
+    w.simpleChoice, w.expertChoice = w.simpleCard, w.expertCard
+    w:HookScript("OnHide", function()
+        F.db.seenVersion = F.version
+    end)
+    return w
+end
+
+-- `mode`: "update" opens on what is new since the version last seen; otherwise the setup from its
+-- first step (the first opening, the launcher's Welcome window button).
+function UI.showWelcome(mode)
     local w = UI.welcomeFrame
     if not w then
-        local th, width, height = UI.theme, 558, 468
-        local c = th.rgb
-        w = window("ForeverFlipWelcome", width, height, U.name)
-        UI.scaleWindow(w, width, height)
-        w:SetFrameStrata("DIALOG")
-        w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        local function line(parent, value, font, x, y, span, h, justify)
-            local fs = parent:CreateFontString(nil, "OVERLAY")
-            fs:SetFontObject(font)
-            fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-            fs:SetSize(span, h)
-            fs:SetJustifyH(justify or "LEFT")
-            fs:SetJustifyV("MIDDLE")
-            fs:SetText(L(value))
-            return fs
-        end
-        local body = th.text("CodexWelcomeBody", 12, c.muted)
-        local title = th.strong("CodexWelcomeTitle", 14, c.white)
-        local panel = CreateFrame("Frame", nil, w)
-        panel:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -67)
-        panel:SetSize(width - 40, 186)
-        th.panel(panel)
-        for i, step in ipairs(STEPS) do
-            local y = (i - 1) * 62
-            if i > 1 then
-                local rule = th.rect(panel, "ARTWORK", 0, c.line)
-                rule:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -y)
-                rule:SetSize(width - 72, 1)
-            end
-            local tile = th.rect(panel, "BACKGROUND", 2, c.goldFill)
-            tile:SetSize(36, 36)
-            tile:SetPoint("TOPLEFT", panel, "TOPLEFT", 15, -y - 13)
-            local picture = panel:CreateTexture(nil, "ARTWORK")
-            picture:SetSize(20, 20)
-            th.asset(picture, step[1])
-            picture:SetVertexColor(unpack(c.gold))
-            picture:SetPoint("CENTER", tile, "CENTER", 0, 0)
-            line(panel, step[2], title, 65, y + 9, width - 122, 20)
-            line(panel, step[3], body, 65, y + 29, width - 122, 24)
-        end
-        w.heading =
-            line(w, "Choose your workspace", th.strong("CodexWelcomeMode", 17, c.white), 20, 272, width - 40, 24)
-        line(w, "You can switch modes at any time. Every trade needs your click.", body, 20, 298, width - 40, 22)
-        local function choice(x, mode, label, detail)
-            local card = CreateFrame("Frame", nil, w)
-            card:SetSize(253, 112)
-            card:SetPoint("TOPLEFT", w, "TOPLEFT", x, -335)
-            th.panel(card)
-            line(card, detail, th.text("CodexWelcomeChoice", 12, c.soft), 14, 8, 225, 48, "CENTER")
-            local b = action(card, label, 225, function()
-                w:Hide()
-                F.db.settings.openSimple = mode == "simple"
-                F.db.settings.startTab = "codex"
-                UI.setMode(mode)
-            end)
-            b.labelHeight = 35
-            b:SetHeight(35)
-            b:SetPoint("BOTTOM", card, "BOTTOM", 0, 14)
-            if mode == "expert" then
-                th.variant(b, "primary", true)
-            end
-            return b
-        end
-        w.simpleChoice = choice(20, "simple", "Simple mode", "A compact list beside Buy for quick purchases and sales.")
-        w.expertChoice =
-            choice(285, "expert", "Expert mode", "All strategies, price charts and detailed trading controls.")
+        w = buildWelcome()
         UI.welcomeFrame = w
     end
+    w.choice = {}
+    local update = mode == "update"
+    w.hello.heading:SetText(
+        update and string.format(L("Forever Flip is updated to %s"), tostring(F.version))
+            or L("Welcome to Forever Flip")
+    )
+    w.hello.lead:SetText(
+        update and L("Here is what changed. Next walks through the setup again, if you like.")
+            or L("A few choices and you are ready. Every trade still needs your click.")
+    )
+    w.skip:SetText(L(update and "Close" or "Skip setup"))
+    w.fillNotes(mode)
+    w.go(1)
     w:Show()
 end
 
@@ -236,6 +709,13 @@ local function unveil(win)
     end)
 end
 
+-- After an update the welcome opens once on what is new (F.db.seenVersion, set when it closes).
+local function newsAfterUpdate()
+    if F.db.introSeen and F.db.seenVersion ~= F.version then
+        UI.showWelcome("update")
+    end
+end
+
 function UI.auctionHouseShown()
     local first = not F.db.introSeen
     local s = F.db.settings
@@ -244,6 +724,7 @@ function UI.auctionHouseShown()
     end
     if not first and s.openSimple then
         UI.setMode("simple")
+        newsAfterUpdate()
         return
     end
     s.mode = "expert"
@@ -252,6 +733,7 @@ function UI.auctionHouseShown()
     end
     if not first and s.startTab == "buy" then
         UI.win.show("buy")
+        newsAfterUpdate()
         return
     end
     UI.win.show("codex")
@@ -261,6 +743,8 @@ function UI.auctionHouseShown()
     if first then
         F.db.introSeen = true
         UI.showWelcome()
+    else
+        newsAfterUpdate()
     end
 end
 
@@ -1341,7 +1825,7 @@ function UI.refreshSimple()
                 or F.Trade.postReady(list) and L("Post next")
                 or L("Check prices, then post")
         )
-        w.main:SetEnabled(#list > 0 and not F.Trade.posting and F.Trade.wayReady())
+        w.main:SetEnabled(#list > 0 and not F.Trade.posting and F.Trade.wayShown())
     else
         w.main:SetText(L("Cancel auction"))
         w.main:SetEnabled(cancelTarget() ~= nil or #F.Trade.undercutList() > 0)

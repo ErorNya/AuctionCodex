@@ -673,7 +673,7 @@ end
 
 local noticeAnchors = { TOP = { 0, -12 }, BOTTOM = { 0, 12 }, LEFT = { 12, 0 }, RIGHT = { -12, 0 } }
 
-function UI.showDealNotice(name, profit)
+function UI.showDealNotice(name, profit, key)
     local s, frame = F.db.settings, UI.dealNotice
     if not s.alerts then
         return
@@ -683,8 +683,36 @@ function UI.showDealNotice(name, profit)
         UI.dealNotice = frame
         frame:SetFrameStrata("DIALOG")
         frame:SetSize(388, 36)
-        frame:EnableMouse(false)
+        -- A click opens the deal (UI.openNoticeDeal); pointing at it holds it on screen.
+        frame:EnableMouse(true)
         UI.theme.panel(frame)
+        local hover = UI.theme.rect(frame, "HIGHLIGHT", 0, UI.theme.rgb.white, 0.06)
+        hover:SetAllPoints(frame)
+        frame:SetScript("OnMouseUp", function(self, mouse)
+            if mouse == "RightButton" then
+                self:Hide()
+                return
+            end
+            F.Engine.input()
+            if self.key and UI.openNoticeDeal and UI.openNoticeDeal(self.key) then
+                self:Hide()
+            end
+        end)
+        frame:SetScript("OnEnter", function(self)
+            self.noticeHeld = true
+            self:SetAlpha(1)
+            if GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(L("Click to open this deal. Right-click to close."), 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        frame:SetScript("OnLeave", function(self)
+            self.noticeHeld = nil
+            if GameTooltip then
+                GameTooltip:Hide()
+            end
+        end)
         local mark = UI.theme.rect(frame, "ARTWORK", 1, UI.theme.rgb.green)
         mark:SetPoint("TOPLEFT", 1, -1)
         mark:SetPoint("BOTTOMLEFT", 1, 1)
@@ -696,6 +724,9 @@ function UI.showDealNotice(name, profit)
         frame.caption:SetPoint("RIGHT", frame.gain, "LEFT", -12, 0)
         frame.caption:SetWordWrap(false)
         frame:SetScript("OnUpdate", function(self, dt)
+            if rawget(self, "noticeHeld") then
+                return
+            end
             self.remaining = self.remaining - dt
             if self.remaining <= 0 or not F.db.settings.alerts then
                 self:Hide()
@@ -708,6 +739,7 @@ function UI.showDealNotice(name, profit)
     local offset = noticeAnchors[point]
     frame:ClearAllPoints()
     frame:SetPoint(point, UIParent, point, offset[1], offset[2])
+    frame.key = key
     frame.caption:SetText(name)
     frame.gain:SetText(UI.C.good .. "+" .. U.exactMoney(profit) .. "|r")
     frame.remaining = U.clamp(tonumber(s.alertDuration) or 4, 2, 8)

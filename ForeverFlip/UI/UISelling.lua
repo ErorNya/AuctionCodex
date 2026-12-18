@@ -950,7 +950,7 @@ function UI.hasStatusTargets()
 end
 
 UI.checkAllHint =
-    "Checks every eligible offer. On large lists Ctrl-click for a quick price check of all items and exact checks of the leading offers. Shift-click for all listings."
+    "Checks the prices of every offer and the listings of the leading ones. Shift-click checks every listing."
 
 function UI.checkBatch(scope, keys, verifyDeals, pricesOnly)
     local bulk = verifyDeals == true
@@ -959,7 +959,12 @@ function UI.checkBatch(scope, keys, verifyDeals, pricesOnly)
     if pricesOnly and not bulk then
         return false
     end
-    local fast = bulk and (pricesOnly or IsControlKeyDown and IsControlKeyDown())
+    -- On a large list the quick check is the default: one price query for every item, then the
+    -- exact listings of the D.BULK_LIVE leading offers. Checking each listing one by one took
+    -- minutes (110 listings at the throttle's pace); Shift-click still checks every listing, and a
+    -- purchase always checks its own lots first. The `checkAllListings` setting brings back the old way.
+    local quick = not F.db.settings.checkAllListings or IsControlKeyDown and IsControlKeyDown()
+    local fast = bulk and (pricesOnly or quick)
     local started =
         F.Deals.startBatch(scope, keys, verifyDeals, bulk, bulk and (fast and F.Deals.BULK_LIVE or #keys) or nil)
     if started and started > 0 then
@@ -1519,7 +1524,7 @@ local function refreshSell(slice)
     end
     UI.sellBox.set(lines, measured or item.key)
     UI.sellSureButton:SetEnabled(U.parseMoney(UI.sellCheckPrice:GetText() or "") ~= nil)
-    UI.postButton:SetEnabled(UI.sellPrice:GetText() ~= "" and F.Trade.wayReady())
+    UI.postButton:SetEnabled(UI.sellPrice:GetText() ~= "" and F.Trade.wayShown())
     UI.postButton:SetText(F.Trade.pendingPost and L("Confirm post") or L("Post"))
 end
 
@@ -2375,7 +2380,7 @@ local function refreshAuctions()
     end
     UI.auctionText:SetText(table.concat(lines, "  •  "))
     UI.searchOwned:SetEnabled(searchable and not F.Deals.pending(selected.key) or false)
-    UI.cancelAuction:SetEnabled(selected ~= nil and not selected.sold and F.Trade.wayReady())
+    UI.cancelAuction:SetEnabled(selected ~= nil and not selected.sold and F.Trade.wayShown())
     UI.checkOwned:SetEnabled(#owned > 0 and queue == 0)
 end
 

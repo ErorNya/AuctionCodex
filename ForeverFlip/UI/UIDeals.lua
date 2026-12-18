@@ -2273,6 +2273,28 @@ function UI.refreshRun()
     run:fitLabel()
 end
 
+-- A click on the deal banner: Forever Flip's Deals page on All with that deal selected, scrolled
+-- into view and checked, so Buy is one more click away. Away from the auction house only the
+-- page is remembered: nothing can be bought there.
+function UI.openNoticeDeal(key)
+    if not key or not F.AH.isOpen() then
+        return false
+    end
+    if UI.simpleMode and UI.simpleMode() then
+        UI.setMode("expert")
+    elseif UI.win and UI.win.show then
+        UI.win.show("codex")
+    end
+    if not F.Deals.get(key, "all") then
+        UI.openShopping(key) -- a shopping-list find
+        return true
+    end
+    UI.show("deals:all")
+    UI.revealDeal = key
+    UI.selectDeal(key, true)
+    return true
+end
+
 function UI.selectDeal(key, clicked)
     F.Engine.input()
     F.Deals.vendorApproval = nil
@@ -3845,6 +3867,16 @@ function UI.refreshDeals(scrolled)
         if result then
             check = { key = selectedDeal.key, price = UI.dealCheck.price, result = result }
         end
+    end
+    -- A deal opened from its banner (UI.openNoticeDeal) is scrolled into view once.
+    if UI.revealDeal then
+        for i, d in ipairs(list) do
+            if d.key == UI.revealDeal then
+                view.offset = math.max(i - view.size, math.min(view.offset or 0, i - 1))
+                break
+            end
+        end
+        UI.revealDeal = nil
     end
     local shown = view.window(list)
     for i, r in ipairs(view.rows) do
