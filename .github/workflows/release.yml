@@ -284,34 +284,29 @@ jobs:
             printf '\n**Unsigned Windows beta.** Windows cannot verify the Sync publisher.\n' >> release-notes.md
           fi
 
-      - name: Include corresponding Sync source from the verified revision
+      # Players get the zip and the executable. The sources stay on GitHub: the tag's own "Source
+      # code" archives for the addon, and the Sync repository at the exact commit the executable was
+      # built from. Attached copies of both and a checksum file only repeated them; the release page
+      # shows each file's SHA-256, which Sync checks before it installs an update.
+      - name: Link the corresponding sources
         env:
           SYNC_COMMIT: ${{ needs.helper.outputs.sync_commit }}
+          SYNC_REPOSITORY: ${{ vars.SYNC_REPOSITORY || 'ErorNya/ForeverFlipSync' }}
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C sync rev-parse HEAD)" = "$SYNC_COMMIT"
           for name in LICENSE THIRD_PARTY_NOTICES.md tools/build_sync_helper.py tools/runtime_licenses.py; do
             git -C sync cat-file -e "HEAD:$name"
           done
-          source_name="ForeverFlipSync-${GITHUB_REF_NAME#v}-source"
-          git -C sync -c core.autocrlf=false archive --prefix="$source_name/" --format=tar.gz HEAD > "dist/$source_name.tar.gz"
           {
             printf '\n### Source and licenses\n\n'
             printf 'The addon and Sync use GPL version 3 only for their original code. '
             printf 'See the [addon source and notices](https://github.com/%s/tree/%s) ' "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-            printf 'and the matching Sync source archive `%s.tar.gz` attached to this release. ' "$source_name"
+            printf 'and the [Sync source](https://github.com/%s/tree/%s) ' "$SYNC_REPOSITORY" "$SYNC_COMMIT"
+            printf '([tar.gz](https://github.com/%s/archive/%s.tar.gz)) the executable was built from. ' "$SYNC_REPOSITORY" "$SYNC_COMMIT"
             printf 'Use `ForeverFlipSync.exe --export-licenses Sync-Licenses` to read bundled notices. '
             printf 'See the [pystray source](https://github.com/moses-palmer/pystray/tree/1907f8681d6d421517c63d94f425f9cdd74d0034) for the tray library.\n'
           } >> release-notes.md
-
-      - name: Prepare corresponding addon source and checksums
-        working-directory: dist
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C .. archive --prefix="ForeverFlip-$version-source/" --format=tar.gz HEAD > "ForeverFlip-$version-source.tar.gz"
-          sha256sum "ForeverFlip-$version.zip" "ForeverFlip-$version-source.tar.gz" \
-            "ForeverFlipSync-$version-source.tar.gz" ForeverFlipSync.exe > SHA256SUMS.txt
-          sha256sum --check --strict SHA256SUMS.txt
 
       - name: Publish the release
         env:
@@ -324,10 +319,7 @@ jobs:
           # names, which every installed Sync looks for.
           gh release create "$GITHUB_REF_NAME" $prerelease \
             "dist/ForeverFlip-${GITHUB_REF_NAME#v}.zip#ForeverFlip-$addon.zip" \
-            "dist/ForeverFlip-${GITHUB_REF_NAME#v}-source.tar.gz" \
-            "dist/ForeverFlipSync-${GITHUB_REF_NAME#v}-source.tar.gz" \
             "dist/ForeverFlipSync.exe#ForeverFlipSync-$sync.exe" \
-            dist/SHA256SUMS.txt \
             --title "Forever Flip $addon + Sync $sync" \
             --notes-file release-notes.md
 
