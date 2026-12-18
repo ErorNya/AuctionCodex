@@ -593,11 +593,22 @@ ForeverFlip.classicWindow(function()
         end
         -- The game draws an item's tooltip again several times a second while it is shown (three
         -- times in one frame, then every 0.25 s, in the trace): the lines worked out for the same item
-        -- are written again until the data changes (F.Engine.version) or UI.TIP_KEEP passes.
-        local cacheKey = table.concat({ link, key, tostring(UI.tooltipCount), F.Engine.scope(), F.Engine.version }, "|")
+        -- are written again until the data changes (F.Engine.version) or UI.TIP_KEEP passes. The parts
+        -- are compared one by one: joining them into one string made a table on every redraw.
+        local count, scope, version = UI.tooltipCount, F.Engine.scope(), F.Engine.version
         local moment = GetTime and GetTime() or F.Engine.clock()
         local kept = UI.tipCache
-        if kept and kept.key == cacheKey and moment - kept.at < UI.TIP_KEEP and moment >= kept.at then
+        if
+            kept
+            and kept.classic
+            and kept.link == link
+            and kept.key == key
+            and kept.count == count
+            and kept.scope == scope
+            and kept.version == version
+            and moment - kept.at < UI.TIP_KEEP
+            and moment >= kept.at
+        then
             UI.tipBlock(tooltip, kept.calls, kept.house, kept.colour)
             return
         end
@@ -996,7 +1007,18 @@ ForeverFlip.classicWindow(function()
                 )
             end
         end
-        UI.tipCache = { key = cacheKey, at = moment, calls = tooltip.calls, house = house, colour = colour }
+        UI.tipCache = {
+            classic = true,
+            link = link,
+            key = key,
+            count = count,
+            scope = scope,
+            version = version,
+            at = moment,
+            calls = tooltip.calls,
+            house = house,
+            colour = colour,
+        }
         UI.tipBlock(target, tooltip.calls, house, colour)
     end
 
