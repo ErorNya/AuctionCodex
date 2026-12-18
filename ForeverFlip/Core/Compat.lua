@@ -281,9 +281,9 @@ function C.spellKnown(id)
     if not known then
         return nil
     end
-    local ok, has = pcall(known, id)
-    if ok and type(has) == "boolean" then
-        return has
+    local ok, learned = pcall(known, id)
+    if ok and type(learned) == "boolean" then
+        return learned
     end
     return nil
 end
@@ -294,18 +294,18 @@ function C.playerSpell(id)
     -- installs only while `loadDeprecationFallbacks` is on, and they mean the same thing.
     local known = C_SpellBook and C_SpellBook.IsSpellKnown
     if known then
-        local ok, has = pcall(known, id, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player)
-        return ok and has or false
+        local ok, learned = pcall(known, id, Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player)
+        return ok and learned or false
     end
     if IsPlayerSpell then
-        local ok, has = pcall(IsPlayerSpell, id)
-        if ok and has then
+        local ok, learned = pcall(IsPlayerSpell, id)
+        if ok and learned then
             return true
         end
     end
     if IsSpellKnown then
-        local ok, has = pcall(IsSpellKnown, id)
-        return ok and has or false
+        local ok, learned = pcall(IsSpellKnown, id)
+        return ok and learned or false
     end
     return false
 end
@@ -458,6 +458,85 @@ function C.itemIcon(id)
     return 134400
 end
 
+local ACCOUNT_BINDS = { [7] = true, [8] = true, [9] = true } -- heirloom and warband binds
+
+-- Gear bound to the account (heirlooms, warband pieces) goes to an alt instead of a merchant. A
+-- "warband until equipped" piece stops being one once worn, so with its bag slot (loc) the piece
+-- itself is asked; the item type answers only without one.
+function C.accountBound(id, loc)
+    if C_Item.IsItemBindToAccount and C_Item.IsItemBindToAccount(id) then
+        return true
+    end
+    local bind = select(14, U.itemInfo(id))
+    if loc and C_Item.IsBoundToAccountUntilEquip then
+        local ok, untilEquip = pcall(C_Item.IsBoundToAccountUntilEquip, loc)
+        if ok then
+            return untilEquip == true or (bind ~= 9 and ACCOUNT_BINDS[bind] == true)
+        end
+    end
+    if C_Item.IsItemBindToAccountUntilEquip and C_Item.IsItemBindToAccountUntilEquip(id) then
+        return true
+    end
+    return ACCOUNT_BINDS[bind] == true
+end
+
+function C.itemStats(link)
+    local read = C_Item and C_Item.GetItemStats
+    if read then
+        local ok, stats = pcall(read, link)
+        if ok and type(stats) == "table" then
+            return stats
+        end
+    end
+end
+
+-- A failed instant lookup leaves the category unknown. Browse can try the full item data later.
+function C.itemClass(id)
+    local read = C_Item and C_Item.GetItemInfoInstant
+    if read then
+        local ok, _, _, _, equip, _, class, sub = pcall(read, id)
+        if ok then
+            return class, sub, equip, true
+        end
+    end
+end
+
+function C.inventoryType(id)
+    local read = C_Item and C_Item.GetItemInventoryTypeByID
+    if read then
+        local ok, slot = pcall(read, id)
+        if ok and U.finite(slot) then
+            return slot
+        end
+    end
+end
+
+function C.itemExists(id)
+    local exists = C_Item and C_Item.DoesItemExistByID
+    if exists then
+        local ok, yes = pcall(exists, id)
+        return ok and yes
+    end
+end
+
+-- nil means the client cannot answer. Only a definite cache miss should delay a scan row.
+function C.itemCached(id)
+    local cached = C_Item and C_Item.IsItemDataCachedByID
+    if cached then
+        local ok, yes = pcall(cached, id)
+        if ok then
+            return not not yes
+        end
+    end
+end
+
+function C.requestItem(id)
+    if C_Item and C_Item.RequestLoadItemDataByID then
+        -- If the game refuses the request, the item stays unnamed until the next scan.
+        pcall(C_Item.RequestLoadItemDataByID, id)
+    end
+end
+
 -- Bags
 -- Slots of bag `bag` (0 without the container API) and the item in a slot (ContainerItemInfo or nil).
 function C.bagSlots(bag)
@@ -469,6 +548,43 @@ end
 
 function C.bagItem(bag, slot)
     return C_Container and C_Container.GetContainerItemInfo(bag, slot)
+end
+
+function C.currentGuid(bag, slot, info, location)
+    if not location and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+        local ok, value = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
+        if ok then
+            location = value
+        end
+    end
+    if C_Item and C_Item.GetItemGUID and location then
+        local ok, value = pcall(C_Item.GetItemGUID, location)
+        if ok and type(value) == "string" and value ~= "" then
+            return value
+        end
+    end
+    if info and type(info.itemGUID) == "string" and info.itemGUID ~= "" then
+        return info.itemGUID
+    end
+end
+
+-- Free slots of the general bags (bags 0-4 of bag family 0) for a mail item or a merchant purchase.
+-- A quiver, ammo pouch, soul bag or herb bag holds only its own kind of item: counted as room, the
+-- game refused the take or the purchase with the other bags full. A client that tells no family
+-- counts every bag.
+function C.freeBagSlots()
+    local get = C_Container and C_Container.GetContainerNumFreeSlots
+    if not get then
+        return 0
+    end
+    local free = 0
+    for bag = 0, 4 do
+        local n, family = get(bag)
+        if U.finite(n) and n > 0 and (family == nil or family == 0) then
+            free = free + n
+        end
+    end
+    return free
 end
 
 -- The bags a character carries: the backpack, bags 1-4 and the reagent bag where the client has one

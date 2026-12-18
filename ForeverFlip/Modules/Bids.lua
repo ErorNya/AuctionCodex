@@ -203,10 +203,10 @@ function B.rank(j, history, done)
             value = not F.Shopping.blocked(c.key) and B.value(c.key, c.id, history) or false
             worth[c.key] = value
         end
-        local profit = value and value * c.count - c.bid
-        local most = profit and profit >= rank.minProfit and B.maxBid(value * c.count)
+        local most = value and B.maxBid(value * c.count)
         if most and c.bid <= most then
-            c.value, c.profit = value * c.count, profit
+            c.value = value * c.count
+            c.profit = c.value - c.bid
             local n = #out
             if (n < B.MAX or ahead(c, out[n])) and F.Sellers.status(c, j.scope) ~= "blocked" then
                 local lo, hi = 1, n + 1
@@ -252,7 +252,7 @@ function B.get(key)
 end
 
 -- Exact read of a candidate: the auction with the lowest next bid still worth it.
-function B.check(key, done, ahead)
+function B.check(key, done, priority)
     return F.Deals.enqueue(key, function(k, rows, ...)
         if rows ~= nil then
             B.read(k)
@@ -260,7 +260,7 @@ function B.check(key, done, ahead)
         if done then
             done(k, rows, ...)
         end
-    end, done and ("bidall:" .. key) or ("bid:" .. key), done ~= nil, ahead)
+    end, done and ("bidall:" .. key) or ("bid:" .. key), done ~= nil, priority)
 end
 
 -- The answer of a candidate's search: its best bid, or the candidate is dropped.
@@ -304,7 +304,6 @@ function B.read(k)
         if
             (not own or own.outbid or gone(own))
             and F.Sellers.status(seller) ~= "blocked"
-            and profit >= F.Market.thresholds(F.db.settings).minProfit
             and most
             and r.bid <= most
             and (not best or profit > best.profit)

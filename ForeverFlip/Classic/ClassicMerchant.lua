@@ -389,8 +389,8 @@ ForeverFlip.classicWindow(function()
         local gear = F.Trade.unusableGearList()
         -- One merchant sale at a time: while one goes, the gear button waits for it.
         local selling = F.Trade.sellingToVendor and F.Trade.sellingToVendor()
-        local function busy(text)
-            return selling and L("Selling...") or text
+        local function busy(message)
+            return selling and L("Selling...") or message
         end
         UI.merchantView.sellGear:SetText(
             busy(#gear > 0 and string.format(L("Gear I can't use (%d)"), #gear) or L("No unusable gear"))

@@ -16,6 +16,26 @@ end
 
 
 class ErrorReportTests(unittest.TestCase):
+    def test_a_failed_bids_query_is_reported_and_waits_for_the_next_refresh(self):
+        run(BROKEN + '''F.UI.section='mybids'
+        F.AH.queryBids=broken
+        F.Bids.liveDue=nil
+        F.Bids.step()
+        assert(reportedAs('AH.queryBids'))
+        assert(F.Bids.liveDue==F.Engine.clock()+F.Bids.LIVE_EVERY)''')
+
+    def test_a_failed_next_page_is_reported_for_both_name_searches(self):
+        for importing in ('true', 'false'):
+            with self.subTest(importing=importing):
+                run(BROKEN + '''F.AH.browseMore=broken
+                F.AH.browseNames=function() return {} end
+                F.AH.browseFull=function() return false end
+                local p={text='linen',sent=true,pages=1,importChoices=''' + importing + '''}
+                F.Shopping.lookup=p
+                assert(F.Shopping.onBrowse())
+                assert(reportedAs('AH.browseMore'))
+                assert(p.pages==2 and not p.answered)''')
+
     def test_a_failing_mail_booking_is_reported(self):
         run(BROKEN + '''enableHooks();F.Mail.hooked=nil;F.Mail.hook()
         F.Mail.record=broken

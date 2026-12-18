@@ -239,14 +239,14 @@ local function list(p, x, w, cols, click)
         -- Selection, quantity edits and scrolling leave its sort keys intact.
         if p.sort and (data ~= sorted or p.sort ~= column or p.desc ~= descending) then
             table.sort(data, function(a, b)
-                local x, y = a.values[p.sort], b.values[p.sort]
-                if x == y then
+                local leftValue, y = a.values[p.sort], b.values[p.sort]
+                if leftValue == y then
                     return a.title < b.title
                 end
                 if p.desc then
-                    return y < x
+                    return y < leftValue
                 end
-                return x < y
+                return leftValue < y
             end)
             if browse or p.inset then
                 sorted, column, descending = data, p.sort, p.desc
@@ -799,6 +799,74 @@ local function listingMessage(why)
     return actionMessage(why)
 end
 
+local function listingTables(view, selectLot)
+    local tables = {}
+    local function showTable(kind)
+        if not tables[kind] then
+            local grid = {
+                frame = view.frame,
+                height = 511,
+                inset = 70,
+                offset = 0,
+                refresh = function()
+                    view.refresh()
+                end,
+            }
+            local cols = kind == "commodity"
+                    and {
+                        { "Price each", 0, 226 },
+                        { "Quantity", 226, 182 },
+                        { "Up to", 408, 215 },
+                        { "Running total", 623, 288 },
+                    }
+                or {
+                    { "Current bid", 0, 176 },
+                    { "Buyout Price", 176, 181 },
+                    { "Available", 357, 121 },
+                    { "Seller", 478, 268 },
+                    { "Time left", 746, 165 },
+                }
+            grid.draw = list(grid, 0, 916, cols, selectLot)
+            tables[kind] = grid
+        end
+        for groupName, grid in pairs(tables) do
+            grid.listFrame:SetShown(kind == groupName)
+        end
+        local grid = tables[kind]
+        grid.sort, grid.offset, grid.desc = kind == "commodity" and 1 or 2, 0, false
+        return grid.draw
+    end
+    return showTable
+end
+
+local function listingForms(footer)
+    local function caption(parent, x, width, key)
+        local text = label(parent, x, 14, width, theme.caps(L(key)))
+        text:SetFontObject(theme.tracked("ForeverFlipBuyCaption", 9, colors.muted))
+        return text
+    end
+    local form = CreateFrame("Frame", nil, footer)
+    form:SetAllPoints()
+    caption(form, 15, 100, "Quantity")
+    local qty = field(form, 108, 10, 78, "1")
+    qty:SetJustifyH("RIGHT")
+    qty:SetNumeric(true)
+    qty:SetMaxLetters(9)
+    caption(form, 212, 90, "Avg each")
+    local each = label(form, 304, 14, 144)
+    caption(form, 459, 76, "Total")
+    local total = label(form, 533, 14, 146)
+    total:SetFontObject(theme.strong("ForeverFlipOrderCost", 13))
+    local bidForm = CreateFrame("Frame", nil, footer)
+    bidForm:SetAllPoints()
+    local minimum = label(bidForm, 12, 14, 228)
+    minimum:SetWordWrap(false)
+    local bidInput = field(bidForm, 248, 10, 153)
+    bidInput:SetJustifyH("RIGHT")
+    bidInput:SetMaxLetters(23)
+    return form, bidForm, qty, each, total, minimum, bidInput
+end
+
 local function buyListings(p, fav, close)
     local view = { frame = at(CreateFrame("Frame", nil, p.frame), 245, 55.5) }
     view.frame:SetSize(916, 665)
@@ -815,7 +883,7 @@ local function buyListings(p, fav, close)
     local count = label(head, 541, 18, 193)
     count:SetJustifyH("RIGHT")
     local selected, entries, rows, picked, ready, sent, status, bidConfirm, bidUntil
-    local commodity, atTime, scope, draw, form, bidForm
+    local commodity, atTime, scope, draw
     local star = button(head, 749, 15, 34, "", function()
         if selected.favorite then
             fav[selected.favorite], selected.favorite = nil, nil
@@ -839,30 +907,7 @@ local function buyListings(p, fav, close)
     local feedback = label(view.frame, 0, 644, 916)
     feedback:SetFontObject(theme.text("ForeverFlipBrowseStatus", 11, colors.amber))
     feedback:SetWordWrap(false)
-    local function caption(parent, x, width, key)
-        local text = label(parent, x, 14, width, theme.caps(L(key)))
-        text:SetFontObject(theme.tracked("ForeverFlipBuyCaption", 9, colors.muted))
-        return text
-    end
-    form = CreateFrame("Frame", nil, footer)
-    form:SetAllPoints()
-    caption(form, 15, 100, "Quantity")
-    local qty = field(form, 108, 10, 78, "1")
-    qty:SetJustifyH("RIGHT")
-    qty:SetNumeric(true)
-    qty:SetMaxLetters(9)
-    caption(form, 212, 90, "Avg each")
-    local each = label(form, 304, 14, 144)
-    caption(form, 459, 76, "Total")
-    local total = label(form, 533, 14, 146)
-    total:SetFontObject(theme.strong("ForeverFlipOrderCost", 13))
-    bidForm = CreateFrame("Frame", nil, footer)
-    bidForm:SetAllPoints()
-    local minimum = label(bidForm, 12, 14, 228)
-    minimum:SetWordWrap(false)
-    local bidInput = field(bidForm, 248, 10, 153)
-    bidInput:SetJustifyH("RIGHT")
-    bidInput:SetMaxLetters(23)
+    local form, bidForm, qty, each, total, minimum, bidInput = listingForms(footer)
     local function bidValue()
         local value = bidInput:GetText() or ""
         return U.parseMoney(value, true)
@@ -931,42 +976,7 @@ local function buyListings(p, fav, close)
             view.refresh()
         end
     end
-    local tables = {}
-    local function showTable(kind)
-        if not tables[kind] then
-            local grid = {
-                frame = view.frame,
-                height = 511,
-                inset = 70,
-                offset = 0,
-                refresh = function()
-                    view.refresh()
-                end,
-            }
-            local cols = kind == "commodity"
-                    and {
-                        { "Price each", 0, 226 },
-                        { "Quantity", 226, 182 },
-                        { "Up to", 408, 215 },
-                        { "Running total", 623, 288 },
-                    }
-                or {
-                    { "Current bid", 0, 176 },
-                    { "Buyout Price", 176, 181 },
-                    { "Available", 357, 121 },
-                    { "Seller", 478, 268 },
-                    { "Time left", 746, 165 },
-                }
-            grid.draw = list(grid, 0, 916, cols, selectLot)
-            tables[kind] = grid
-        end
-        for name, grid in pairs(tables) do
-            grid.listFrame:SetShown(kind == name)
-        end
-        local grid = tables[kind]
-        grid.sort, grid.offset, grid.desc = kind == "commodity" and 1 or 2, 0, false
-        draw = grid.draw
-    end
+    local showTable = listingTables(view, selectLot)
     local bidButton = button(bidForm, 413, 10, 153, "Bid", function()
         local value = bidValue()
         if not picked or not picked.bid or stale() or not F.Bids.canBid(selected.key, picked.bid, value) then
@@ -1115,7 +1125,7 @@ local function buyListings(p, fav, close)
         scope = F.Engine.scope()
         commodity = item.key:sub(1, 2) == "c:"
         view.frame:Show()
-        showTable(commodity and "commodity" or "item")
+        draw = showTable(commodity and "commodity" or "item")
         if not refreshing then
             qty:SetText("1")
         end
@@ -1177,6 +1187,184 @@ local function buyListings(p, fav, close)
         return commodity and tonumber(qty:GetText()) or 1
     end
     return view
+end
+
+local function browseReplies(p, currentQuery, expired, clear)
+    local function collect(groups, key, id, link, title, unit, count, version)
+        local g = groups[key]
+        if not g then
+            -- A previous scan can supply the original case and link for a
+            -- learned ending. Its prices and quantities stay out of this page.
+            local last = F.Scan.last
+            local known = not link and last and last.scope == F.Engine.scope() and last.groups and last.groups[key]
+            if known and U.linkName(known.link) then
+                link = known.link
+            end
+            g = { id = id, link = link, name = title, version = version, rows = {} }
+            groups[key] = g
+        end
+        g.rows[#g.rows + 1] = { unit = unit, qty = count }
+    end
+    local function receive(live, row)
+        if not A.matchesBrowse(row.id, p.spec, true, row.itemKey) then
+            return
+        end
+        local key, link, title = A.browseIdentity(row)
+        if key then
+            collect(live.groups, key, row.id, link, title, row.minPrice, row.qty)
+        elseif title and row.itemKey then
+            local k = row.itemKey
+            local index = "version:" .. row.id .. ":" .. (k.itemLevel or 0) .. ":" .. (k.itemSuffix or 0)
+            collect(live.groups, index, row.id, nil, title, row.minPrice, row.qty, k)
+        else
+            if not next(live.waiting) then
+                live.waitingAt = F.Engine.clock()
+            end
+            local rows = live.waiting[row.id] or {}
+            live.waiting[row.id] = rows
+            rows[#rows + 1] = row
+        end
+    end
+    function p.itemReady(id, ok)
+        local live = p.live
+        local waiting = live and live.waiting[id]
+        if not waiting or not currentQuery(live) then
+            return
+        end
+        live.waiting[id] = nil
+        if ok then
+            for _, row in ipairs(waiting) do
+                receive(live, row)
+            end
+        else
+            live.unavailable = true
+        end
+        -- Coalesce item loads until the next regular refresh.
+        live.redraw = true
+    end
+    function p.inspect(v)
+        local live = p.live
+        if not currentQuery(live) or p.inspecting or T.op then
+            return
+        end
+        clear()
+        p.inspecting, p.failure = v, nil
+        local function inspected(_, rows, complete)
+            if p.inspecting ~= v then
+                return
+            end
+            p.inspecting = nil
+            if live ~= p.live or not currentQuery(live) then
+                return
+            end
+            local found = false
+            if complete and rows then
+                local ok, bids = pcall(A.bidRows, { id = v.id, kind = "item" }, v.version)
+                for _, bid in ipairs(ok and bids or {}) do
+                    if not bid.buyout then
+                        rows[#rows + 1] = { link = bid.link, qty = bid.qty, unit = 0 }
+                    end
+                end
+            end
+            for _, lot in ipairs(complete and rows or {}) do
+                local title = U.linkName(lot.link)
+                if
+                    title
+                    and title ~= ""
+                    and tonumber(lot.link:match("|Hitem:(%d+)")) == v.id
+                    and A.matchesVariant(lot.link, p.spec)
+                then
+                    local key = A.keyFor(v.id, lot.link)
+                    if key then
+                        collect(live.groups, key, v.id, lot.link, title, lot.unit, lot.qty)
+                        found = true
+                    end
+                end
+            end
+            if found then
+                live.groups[v.key] = nil
+                p.search(false, true, true)
+            else
+                p.failure = L("No available variants. Try searching again.")
+                p.refresh()
+            end
+        end
+        if not D.inspectVersion(v.version, inspected, p.spec) then
+            inspected()
+        end
+        p.refresh()
+    end
+    -- UPDATED has no request ID. When two name queries overlap, leave the
+    -- current request open if every identifiable result belongs exclusively
+    -- to the displaced query. Preserve server matching for unknown names.
+    local function displaced(r, rows)
+        if A.displacedBrowse(rows, r.replacedSpec, p.spec) then
+            return true
+        end
+        if not r.replaced or r.text == "" or #rows == 0 then
+            return false
+        end
+        local before, now = U.fold(r.replaced), U.fold(r.text)
+        if before == now then
+            return false
+        end
+        for _, row in ipairs(rows) do
+            local key, _, title = A.browseIdentity(row)
+            if not key then
+                return false
+            end
+            local value = U.fold(title or U.itemInfo(row.id))
+            if value == "" or value:find(now, 1, true) or not value:find(before, 1, true) then
+                return false
+            end
+        end
+        return true
+    end
+    -- Keep browse results separate from the scan. A purchase always checks
+    -- the exact item and quantity again through the trade module.
+    function p.browse(rows, first, bidOnly)
+        local r = p.request
+        if not currentQuery(r) or r.queued then
+            return
+        end
+        if expired(r) then
+            p.failed()
+            return
+        end
+        if first then
+            if displaced(r, rows) then
+                return
+            end
+            p.sent, r.replaced, r.replacedSpec, r.unavailable = nil, nil, nil, nil
+            r.groups, r.waiting, p.inspecting = {}, {}, nil
+            p.live = r
+        end
+        if not p.live then
+            return
+        end
+        -- A complete UPDATED page must grow. An empty ADDED event is not
+        -- progress either. Avoid issuing an unbounded chain on a stuck page.
+        local added = #rows + (bidOnly and #bidOnly or 0)
+        local received = first and added or (r.received or 0) + added
+        local stalled = r.received and received <= r.received and r.at
+        r.at, r.wantMore, r.received = nil, nil, received
+        for _, row in ipairs(rows) do
+            receive(r, row)
+        end
+        for _, row in ipairs(bidOnly or {}) do
+            if A.kindOf(row.id) ~= "commodity" then
+                A.rememberKey(row.itemKey)
+                receive(r, row)
+            end
+        end
+        if A.browseFull() then
+            p.request = nil
+        elseif stalled then
+            p.request = nil
+            p.failure = L("The auction house is busy. Try again in a moment.")
+        end
+        p.search(false, not first, true)
+    end
 end
 
 local function buy()
@@ -1530,181 +1718,7 @@ local function buy()
             p.refresh()
         end
     end
-    local function collect(groups, key, id, link, title, unit, count, version)
-        local g = groups[key]
-        if not g then
-            -- A previous scan can supply the original case and link for a
-            -- learned ending. Its prices and quantities stay out of this page.
-            local last = F.Scan.last
-            local known = not link and last and last.scope == F.Engine.scope() and last.groups and last.groups[key]
-            if known and U.linkName(known.link) then
-                link = known.link
-            end
-            g = { id = id, link = link, name = title, version = version, rows = {} }
-            groups[key] = g
-        end
-        g.rows[#g.rows + 1] = { unit = unit, qty = count }
-    end
-    local function receive(live, row)
-        if not A.matchesBrowse(row.id, p.spec, true, row.itemKey) then
-            return
-        end
-        local key, link, title = A.browseIdentity(row)
-        if key then
-            collect(live.groups, key, row.id, link, title, row.minPrice, row.qty)
-        elseif title and row.itemKey then
-            local k = row.itemKey
-            local index = "version:" .. row.id .. ":" .. (k.itemLevel or 0) .. ":" .. (k.itemSuffix or 0)
-            collect(live.groups, index, row.id, nil, title, row.minPrice, row.qty, k)
-        else
-            if not next(live.waiting) then
-                live.waitingAt = F.Engine.clock()
-            end
-            local rows = live.waiting[row.id] or {}
-            live.waiting[row.id] = rows
-            rows[#rows + 1] = row
-        end
-    end
-    function p.itemReady(id, ok)
-        local live = p.live
-        local waiting = live and live.waiting[id]
-        if not waiting or not currentQuery(live) then
-            return
-        end
-        live.waiting[id] = nil
-        if ok then
-            for _, row in ipairs(waiting) do
-                receive(live, row)
-            end
-        else
-            live.unavailable = true
-        end
-        -- Coalesce item loads until the next regular refresh.
-        live.redraw = true
-    end
-    function p.inspect(v)
-        local live = p.live
-        if not currentQuery(live) or p.inspecting or T.op then
-            return
-        end
-        clear()
-        p.inspecting, p.failure = v, nil
-        local function inspected(_, rows, complete)
-            if p.inspecting ~= v then
-                return
-            end
-            p.inspecting = nil
-            if live ~= p.live or not currentQuery(live) then
-                return
-            end
-            local found = false
-            if complete and rows then
-                local ok, bids = pcall(A.bidRows, { id = v.id, kind = "item" }, v.version)
-                for _, bid in ipairs(ok and bids or {}) do
-                    if not bid.buyout then
-                        rows[#rows + 1] = { link = bid.link, qty = bid.qty, unit = 0 }
-                    end
-                end
-            end
-            for _, lot in ipairs(complete and rows or {}) do
-                local title = U.linkName(lot.link)
-                if
-                    title
-                    and title ~= ""
-                    and tonumber(lot.link:match("|Hitem:(%d+)")) == v.id
-                    and A.matchesVariant(lot.link, p.spec)
-                then
-                    local key = A.keyFor(v.id, lot.link)
-                    if key then
-                        collect(live.groups, key, v.id, lot.link, title, lot.unit, lot.qty)
-                        found = true
-                    end
-                end
-            end
-            if found then
-                live.groups[v.key] = nil
-                p.search(false, true, true)
-            else
-                p.failure = L("No available variants. Try searching again.")
-                p.refresh()
-            end
-        end
-        if not D.inspectVersion(v.version, inspected, p.spec) then
-            inspected()
-        end
-        p.refresh()
-    end
-    -- UPDATED has no request ID. When two name queries overlap, leave the
-    -- current request open if every identifiable result belongs exclusively
-    -- to the displaced query. Preserve server matching for unknown names.
-    local function displaced(r, rows)
-        if A.displacedBrowse(rows, r.replacedSpec, p.spec) then
-            return true
-        end
-        if not r.replaced or r.text == "" or #rows == 0 then
-            return false
-        end
-        local before, now = U.fold(r.replaced), U.fold(r.text)
-        if before == now then
-            return false
-        end
-        for _, row in ipairs(rows) do
-            local key, _, title = A.browseIdentity(row)
-            if not key then
-                return false
-            end
-            local value = U.fold(title or U.itemInfo(row.id))
-            if value == "" or value:find(now, 1, true) or not value:find(before, 1, true) then
-                return false
-            end
-        end
-        return true
-    end
-    -- Keep browse results separate from the scan. A purchase always checks
-    -- the exact item and quantity again through the trade module.
-    function p.browse(rows, first, bidOnly)
-        local r = p.request
-        if not currentQuery(r) or r.queued then
-            return
-        end
-        if expired(r) then
-            p.failed()
-            return
-        end
-        if first then
-            if displaced(r, rows) then
-                return
-            end
-            p.sent, r.replaced, r.replacedSpec, r.unavailable = nil, nil, nil, nil
-            r.groups, r.waiting, p.inspecting = {}, {}, nil
-            p.live = r
-        end
-        if not p.live then
-            return
-        end
-        -- A complete UPDATED page must grow. An empty ADDED event is not
-        -- progress either. Avoid issuing an unbounded chain on a stuck page.
-        local added = #rows + (bidOnly and #bidOnly or 0)
-        local received = first and added or (r.received or 0) + added
-        local stalled = r.received and received <= r.received and r.at
-        r.at, r.wantMore, r.received = nil, nil, received
-        for _, row in ipairs(rows) do
-            receive(r, row)
-        end
-        for _, row in ipairs(bidOnly or {}) do
-            if A.kindOf(row.id) ~= "commodity" then
-                A.rememberKey(row.itemKey)
-                receive(r, row)
-            end
-        end
-        if A.browseFull() then
-            p.request = nil
-        elseif stalled then
-            p.request = nil
-            p.failure = L("The auction house is busy. Try again in a moment.")
-        end
-        p.search(false, not first, true)
-    end
+    browseReplies(p, currentQuery, expired, clear)
     local favorites = button(p.frame, 245, 12, 33, "", function()
         filters:Hide()
         p.stars = not p.stars
@@ -1853,11 +1867,11 @@ local function bagPicker(form, choose)
     end
     function redraw(listing, current)
         items, selected = listing, current
-        local pages = math.max(1, math.ceil(#items / capacity))
-        pageNumber = math.min(pages, math.max(1, pageNumber))
+        local pageCount = math.max(1, math.ceil(#items / capacity))
+        pageNumber = math.min(pageCount, math.max(1, pageNumber))
         prev:SetEnabled(pageNumber > 1)
-        nextPage:SetEnabled(pageNumber < pages)
-        count:SetText(pageNumber .. " / " .. pages)
+        nextPage:SetEnabled(pageNumber < pageCount)
+        count:SetText(pageNumber .. " / " .. pageCount)
         empty:SetShown(#items == 0)
         for i, c in ipairs(cells) do
             local item = items[(pageNumber - 1) * capacity + i]
@@ -1877,6 +1891,95 @@ local function bagPicker(form, choose)
         end
     end
     return redraw
+end
+
+local function bagSelection(p, choose, current)
+    local house = AuctionHouseFrame
+    local picks, picking = {}, nil
+    function picks.canPick()
+        return UI.win.view == "sell" and p.frame:IsVisible() and A.isOpen() and not T.postingNow() and not picking
+    end
+    local function pickBag(bag, index, releasing)
+        if not U.finite(bag) or not U.finite(index) or bag < 0 or index < 1 then
+            return
+        end
+        A.invalidateBags()
+        for _, item in ipairs(A.bagItems()) do
+            if item.bag == bag and item.slot == index and not item.bound then
+                if item.locked then
+                    if releasing then
+                        picks.waiting = item
+                        picks.waiting.untilTime = GetTime() + 1
+                    end
+                    return
+                end
+                local selected = current()
+                if
+                    picks.at == GetTime()
+                    and selected
+                    and selected.bag == bag
+                    and selected.slot == index
+                    and selected.key == item.key
+                    and selected.link == item.link
+                then
+                    return
+                end
+                picks.at = GetTime()
+                choose(item, true)
+                return
+            end
+        end
+    end
+    if house and type(house.SetPostItem) == "function" and hooksecurefunc then
+        hooksecurefunc(house, "SetPostItem", function(frame, loc)
+            if not picks.canPick() or not frame:IsShown() then
+                return
+            end
+            if not loc or not loc.GetBagAndSlot then
+                return
+            end
+            local bag, index = loc:GetBagAndSlot()
+            local function accepted(sellFrame)
+                local item = type(sellFrame) == "table" and sellFrame.GetItem and sellFrame:GetItem()
+                if rawequal(item, loc) then
+                    return true
+                end
+                if item and item.GetBagAndSlot then
+                    local b, i = item:GetBagAndSlot()
+                    return bag == b and index == i
+                end
+            end
+            local source = accepted(frame.ItemSellFrame) and frame.ItemSellFrame
+                or accepted(frame.CommoditiesSellFrame) and frame.CommoditiesSellFrame
+            if not source then
+                return
+            end
+            local releasing
+            if type(source.SetItem) == "function" then
+                picking = true
+                releasing = pcall(source.SetItem, source, nil, nil, false)
+                picking = nil
+            end
+            pickBag(bag, index, releasing)
+        end)
+    end
+    if hooksecurefunc and type(ContainerFrameItemButton_OnClick) == "function" then
+        hooksecurefunc("ContainerFrameItemButton_OnClick", function(cell, mouse)
+            if
+                mouse ~= "RightButton"
+                or not picks.canPick()
+                or not cell
+                or (IsModifierKeyDown and IsModifierKeyDown())
+                or (GetCursorInfo and GetCursorInfo())
+            then
+                return
+            end
+            local bag = cell.GetBagID and cell:GetBagID()
+            local parent = not bag and cell.GetParent and cell:GetParent()
+            pickBag(bag or parent and parent.GetID and parent:GetID(), cell.GetID and cell:GetID())
+        end)
+    end
+    return picks
 end
 
 local function sell()
@@ -1993,7 +2096,8 @@ local function sell()
     note:SetHeight(30)
     note:SetFontObject(theme.text("ForeverFlipPostStatus", 11, colors.amber))
     note:SetWordWrap(true)
-    local filling, edited, checking, postStatus, autoQty, initialStock, waitingItem
+    local filling, edited, checking, postStatus, autoQty, initialStock
+    local picks
     local function values()
         local g, s, c =
             tonumber(gold:GetText() or "") or 0,
@@ -2053,7 +2157,7 @@ local function sell()
             return
         end
         abandon()
-        selected, edited, checking, postStatus, p.offset, waitingItem = v, nil, nil, nil, 0, nil
+        selected, edited, checking, postStatus, p.offset, picks.waiting = v, nil, nil, nil, 0, nil
         filling = true
         menu:Hide()
         itemName:SetText(name(v))
@@ -2083,90 +2187,9 @@ local function sell()
         end
     end)
     UI.selectAuctionItem = choose
-    local house = AuctionHouseFrame
-    local lastPick, picking
-    local function canPick()
-        return UI.win.view == "sell" and p.frame:IsVisible() and A.isOpen() and not T.postingNow() and not picking
-    end
-    local function pickBag(bag, index, releasing)
-        if not U.finite(bag) or not U.finite(index) or bag < 0 or index < 1 then
-            return
-        end
-        A.invalidateBags()
-        for _, item in ipairs(A.bagItems()) do
-            if item.bag == bag and item.slot == index and not item.bound then
-                if item.locked then
-                    if releasing then
-                        waitingItem = item
-                        waitingItem.untilTime = GetTime() + 1
-                    end
-                    return
-                end
-                if
-                    lastPick == GetTime()
-                    and selected
-                    and selected.bag == bag
-                    and selected.slot == index
-                    and selected.key == item.key
-                    and selected.link == item.link
-                then
-                    return
-                end
-                lastPick = GetTime()
-                choose(item, true)
-                return
-            end
-        end
-    end
-    if house and type(house.SetPostItem) == "function" and hooksecurefunc then
-        hooksecurefunc(house, "SetPostItem", function(frame, loc)
-            if not canPick() or not frame:IsShown() then
-                return
-            end
-            if not loc or not loc.GetBagAndSlot then
-                return
-            end
-            local bag, index = loc:GetBagAndSlot()
-            local function accepted(form)
-                local item = type(form) == "table" and form.GetItem and form:GetItem()
-                if rawequal(item, loc) then
-                    return true
-                end
-                if item and item.GetBagAndSlot then
-                    local b, i = item:GetBagAndSlot()
-                    return bag == b and index == i
-                end
-            end
-            local source = accepted(frame.ItemSellFrame) and frame.ItemSellFrame
-                or accepted(frame.CommoditiesSellFrame) and frame.CommoditiesSellFrame
-            if not source then
-                return
-            end
-            local releasing
-            if type(source.SetItem) == "function" then
-                picking = true
-                releasing = pcall(source.SetItem, source, nil, nil, false)
-                picking = nil
-            end
-            pickBag(bag, index, releasing)
-        end)
-    end
-    if hooksecurefunc and type(ContainerFrameItemButton_OnClick) == "function" then
-        hooksecurefunc("ContainerFrameItemButton_OnClick", function(cell, mouse)
-            if
-                mouse ~= "RightButton"
-                or not canPick()
-                or not cell
-                or (IsModifierKeyDown and IsModifierKeyDown())
-                or (GetCursorInfo and GetCursorInfo())
-            then
-                return
-            end
-            local bag = cell.GetBagID and cell:GetBagID()
-            local parent = not bag and cell.GetParent and cell:GetParent()
-            pickBag(bag or parent and parent.GetID and parent:GetID(), cell.GetID and cell:GetID())
-        end)
-    end
+    picks = bagSelection(p, choose, function()
+        return selected
+    end)
     local function selectedItem(items, target)
         target = target or selected
         for _, v in ipairs(items) do
@@ -2269,11 +2292,11 @@ local function sell()
         end
         local active = selected ~= nil
         local items = A.bagItems()
-        if waitingItem then
-            if GetTime() > waitingItem.untilTime or not canPick() or request then
-                waitingItem = nil
+        if picks.waiting then
+            if GetTime() > picks.waiting.untilTime or not picks.canPick() or request then
+                picks.waiting = nil
             else
-                local unlocked = selectedItem(items, waitingItem)
+                local unlocked = selectedItem(items, picks.waiting)
                 if unlocked then
                     return choose(unlocked, true)
                 end
@@ -2414,7 +2437,7 @@ local function sell()
     end
     function p.reset()
         abandon()
-        autoQty, lastPick, waitingItem, initialStock = nil, nil, nil, nil
+        autoQty, picks.at, picks.waiting, initialStock = nil, nil, nil, nil
         selected, checking, edited, postStatus = nil, nil, nil, nil
         filling = true
         menu:Hide()
@@ -2514,7 +2537,7 @@ local function mine()
         if ok and U.finite(fee) and fee >= 0 then
             return fee
         end
-        if ok and not (C_AuctionHouse and C_AuctionHouse.GetCancelCost) then
+        if ok and not F.AH.hasCancelCost() then
             return 0
         end
     end

@@ -684,21 +684,23 @@ function refresh.rivals(t)
     showButtons({ "sellers" })
 end
 
+function UI.common.holders(e)
+    local names = {}
+    for who in pairs(e.owners) do
+        names[#names + 1] = who
+    end
+    table.sort(names)
+    if #names > 1 then
+        for i, who in ipairs(names) do
+            names[i] = who .. " " .. e.owners[who]
+        end
+    end
+    return table.concat(names, ", ")
+end
+
 function refresh.chars(t)
     local all = F.Advisor.warehouse()
-    local function holders(e)
-        local names = {}
-        for who in pairs(e.owners) do
-            names[#names + 1] = who
-        end
-        table.sort(names)
-        if #names > 1 then
-            for i, who in ipairs(names) do
-                names[i] = who .. " " .. e.owners[who]
-            end
-        end
-        return table.concat(names, ", ")
-    end
+    local holders = UI.common.holders
     local list = advisorRows(t, all, function(e, column)
         return ({ e.name, holders(e), e.total, e.value })[column]
     end)
@@ -846,3 +848,5 @@ end
 UI.common.ago = ago
 UI.common.sellsIn = sellsIn
 UI.common.signed = signed
+UI.common.returnText = returnText
+UI.common.houseName = houseName

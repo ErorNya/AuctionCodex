@@ -157,6 +157,23 @@ ForeverFlip.classicWindow(function()
     local RESULT_HEADERS = { "Profit", "Earned", "Sold", "Return" }
     local STRATEGY_HEADERS = { "Profit", "Sold", "Return", "Per day" }
 
+    -- The three Analytics views render the same table. Keep the row lifecycle in one place so a
+    -- refresh cannot leave a previous view's link, selection or visibility behind.
+    local function fillMarketRows(list, fill)
+        for i, row in ipairs(UI.marketTable.rows) do
+            local e = list[i]
+            if e then
+                row.key, row.link = nil, nil
+                fill(row, e)
+                row.selected:Hide()
+                row:Show()
+            else
+                row.key = nil
+                row:Hide()
+            end
+        end
+    end
+
     local DAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
     local PARTS = { "night", "morning", "day", "evening" }
     local function slotName(s)
@@ -496,35 +513,27 @@ ForeverFlip.classicWindow(function()
             end
             return e.perDay
         end)
-        for i, row in ipairs(UI.marketTable.rows) do
-            local e = list[i]
-            if e then
-                local item = U.parseKey(e.key)
-                row.key, row.link = e.key, nil
-                row.icon:SetTexture(item and icon(item.id) or 134400)
-                row.name:SetText(nameOf(e.key))
-                row.cols[1]:SetText(U.money(e.market))
-                if (UI.marketView == "cheapNow" or UI.marketView == "sellNow") and e.timing then
-                    -- Timing views: when it is cheapest/dearest and how now compares.
-                    local s = UI.marketView == "cheapNow" and e.timing.high or e.timing.low
-                    row.cols[2]:SetText((UI.marketView == "cheapNow" and L("sell: ") or L("buy: ")) .. slotName(s))
-                    row.cols[3]:SetText(percent(e.timing.now - 1))
-                else
-                    row.cols[2]:SetText(e.cheap and U.money(e.cheap) or "-")
-                    row.cols[3]:SetText(percent(e.change))
-                end
-                -- The list is ranked by the item's own sales; the figure shown is every page's.
-                local h = F.Data.market(F.db, F.Engine.scope()).history[e.key]
-                local sale = h and F.Deals.rateOf(e.key, h, e.market, F.Engine.clock())
-                local perDay = sale and sale.known and sale.perDay or e.perDay
-                row.cols[4]:SetText(UI.dailyCell(perDay, sale, true))
-                row.selected:Hide()
-                row:Show()
+        fillMarketRows(list, function(row, e)
+            local item = U.parseKey(e.key)
+            row.key = e.key
+            row.icon:SetTexture(item and icon(item.id) or 134400)
+            row.name:SetText(nameOf(e.key))
+            row.cols[1]:SetText(U.money(e.market))
+            if (UI.marketView == "cheapNow" or UI.marketView == "sellNow") and e.timing then
+                -- Timing views: when it is cheapest/dearest and how now compares.
+                local s = UI.marketView == "cheapNow" and e.timing.high or e.timing.low
+                row.cols[2]:SetText((UI.marketView == "cheapNow" and L("sell: ") or L("buy: ")) .. slotName(s))
+                row.cols[3]:SetText(percent(e.timing.now - 1))
             else
-                row.key = nil
-                row:Hide()
+                row.cols[2]:SetText(e.cheap and U.money(e.cheap) or "-")
+                row.cols[3]:SetText(percent(e.change))
             end
-        end
+            -- The list is ranked by the item's own sales; the figure shown is every page's.
+            local h = F.Data.market(F.db, F.Engine.scope()).history[e.key]
+            local sale = h and F.Deals.rateOf(e.key, h, e.market, F.Engine.clock())
+            local perDay = sale and sale.known and sale.perDay or e.perDay
+            row.cols[4]:SetText(UI.dailyCell(perDay, sale, true))
+        end)
         local empty = UI.marketTable.empty
         if #list == 0 then
             empty:SetText(
@@ -565,26 +574,16 @@ ForeverFlip.classicWindow(function()
             end
             return e.roi or -math.huge
         end)
-        for i, row in ipairs(UI.marketTable.rows) do
-            local e = list[i]
-            if e then
-                local item = U.parseKey(e.key)
-                row.key, row.link = e.key, nil
-                row.icon:SetTexture(item and icon(item.id) or 134400)
-                row.name:SetText(nameOf(e.key))
-                row.cols[1]:SetText(
-                    (e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit)
-                )
-                row.cols[2]:SetText(e.earned > 0 and U.money(e.earned) or "-")
-                row.cols[3]:SetText(e.sales > 0 and tostring(e.sales) or "-")
-                row.cols[4]:SetText(e.roi and percent(e.roi) or "-")
-                row.selected:Hide()
-                row:Show()
-            else
-                row.key = nil
-                row:Hide()
-            end
-        end
+        fillMarketRows(list, function(row, e)
+            local item = U.parseKey(e.key)
+            row.key = e.key
+            row.icon:SetTexture(item and icon(item.id) or 134400)
+            row.name:SetText(nameOf(e.key))
+            row.cols[1]:SetText((e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit))
+            row.cols[2]:SetText(e.earned > 0 and U.money(e.earned) or "-")
+            row.cols[3]:SetText(e.sales > 0 and tostring(e.sales) or "-")
+            row.cols[4]:SetText(e.roi and percent(e.roi) or "-")
+        end)
         local empty = UI.marketTable.empty
         if #list == 0 then
             empty:SetText(L("No sales or losses in this period yet."))
@@ -620,25 +619,14 @@ ForeverFlip.classicWindow(function()
             end
             return e.perDay or -math.huge
         end)
-        for i, row in ipairs(UI.marketTable.rows) do
-            local e = list[i]
-            if e then
-                row.key, row.link = nil, nil
-                row.icon:SetTexture(134400)
-                row.name:SetText(L(e.label) .. " " .. UI.C.dim .. string.format(L("(%d lots)"), e.lots) .. "|r")
-                row.cols[1]:SetText(
-                    (e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit)
-                )
-                row.cols[2]:SetText(string.format("%d/%d", e.sold, e.qty))
-                row.cols[3]:SetText(e.roi and percent(e.roi) or "-")
-                row.cols[4]:SetText(e.perDay and percent(e.perDay) or "-")
-                row.selected:Hide()
-                row:Show()
-            else
-                row.key = nil
-                row:Hide()
-            end
-        end
+        fillMarketRows(list, function(row, e)
+            row.icon:SetTexture(134400)
+            row.name:SetText(L(e.label) .. " " .. UI.C.dim .. string.format(L("(%d lots)"), e.lots) .. "|r")
+            row.cols[1]:SetText((e.profit < 0 and UI.C.bad .. "-" .. U.money(-e.profit) .. "|r") or U.money(e.profit))
+            row.cols[2]:SetText(string.format("%d/%d", e.sold, e.qty))
+            row.cols[3]:SetText(e.roi and percent(e.roi) or "-")
+            row.cols[4]:SetText(e.perDay and percent(e.perDay) or "-")
+        end)
         local empty = UI.marketTable.empty
         if #list == 0 then
             empty:SetText(L("No purchases in this period yet."))

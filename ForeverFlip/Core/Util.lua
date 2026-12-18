@@ -933,38 +933,38 @@ function U.concat(list, sep)
         return n == 1 and tostring(list[1]) or ""
     end
     sep = sep or ""
-    local parts, k = joinParts, 0
+    local fragments, k = joinParts, 0
     -- Every full group but the last one ends with the separator; the last items are listed one by one.
     local last = n - (n % 64 == 0 and 64 or n % 64)
     for i = 1, last, 64 do
         k = k + 1
-        parts[k] = catSep64(sep, unpack(list, i, i + 63))
+        fragments[k] = catSep64(sep, unpack(list, i, i + 63))
     end
     for i = last + 1, n do
         k = k + 1
-        parts[k] = list[i]
+        fragments[k] = list[i]
         if i < n and sep ~= "" then
             k = k + 1
-            parts[k] = sep
+            fragments[k] = sep
         end
     end
     while k > 1 do
         local full = k + (64 - k % 64) % 64
         for i = k + 1, full do
-            parts[i] = ""
+            fragments[i] = ""
         end
         local m = 0
         for i = 1, full, 64 do
             m = m + 1
-            parts[m] = cat64(unpack(parts, i, i + 63))
+            fragments[m] = cat64(unpack(fragments, i, i + 63))
         end
         for i = m + 1, full do
-            parts[i] = nil
+            fragments[i] = nil
         end
         k = m
     end
-    local text = parts[1]
-    parts[1] = nil
+    local text = fragments[1]
+    fragments[1] = nil
     return tostring(text)
 end
 

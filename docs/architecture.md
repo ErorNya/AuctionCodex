@@ -95,6 +95,11 @@ files load after `UI.lua` in the order above: each starts with `local S = UI.sha
 locals it uses from earlier UI files (`local button = S.button`). Every public name stays on `F.UI`.
 A new UI file needs a game restart, not a `/reload`, to be loaded.
 
+The Classic 3.5 window loads after the Modern files. `Classic.lua` removes the Modern page copies that
+read only shared state and keeps the shared implementations in `UI.common`. Helpers that read Classic's
+own tables stay local to Classic. Both layouts therefore use the same pricing, demand, Sure, tooltip and
+key-binding rules while keeping their own frame geometry.
+
 ### Layers
 
 1. **Pure:** `Util`, `Locale`, `Market`. No game API, no game-facing module.

@@ -150,18 +150,10 @@ ForeverFlip.classicWindow(function()
     local ago = UI.common.ago
     local sellsIn = UI.common.sellsIn
 
-    -- Profit against cost: "+35%", and from ten times the money on, "x12".
-    local function returnText(ratio)
-        if ratio >= 9 then
-            return "x" .. math.floor(ratio + 1.5)
-        end
-        return "+" .. math.floor(ratio * 100 + 0.5) .. "%"
-    end
-
-    local function houseName(scope)
-        local side = tostring(scope):match("%-(%a+)$")
-        return L(side or tostring(scope))
-    end
+    -- Advisor formatting is shared with the modern window. Keep the Classic page's layout local,
+    -- while the wording and rounding rules live in one implementation.
+    local returnText = UI.common.returnText
+    local houseName = UI.common.houseName
 
     -- Fills the rows of a table from `list` with `fill(row, entry)`; the rest are hidden.
     local function fillRows(t, list, fill)
@@ -628,19 +620,7 @@ ForeverFlip.classicWindow(function()
 
     function refresh.chars(t)
         local all = F.Advisor.warehouse()
-        local function holders(e)
-            local names = {}
-            for who in pairs(e.owners) do
-                names[#names + 1] = who
-            end
-            table.sort(names)
-            if #names > 1 then
-                for i, who in ipairs(names) do
-                    names[i] = who .. " " .. e.owners[who]
-                end
-            end
-            return table.concat(names, ", ")
-        end
+        local holders = UI.common.holders
         local list = t.sort(all, function(e, column)
             return ({ e.name, holders(e), e.total, e.value })[column]
         end)

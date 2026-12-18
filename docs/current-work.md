@@ -1,14 +1,14 @@
 # Current development status
 
-Updated 17 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
+Updated 18 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
 
 ## Releases
 
 The latest stable release is [Forever Flip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)
 (3.4.0, Sync 0xAB), on GitHub, CurseForge, Wago and WoWInterface.
 
-The TOC and `Core/Util.lua` both declare `3.6.0-beta.1`, as does Sync's `VERSION`.
-This is the local candidate for **0x36b with Sync 0xADb**. It ships the rename to Forever Flip
+The TOC and `Core/Util.lua` both declare `3.6.0-beta.2`, as does Sync's `VERSION`.
+This is the local candidate for **0x36b2 with Sync 0xADb2**. It ships the rename to Forever Flip
 and `ForeverFlipSync.exe`. Its [release notes](../CHANGELOG.md#unreleased) stay under Unreleased
 until publication. Both repositories use the same version tag when the maintainer approves release.
 
@@ -27,6 +27,16 @@ Use the [in-game checklist](testing.md) with a fresh start of the updated Foreve
 
 Community price summaries still flow through the data repository. The account service receives
 private journal entries and opted-in listings directly from Sync. Auctionator and TSM stay local.
+
+The 18 December cleanup round is implemented in the four working repositories. The Modern and Classic
+renders were compared across the main pages, and the 3.6.0-beta.2 archive contains every TOC path.
+The follow-up cleanup shares the remaining safe Classic advisor, analytics and tooltip helpers, keeps
+the LuaLS adapter signatures honest, and makes the site's and Studio's text and external-delivery
+failures observable. The addon suite passes 2,378 tests, Sync passes 345, the site passes 302, and
+Studio passes 20. StyLua, pyflakes, the package checks, and the temporary slop analyzers pass.
+The verified package is `ForeverFlip-3.6.0-beta.2.zip`, 165 entries, SHA-256
+`7A2DF190401198F9DCF0099B2AC27C67DAD1A9F92B193B2287981715AB938D63`.
+The temporary PyPI and GitHub analyzers and luacheck were run without adding project dependencies.
 
 ## UI verification
 
@@ -95,10 +105,13 @@ Check in game after a full restart (new pictures and fonts):
   client restriction flags at send and reply separately from blocked addon actions. A question mark
   means the client did not supply a readable value.
 
+The current WoW client was not running during this round, so the checks above that require a live
+client remain open. The read-only saved-data check passes, including the 2,500 ms logout budget.
+
 ## Facts to keep in mind
 
 - Gear keys hold the ending's number. Sync and the aggregator send names; the addon maps them on import.
-- The game client is 1.60.1.71346 (its `.build.info` on 14 December 2026); the Blizzard UI mirror in
+- The game client is 1.60.1.71542 (verified on 18 December 2026); the Blizzard UI mirror in
   `references/wow-ui-source` in the workspace is 1.60.1.70938.
 - The CAMWOW beta records stay apart from the "EU Normal" history.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it after

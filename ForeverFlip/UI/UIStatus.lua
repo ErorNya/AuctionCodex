@@ -86,7 +86,8 @@ local function batchWork()
         return nil
     end
     local batch = F.Deals.batch
-    local scope, line = batch.scope
+    local scope = batch.scope
+    local line
     if batch.checkingLots then
         local first = batch.listingStart or 0
         done, total = done - first, total - first
@@ -116,15 +117,20 @@ local function ownedWork()
     return string.format(L("Checking prices of your auctions: %d/%d"), total - left, total), (total - left) / total
 end
 
-function UI.runningWork()
-    for _, work in ipairs({ scanWork, quickWork, batchWork, ownedWork }) do
-        local line, share = work()
-        if line then
-            return line, share
+function UI.common.workProgress(scan, batch)
+    local checks = { scan, quickWork, batch, ownedWork }
+    return function()
+        for _, work in ipairs(checks) do
+            local line, share = work()
+            if line then
+                return line, share
+            end
         end
+        return nil
     end
-    return nil
 end
+
+UI.runningWork = UI.common.workProgress(scanWork, batchWork)
 
 local function quickOffered(cooldown)
     return (cooldown > 0 or not F.Compat.caps.fullScan) and F.Sniper.canQuick()
@@ -1242,8 +1248,5 @@ function UI.drawPriceChart(w, series)
 end
 
 -- Shared with the Classic window (Classic.lua keeps UI.common).
-UI.common.dealItem = dealItem
-UI.common.eachRow = eachRow
 UI.common.ownedWork = ownedWork
 UI.common.quickWork = quickWork
-UI.common.rowData = rowData

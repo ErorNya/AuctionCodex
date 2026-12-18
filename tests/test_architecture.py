@@ -5,7 +5,7 @@ saved data carries a schema version with ordered migrations."""
 import re
 import unittest
 
-from test_addon import SETUP, run, source
+from test_addon import SETUP, run, source, toc_files
 
 
 def code(name):
@@ -38,6 +38,16 @@ class LayerTests(unittest.TestCase):
         # Compat may ask whether a function exists, never call one.
         self.assertIsNone(re.search(r'C_AuctionHouse\.\w+\s*\(', code('Compat.lua')))
 
+    def test_game_namespaces_stay_in_their_adapters(self):
+        for path in toc_files():
+            if 'Libs' in path.parts or path.name == 'Compat.lua':
+                continue
+            text = re.sub(r'--[^\n]*', '', path.read_text(encoding='utf-8'))
+            with self.subTest(file=path.name):
+                self.assertNotRegex(text, r'\bC_(?:Item|Container)\b')
+                if path.name != 'AH.lua':
+                    self.assertNotRegex(text, r'\bC_AuctionHouse\b')
+
     def test_emit_reaches_every_listener_in_order(self):
         run('''local E=ForeverFlip.Engine;local got={}
         E.listen('t13',function(a,b) got[#got+1]='1'..a..b end)
@@ -56,6 +66,26 @@ class LayerTests(unittest.TestCase):
 
 
 class CapabilityTests(unittest.TestCase):
+    def test_live_guid_takes_priority_and_an_unavailable_slot_uses_the_bag_record(self):
+        run('''local C=ForeverFlip.Compat
+        local info={itemGUID="bag"}
+        C_Item.GetItemGUID=function(loc) assert(loc.slot==3) return "live" end
+        assert(C.currentGuid(0,3,info,{slot=3})=="live")
+        C_Item.GetItemGUID=function() error("stale location") end
+        assert(C.currentGuid(0,3,info,{slot=3})=="bag")
+        ItemLocation=nil
+        assert(C.currentGuid(0,3,info)=="bag")
+        assert(C.currentGuid(0,3,{itemGUID=""})==nil)''')
+
+    def test_a_missing_cache_answer_is_distinct_from_a_cache_miss(self):
+        run('''local C=ForeverFlip.Compat
+        C_Item.IsItemDataCachedByID=function() return false end
+        assert(C.itemCached(42)==false)
+        C_Item.IsItemDataCachedByID=function() error("unavailable") end
+        assert(C.itemCached(42)==nil)
+        C_Item.IsItemDataCachedByID=nil
+        assert(C.itemCached(42)==nil)''')
+
     def test_forever_client_has_what_the_addon_uses(self):
         run('''local caps=ForeverFlip.Compat.caps
         assert(caps.fullScan and caps.commodities and caps.item and caps.container)

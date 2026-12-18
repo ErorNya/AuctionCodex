@@ -33,6 +33,47 @@ def clean(lua):
 
 
 class ClassicUI(unittest.TestCase):
+    def test_advisor_formatting_is_shared_with_the_modern_window(self):
+        lua = classic()
+        lua.execute(r'''
+            assert(UI.common.returnText(0.35) == '+35%')
+            assert(UI.common.returnText(9) == 'x10')
+            assert(UI.common.returnText(12.4) == 'x13')
+            assert(UI.common.houseName('realm-neutral') == 'neutral')
+            assert(UI.common.houseName('realm-alliance') == 'alliance')
+            assert(UI.common.houseName('realm') == 'realm')
+        ''')
+        clean(lua)
+
+    def test_classic_tooltip_reuses_shared_price_and_money_formatting(self):
+        lua = classic()
+        lua.execute(r'''
+            assert(UI.priceWhy == UI.common.priceWhy)
+            assert(UI.signed == UI.common.signed)
+            assert(UI.signed(125):sub(1, 10) == '|cff40ff40' and UI.signed(125):find('+', 11, true))
+            assert(UI.signed(-125):sub(1, 10) == '|cffff6060' and UI.signed(-125):find('-', 11, true))
+        ''')
+        clean(lua)
+
+    def test_classic_analytics_views_clear_rows_between_lists(self):
+        lua = classic()
+        lua.execute(r'''
+            F.Analytics.market = function()
+                return {gaps={{key='c:10', market=100, cheap=90, change=0.1, perDay=2}}, items=1}
+            end
+            UI.marketView = 'gaps'
+            UI.refreshAnalytics()
+            assert(UI.marketTable.rows[1]:IsShown() and not UI.marketTable.rows[2]:IsShown())
+            UI.refreshResults({items={{key='c:10', profit=10, earned=20, sales=2, roi=0.5}}})
+            assert(UI.marketTable.rows[1]:IsShown() and not UI.marketTable.rows[2]:IsShown())
+            F.Analytics.strategies = function()
+                return {{label='resale', profit=10, sold=1, qty=2, roi=0.5, perDay=1, lots=2, held=3, lost=4}}
+            end
+            UI.refreshStrategies(7)
+            assert(UI.marketTable.rows[1]:IsShown() and not UI.marketTable.rows[2]:IsShown())
+        ''')
+        clean(lua)
+
     def test_all_pages_and_dialogs_empty_and_after_a_scan(self):
         for language in ("en", "uk"):
             with self.subTest(language=language):
@@ -417,16 +458,8 @@ class ClassicUI(unittest.TestCase):
 
     def test_site_demand_labels_on_history_tooltip_price_check_and_sell(self):
         lua = classic()
-        lua.execute("""
-            local F, UI = ForeverFlip, ForeverFlip.UI
-            local D, M, S, scope = F.Deals, F.Market, F.Share, F.Engine.scope()
-            local key, at = 'c:10', now-60
-            local text = 'FF3|'..scope..'|'..S.enc(at)..'|c:10,2s,28,5,'
-            ForeverFlipShared={scans={text}, official={[scope]=at}, revisions={[scope]='ab.01'},
-                sales={[scope]='c:10,8,6o'}}
-            assert(F.Raw.importCommunity()==1)
-            local market=F.db.markets[scope]
-            local h=market.history[key]
+        lua.execute(SITE + """
+            local h=F.db.markets[scope].history[key]
             tooltipLines={}
             GameTooltip.itemLink=link(10)
             for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end

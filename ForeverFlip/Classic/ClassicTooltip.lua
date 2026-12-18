@@ -13,52 +13,10 @@ ForeverFlip.classicWindow(function()
     -- "Why <price>: <reason>", grey: the one argument for a sell price, on the tooltip and the Resale
     -- panel alike. how: Market.postPrice's reason ("undercut", "sales", "usual"; "normal" and
     -- "estimate" read as "usual"); cheapest: the lot undercut; h: the item's history.
-    function UI.priceWhy(price, how, cheapest, h)
-        if not U.finite(price) then
-            return nil
-        end
-        local usual, cap = F.Market.usual(h), F.Market.saleCap(h)
-        local text
-        if how == "undercut" and U.finite(cheapest) then
-            text = string.format(
-                L("Why %s: just under the next lot still on sale (%s)."),
-                U.money(price),
-                U.money(cheapest)
-            )
-        elseif how == "sales" and cap and U.finite(usual) and cap < usual then
-            text = string.format(
-                L("Why %s: what buyers really paid lately reaches %s; the median asking price %s rarely sells."),
-                U.money(price),
-                U.money(cap),
-                U.money(usual)
-            )
-        elseif how == "adaptive" and U.finite(cheapest) then
-            text = string.format(
-                L("Why %s: your posts of it nearly always sell, so it goes above the cheapest seller (%s)."),
-                U.money(price),
-                U.money(cheapest)
-            )
-        elseif how == "long" and U.finite(h and h.lp) then
-            text = string.format(
-                L("Why %s: the market is at a peak; a price near its 30-day price %s is surer to sell."),
-                U.money(price),
-                U.money(h.lp)
-            )
-        elseif how == "sales" and cap then
-            text = string.format(L("Why %s: what buyers really paid lately reaches %s."), U.money(price), U.money(cap))
-        elseif (how == "usual" or how == "normal" or how == "estimate") and U.finite(usual) then
-            text = string.format(L("Why %s: just under the usual price (%s)."), U.money(price), U.money(usual))
-        end
-        return text and (UI.C.dim .. text .. "|r") or nil
-    end
-
-    -- Money with a sign, green when it gains and red when it loses.
-    function UI.signed(copper)
-        if copper >= 0 then
-            return UI.C.good .. "+" .. U.money(copper) .. "|r"
-        end
-        return UI.C.bad .. U.money(copper) .. "|r"
-    end
+    -- Price explanations and signed money are identical on both interfaces. Keep one implementation
+    -- so changes to the wording or colour cannot drift between Modern and Classic.
+    UI.priceWhy = UI.common.priceWhy
+    UI.signed = UI.common.signed
 
     -- Item tooltips: what ForeverFlip knows about the item, for the auction house shown in the header.
     -- Each line says where its number comes from, so nothing reads as more certain than it is:
@@ -67,9 +25,7 @@ ForeverFlip.classicWindow(function()
     --   yours         stock you bought (and what it cost), your auctions on sale now
     --   selling one   the vendor price (the client's Sell Price), the auction house after the cut
     --                 and the deposits of the tries it takes to sell, and which pays more
-    local function tipLine(tooltip, left, right, r, g, b)
-        UI.tipPair(tooltip, left, right, r or 0.6, g or 0.6, b or 0.6)
-    end
+    local tipLine = UI.common.tipLine
 
     local ownSelling = UI.common.ownSelling
 
@@ -265,28 +221,6 @@ ForeverFlip.classicWindow(function()
         return chain
     end
 
-    local CHAIN_LABELS = {
-        auction = "Auction house, after the cut",
-        vendor = "Vendor",
-        disenchant = "Disenchant (materials)",
-        craft = "Craft",
-    }
-
-    local function chainLabel(r)
-        local label = L(CHAIN_LABELS[r.route])
-        if r.route == "craft" and r.name then
-            label = label .. ": " .. r.name
-        elseif r.route == "auction" then
-            local sure = U.finite(r.sure) and string.format(L("Sure %d%%"), UI.pct(r.sure))
-            if U.finite(r.post) then
-                -- The price to post and, on the right, what it brings after the cut.
-                label = string.format(L("Auction house at %s, after the cut"), U.money(r.post))
-            end
-            label = label .. " (" .. (sure or L("Sure unknown")) .. ")"
-        end
-        return label
-    end
-
     -- The market reference of an item (F.Market.marketReference): its prices of the last 14 days
     -- from the player's own scans and from shared (community) scans, apart, with the cheapest of the
     -- last own scan. Only the open house's history is read. Kept per item until the house's scan data,
@@ -313,157 +247,12 @@ ForeverFlip.classicWindow(function()
         return ref
     end
 
-    local function refPercent(x)
-        local p = UI.pct(math.abs(x))
-        return (x < 0 and "-" or "+") .. p .. "%"
-    end
-
-    local sourceText = UI.common.sourceText
-
-    local UNDER_REASONS = {
-        no_current = "Undervalued check: no own scan with a price of the item",
-        old_scan = "Undervalued check: your last scan of the item is too old",
-        no_reliable = "Undervalued check: no reliable sales data",
-    }
-
-    -- The reference as lines { left, right, r, g, b } (colour of the left text; nil = grey).
-    function UI.referenceRows(ref)
-        local rows = {}
-        local function add(left, right, r, g, b)
-            rows[#rows + 1] = { left = left, right = right or "", r = r, g = g, b = b }
-        end
-        local c = ref.current
-        if c then
-            local right = U.money(c.price)
-            if c.units then
-                right = right .. " • " .. string.format(L("%d listed"), c.units)
-            end
-            add(string.format(L("Cheapest in your last scan (%s)"), UI.age(c.at)), right, 0.85, 0.85, 0.85)
-            if c.vsMedian then
-                add(L("against the 14-day median / mean"), refPercent(c.vsMedian) .. " / " .. refPercent(c.vsMean))
-            end
-        end
-        add(L("Your scans"), sourceText(ref.own))
-        add(F.Raw.official(F.Engine.scope()) and "Blizzard" or L("Community"), sourceText(ref.community))
-        add(L("External: not available (Undermine Exchange has no documented API for WoW Forever)"), "")
-        local parts = {}
-        for _, t in ipairs(ref.trends) do
-            parts[#parts + 1] =
-                string.format(L("%d d %s (%d)"), t.span, t.change and refPercent(t.change) or "-", t.n or 0)
-        end
-        add(L("Trend (days with a price)"), table.concat(parts, " • "))
-        if ref.disagree then
-            add(
-                string.format(
-                    L("Your scans and the community differ by %d%%: the median is uncertain"),
-                    UI.pct(ref.gap)
-                ),
-                "",
-                1,
-                0.6,
-                0.25
-            )
-        end
-        local u = ref.under
-        if u.flagged then
-            add(
-                string.format(L("%d%% below the 14-day median (information only)"), UI.pct(1 - u.ratio)),
-                "",
-                0.25,
-                1,
-                0.25
-            )
-        elseif u.reason == "few_days" then
-            add(string.format(L("Undervalued check: needs %d days of prices, has %d"), u.need, u.days), "")
-        elseif UNDER_REASONS[u.reason] then
-            add(L(UNDER_REASONS[u.reason]), "")
-        end
-        return rows
-    end
-
+    local refPercent = UI.common.refPercent
+    local stackOf = UI.common.stackOf
     local joinMoney = UI.common.joinMoney
 
-    -- A route in a few words: "Auction at 5g", "Vendor at 75c", "Craft: Smelt Silver".
-    local function shortLabel(r)
-        if r.route == "auction" and U.finite(r.post) then
-            return string.format(L("Auction at %s"), U.money(r.post))
-        elseif r.route == "vendor" and U.finite(r.value) then
-            return string.format(L("Vendor at %s"), U.money(math.floor(r.value + 0.5)))
-        end
-        return chainLabel(r)
-    end
-
-    -- The recommendation: the best route of the production chain, and the routes within 3% of it
-    -- ("A or B": either is as good; then the item is a close call and the reason is shown).
-    local function recommendation(chain)
-        local best = chain and chain.routes[1]
-        if not best or best.unlikely then
-            -- Only the auction house is left, and it is unlikely to sell: nothing to recommend.
-            return nil, nil, best and best.route, best
-        end
-        local names = { shortLabel(best) }
-        for i = 2, #chain.routes do
-            local r = chain.routes[i]
-            if r.value >= best.value * 0.97 then
-                names[#names + 1] = shortLabel(r)
-            end
-        end
-        return table.concat(names, " " .. L("or") .. " "), best.value, best.route, best, #names > 1
-    end
-
-    -- How many items the tooltip is for: the game's own Sell Price line is for the whole stack
-    -- (tooltip data, read only); 1 when there is none.
-    local SELL_PRICE_LINE = 11 -- Enum.TooltipDataLineType.SellPrice
+    local recommendation = UI.common.recommendation
     local lastSale = UI.common.lastSale
-
-    local function stackOf(data, id)
-        -- A row of My items shows the units it holds, as the bag's own tooltip of the stack does.
-        if U.finite(UI.tooltipCount) and UI.tooltipCount > 1 then
-            return math.floor(UI.tooltipCount)
-        end
-        local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice or SELL_PRICE_LINE
-        for _, l in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
-            -- In an instance the Sell Price line's price may be secret: the stack then counts as one item.
-            if
-                type(l) == "table"
-                and not F.Compat.secret(l.type)
-                and l.type == kind
-                and U.finite(l.price)
-                and l.price > 0
-            then
-                local unit = F.AH.clientVendorPrice(id) or select(11, U.itemInfo(id))
-                if U.finite(unit) and unit > 0 then
-                    return math.max(1, math.floor(l.price / unit + 0.5))
-                end
-            end
-        end
-        return 1
-    end
-
-    -- Bind types the auction house never takes: bind on pickup, quest, heirloom, warband.
-    local NEVER_AUCTIONED = { [1] = true, [4] = true, [7] = true, [8] = true }
-
-    -- True for an item that cannot be put on the auction house: its type binds it (a dungeon drop that
-    -- binds when picked up), or this copy says it is bound (the tooltip's own Soulbound or Warbound
-    -- line, as on a bind-on-equip piece once worn).
-    function UI.neverAuctioned(data, id)
-        if NEVER_AUCTIONED[select(14, U.itemInfo(id))] then
-            return true
-        end
-        local bound = {}
-        for _, s in ipairs({ ITEM_SOULBOUND, ITEM_ACCOUNTBOUND, ITEM_BNETACCOUNTBOUND }) do
-            if type(s) == "string" and s ~= "" then
-                bound[s] = true
-            end
-        end
-        for _, l in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
-            local text = type(l) == "table" and l.leftText
-            if type(text) == "string" and not F.Compat.secret(text) and bound[text] then
-                return true
-            end
-        end
-        return false
-    end
 
     -- Item tooltip, in this order (each part only when it has something to say):
     --   header       FOREVER FLIP: the house the prices are for
@@ -474,7 +263,7 @@ ForeverFlip.classicWindow(function()
     --   References   community data, the 14-day median / mean, trends
     --   situational  your stock and auctions
     UI.TIP_KEEP = 2
-    local function tooltipLines(tooltip, data)
+    function UI.tooltipLines(tooltip, data)
         if not F.db or not F.db.settings.tooltipPrices or not tooltip.GetItem then
             return
         end
@@ -545,20 +334,7 @@ ForeverFlip.classicWindow(function()
         -- The lines are collected first and written by UI.tipBlock, between rules sized to them.
         local target = tooltip
         tooltip = UI.tipRecorder()
-        local function section(title)
-            tooltip:AddLine(UI.C.head .. L(title) .. "|r")
-        end
-        local function grey(s)
-            return UI.C.dim .. s .. "|r"
-        end
-        -- The name on the left, everything about it on the right (a note in grey before the value).
-        local function line(label, right, note)
-            right = right or ""
-            if note and note ~= "" then
-                right = grey("(" .. note .. ")") .. (right ~= "" and ("  " .. right) or "")
-            end
-            tipLine(tooltip, "  " .. L(label), right, 0.85, 0.85, 0.85)
-        end
+        local section, grey, line = UI.common.tooltipWriters(tooltip, UI.C.head)
         local house, colour = UI.houseName()
 
         section("Selling")
@@ -773,145 +549,19 @@ ForeverFlip.classicWindow(function()
                 parts[#parts + 1] = t.change and refPercent(t.change) or "-"
             end
             line("Trend 3d / 7d / 14d", table.concat(parts, " / "))
-            -- The usual price against the long 30-day one (Market.longTrend), once it is a week old.
-            local trend, ratio, long = F.Market.longTrend(h, now)
-            if trend then
-                line("30-day price", U.money(long) .. "  " .. grey(refPercent(ratio - 1)))
-            end
-            if trend == "peak" then
-                tipLine(
-                    tooltip,
-                    "  "
-                        .. string.format(
-                            L("%d%% above its 30-day price: a peak, buying to resell is riskier"),
-                            UI.pct(ratio - 1)
-                        ),
-                    "",
-                    1,
-                    0.6,
-                    0.25
-                )
-            elseif trend == "dip" then
-                tipLine(
-                    tooltip,
-                    "  "
-                        .. string.format(
-                            L("%d%% below its 30-day price: a dip, cheap to buy, sell without hurry"),
-                            UI.pct(1 - ratio)
-                        ),
-                    "",
-                    0.25,
-                    1,
-                    0.25
-                )
-            end
-            if ref.disagree then
-                tipLine(
-                    tooltip,
-                    "  "
-                        .. string.format(
-                            L("Your scans and the community differ by %d%%: the median is uncertain"),
-                            UI.pct(ref.gap)
-                        ),
-                    "",
-                    1,
-                    0.6,
-                    0.25
-                )
-            end
-            if ref.under.flagged then
-                tipLine(
-                    tooltip,
-                    "  "
-                        .. string.format(
-                            L("%d%% below the 14-day median (information only)"),
-                            UI.pct(1 - ref.under.ratio)
-                        ),
-                    "",
-                    0.25,
-                    1,
-                    0.25
-                )
-            end
+            UI.common.tipTrend(tooltip, h, now, ref, grey, line)
         end
         if not h and not bound then
-            -- Gear with no scan data of its own (one ending nobody sells now): Est./day and Sure of its
-            -- other endings, else of gear of about the same price, as My items shows them (~).
-            local item = U.parseKey(key)
-            local at = chainAdvice and chainAdvice.post or advice and advice.post
-            local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, now)
-            if not other and item and item.kind == "gear" and U.finite(at) and at > 0 then
-                other = F.Deals.peerEstimate(at, now)
-            end
-            if other then
-                section("Demand")
-                line("Your last scan", U.finite(market.scannedAt) and UI.age(market.scannedAt) or L("none yet"))
-                local from = other.peers and string.format(L("%d gear items of about this price"), other.n or 0)
-                    or string.format(L("%d other versions"), other.n or 0)
-                line("Estimated sales / day", "~" .. UI.perDayText(other.perDay or 0), from)
-                if U.finite(at) then
-                    line(
-                        "Sure",
-                        string.format(
-                            L("Sells at %s - %s"),
-                            U.money(at),
-                            U.finite(other.sure) and (L("Sure") .. " ~" .. UI.pct(other.sure) .. "%")
-                                or L("Sure unknown")
-                        ),
-                        from
-                    )
-                end
-            end
+            UI.common.tipGearDemand(
+                key,
+                now,
+                market,
+                chainAdvice and chainAdvice.post or advice and advice.post,
+                section,
+                line
+            )
         end
-        local sale = lastSold
-        if (position and position.qty > 0) or onSale > 0 or sale then
-            section("Yours")
-            if sale then
-                tipLine(
-                    tooltip,
-                    "  " .. L("Your last sale"),
-                    UI.C.dim
-                        .. "("
-                        .. UI.age(sale.at)
-                        .. ", "
-                        .. L("after the cut")
-                        .. ")|r  "
-                        .. string.format(L("%s each"), U.money(math.floor(sale.amount / sale.qty))),
-                    0.5,
-                    0.8,
-                    1
-                )
-            end
-            if position and position.qty > 0 then
-                tipLine(
-                    tooltip,
-                    "  " .. L("You hold"),
-                    string.format(
-                        L("%d, paid %s each"),
-                        position.qty,
-                        U.money(math.floor(position.cost / position.qty))
-                    )
-                        .. (
-                            (position.lost or 0) > 0
-                                and (" " .. string.format(L("(%s lost on reposts)"), U.money(position.lost)))
-                            or ""
-                        ),
-                    0.5,
-                    0.8,
-                    1
-                )
-            end
-            if onSale > 0 then
-                tipLine(
-                    tooltip,
-                    "  " .. L("On sale by you"),
-                    string.format(L("%d at %s"), onSale, onSalePrice and U.money(math.floor(onSalePrice)) or "?"),
-                    0.5,
-                    0.8,
-                    1
-                )
-            end
-        end
+        UI.common.tipStock(tooltip, section, lastSold, position, onSale, onSalePrice)
         UI.tipCache = {
             classic = true,
             link = link,
@@ -925,27 +575,5 @@ ForeverFlip.classicWindow(function()
             colour = colour,
         }
         UI.tipBlock(target, tooltip.calls, house, colour)
-    end
-
-    function UI.tooltips()
-        if UI.tooltipHooked then
-            return
-        end
-        UI.tooltipHooked = true
-        local function safe(tooltip, data)
-            local ok, err = pcall(tooltipLines, tooltip, data)
-            if not ok and F.Engine.report then
-                F.Engine.report("tooltip: " .. tostring(err))
-            end
-        end
-        if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-                if tooltip == GameTooltip or tooltip == ItemRefTooltip then
-                    safe(tooltip, data)
-                end
-            end)
-        elseif GameTooltip and GameTooltip.HookScript then
-            GameTooltip:HookScript("OnTooltipSetItem", safe)
-        end
     end
 end)

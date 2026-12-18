@@ -466,8 +466,8 @@ local function page(title, summary, rows, offset, render, refresh, sellers)
     local footer = (paged or not sellers) and FOOTER or 8
     local height = sellers and (count == 0 and 104 or ROW * count) or PAGE * ROW
     w:SetSize(sellers and SELLER_WIDTH or REVIEW_WIDTH, HEADER + height + footer)
-    local icon = sellers and "eye-off" or "shopping-cart"
-    w.title:SetText(UI.theme.iconText(icon, 17, UI.theme.rgb.word) .. "  " .. title)
+    local iconName = sellers and "eye-off" or "shopping-cart"
+    w.title:SetText(UI.theme.iconText(iconName, 17, UI.theme.rgb.word) .. "  " .. title)
     w.summary:SetText(summary)
     w.empty:SetShown(sellers and count == 0 or false)
     w.help:SetShown(sellers and count == 0 or false)
@@ -883,8 +883,8 @@ function UI.shopSuggestPick()
 end
 
 -- Up and Down move the cursor in the list; Escape closes it.
-function UI.shopSuggestKeys(entry, page)
-    UI.shopSuggestParent = page
+function UI.shopSuggestKeys(entry, parentPage)
+    UI.shopSuggestParent = parentPage
     if entry.SetAltArrowKeyMode then
         entry:SetAltArrowKeyMode(false)
     end

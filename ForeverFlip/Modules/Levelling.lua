@@ -122,30 +122,67 @@ function P.chance(r, skill)
     return (r.grey - skill) / (r.grey - r.yellow)
 end
 
--- The plan
--- o = { line, skill, target, maxSkill, level, route, badLuck (false: average counts),
---   known = { [spell] = true }, specializations = { [spell] = true },
---   price(item), vendor(item) (what a merchant pays), patternPrice(spell), have(item), listed(item) }
--- Returns { from, to, steps, materials = { [item] = count }, training, patternCost, vendorBack,
---   unknownPrices, unknownTraining, gap (the skill no recipe gets past) }.
-function P.plan(o)
-    local line, target = o.line, o.target or P.MAX_SKILL
-    local known, specs = o.known or {}, o.specializations or {}
-    -- Asked once per item: the plan weighs the same materials at every skill point.
-    local function once(read)
-        local seen = {}
-        return function(item)
-            local v = seen[item]
-            if v == nil then
-                v = read and read(item) or false
-                seen[item] = v
+-- Asked once per item: the plan weighs the same materials at every skill point.
+local function once(read)
+    local seen = {}
+    return function(item)
+        local v = seen[item]
+        if v == nil then
+            v = read and read(item) or false
+            seen[item] = v
+        end
+        return v or nil
+    end
+end
+
+-- Among the recipes that give points: one with known prices before one without, orange and
+-- yellow before green, then by the route's own measure.
+local function pick(candidates, route)
+    local anyKnown, anyBright = false, false
+    for _, c in ipairs(candidates) do
+        anyKnown = anyKnown or c.per ~= nil
+    end
+    for _, c in ipairs(candidates) do
+        anyBright = anyBright or (c.per ~= nil) == anyKnown and not c.green
+    end
+    local class, cheapest = {}, nil
+    for _, c in ipairs(candidates) do
+        if (c.per ~= nil) == anyKnown and (not c.green or not anyBright) then
+            class[#class + 1] = c
+            if c.per and (not cheapest or c.per < cheapest) then
+                cheapest = c.per
             end
-            return v or nil
         end
     end
+    local craftValue = route == "balanced" and cheapest and BALANCED_CRAFT * cheapest or 0
+    local function better(a, b)
+        if anyKnown then
+            if route == "fastest" and math.abs(a.crafts - b.crafts) > FAST_SAME * math.min(a.crafts, b.crafts) then
+                return a.crafts < b.crafts
+            end
+            local x, y = a.per + a.crafts * craftValue, b.per + b.crafts * craftValue
+            if x ~= y then
+                return x < y
+            end
+        end
+        if a.chance ~= b.chance then
+            return a.chance > b.chance
+        end
+        return a.r.spell < b.r.spell
+    end
+    local best
+    for _, c in ipairs(class) do
+        if not best or better(c, best) then
+            best = c
+        end
+    end
+    return best, anyKnown
+end
+
+local function recipeCosts(o)
+    local line = o.line
+    local known, specs = o.known or {}, o.specializations or {}
     local price, vendorPrice = once(o.price), once(o.vendor)
-    local route = o.route or "cheapest"
-    local z = o.badLuck == false and 0 or SAFE_Z
     -- What the player already has is free until the plan has used it up.
     local owned, stock = {}, {}
     local function left(item)
@@ -292,69 +329,53 @@ function P.plan(o)
             stock[item] = left(item) - n
         end
     end
-    -- Among the recipes that give points: one with known prices before one without, orange and
-    -- yellow before green, then by the route's own measure.
-    local function pick(candidates)
-        local anyKnown, anyBright = false, false
-        for _, c in ipairs(candidates) do
-            anyKnown = anyKnown or c.per ~= nil
-        end
-        for _, c in ipairs(candidates) do
-            anyBright = anyBright or (c.per ~= nil) == anyKnown and not c.green
-        end
-        local class, cheapest = {}, nil
-        for _, c in ipairs(candidates) do
-            if (c.per ~= nil) == anyKnown and (not c.green or not anyBright) then
-                class[#class + 1] = c
-                if c.per and (not cheapest or c.per < cheapest) then
-                    cheapest = c.per
-                end
-            end
-        end
-        local craftValue = route == "balanced" and cheapest and BALANCED_CRAFT * cheapest or 0
-        local function better(a, b)
-            if anyKnown then
-                if route == "fastest" and math.abs(a.crafts - b.crafts) > FAST_SAME * math.min(a.crafts, b.crafts) then
-                    return a.crafts < b.crafts
-                end
-                local x, y = a.per + a.crafts * craftValue, b.per + b.crafts * craftValue
-                if x ~= y then
-                    return x < y
-                end
-            end
-            if a.chance ~= b.chance then
-                return a.chance > b.chance
-            end
-            return a.r.spell < b.r.spell
-        end
-        local best
-        for _, c in ipairs(class) do
-            if not best or better(c, best) then
-                best = c
-            end
-        end
-        return best, anyKnown
+    local function startStep()
+        memo = {}
     end
+    local function resetStock()
+        choosing = false
+        for item, n in pairs(owned) do
+            stock[item] = n
+        end
+    end
+    return {
+        recipes = recipes,
+        known = known,
+        learned = learned,
+        price = price,
+        owned = owned,
+        startStep = startStep,
+        resetStock = resetStock,
+        available = available,
+        craftCost = craftCost,
+        learnCost = learnCost,
+        vendorBack = vendorBack,
+        expand = expand,
+        use = use,
+    }
+end
 
+local function chooseRecipes(o, costs, target)
+    local route = o.route or "cheapest"
     -- One point at a time: the recipe that costs the least for it (materials and learning), less
     -- what a merchant pays for the product. Auction sales of what is made are not counted: a route
     -- that "pays" by flooding the market costs gold in the end.
     local picks, skill, gap = {}, o.skill, nil
     while skill < target do
-        memo = {}
+        costs.startStep()
         local best
         for pass = 1, 2 do
             local candidates = {}
-            for _, r in ipairs(recipes) do
-                local chance = available(r, skill, pass == 2) and P.chance(r, skill) or 0
+            for _, r in ipairs(costs.recipes) do
+                local chance = costs.available(r, skill, pass == 2) and P.chance(r, skill) or 0
                 if chance > 0 then
                     local p = chance * r.skillUps
-                    local c = craftCost(r, skill, 1 / p)
+                    local c = costs.craftCost(r, skill, 1 / p)
                     local per
                     if c then
-                        per = math.max(0, c - vendorBack(r)) / p
-                        if not (known[r.spell] or learned[r.spell]) then
-                            per = per + (learnCost(r) or 0) / math.max(1, math.min(r.grey, target) - skill)
+                        per = math.max(0, c - costs.vendorBack(r)) / p
+                        if not (costs.known[r.spell] or costs.learned[r.spell]) then
+                            per = per + (costs.learnCost(r) or 0) / math.max(1, math.min(r.grey, target) - skill)
                         end
                     end
                     candidates[#candidates + 1] =
@@ -362,7 +383,7 @@ function P.plan(o)
                 end
             end
             local priced
-            best, priced = pick(candidates)
+            best, priced = pick(candidates, route)
             if best and (priced or pass == 2) then
                 break
             end
@@ -372,8 +393,8 @@ function P.plan(o)
             break
         end
         local r = best.r
-        if not known[r.spell] then
-            learned[r.spell] = true
+        if not costs.known[r.spell] then
+            costs.learned[r.spell] = true
         end
         local p = best.chance * r.skillUps
         -- Crafts until the point comes: 1/p on average, with variance (1-p)/p^2.
@@ -381,18 +402,28 @@ function P.plan(o)
         if o.have or o.listed then
             local mats = {}
             for _, reagent in ipairs(r.reagents) do
-                expand(reagent[1], reagent[2] / p, skill, 1, mats)
+                costs.expand(reagent[1], reagent[2] / p, skill, 1, mats)
             end
-            use(mats)
+            costs.use(mats)
         end
         skill = skill + 1
     end
-    -- The steps use what the player has again from the start, at real prices.
-    choosing = false
-    for item, n in pairs(owned) do
-        stock[item] = n
-    end
+    return picks, gap
+end
 
+-- The plan
+-- o = { line, skill, target, maxSkill, level, route, badLuck (false: average counts),
+--   known = { [spell] = true }, specializations = { [spell] = true },
+--   price(item), vendor(item) (what a merchant pays), patternPrice(spell), have(item), listed(item) }
+-- Returns { from, to, steps, materials = { [item] = count }, training, patternCost, vendorBack,
+--   unknownPrices, unknownTraining, gap (the skill no recipe gets past) }.
+function P.plan(o)
+    local target = o.target or P.MAX_SKILL
+    local costs = recipeCosts(o)
+    local picks, gap = chooseRecipes(o, costs, target)
+    -- Recount from the original stock at real prices once the route is fixed.
+    costs.resetStock()
+    local z = o.badLuck == false and 0 or SAFE_Z
     local plan = {
         from = o.skill,
         to = gap or target,
@@ -405,7 +436,7 @@ function P.plan(o)
         vendorBack = 0,
         unknownTraining = false,
     }
-    local ranks = P.RANKS_BY_LINE[line] or P.RANKS
+    local ranks = P.RANKS_BY_LINE[o.line] or P.RANKS
     local function rankAt(s)
         for _, rank in ipairs(ranks) do
             if s == rank.cap and (not o.maxSkill or o.maxSkill <= rank.cap) then
@@ -422,7 +453,7 @@ function P.plan(o)
         if rank then
             local cost = rank.cost
             if rank.how == "book" then
-                local ah = price(rank.item)
+                local ah = costs.price(rank.item)
                 cost = ah and ah < cost and ah or cost
             end
             plan.steps[#plan.steps + 1] = {
@@ -446,10 +477,10 @@ function P.plan(o)
         end
         step.crafts = math.ceil(expected - 1e-9)
         step.safe = math.ceil(step.crafts + z * math.sqrt(variance) - 1e-9)
-        plan.vendorBack = plan.vendorBack + vendorBack(r) * step.crafts
-        if not known[r.spell] and not taught[r.spell] then
+        plan.vendorBack = plan.vendorBack + costs.vendorBack(r) * step.crafts
+        if not costs.known[r.spell] and not taught[r.spell] then
             taught[r.spell] = true
-            step.learn = { cost = learnCost(r), pattern = not r.trainer or nil }
+            step.learn = { cost = costs.learnCost(r), pattern = not r.trainer or nil }
             if not step.learn.cost then
                 plan.unknownTraining = true
             elseif step.learn.pattern then
@@ -460,7 +491,7 @@ function P.plan(o)
         end
         local mats = {}
         for _, reagent in ipairs(r.reagents) do
-            expand(reagent[1], reagent[2] * step.crafts, step.from, 1, mats)
+            costs.expand(reagent[1], reagent[2] * step.crafts, step.from, 1, mats)
         end
         step.materials = {}
         for item, count in pairs(mats) do
@@ -469,8 +500,8 @@ function P.plan(o)
         table.sort(step.materials, function(a, b)
             return a[1] < b[1]
         end)
-        step.costPerCraft = P.materialValue(step, price)
-        use(mats)
+        step.costPerCraft = P.materialValue(step, costs.price)
+        costs.use(mats)
         for item, n in pairs(mats) do
             local per = n / step.crafts
             average[item] = (average[item] or 0) + n
@@ -481,13 +512,13 @@ function P.plan(o)
     end
     -- What to buy: enough 49 times in 50, except for what the player already has enough of.
     for item, n in pairs(average) do
-        local mine = owned[item] or 0
+        local mine = costs.owned[item] or 0
         local safe = math.max(n, math.ceil(n + z * math.sqrt(spread[item]) - 1e-9))
         if mine >= exact[item] - 1e-9 then
             safe = math.min(safe, mine)
         end
         plan.materials[item] = safe
-        if not price(item) and safe > mine then
+        if not costs.price(item) and safe > mine then
             plan.unknownPrices[item] = true
         end
     end

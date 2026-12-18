@@ -56,7 +56,7 @@ def game_running() -> bool:
         return False
     try:
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Wow*", "/NH"], capture_output=True,
-                             text=True, timeout=20).stdout
+                             text=True, encoding="utf-8", errors="replace", timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return False
     return any(line.lower().startswith("wow") for line in out.splitlines())

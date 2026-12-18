@@ -525,14 +525,6 @@ ForeverFlip.classicWindow(function()
         return GetBindingKey and GetBindingKey(command) or nil
     end
 
-    -- The capture ends without a key: the key page was left, or the auction house closed with it.
-    function UI.cancelCapture()
-        UI.capturing = nil
-        if UI.keyCatcher then
-            UI.keyCatcher:Hide()
-        end
-    end
-
     function UI.createKeySettings(p)
         heading(p, "Key bindings", 12, -6)
         UI.keyButtons = {}
@@ -549,18 +541,7 @@ ForeverFlip.classicWindow(function()
                 UI.captureKey(b[1])
             end)
             key:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, y - 2)
-            if key.RegisterForClicks then
-                key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-            end
-            key:SetScript("OnClick", function(_, mouse)
-                if mouse == "RightButton" then
-                    UI.setBinding(b[1], nil)
-                else
-                    UI.captureKey(b[1])
-                end
-            end)
-            key.command = b[1]
-            UI.keyButtons[i] = key
+            UI.common.bindKeyButton(key, b[1], i)
         end
         local below = -28 - #UI.BINDINGS * 30
         heading(p, "How to set a key", 12, below - 14)
@@ -768,15 +749,16 @@ ForeverFlip.classicWindow(function()
                     UI.age(here.newest)
                 )
             end
-            local facts = { house }
+            local houseFacts = { house }
             -- How many players' scans the community price rests on: each one more makes it better.
             if here and here.sharers and here.sharers > 0 then
-                facts[#facts + 1] = string.format(L("%d players share scans of this house"), here.sharers)
+                houseFacts[#houseFacts + 1] = string.format(L("%d players share scans of this house"), here.sharers)
                 if not F.db.settings.rawScans then
-                    facts[#facts + 1] = grey(L("Add yours: turn on Keep my full scans for the ForeverFlip Sync helper"))
+                    houseFacts[#houseFacts + 1] =
+                        grey(L("Add yours: turn on Keep my full scans for the ForeverFlip Sync helper"))
                 end
             end
-            groups[#groups + 1] = { "This house", facts }
+            groups[#groups + 1] = { "This house", houseFacts }
         else
             groups[#groups + 1] = { "Community", { grey(L("none: run the ForeverFlip Sync helper to get it")) } }
         end

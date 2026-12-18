@@ -22,6 +22,13 @@ ForeverFlip.Engine.replicateHooked = false
 ForeverFlip.Engine.hookReplicate()
 '''
 
+BROWSE_HOOK = '''
+function hooksecurefunc(t, name, fn)
+    local orig = t[name]
+    t[name] = function(...) local a, b = orig(...); fn(...); return a, b end
+end
+'''
+
 
 class VendorPriceTests(unittest.TestCase):
     def test_unconfirmed_vendor_price_counts_less(self):
@@ -147,10 +154,7 @@ class GearSearchTests(unittest.TestCase):
 
     def test_a_browse_of_the_player_is_not_taken_for_the_gear_search(self):
         run(SETUP + '''enableBrowse()
-        function hooksecurefunc(t, name, fn)
-            local orig = t[name]
-            t[name] = function(...) local a, b = orig(...); fn(...); return a, b end
-        end
+        ''' + BROWSE_HOOK + '''
         ForeverFlip.AH.browseHooked = false; ForeverFlip.AH.hookBrowse()
         fullScan()
         local D, U = ForeverFlip.Deals, ForeverFlip.Util
@@ -164,10 +168,7 @@ class GearSearchTests(unittest.TestCase):
 
     def test_a_browse_sent_just_before_ours_is_not_taken_for_its_answer(self):
         run(SETUP + '''enableBrowse()
-        function hooksecurefunc(t, name, fn)
-            local orig = t[name]
-            t[name] = function(...) local a, b = orig(...); fn(...); return a, b end
-        end
+        ''' + BROWSE_HOOK + '''
         ForeverFlip.AH.browseHooked = false; ForeverFlip.AH.hookBrowse()
         fullScan()
         local D, U = ForeverFlip.Deals, ForeverFlip.Util

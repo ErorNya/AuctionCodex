@@ -295,13 +295,13 @@ function S.decodeSome(ctx, done)
     local body = ctx.body
     while ctx.pos <= #body do
         local stop = body:find(";", ctx.pos, true) or (#body + 1)
-        local record = body:sub(ctx.pos, stop - 1)
+        local encoded = body:sub(ctx.pos, stop - 1)
         ctx.pos = stop + 1
         local key, m, min, n, days
         if ctx.snap.history then
-            key, m, min, n, days = record:match("^([^,]+),(%w+),(%w+),(%w+),([%w%./]*)$")
+            key, m, min, n, days = encoded:match("^([^,]+),(%w+),(%w+),(%w+),([%w%./]*)$")
         else
-            key, m, min, n = record:match("^([^,]+),(%w+),(%w+),(%w+)$")
+            key, m, min, n = encoded:match("^([^,]+),(%w+),(%w+),(%w+)$")
         end
         key = key and unesc(key)
         if key and canonical(key) then
@@ -487,7 +487,7 @@ local function stranger(ctx)
     return not ctx.own and ctx.from ~= "community" and ctx.how ~= "import"
 end
 
-function S.vouched(ctx, key, price)
+function S.vouched(ctx, key, proposed)
     F.db.sharedHeld = type(F.db.sharedHeld) == "table" and F.db.sharedHeld or {}
     local scope = ctx.snap.scope
     local held = type(F.db.sharedHeld[scope]) == "table" and F.db.sharedHeld[scope] or {}
@@ -497,13 +497,13 @@ function S.vouched(ctx, key, price)
         h = nil
     end
     if type(h) == "table" and h.from ~= ctx.from and U.finite(h.m) and h.m > 0 then
-        if U.finite(price) and price <= h.m * S.TRUST and price * S.TRUST >= h.m then
+        if U.finite(proposed) and proposed <= h.m * S.TRUST and proposed * S.TRUST >= h.m then
             held[key] = nil
         end
         return h.m
     end
-    if U.finite(price) and price > 0 and not h then
-        held[key] = { m = price, from = ctx.from, at = ctx.snap.at }
+    if U.finite(proposed) and proposed > 0 and not h then
+        held[key] = { m = proposed, from = ctx.from, at = ctx.snap.at }
     end
     return nil
 end
@@ -538,11 +538,15 @@ function S.mergeSome(ctx, done)
             -- nil leaves every price of the item out (see S.vouched); a vouched price checks them.
             known = S.vouched(ctx, it.key, it.m) or -1
         end
-        local function trusted(price)
-            return U.finite(price)
-                and price > 0
+        local function trusted(candidate)
+            return U.finite(candidate)
+                and candidate > 0
                 and known ~= -1
-                and (not U.finite(known) or known <= 0 or (price <= known * S.TRUST and price * S.TRUST >= known))
+                and (
+                    not U.finite(known)
+                    or known <= 0
+                    or (candidate <= known * S.TRUST and candidate * S.TRUST >= known)
+                )
         end
         -- The cheapest price is checked on its own and the units sold are bounded: a trusted usual
         -- price carried 1c as the cheapest and 10^12 units sold, and the day records keep the lower
@@ -557,7 +561,8 @@ function S.mergeSome(ctx, done)
             return n
         end
         local current = trusted(it.m) and { m = it.m, min = trusted(it.min) and it.min or nil, n = units(it.n) }
-        local records, chart, hours = it.days
+        local records = it.days
+        local chart, hours
         if it.siteHistory then
             -- An item the history lacks gets the whole month, not just the new days.
             local since = type(history[it.key]) == "table" and ctx.siteSince or nil

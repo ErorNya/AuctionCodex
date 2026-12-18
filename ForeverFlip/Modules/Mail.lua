@@ -361,9 +361,10 @@ function Mail.step(now)
                 Mail.stop("mail_stuck")
                 return
             end
-            local take, taking = TakeInboxMoney, { sig = sig, gold = money, snap = snap }
+            local take, taking
             if (money or 0) > 0 then
                 -- Reconcile the invoice after the inbox confirms the money changed.
+                take, taking = TakeInboxMoney, { sig = sig, gold = money, snap = snap }
             elseif F.AH.freeBagSlots() == 0 then
                 -- Not booked yet: the mail stays, and is booked when its item is taken.
                 Mail.stop("bags_full")

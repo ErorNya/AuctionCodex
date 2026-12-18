@@ -14,6 +14,7 @@
 --    really paid is read from the buyback list (F.Merchant.learnBuyback).
 local F = ForeverFlip
 local U = F.Util
+local C = F.Compat
 local A = {}
 F.AH = A
 
@@ -232,38 +233,12 @@ local MAIN_STATS = {
     MAGE = { "INTELLECT" },
     WARLOCK = { "INTELLECT" },
 }
-local ACCOUNT_BINDS = { [7] = true, [8] = true, [9] = true } -- heirloom and warband binds
-
--- Gear bound to the account (heirlooms, warband pieces) goes to an alt instead of a merchant. A
--- "warband until equipped" piece stops being one once worn, so with its bag slot (loc) the piece
--- itself is asked; the item type answers only without one.
-local function accountBound(id, loc)
-    if C_Item.IsItemBindToAccount and C_Item.IsItemBindToAccount(id) then
-        return true
-    end
-    local bind = select(14, U.itemInfo(id))
-    if loc and C_Item.IsBoundToAccountUntilEquip then
-        local ok, untilEquip = pcall(C_Item.IsBoundToAccountUntilEquip, loc)
-        if ok then
-            return untilEquip == true or (bind ~= 9 and ACCOUNT_BINDS[bind] == true)
-        end
-    end
-    if C_Item.IsItemBindToAccountUntilEquip and C_Item.IsItemBindToAccountUntilEquip(id) then
-        return true
-    end
-    return ACCOUNT_BINDS[bind] == true
-end
-
 -- false when the piece carries a main stat some specialization of the class uses, or none at all;
 -- true only when every main stat on it is one no specialization of the class uses.
 local function wrongMainStat(link, class)
-    local read = C_Item.GetItemStats
     local wanted = MAIN_STATS[class]
-    if not link or not read or not wanted then
-        return false
-    end
-    local ok, stats = pcall(read, link)
-    if not ok or type(stats) ~= "table" then
+    local stats = link and wanted and C.itemStats(link)
+    if not stats then
         return false
     end
     local any = false
@@ -288,15 +263,14 @@ end
 -- Retail a piece whose main stat no specialization of the class uses counts too (link needed), and
 -- gear bound to the account never does: an alt can wear it. loc: the piece's ItemLocation, if known.
 function A.unusableGear(id, link, loc)
-    local info = C_Item.GetItemInfoInstant
-    if not info then
+    local classID, subclassID, equipLoc, known = C.itemClass(id)
+    if not known then
         return nil
     end
-    local _, _, _, equipLoc, _, classID, subclassID = info(id)
     if not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_BAG" then
         return false
     end
-    if accountBound(id, loc) then
+    if C.accountBound(id, loc) then
         return false
     end
     local class = UnitClass and select(2, UnitClass("player"))
@@ -363,7 +337,7 @@ function A.requestItem(id)
     if sentAt[id] and t - sentAt[id] < 5 then
         return -- asked for a moment ago: its answer is on the way
     end
-    if C_Item.IsItemDataCachedByID and C_Item.IsItemDataCachedByID(id) then
+    if C.itemCached(id) then
         return
     end
     queued[id] = true
@@ -397,10 +371,7 @@ function A.pump(now)
             inFlight = inFlight + 1
         end
         sentAt[id] = now
-        if C_Item.RequestLoadItemDataByID then
-            -- Only a request: if the game refuses it, the item stays unnamed until the next scan.
-            pcall(C_Item.RequestLoadItemDataByID, id)
-        end
+        C.requestItem(id)
     end
 end
 
@@ -467,10 +438,10 @@ function A.noSellLine(id)
     if not name or not price or price <= 0 then
         return false
     end
-    local has = F.Compat.tooltipSellLine(id)
-    if has then
+    local sellLine = F.Compat.tooltipSellLine(id)
+    if sellLine then
         A.sellLines[id], A.sellLineWorks = true, true
-    elseif has == false and A.sellLineWorks then
+    elseif sellLine == false and A.sellLineWorks then
         A.sellLines[id] = now
         return true
     end
@@ -931,6 +902,13 @@ function A.requestCount()
     return A.requests
 end
 
+function A.onReplicate(callback)
+    if hooksecurefunc and AH and AH.ReplicateItems then
+        hooksecurefunc(AH, "ReplicateItems", callback)
+        return true
+    end
+end
+
 function A.hookRequests()
     if A.requestsHooked or not hooksecurefunc then
         return
@@ -1336,8 +1314,9 @@ end
 -- the number of results the answer holds so far, those left out included (the player's own lots,
 -- bids, other endings): a next page of only those adds no row, yet it is the page asked for.
 function A.rows(item, searchKey, collect)
-    local rows, complete, count, version = {}, false, 0, nil
+    local rows, complete, count, version
     if item.kind == "commodity" then
+        rows = {}
         complete = AH.HasFullCommoditySearchResults(item.id)
         count = AH.GetNumCommoditySearchResults(item.id) or 0
         for i = 1, count do
@@ -1483,8 +1462,7 @@ local function matchCategory(id, spec, class, sub)
                     return true
                 end
                 if inventory == nil then
-                    local ok, slot = pcall(C_Item.GetItemInventoryTypeByID, id)
-                    inventory = ok and U.finite(slot) and slot or false
+                    inventory = C.inventoryType(id) or false
                 end
                 if not inventory then
                     unknown = true
@@ -1503,17 +1481,15 @@ end
 -- The same immutable classification is used for sidebar counts and live rows.
 -- Do not trigger an item-data download just to draw a category count.
 function A.browseClass(id)
-    if C_Item.GetItemInfoInstant then
-        local _, _, _, _, _, class, sub = C_Item.GetItemInfoInstant(id)
-        if U.finite(class) and U.finite(sub) then
+    local class, sub = C.itemClass(id)
+    if U.finite(class) then
+        if U.finite(sub) then
             return class, sub
         end
-        if U.finite(class) then
-            return class
-        end
+        return class
     end
-    if not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(id) then
-        local class, sub = select(12, U.itemInfo(id))
+    if C.itemCached(id) ~= false then
+        class, sub = select(12, U.itemInfo(id))
         return class, sub
     end
 end
@@ -1521,9 +1497,9 @@ end
 local function localBrowse(id, spec)
     -- Check the inexpensive category first, before loading names and links for unrelated rows.
     local checkClass = spec.class ~= nil or spec.sub
-    if checkClass and C_Item.GetItemInfoInstant then
-        local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
-        if ok then
+    if checkClass then
+        local class, sub, _, known = C.itemClass(id)
+        if known then
             local match = matchCategory(id, spec, class, sub)
             if match == false then
                 return false
@@ -1535,7 +1511,7 @@ local function localBrowse(id, spec)
     local level = low > 0 or high > 0
     if level or spec.rarities or checkClass then
         -- Avoid GetItemInfo's own server request for every uncached row in a full scan.
-        if C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
+        if C.itemCached(id) == false then
             A.requestItem(id)
             return nil
         end
@@ -1589,7 +1565,7 @@ local function browseRequiredLevel(id, key)
         end
         return -- zero, hidden and unavailable levels do not contradict a server result
     end
-    if C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then
+    if C.itemCached(id) == false then
         return
     end
     local sample
@@ -2159,7 +2135,7 @@ local function kindOfBagItem(id, loc)
     if status == Enum.ItemCommodityStatus.Commodity then
         return "commodity"
     elseif status == Enum.ItemCommodityStatus.Item then
-        local classID = C_Item.GetItemInfoInstant and select(6, C_Item.GetItemInfoInstant(id))
+        local classID = C.itemClass(id)
         return (classID == 2 or classID == 4) and "gear" or "item"
     end
 end
@@ -2169,35 +2145,18 @@ local function bagList()
     return F.Compat.bagIndexes()
 end
 
--- Free slots of the general bags (bags 0-4 of bag family 0) for a mail item or a merchant purchase.
--- A quiver, ammo pouch, soul bag or herb bag holds only its own kind of item: counted as room, the
--- game refused the take or the purchase with the other bags full. A client that tells no family
--- counts every bag.
-function A.freeBagSlots()
-    local get = C_Container.GetContainerNumFreeSlots
-    if not get then
-        return 0
-    end
-    local free = 0
-    for bag = 0, 4 do
-        local n, family = get(bag)
-        if U.finite(n) and n > 0 and (family == nil or family == 0) then
-            free = free + n
-        end
-    end
-    return free
-end
+A.freeBagSlots = C.freeBagSlots
 
 -- /ff bags: why bag items are not on the Sell page. { { link, reason } }, reason one of "bound",
 -- "not_sellable" (the auction house refuses it), "unknown_kind".
 function A.bagReport()
     local out = {}
-    if not C_Container or not ItemLocation then
+    if not C.caps.container or not ItemLocation then
         return out
     end
     for _, bag in ipairs(bagList()) do
-        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
+        for slot = 1, C.bagSlots(bag) do
+            local info = C.bagItem(bag, slot)
             if info and info.itemID then
                 local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
                 ---@diagnostic disable-next-line: param-type-mismatch
@@ -2306,12 +2265,12 @@ end
 
 function A.readBags(merchant)
     local out = {}
-    if not C_Container or not ItemLocation then
+    if not C.caps.container or not ItemLocation then
         return out
     end
     for _, bag in ipairs(bagList()) do
-        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
+        for slot = 1, C.bagSlots(bag) do
+            local info = C.bagItem(bag, slot)
             if info and info.itemID and (merchant or not info.isBound) then
                 local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
                 ---@diagnostic disable-next-line: param-type-mismatch
@@ -2338,13 +2297,7 @@ function A.readBags(merchant)
                     end
                 end
                 if valid and key then
-                    local guid = info.itemGUID
-                    if not guid and C_Item.GetItemGUID then
-                        local ok, value = pcall(C_Item.GetItemGUID, loc)
-                        if ok and type(value) == "string" and value ~= "" then
-                            guid = value
-                        end
-                    end
+                    local guid = info.itemGUID or C.currentGuid(bag, slot, info, loc)
                     out[#out + 1] = {
                         bag = bag,
                         slot = slot,
@@ -2407,7 +2360,7 @@ function A.postItemReady(item)
     if type(item) ~= "table" or not item.bag or not item.slot or not item.id or not item.key then
         return false, "values"
     end
-    local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
+    local info = C.bagItem(item.bag, item.slot)
     if not info or info.itemID ~= item.id then
         return false, "bag_changed"
     end
@@ -2427,13 +2380,7 @@ function A.postItemReady(item)
     if not loc then
         return false, "bag_changed"
     end
-    local currentGuid = info.itemGUID
-    if not currentGuid and C_Item.GetItemGUID then
-        local ok, value = pcall(C_Item.GetItemGUID, loc)
-        if ok and type(value) == "string" and value ~= "" then
-            currentGuid = value
-        end
-    end
+    local currentGuid = info.itemGUID or C.currentGuid(item.bag, item.slot, info, loc)
     if item.guid and item.guid ~= currentGuid then
         return false, "bag_changed"
     end
@@ -2602,6 +2549,10 @@ function A.cancel(auctionID)
     F.Log.devTrace("ah.cancel", "auction %s", tostring(auctionID))
     return AH.CancelAuction(auctionID)
 end
+function A.hasCancelCost()
+    return AH and AH.GetCancelCost ~= nil
+end
+
 function A.cancelCost(auctionID)
     if AH.GetCancelCost then
         local ok, cost = pcall(AH.GetCancelCost, auctionID)

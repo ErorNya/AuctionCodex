@@ -303,124 +303,24 @@ local function chips(parent, th, values, label, width, onPick)
     return row
 end
 
--- The reload question of Settings -> Interface, for a change of interface made here.
-local function askReload()
-    if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
-        F.Engine.notify(L("Applies after /reload"))
-        return
-    end
-    StaticPopupDialogs.FOREVERFLIP_INTERFACE = {
-        text = L("Interface saved for all Forever Flip windows. Reload now to apply it?"),
-        button1 = L("Reload now"),
-        button2 = L("Later"),
-        OnAccept = function()
-            ReloadUI()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-    StaticPopup_Show("FOREVERFLIP_INTERFACE")
+local function welcomeText(parent, font, value, justify)
+    local f = parent:CreateFontString(nil, "OVERLAY")
+    f:SetFontObject(font)
+    f:SetJustifyH(justify or "LEFT")
+    f:SetJustifyV("TOP")
+    f:SetText(value and L(value) or "")
+    return f
 end
 
-local function buildWelcome()
+local function saveVisit(self)
+    local gold = tonumber(self:GetText())
+    F.db.settings.spendLimit = gold and math.max(0, math.floor(gold)) or 0
+    self:SetText(tostring(F.db.settings.spendLimit))
+end
+
+local function welcomeNotes(w, page, span, section, body)
     local th = UI.theme
     local c = th.rgb
-    local w = window("ForeverFlipWelcome", WELCOME_W, WELCOME_H, U.name)
-    UI.scaleWindow(w, WELCOME_W, WELCOME_H)
-    -- The header's violet line from the rail's edge across, not from the middle of the header (252
-    -- is where the main window's wordmark ends).
-    local headerPlace = rawget(w, "ffHeaderPlace")
-    if headerPlace then
-        headerPlace(-44, 16, 16)
-    end
-    w:SetFrameStrata("DIALOG")
-    w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    w.choice = {}
-    local function fs(parent, font, value, justify)
-        local f = parent:CreateFontString(nil, "OVERLAY")
-        f:SetFontObject(font)
-        f:SetJustifyH(justify or "LEFT")
-        f:SetJustifyV("TOP")
-        f:SetText(value and L(value) or "")
-        return f
-    end
-    local title = th.strong("ForeverFlipWelcomeHeading", 18, c.white)
-    local sub = th.text("ForeverFlipWelcomeSub", 12, c.muted)
-    local body = th.text("ForeverFlipWelcomeBody", 12, c.soft)
-    local section = th.strong("ForeverFlipWelcomeSection", 12, c.word)
-
-    -- The rail: the steps, the current one marked.
-    local rail = CreateFrame("Frame", nil, w)
-    rail:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -60)
-    rail:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 66)
-    rail:SetWidth(RAIL_W)
-    th.panel(rail, c.plate, c.line)
-    local version = fs(rail, th.text("ForeverFlipWelcomeVersion", 11, c.dim), nil, "LEFT")
-    version:SetPoint("BOTTOMLEFT", rail, "BOTTOMLEFT", 14, 12)
-    version:SetText(U.name .. " " .. tostring(F.version))
-    w.stepButtons = {}
-    for i, step in ipairs(WELCOME_STEPS) do
-        local b = CreateFrame("Button", nil, rail)
-        b:SetSize(RAIL_W - 12, 38)
-        b:SetPoint("TOPLEFT", rail, "TOPLEFT", 6, -8 - (i - 1) * 42)
-        local hover = th.rect(b, "HIGHLIGHT", 0, c.white, 0.05)
-        hover:SetAllPoints(b)
-        local on = th.rect(b, "ARTWORK", 0, c.blue, 0.16)
-        on:SetAllPoints(b)
-        local bar = th.rect(b, "ARTWORK", 1, c.blue)
-        bar:SetPoint("TOPLEFT", 0, 0)
-        bar:SetPoint("BOTTOMLEFT", 0, 0)
-        bar:SetWidth(3)
-        local number = fs(b, th.text("ForeverFlipWelcomeStepNo", 11, c.dim), nil, "CENTER")
-        number:SetPoint("LEFT", b, "LEFT", 12, 0)
-        number:SetSize(16, 16)
-        number:SetJustifyV("MIDDLE")
-        number:SetText(tostring(i))
-        local picture = b:CreateTexture(nil, "OVERLAY")
-        th.asset(picture, "icon-" .. step[1], 16, 16)
-        picture:SetSize(16, 16)
-        picture:SetPoint("LEFT", b, "LEFT", 34, 0)
-        local name = fs(b, th.strong("ForeverFlipWelcomeStep", 13, c.white), step[2])
-        name:SetPoint("LEFT", b, "LEFT", 58, 0)
-        name:SetJustifyV("MIDDLE")
-        function b.select(active)
-            on:SetShown(active)
-            bar:SetShown(active)
-            local color = active and c.word or c.muted
-            picture:SetVertexColor(color[1], color[2], color[3])
-            name:SetTextColor(
-                active and c.white[1] or c.muted[1],
-                active and c.white[2] or c.muted[2],
-                active and c.white[3] or c.muted[3]
-            )
-        end
-        b:SetScript("OnClick", function()
-            F.Engine.input()
-            w.go(i)
-        end)
-        w.stepButtons[i] = b
-    end
-
-    -- The pages, each filling the area right of the rail.
-    w.pages = {}
-    local function page(i, heading, lead)
-        local p = CreateFrame("Frame", nil, w)
-        p:SetPoint("TOPLEFT", rail, "TOPRIGHT", 22, 0)
-        p:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -22, 66)
-        p.heading = fs(p, title, heading)
-        p.heading:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -2)
-        p.heading:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-        p.lead = fs(p, sub, lead)
-        p.lead:SetPoint("TOPLEFT", p.heading, "BOTTOMLEFT", 0, -6)
-        p.lead:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-        p:Hide()
-        w.pages[i] = p
-        return p
-    end
-    local span = WELCOME_W - RAIL_W - 16 - 44
-
-    -- 1. Welcome: three steps of trading for a new player, the release notes for everyone.
     local hello =
         page(1, "Welcome to Forever Flip", "A few choices and you are ready. Every trade still needs your click.")
     w.hello = hello
@@ -473,11 +373,12 @@ local function buildWelcome()
             add(body, L("No release notes for this version."), 0, 0)
         end
     end
+end
 
-    -- 2. Look: interface, workspace and window size.
+local function welcomeLook(w, page, half, section)
+    local th = UI.theme
     local look = page(2, "How Forever Flip looks", "Pick the interface and the workspace you start in.")
-    local half = math.floor((span - 12) / 2)
-    local styleHead = fs(look, section, "Interface")
+    local styleHead = welcomeText(look, section, "Interface")
     styleHead:SetPoint("TOPLEFT", look, "TOPLEFT", 0, -62)
     w.modernCard = welcomeCard(
         look,
@@ -507,7 +408,7 @@ local function buildWelcome()
         end
     )
     w.classicCard:SetPoint("LEFT", w.modernCard, "RIGHT", 12, 0)
-    local modeHead = fs(look, section, "Workspace")
+    local modeHead = welcomeText(look, section, "Workspace")
     modeHead:SetPoint("TOPLEFT", w.modernCard, "BOTTOMLEFT", 0, -18)
     w.simpleCard = welcomeCard(
         look,
@@ -537,7 +438,7 @@ local function buildWelcome()
         end
     )
     w.expertCard:SetPoint("LEFT", w.simpleCard, "RIGHT", 12, 0)
-    local sizeHead = fs(look, section, "Window size")
+    local sizeHead = welcomeText(look, section, "Window size")
     sizeHead:SetPoint("TOPLEFT", w.simpleCard, "BOTTOMLEFT", 0, -18)
     w.scaleChips = chips(
         look,
@@ -560,8 +461,10 @@ local function buildWelcome()
     end)
     w.pixel:SetHeight(28)
     w.pixel:SetPoint("LEFT", w.scaleChips[#w.scaleChips], "RIGHT", 12, 0)
+end
 
-    -- 3. Trading: the five presets of Settings -> Presets.
+local function welcomeTrading(w, page, span, sub)
+    local th = UI.theme
     local trade =
         page(3, "Your trading profile", "Sets the eight deal thresholds. You can fine-tune them in Settings later.")
     w.presetCards = {}
@@ -583,7 +486,7 @@ local function buildWelcome()
         w.presetCards[#w.presetCards + 1] = card
     end
     -- What the two numbers on each card mean, for a first visit.
-    local roi = fs(trade, sub, nil)
+    local roi = welcomeText(trade, sub, nil)
     roi:SetPoint("TOPLEFT", trade, "TOPLEFT", 0, -62 - 2 * 102 - 4)
     roi:SetPoint("RIGHT", trade, "RIGHT", 0, 0)
     roi:SetText(
@@ -591,19 +494,16 @@ local function buildWelcome()
             .. "\n"
             .. L("Per deal: the most of your gold one purchase may use. Point at a profile for all its numbers.")
     )
+end
 
-    -- 4. Limits: what a visit may spend and what one deal may take of the money on hand.
+local function welcomeLimits(w, page, section, sub)
+    local th = UI.theme
     local limits = page(4, "Spending limits", "Forever Flip never buys above these, whatever the deal.")
-    local visitHead = fs(limits, section, "Gold one auction house visit may spend")
+    local visitHead = welcomeText(limits, section, "Gold one auction house visit may spend")
     visitHead:SetPoint("TOPLEFT", limits, "TOPLEFT", 0, -62)
     w.visit = editbox(limits, 120)
     w.visit:SetPoint("TOPLEFT", visitHead, "BOTTOMLEFT", 4, -10)
     w.visit:SetNumeric(true)
-    local function saveVisit(self)
-        local gold = tonumber(self:GetText())
-        F.db.settings.spendLimit = gold and math.max(0, math.floor(gold)) or 0
-        self:SetText(tostring(F.db.settings.spendLimit))
-    end
     w.visit:SetScript("OnEditFocusLost", saveVisit)
     w.visit:SetScript("OnTextChanged", function(self, typed)
         local gold = typed and tonumber(self:GetText())
@@ -614,9 +514,9 @@ local function buildWelcome()
     w.visit:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
     end)
-    local visitNote = fs(limits, sub, "Gold. 0 means no limit.")
+    local visitNote = welcomeText(limits, sub, "Gold. 0 means no limit.")
     visitNote:SetPoint("LEFT", w.visit, "RIGHT", 12, 0)
-    local shareHead = fs(limits, section, "Share of your gold one deal may use")
+    local shareHead = welcomeText(limits, section, "Share of your gold one deal may use")
     shareHead:SetPoint("TOPLEFT", w.visit, "BOTTOMLEFT", -4, -22)
     w.shareChips = chips(
         limits,
@@ -635,11 +535,13 @@ local function buildWelcome()
         end
     )
     w.shareChips[1]:SetPoint("TOPLEFT", shareHead, "BOTTOMLEFT", 0, -8)
-    local limitNote = fs(limits, sub, "A smaller share keeps more gold in your bags for the next deal.")
+    local limitNote = welcomeText(limits, sub, "A smaller share keeps more gold in your bags for the next deal.")
     limitNote:SetPoint("TOPLEFT", w.shareChips[1], "BOTTOMLEFT", 0, -14)
     limitNote:SetPoint("RIGHT", limits, "RIGHT", 0, 0)
+end
 
-    -- 5. Helpers: what runs for you while the auction house is open.
+local function welcomeHelpers(w, page, half)
+    local th = UI.theme
     local helpers = page(5, "Helpers", "Turn on what should work for you. Each one can be changed in Settings.")
     w.helperCards = {}
     for i, h in ipairs(HELPERS) do
@@ -662,8 +564,11 @@ local function buildWelcome()
         card.setting = h[1]
         w.helperCards[i] = card
     end
+end
 
-    -- The foot: Skip on the left, Back and Next (Finish on the last step) on the right.
+local function welcomeNavigation(w)
+    local th = UI.theme
+    local c = th.rgb
     local foot = th.rect(w, "ARTWORK", 0, c.line)
     foot:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 58)
     foot:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -16, 58)
@@ -685,7 +590,7 @@ local function buildWelcome()
         w.go(w.step - 1)
     end)
     w.back:SetPoint("RIGHT", w.nextButton, "LEFT", -8, 0)
-    w.dots = fs(w, th.text("ForeverFlipWelcomeDots", 11, c.dim), nil, "RIGHT")
+    w.dots = welcomeText(w, th.text("ForeverFlipWelcomeDots", 11, c.dim), nil, "RIGHT")
     w.dots:SetSize(110, 20)
     w.dots:SetPoint("RIGHT", w.back, "LEFT", -16, 0)
     w.dots:SetJustifyV("MIDDLE")
@@ -752,7 +657,7 @@ local function buildWelcome()
         local classic = w.choice.classic
         if classic ~= nil and classic ~= (s.classicUI == true) then
             s.classicUI = classic or nil
-            askReload()
+            UI.common.askReload()
         end
         UI.refresh()
     end
@@ -776,6 +681,104 @@ local function buildWelcome()
         w:Hide()
         w.release()
     end)
+end
+
+local function buildWelcome()
+    local th = UI.theme
+    local c = th.rgb
+    local w = window("ForeverFlipWelcome", WELCOME_W, WELCOME_H, U.name)
+    UI.scaleWindow(w, WELCOME_W, WELCOME_H)
+    -- The header's violet line from the rail's edge across, not from the middle of the header (252
+    -- is where the main window's wordmark ends).
+    local headerPlace = rawget(w, "ffHeaderPlace")
+    if headerPlace then
+        headerPlace(-44, 16, 16)
+    end
+    w:SetFrameStrata("DIALOG")
+    w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    w.choice = {}
+    local title = th.strong("ForeverFlipWelcomeHeading", 18, c.white)
+    local sub = th.text("ForeverFlipWelcomeSub", 12, c.muted)
+    local body = th.text("ForeverFlipWelcomeBody", 12, c.soft)
+    local section = th.strong("ForeverFlipWelcomeSection", 12, c.word)
+
+    -- The rail: the steps, the current one marked.
+    local rail = CreateFrame("Frame", nil, w)
+    rail:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -60)
+    rail:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 66)
+    rail:SetWidth(RAIL_W)
+    th.panel(rail, c.plate, c.line)
+    local version = welcomeText(rail, th.text("ForeverFlipWelcomeVersion", 11, c.dim), nil, "LEFT")
+    version:SetPoint("BOTTOMLEFT", rail, "BOTTOMLEFT", 14, 12)
+    version:SetText(U.name .. " " .. tostring(F.version))
+    w.stepButtons = {}
+    for i, step in ipairs(WELCOME_STEPS) do
+        local b = CreateFrame("Button", nil, rail)
+        b:SetSize(RAIL_W - 12, 38)
+        b:SetPoint("TOPLEFT", rail, "TOPLEFT", 6, -8 - (i - 1) * 42)
+        local hover = th.rect(b, "HIGHLIGHT", 0, c.white, 0.05)
+        hover:SetAllPoints(b)
+        local on = th.rect(b, "ARTWORK", 0, c.blue, 0.16)
+        on:SetAllPoints(b)
+        local bar = th.rect(b, "ARTWORK", 1, c.blue)
+        bar:SetPoint("TOPLEFT", 0, 0)
+        bar:SetPoint("BOTTOMLEFT", 0, 0)
+        bar:SetWidth(3)
+        local number = welcomeText(b, th.text("ForeverFlipWelcomeStepNo", 11, c.dim), nil, "CENTER")
+        number:SetPoint("LEFT", b, "LEFT", 12, 0)
+        number:SetSize(16, 16)
+        number:SetJustifyV("MIDDLE")
+        number:SetText(tostring(i))
+        local picture = b:CreateTexture(nil, "OVERLAY")
+        th.asset(picture, "icon-" .. step[1], 16, 16)
+        picture:SetSize(16, 16)
+        picture:SetPoint("LEFT", b, "LEFT", 34, 0)
+        local name = welcomeText(b, th.strong("ForeverFlipWelcomeStep", 13, c.white), step[2])
+        name:SetPoint("LEFT", b, "LEFT", 58, 0)
+        name:SetJustifyV("MIDDLE")
+        function b.select(active)
+            on:SetShown(active)
+            bar:SetShown(active)
+            local color = active and c.word or c.muted
+            picture:SetVertexColor(color[1], color[2], color[3])
+            name:SetTextColor(
+                active and c.white[1] or c.muted[1],
+                active and c.white[2] or c.muted[2],
+                active and c.white[3] or c.muted[3]
+            )
+        end
+        b:SetScript("OnClick", function()
+            F.Engine.input()
+            w.go(i)
+        end)
+        w.stepButtons[i] = b
+    end
+
+    -- The pages, each filling the area right of the rail.
+    w.pages = {}
+    local function page(i, heading, lead)
+        local p = CreateFrame("Frame", nil, w)
+        p:SetPoint("TOPLEFT", rail, "TOPRIGHT", 22, 0)
+        p:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -22, 66)
+        p.heading = welcomeText(p, title, heading)
+        p.heading:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -2)
+        p.heading:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+        p.lead = welcomeText(p, sub, lead)
+        p.lead:SetPoint("TOPLEFT", p.heading, "BOTTOMLEFT", 0, -6)
+        p.lead:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+        p:Hide()
+        w.pages[i] = p
+        return p
+    end
+    local span = WELCOME_W - RAIL_W - 16 - 44
+
+    local half = math.floor((span - 12) / 2)
+    welcomeNotes(w, page, span, section, body)
+    welcomeLook(w, page, half, section)
+    welcomeTrading(w, page, span, sub)
+    welcomeLimits(w, page, section, sub)
+    welcomeHelpers(w, page, half)
+    welcomeNavigation(w)
     return w
 end
 
@@ -909,51 +912,75 @@ end
 
 local TABS = {
     { id = "buy", label = "Buy", amount = "Profit", format = dealRow, empty = "No deals yet. Scan the auction house." },
-    { id = "sell", label = "Sell", amount = "Price each", format = sellRow, empty = "Nothing in your bags to post." },
+    { id = "sell", label = "Sell", amount = "Price each", empty = "Nothing in your bags to post." },
     { id = "auctions", label = "My auctions", amount = "Status", format = auctionRow, empty = "You have no auctions." },
 }
 
-local function tabOf(id)
-    for _, t in ipairs(TABS) do
-        if t.id == id then
-            return t
-        end
-    end
-    return TABS[1]
-end
-
 -- What the services see while this window is the one in use (Engine.screen).
 function UI.simpleScreen(screen)
+    local current = UI.simpleState
     local w = UI.simple
     if not (w and w:IsShown()) then
         return false
     end
     screen.frame, screen.shown, screen.simple = true, true, true
-    screen.section = state.tab == "buy" and "deals" or state.tab == "sell" and "sell" or "auctions"
-    screen.filter, screen.selected, screen.selectedAt = "all", state.selected, state.selectedAt
-    screen.buyHoverKey, screen.vendorOrder, screen.order = state.hover, nil, nil
+    screen.section = current.tab == "buy" and "deals" or current.tab == "sell" and "sell" or "auctions"
+    screen.filter, screen.selected, screen.selectedAt = "all", current.selected, current.selectedAt
+    screen.buyHoverKey, screen.vendorOrder, screen.order = current.hover, nil, nil
     screen.pointer = w.IsMouseOver and w:IsMouseOver() and true or false
     return true
 end
 
-local function select_(key)
-    local op = F.Trade.op
-    if op and (op.state == "quote" or op.state == "quoted") and not F.Trade.matchesQuote(key, "all") then
-        F.Trade.cancel() -- Confirm must never buy an item other than the selected one
+function UI.common.simpleControls(tabs, selection)
+    local function tabOf(id)
+        for _, t in ipairs(tabs) do
+            if t.id == id then
+                return t
+            end
+        end
+        return tabs[1]
     end
-    state.selected, state.selectedAt = key, F.Engine.clock()
-    if state.tab == "buy" and key then
-        F.Trade.checkSelection(key)
+
+    local function select_(key)
+        local op = F.Trade.op
+        if op and (op.state == "quote" or op.state == "quoted") and not F.Trade.matchesQuote(key, "all") then
+            F.Trade.cancel() -- Confirm must never buy an item other than the selected one
+        end
+        selection.selected, selection.selectedAt = key, F.Engine.clock()
+        if selection.tab == "buy" and key then
+            F.Trade.checkSelection(key)
+        end
     end
+
+    -- A deal picked for the player (the buy keys) is highlighted here too.
+    F.Engine.listen("select", function(key)
+        local w = UI.simple
+        if w and w:IsShown() and selection.tab == "buy" then
+            selection.selected, selection.selectedAt = key, F.Engine.clock()
+        end
+    end)
+
+    local function readSellPrices(list)
+        if not list or not F.AH.isOpen() then
+            selection.asked = nil
+            return
+        end
+        selection.asked = selection.asked or {}
+        local now, due = F.Engine.clock(), {}
+        for _, item in ipairs(list) do
+            if now - (selection.asked[item.key] or -1000) > 300 then
+                selection.asked[item.key] = now
+                due[#due + 1] = item
+            end
+        end
+        if #due > 0 then
+            F.Trade.readPrices(due)
+        end
+    end
+    return tabOf, select_, readSellPrices
 end
 
--- A deal picked for the player (the buy keys) is highlighted here too.
-F.Engine.listen("select", function(key)
-    local w = UI.simple
-    if w and w:IsShown() and state.tab == "buy" then
-        state.selected, state.selectedAt = key, F.Engine.clock()
-    end
-end)
+local tabOf, select_, readSellPrices = UI.common.simpleControls(TABS, state)
 
 local function say(why)
     if why then
@@ -1293,25 +1320,6 @@ local function progressBar(w)
     bar.text:SetWordWrap(false)
     bar.back = back
     return bar
-end
-
--- Prices are read as soon as the Sell tab shows its items, so the first press already posts.
-local function readSellPrices(list)
-    if not list or not F.AH.isOpen() then
-        state.asked = nil
-        return
-    end
-    state.asked = state.asked or {}
-    local now, due = F.Engine.clock(), {}
-    for _, item in ipairs(list) do
-        if now - (state.asked[item.key] or -1000) > 300 then
-            state.asked[item.key] = now
-            due[#due + 1] = item
-        end
-    end
-    if #due > 0 then
-        F.Trade.readPrices(due)
-    end
 end
 
 -- The game takes one post for each press of a button or key, never several. A notch of the wheel
@@ -1825,12 +1833,12 @@ function UI.refreshSimple()
     local height = tonumber((w:GetHeight())) or HEIGHT
     local bar = state.tab == "sell" and POST_H + 6 or 0
     local fit = math.floor((height - LIST_TOP - PAD - 50 - 34 - 8 - bar) / ROW)
-    local ROWS = math.max(state.tab == "sell" and 3 or ROWS, math.min(MAX_ROWS, fit))
-    if w.shownRows ~= ROWS then
-        w.shownRows = ROWS
-        w.bar.resize(ROWS * ROW)
+    local visibleRows = math.max(state.tab == "sell" and 3 or ROWS, math.min(MAX_ROWS, fit))
+    if w.shownRows ~= visibleRows then
+        w.shownRows = visibleRows
+        w.bar.resize(visibleRows * ROW)
     end
-    state.offset = math.max(0, math.min(state.offset, #rows - ROWS))
+    state.offset = math.max(0, math.min(state.offset, #rows - visibleRows))
     if state.selected then
         local found = false
         for _, e in ipairs(rows) do
@@ -1861,7 +1869,7 @@ function UI.refreshSimple()
     end
     local next_ = target and not chosen and target.key or nil
     for i, r in ipairs(w.rows) do
-        local e = i <= ROWS and rows[i + state.offset]
+        local e = i <= visibleRows and rows[i + state.offset]
         if e then
             local key = e.key or ("i:" .. e.id)
             local item = U.parseKey(key)
@@ -1872,7 +1880,12 @@ function UI.refreshSimple()
             end
             r.icon:SetTexture(icon(item.id))
             local name = nameOf(key, e.link):gsub("|h%[(.-)%]|h", "|h%1|h")
-            local qty, detail, value, good = tab.format(e, counts)
+            local qty, detail, value, good
+            if list then
+                qty, detail, value, good = sellRow(e, counts)
+            else
+                qty, detail, value, good = tab.format(e)
+            end
             local quantity = qty and (" ×" .. qty) or ""
             r.name:SetText(UI.listName(name) .. (quantity ~= "" and ("|cff76c74d" .. quantity .. "|r") or ""))
             r.detail:SetText(detail)
@@ -1895,14 +1908,14 @@ function UI.refreshSimple()
         end
     end
     refreshPostBar(w, list)
-    w.bar.update(state.offset, #rows, ROWS)
+    w.bar.update(state.offset, #rows, visibleRows)
     w.column:SetText(
-        #rows > ROWS
+        #rows > visibleRows
                 and string.format(
                     "%s " .. UI.C.dim .. "(%d-%d / %d)|r",
                     L("Item"),
                     state.offset + 1,
-                    state.offset + ROWS,
+                    state.offset + visibleRows,
                     #rows
                 )
             or L("Item")

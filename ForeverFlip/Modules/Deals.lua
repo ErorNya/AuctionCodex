@@ -533,23 +533,23 @@ local function priceDeposit(d, clientPrice, vendor, slice)
     local duration = d.pendingDeposit or market.duration(d.key, nil, d.market, slice)
     local deposit = F.AH.depositFn(d.id, d.kind, duration)
     local risk = market.depositRisk(d.kind, clientPrice, d.qty, deposit, duration)
-    local extra = risk - d.risk
+    local extraRisk = risk - d.risk
     local pending = d.pendingDeposit
     d.vendor, d.pendingDeposit = vendor, nil
-    if extra <= 0 then
+    if extraRisk <= 0 then
         return d, pending ~= nil
     end
     local op = F.Trade.op
     if op and op.key == d.key and op.route == routeOf(d) then
         F.Trade.cancel()
     end
-    d.risk, d.profit, d.verified = risk, d.profit - extra, nil
+    d.risk, d.profit, d.verified = risk, d.profit - extraRisk, nil
     d.roi = d.profit / d.cost
     if d.ev then
-        d.ev = d.ev - extra
+        d.ev = d.ev - extraRisk
     end
     if d.expected then
-        d.expected = d.expected - extra
+        d.expected = d.expected - extraRisk
     end
     local limits = market.thresholds(settings())
     if
@@ -953,7 +953,7 @@ function D.siblingEstimate(key, now)
             end
         end
     end
-    local value = false
+    local value
     if n > 0 then
         table.sort(sures)
         value = { perDay = perDay / n, sure = sures[math.ceil(#sures / 2)], n = n }
@@ -3368,9 +3368,9 @@ function D.onResults(itemID, searchKey)
                 end
                 r.searchKey = searchKey
                 if byName then
-                    local rows = byName[name] or {}
-                    rows[#rows + 1] = r
-                    byName[name] = rows
+                    local matches = byName[name] or {}
+                    matches[#matches + 1] = r
+                    byName[name] = matches
                 end
                 if s.every and (not r.auctionID or not s.sharedIDs or not s.sharedIDs[r.auctionID]) then
                     if r.auctionID and #s.keys > 1 then
@@ -3927,12 +3927,12 @@ function D.startBatch(scope, keys, mode, bulk, liveLimit)
         -- yours as of the scan" (asOf); the page says how old that is and a Search button sends a
         -- real search for one item. Only this page: Undercuts and buying always search.
         if mode == false and scope == "auctions" and onlyYours(key) then
-            local last = F.Scan.last
+            local lastScan = F.Scan.last
             local at = F.Engine.clock()
             answer(function()
                 local price = F.Trade.prices[key]
                 if not price or (price.at or 0) < at then
-                    F.Trade.prices[key] = { rows = {}, at = at, asOf = last and last.at }
+                    F.Trade.prices[key] = { rows = {}, at = at, asOf = lastScan and lastScan.at }
                 end
                 complete(key, {}, true)
             end)
@@ -3978,8 +3978,8 @@ function D.startBatch(scope, keys, mode, bulk, liveLimit)
         if F.AH.keyInfoReady and not requested[item.id] then
             requested[item.id] = true
             local cached = item.kind ~= "commodity" and F.AH.cachedKeys and F.AH.cachedKeys(item, true)
-            local ok, ready = pcall(F.AH.keyInfoReady, item, cached and cached[1])
-            if ok and not ready then
+            local ok, keyReady = pcall(F.AH.keyInfoReady, item, cached and cached[1])
+            if ok and not keyReady then
                 batch.infoAt = batch.infoAt or {}
                 batch.infoAt[batch.keys[i]] = precise()
             end

@@ -797,7 +797,8 @@ function S.importKey(e)
         return false
     end
     -- The client's own name wins, so a pasted list cannot show one item and buy another.
-    local name, key = U.itemInfo(e.id), nil
+    local name = U.itemInfo(e.id)
+    local key
     if kind == "gear" then
         if e.suffix then
             key = "g:" .. e.id .. ":#" .. e.suffix

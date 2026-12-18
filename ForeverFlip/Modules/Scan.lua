@@ -633,14 +633,7 @@ local function missingItem(id)
         S.missing[id] = nil
         return false
     end
-    local exists = C_Item.DoesItemExistByID
-    if exists then
-        local ok, yes = pcall(exists, id)
-        if ok and yes then
-            return false
-        end
-    end
-    return true
+    return not F.Compat.itemExists(id)
 end
 -- A row of an item the server does not have: counted as skipped, its item as unread.
 local function giveUp(j, id, rows)
@@ -685,12 +678,7 @@ end
 
 -- True when the game holds the item's data (else it is asked for, paced by F.AH.requestItem).
 local function dataLoaded(id)
-    local cached = C_Item.IsItemDataCachedByID
-    if not cached then
-        return true -- no way to tell: its first waiting row is read again to see
-    end
-    local ok, yes = pcall(cached, id)
-    if ok and not yes then
+    if F.Compat.itemCached(id) == false then
         F.AH.requestItem(id)
         return false
     end
@@ -1488,16 +1476,16 @@ local function reprice()
                 then
                     if deal then
                         local old = F.Deals.route(live, "vendor")
-                        local vendor = F.Deals.route(deal, "vendor")
+                        local vendorRoute = F.Deals.route(deal, "vendor")
                         if
                             old
                             and old.verified
-                            and vendor
+                            and vendorRoute
                             and group.rows == old.rows
-                            and vendor.cost == old.cost
-                            and vendor.qty == old.qty
+                            and vendorRoute.cost == old.cost
+                            and vendorRoute.qty == old.qty
                         then
-                            vendor.verified, vendor.rows = old.verified, old.rows
+                            vendorRoute.verified, vendorRoute.rows = old.verified, old.rows
                         end
                         F.Deals.add(deal, last.scope)
                     elseif live then

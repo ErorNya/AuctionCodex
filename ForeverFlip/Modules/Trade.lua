@@ -271,13 +271,13 @@ function T.buy(key, mode)
             return false, op.result or "price_changed"
         end
     else
-        local lot = deal.lots and deal.lots[1]
-        if not lot or not lot.auctionID then
+        local firstLot = deal.lots and deal.lots[1]
+        if not firstLot or not firstLot.auctionID then
             return false, "verify_first"
         end
-        op.state, op.qty, op.cost, op.auctionID = "awaiting", 1, lot.unit, lot.auctionID
+        op.state, op.qty, op.cost, op.auctionID = "awaiting", 1, firstLot.unit, firstLot.auctionID
         op.money = F.Engine.wallet() -- the price leaving the wallet confirms the purchase (T.onMoney)
-        if not pcall(F.AH.buyItem, lot.auctionID, lot.unit) then
+        if not pcall(F.AH.buyItem, firstLot.auctionID, firstLot.unit) then
             return false, "error"
         end
         T.op = op
@@ -374,14 +374,14 @@ function T.confirm()
     if clock() - op.at > 25 or (left and left < 2) then
         F.Engine.try("AH.cancelQuote", F.AH.cancelQuote)
         op.state, op.at = "quote", clock()
-        local why = "requote"
+        local quoteStatus = "requote"
         if not pcall(F.AH.quote, op.id, op.qty) then
             T.op = nil
-            why = "quote_expired"
+            quoteStatus = "quote_expired"
         end
-        F.Engine.notify(why)
+        F.Engine.notify(quoteStatus)
         F.Engine.changed()
-        return false, why
+        return false, quoteStatus
     end
     if not pcall(F.AH.confirm, op.id, op.qty) then
         F.Engine.notify("error")
@@ -918,8 +918,8 @@ function T.onChat(msg)
             return
         end
     end
-    local pattern = U.globalPattern(ERR_AUCTION_WON_S)
-    local name = pattern and msg:match(pattern)
+    local wonPattern = U.globalPattern(ERR_AUCTION_WON_S)
+    local name = wonPattern and msg:match(wonPattern)
     if name then
         local count = tonumber(name:match("%(x(%d+)%)%s*$"))
         name = name:gsub("%s*%(x%d+%)%s*$", "")
@@ -935,9 +935,9 @@ function T.onChat(msg)
             F.Bids.won(name)
         end
     end
-    local pattern = U.globalPattern(ERR_AUCTION_SOLD_S)
-    if pattern then
-        if msg:match(pattern) then
+    local soldPattern = U.globalPattern(ERR_AUCTION_SOLD_S)
+    if soldPattern then
+        if msg:match(soldPattern) then
             T.ownedDue = 0
             F.Log.sound("sold")
         end
@@ -2443,14 +2443,14 @@ function bookInvoice(c, item, count, net, at)
     -- already booked the sale.
     settleAwaited(c, name, inv.count)
     -- Units already booked from the owned-auction list (T.onOwned) are only matched here.
-    local count = inv.count
+    local remaining = inv.count
     for _, l in ipairs(c.listings) do
-        if count > 0 and string.lower(l.name or "") == name and (l.awaiting or 0) > 0 then
-            local n = math.min(count, l.awaiting)
-            l.awaiting, count = l.awaiting - n, count - n
+        if remaining > 0 and string.lower(l.name or "") == name and (l.awaiting or 0) > 0 then
+            local n = math.min(remaining, l.awaiting)
+            l.awaiting, remaining = l.awaiting - n, remaining - n
         end
     end
-    if count <= 0 then
+    if remaining <= 0 then
         F.Engine.changed()
         return
     end
@@ -2462,7 +2462,7 @@ function bookInvoice(c, item, count, net, at)
             listing = l
         end
     end
-    if ambiguous or not listing or listing.open < count then
+    if ambiguous or not listing or listing.open < remaining then
         listing = nil
     end
     local function allocate(key, qty)
@@ -2471,19 +2471,19 @@ function bookInvoice(c, item, count, net, at)
             order[#order + 1] = key
         end
         allocations[key] = allocations[key] + qty
-        count = count - qty
+        remaining = remaining - qty
     end
     for _, l in ipairs(c.listings) do
-        if count > 0 and string.lower(l.name or "") == name and l.open > 0 then
-            local qty = math.min(count, l.open)
+        if remaining > 0 and string.lower(l.name or "") == name and l.open > 0 then
+            local qty = math.min(remaining, l.open)
             l.open = l.open - qty
             allocate(l.key, qty)
         end
     end
     -- Remaining units may have been posted outside Forever Flip, even if an older listing exists.
     for key, p in pairs(c.positions) do
-        if count > 0 and string.lower(p.name or "") == name and p.mode ~= "vendor" then
-            local qty = math.min(count, math.max(0, p.qty - (allocations[key] or 0)))
+        if remaining > 0 and string.lower(p.name or "") == name and p.mode ~= "vendor" then
+            local qty = math.min(remaining, math.max(0, p.qty - (allocations[key] or 0)))
             if qty > 0 then
                 allocate(key, qty)
             end
@@ -3378,9 +3378,7 @@ function T.cancelAuction(a, acceptedFee)
         return false
     end
     local okFee, fee = pcall(F.AH.cancelCost, a.auctionID)
-    if
-        acceptedFee ~= nil and (not okFee or (not U.finite(fee) and C_AuctionHouse and C_AuctionHouse.GetCancelCost))
-    then
+    if acceptedFee ~= nil and (not okFee or (not U.finite(fee) and F.AH.hasCancelCost())) then
         return false, "fee_changed"
     end
     fee = okFee and U.finite(fee) and fee or 0
@@ -3993,17 +3991,17 @@ function T.itemStats(character)
     local out, now = {}, clock()
     for key, s in pairs(c.stats or {}) do
         local p = c.positions and c.positions[key]
-        local bought, sold, days = s.bought or 0, s.sold or 0, s.days or 0
+        local unitsBought, sold, days = s.bought or 0, s.sold or 0, s.days or 0
         out[#out + 1] = {
             key = key,
             name = s.name or key,
-            bought = bought,
+            bought = unitsBought,
             sold = sold,
             profit = s.profit or 0,
             rate = not character and T.rate(s.name) or nil,
             avgDays = sold > 0 and days / sold or nil,
             -- Days to sell only for units bought through Forever Flip (their purchase time is known).
-            days = sold > 0 and bought > 0 and days > 0 and days / sold or nil,
+            days = sold > 0 and unitsBought > 0 and days > 0 and days / sold or nil,
             stock = p and p.qty or 0,
             stockCost = p and p.cost or 0,
             held = p and p.since and (now - p.since) / 86400 or nil,
@@ -4224,25 +4222,6 @@ local function preciseNow()
     return GetTime and GetTime() or clock()
 end
 
-local function currentGuid(v, info)
-    local location = v.loc
-    if not location and ItemLocation and ItemLocation.CreateFromBagAndSlot then
-        local ok, value = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, v.bag, v.slot)
-        if ok then
-            location = value
-        end
-    end
-    if C_Item.GetItemGUID and location then
-        local ok, value = pcall(C_Item.GetItemGUID, location)
-        if ok and type(value) == "string" and value ~= "" then
-            return value
-        end
-    end
-    if info and type(info.itemGUID) == "string" and info.itemGUID ~= "" then
-        return info.itemGUID
-    end
-end
-
 -- Item ID and quantity alone do not identify a stack.  A replacement with the same ID and count
 -- must never be sold or booked as the queued item.  Hyperlinks distinguish gear suffixes and the
 -- client item GUID closes the same-link case where it is available.
@@ -4255,7 +4234,7 @@ local function slotHolds(v)
         return false
     end
     if v.guid then
-        return currentGuid(v, info) == v.guid
+        return F.Compat.currentGuid(v.bag, v.slot, info, v.loc) == v.guid
     end
     return true
 end

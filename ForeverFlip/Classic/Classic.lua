@@ -12,9 +12,28 @@ function F.classicWindow(create)
     windows[#windows + 1] = create
 end
 
+function UI.common.askReload()
+    local L = F.Locale.text
+    if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
+        F.Engine.notify(L("Applies after /reload"))
+        return
+    end
+    StaticPopupDialogs.FOREVERFLIP_INTERFACE = {
+        text = L("Interface saved for all Forever Flip windows. Reload now to apply it?"),
+        button1 = L("Reload now"),
+        button2 = L("Later"),
+        OnAccept = function()
+            ReloadUI()
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    StaticPopup_Show("FOREVERFLIP_INTERFACE")
+end
+
 -- Save the choice immediately, but never interrupt a trade or scan by silently reloading.
 function F.interfaceOptions(parent, button)
-    local L = F.Locale.text
     local function sync()
         local classic = F.db.settings.classicUI == true
         UI.modernButton:SetEnabled(classic)
@@ -30,22 +49,7 @@ function F.interfaceOptions(parent, button)
         if classic == (UI.classic == true) then
             return
         end
-        if not (StaticPopupDialogs and StaticPopup_Show and ReloadUI) then
-            F.Engine.notify(L("Applies after /reload"))
-            return
-        end
-        StaticPopupDialogs.FOREVERFLIP_INTERFACE = {
-            text = L("Interface saved for all Forever Flip windows. Reload now to apply it?"),
-            button1 = L("Reload now"),
-            button2 = L("Later"),
-            OnAccept = function()
-                ReloadUI()
-            end,
-            timeout = 0,
-            whileDead = true,
-            hideOnEscape = true,
-        }
-        StaticPopup_Show("FOREVERFLIP_INTERFACE")
+        UI.common.askReload()
     end
     UI.modernButton = button(parent, "Modern", 90, function()
         selectStyle(false)
@@ -99,6 +103,35 @@ function F.selectInterface()
         TIP_PAIR_GAP = true,
         -- The same code serves both windows: these read only shared state and helpers.
         common = true,
+        buyState = true,
+        dealSure = true,
+        dealSureText = true,
+        sureText = true,
+        qualityReason = true,
+        noReliable = true,
+        dailyCell = true,
+        siteDemandNote = true,
+        estimateLimits = true,
+        sureLimitsText = true,
+        expectedLine = true,
+        refreshRun = true,
+        FALLBACK_TEXT = true,
+        SELL_GAP = true,
+        SELL_BOX_GAP = true,
+        SELL_MIN_SPACE = true,
+        STRATEGY_NOTE = true,
+        statusTargets = true,
+        choiceLines = true,
+        referenceRows = true,
+        neverAuctioned = true,
+        craftTooltip = true,
+        cancelCapture = true,
+        highlightBrowse = true,
+        markRows = true,
+        markOf = true,
+        hideMarks = true,
+        simpleScreen = true,
+        tooltips = true,
         aimDisenchant = true,
         bidCheckResult = true,
         buyDeal = true,
@@ -113,6 +146,9 @@ function F.selectInterface()
         fitText = true,
         hoverOnly = true,
         keyName = true,
+        BUTTON_HEIGHT = true,
+        fitButton = true,
+        keepLabelInside = true,
         labelWidth = true,
         loadSafety = true,
         mail = true,

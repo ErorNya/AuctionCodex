@@ -14,17 +14,21 @@ M.PRIOR_HOURS = 4
 -- What Market needs to know from the rest of the addon, handed in by Core (Engine.wireMarket), so
 -- Market itself reaches no game-facing module. Unwired (Market loaded alone), each answers
 -- "unknown": no item kind, no vendor price, no sale rate, Auto's duration unknown, the clock at 0.
+-- Keep the unwired adapters permissive.  The real functions receive the arguments
+-- documented beside each field, while the standalone test module may call them
+-- before Core wires the game-facing implementations.
+local function unknown() end
 M.env = {
-    kindOf = function() end, -- AH.kindOf(id)
-    vendorPrice = function() end, -- AH.vendorPrice(id, true)
-    clientVendorPrice = function() end, -- AH.clientVendorPrice(id)
-    depositFn = function() end, -- AH.depositFn(id, kind, d)
-    saleRate = function() end, -- Trade.rate(name)
-    durationFor = function() end, -- Trade.durationFor(key, qty, price)
-    durationHours = function() end, -- Trade.DURATION_HOURS[d]
-    durationSetting = function() end, -- the duration setting
-    canDisenchant = function() end, -- Disenchant.canDisenchant()
-    disenchantValue = function() end, -- Disenchant.value(id)
+    kindOf = unknown, -- AH.kindOf(id)
+    vendorPrice = unknown, -- AH.vendorPrice(id, true)
+    clientVendorPrice = unknown, -- AH.clientVendorPrice(id)
+    depositFn = unknown, -- AH.depositFn(id, kind, d)
+    saleRate = unknown, -- Trade.rate(name)
+    durationFor = unknown, -- Trade.durationFor(key, qty, price, slice)
+    durationHours = unknown, -- Trade.DURATION_HOURS[d]
+    durationSetting = unknown, -- the duration setting
+    canDisenchant = unknown, -- Disenchant.canDisenchant()
+    disenchantValue = unknown, -- Disenchant.value(id)
     clock = function()
         return 0
     end,
@@ -363,7 +367,7 @@ end
 -- Stored compactly in h.t = { b = baseline, w = {7}, wn = {7}, p = {4}, pn = {4} }.
 -- Thousands of items in one scan share a timestamp. Convert that timestamp once.
 local slotAt, slotDay, slotPart, slotDate
-local function slot(now)
+local function timingSlot(now)
     if now and now == slotAt and date == slotDate then
         return slotDay, slotPart
     end
@@ -372,7 +376,7 @@ local function slot(now)
     slotDay, slotPart = t.wday, math.floor(t.hour / 6) + 1
     return slotDay, slotPart
 end
-M.slot = slot
+M.slot = timingSlot
 
 local function addTimingSample(values, counts, i, ratio)
     local n = math.min((counts[i] or 0) + 1, 20)
@@ -392,7 +396,7 @@ function M.recordTiming(h, market, now, units)
         return
     end
     local ratio = math.max(0.2, math.min(5, market / t.b))
-    local w, p = slot(now)
+    local w, p = timingSlot(now)
     addTimingSample(t.w, t.wn, w, ratio)
     addTimingSample(t.p, t.pn, p, ratio)
     -- How much is listed at each part of the day against how much usually is (M.postTime).
@@ -412,7 +416,8 @@ end
 -- recordTiming averages strictly positive ratios. The lowest product is the lowest
 -- weekday times the lowest part, and likewise for the highest. Keep the first tie.
 local function timingRange(values, counts, size, minimum)
-    local n, low, high, first, last = 0
+    local n = 0
+    local low, high, first, last
     for i = 1, size do
         if (counts[i] or 0) >= minimum then
             n = n + 1
@@ -436,9 +441,9 @@ local function middle(values)
     return (values[math.floor((n + 1) / 2)] + values[math.floor(n / 2) + 1]) / 2
 end
 
-local limit = math.log(1.5)
+local RESIDUAL_LIMIT = math.log(1.5)
 local function residual(price, base)
-    return math.max(-limit, math.min(limit, math.log(price / base)))
+    return math.max(-RESIDUAL_LIMIT, math.min(RESIDUAL_LIMIT, math.log(price / base)))
 end
 
 -- As in the site's marketTiming: shrink the median log premium towards zero with
@@ -465,7 +470,7 @@ local function localParts(hour)
     if partsAt ~= hour or date ~= partsDate then
         hourParts, partsAt, partsDate = {}, hour, date
         for i = hour - M.HOURS_KEPT + 1, hour do
-            local _, p = slot(i * 3600)
+            local _, p = timingSlot(i * 3600)
             hourParts[i] = p
         end
     end
@@ -538,7 +543,7 @@ local function pattern(t, now)
     if days < 4 or parts < 3 then
         return result
     end
-    local w, p = slot(now)
+    local w, p = timingSlot(now)
     if highDay / lowDay < 1.005 and highPart / lowPart < 1.005 then
         result.flat = true
         return result
@@ -879,9 +884,9 @@ function M.trackSales(prev, cur, dt, prevOwners, curOwners)
     for _, i in ipairs(left) do
         local price, count, band = prev[3 * i - 2], prev[3 * i - 1], prev[3 * i]
         local o = prevOwners and prevOwners[i] or 0
-        if o == 0 and takeCount(reposted, count) then
-            -- an unknown seller's lot posted again at a new price: not a sale
-        elseif (M.BAND_MIN[band] or 0) >= dt and price <= cheapest then
+        -- Match reposts before testing for a sale, even when this lot could have expired.
+        local repost = o == 0 and takeCount(reposted, count)
+        if not repost and (M.BAND_MIN[band] or 0) >= dt and price <= cheapest then
             add(price, count)
             gone[#gone + 1] = price
             gone[#gone + 1] = count
@@ -1258,7 +1263,8 @@ local function soldQuantile(h, share, need)
     if #keys > 1 then
         table.sort(keys)
     end
-    local seen, median = 0
+    local seen = 0
+    local median
     for _, b in ipairs(keys) do
         seen = seen + s.b[b]
         if not median and seen >= total * 0.5 then
@@ -1813,7 +1819,7 @@ function M.rateRange(units, hours, priorHours, z)
 end
 
 -- Standard normal distribution function.
-local function normal(z)
+local function normalCDF(z)
     return 0.5 * (1 + erf(z / math.sqrt(2)))
 end
 
@@ -1826,7 +1832,7 @@ function M.poissonTail(lambda, k)
         return 0
     end
     if lambda > 500 then
-        return math.max(0, math.min(1, 1 - normal((k - 0.5 - lambda) / math.sqrt(lambda))))
+        return math.max(0, math.min(1, 1 - normalCDF((k - 0.5 - lambda) / math.sqrt(lambda))))
     end
     local term, sum = math.exp(-lambda), 0
     for j = 0, k - 1 do
@@ -3381,7 +3387,8 @@ function M.listingLead(rows, ctx)
 end
 
 local function vendorPrefix(rows, vendor, limit, leave, thresholds)
-    local qty, cost, cap = 0, 0
+    local qty, cost = 0, 0
+    local cap
     local roi = thresholds.vendorMinROI
     for _, row in ipairs(rows) do
         if row.unit > limit then

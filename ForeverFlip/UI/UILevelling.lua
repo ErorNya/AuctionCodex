@@ -437,14 +437,14 @@ local function productSale(id)
     if not key then
         return nil
     end
-    local price, h = F.Deals.sellPriceOf(key)
-    if not U.finite(price) or price <= 0 then
+    local sellPrice, h = F.Deals.sellPriceOf(key)
+    if not U.finite(sellPrice) or sellPrice <= 0 then
         return nil
     end
     local now = F.Engine.clock()
-    local sale = F.Deals.rateOf(key, h, price, now, 1)
-    local sure, approx = F.Deals.sureOf(key, price, 1, now)
-    return { price = price, perDay = sale.known and sale.perDay or nil, sure = sure, approx = approx }
+    local sale = F.Deals.rateOf(key, h, sellPrice, now, 1)
+    local sure, approx = F.Deals.sureOf(key, sellPrice, 1, now)
+    return { price = sellPrice, perDay = sale.known and sale.perDay or nil, sure = sure, approx = approx }
 end
 
 function UI.refreshLevelling()

@@ -18,11 +18,10 @@ tooltip data's id is the recipe itself (issue #15): the tooltip describes the re
 
 import unittest
 
-from test_addon import SETUP, clean, run, runtime
+from test_addon import SETUP, clean, run, runtime, TOOLTIP
 
 
-HOVER = SETUP + r'''fullScan()
-local F, UI = ForeverFlip, ForeverFlip.UI
+HOVER_BODY = r'''local F, UI = ForeverFlip, ForeverFlip.UI
 local quotes = 0
 local quote = F.Trade.quote
 F.Trade.quote = function(...) quotes = quotes + 1; return quote(...) end
@@ -33,6 +32,9 @@ local function hover()
     return table.concat(tooltipLines, '\n')
 end
 '''
+
+HOVER = SETUP + r'''fullScan()
+''' + HOVER_BODY
 
 
 class TooltipCacheTests(unittest.TestCase):
@@ -56,15 +58,7 @@ class TooltipCacheTests(unittest.TestCase):
 
         lua = classic()
         lua.execute(r'''fullScan()
-        local quotes = 0
-        local quote = F.Trade.quote
-        F.Trade.quote = function(...) quotes = quotes + 1; return quote(...) end
-        GameTooltip.itemLink = link(10)
-        local function hover()
-            tooltipLines = {}
-            tooltipCalls[1](GameTooltip)
-            return table.concat(tooltipLines, '\n')
-        end
+        ''' + HOVER_BODY + r'''
         local first = hover()
         assert(first:find('FOREVER FLIP') and quotes == 1, quotes)
         assert(hover() == first and quotes == 1, 'the same lines without working them out: ' .. quotes)
@@ -80,15 +74,10 @@ class TooltipCacheTests(unittest.TestCase):
         clean(lua)
 
 
-TIP = """
-    tooltipLines = {}
-    GameTooltip.itemLink = link(10)
-    for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-    return table.concat(tooltipLines, ' ## ')"""
 
 
 def tip(code):
-    return clean(run(SETUP + code + TIP))
+    return clean(run(SETUP + code + TOOLTIP))
 
 
 class LayoutTests(unittest.TestCase):

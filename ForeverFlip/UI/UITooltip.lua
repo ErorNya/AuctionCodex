@@ -58,6 +58,7 @@ function UI.priceWhy(price, how, cheapest, h)
     end
     return text and (UI.C.dim .. text .. "|r") or nil
 end
+UI.common.priceWhy = UI.priceWhy
 
 -- One way to say where a post price (F.Trade.quote) comes from, on the tooltip and the Sell page.
 function UI.quoteWhy(q)
@@ -82,6 +83,7 @@ function UI.signed(copper)
     end
     return UI.C.bad .. U.money(copper) .. "|r"
 end
+UI.common.signed = UI.signed
 
 -- Item tooltips: what Forever Flip knows about the item, for the auction house shown in the header.
 -- Each line says where its number comes from, so nothing reads as more certain than it is:
@@ -951,7 +953,159 @@ local function offerLines(view, section, line)
 end
 
 UI.TIP_KEEP = 2
-local function tooltipLines(tooltip, data)
+function UI.common.tooltipWriters(tooltip, heading)
+    local function section(title)
+        tooltip:AddLine(heading .. L(title) .. "|r")
+    end
+    local function grey(s)
+        return UI.C.dim .. s .. "|r"
+    end
+    -- The name on the left, everything about it on the right (a note in grey before the value).
+    local function line(label, right, note)
+        right = right or ""
+        if note and note ~= "" then
+            right = grey("(" .. note .. ")") .. (right ~= "" and ("  " .. right) or "")
+        end
+        tipLine(tooltip, "  " .. L(label), right, 0.85, 0.85, 0.85)
+    end
+    return section, grey, line
+end
+
+function UI.common.tipTrend(tooltip, h, now, ref, grey, line)
+    -- The usual price against the long 30-day one (Market.longTrend), once it is a week old.
+    local trend, ratio, long = F.Market.longTrend(h, now)
+    if trend then
+        line("30-day price", U.money(long) .. "  " .. grey(refPercent(ratio - 1)))
+    end
+    if trend == "peak" then
+        tipLine(
+            tooltip,
+            "  "
+                .. string.format(
+                    L("%d%% above its 30-day price: a peak, buying to resell is riskier"),
+                    UI.pct(ratio - 1)
+                ),
+            "",
+            1,
+            0.6,
+            0.25
+        )
+    elseif trend == "dip" then
+        tipLine(
+            tooltip,
+            "  "
+                .. string.format(
+                    L("%d%% below its 30-day price: a dip, cheap to buy, sell without hurry"),
+                    UI.pct(1 - ratio)
+                ),
+            "",
+            0.25,
+            1,
+            0.25
+        )
+    end
+    if ref.disagree then
+        tipLine(
+            tooltip,
+            "  "
+                .. string.format(
+                    L("Your scans and the community differ by %d%%: the median is uncertain"),
+                    UI.pct(ref.gap)
+                ),
+            "",
+            1,
+            0.6,
+            0.25
+        )
+    end
+    if ref.under.flagged then
+        tipLine(
+            tooltip,
+            "  " .. string.format(L("%d%% below the 14-day median (information only)"), UI.pct(1 - ref.under.ratio)),
+            "",
+            0.25,
+            1,
+            0.25
+        )
+    end
+end
+
+function UI.common.tipGearDemand(key, now, market, at, section, line)
+    -- Gear with no scan data of its own (one ending nobody sells now): Est./day and Sure of its
+    -- other endings, else of gear of about the same price, as My items shows them (~).
+    local item = U.parseKey(key)
+    local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, now)
+    if not other and item and item.kind == "gear" and U.finite(at) and at > 0 then
+        other = F.Deals.peerEstimate(at, now)
+    end
+    if other then
+        section("Demand")
+        line("Your last scan", U.finite(market.scannedAt) and UI.age(market.scannedAt) or L("none yet"))
+        local from = other.peers and string.format(L("%d gear items of about this price"), other.n or 0)
+            or string.format(L("%d other versions"), other.n or 0)
+        line("Estimated sales / day", "~" .. UI.perDayText(other.perDay or 0), from)
+        if U.finite(at) then
+            line(
+                "Sure",
+                string.format(
+                    L("Sells at %s - %s"),
+                    U.money(at),
+                    U.finite(other.sure) and (L("Sure") .. " ~" .. UI.pct(other.sure) .. "%") or L("Sure unknown")
+                ),
+                from
+            )
+        end
+    end
+end
+
+function UI.common.tipStock(tooltip, section, sale, position, onSale, onSalePrice)
+    if (position and position.qty > 0) or onSale > 0 or sale then
+        section("Yours")
+        if sale then
+            tipLine(
+                tooltip,
+                "  " .. L("Your last sale"),
+                UI.C.dim
+                    .. "("
+                    .. UI.age(sale.at)
+                    .. ", "
+                    .. L("after the cut")
+                    .. ")|r  "
+                    .. string.format(L("%s each"), U.money(math.floor(sale.amount / sale.qty))),
+                0.5,
+                0.8,
+                1
+            )
+        end
+        if position and position.qty > 0 then
+            tipLine(
+                tooltip,
+                "  " .. L("You hold"),
+                string.format(L("%d, paid %s each"), position.qty, U.money(math.floor(position.cost / position.qty)))
+                    .. (
+                        (position.lost or 0) > 0
+                            and (" " .. string.format(L("(%s lost on reposts)"), U.money(position.lost)))
+                        or ""
+                    ),
+                0.5,
+                0.8,
+                1
+            )
+        end
+        if onSale > 0 then
+            tipLine(
+                tooltip,
+                "  " .. L("On sale by you"),
+                string.format(L("%d at %s"), onSale, onSalePrice and U.money(math.floor(onSalePrice)) or "?"),
+                0.5,
+                0.8,
+                1
+            )
+        end
+    end
+end
+
+function UI.tooltipLines(tooltip, data)
     if not F.db or not F.db.settings.tooltipPrices or not tooltip.GetItem then
         return
     end
@@ -1055,20 +1209,7 @@ local function tooltipLines(tooltip, data)
     -- The lines are collected first and written by UI.tipBlock, between rules sized to them.
     local target = tooltip
     tooltip = UI.tipRecorder()
-    local function section(title)
-        tooltip:AddLine(TIP_HEAD .. L(title) .. "|r")
-    end
-    local function grey(s)
-        return UI.C.dim .. s .. "|r"
-    end
-    -- The name on the left, everything about it on the right (a note in grey before the value).
-    local function line(label, right, note)
-        right = right or ""
-        if note and note ~= "" then
-            right = grey("(" .. note .. ")") .. (right ~= "" and ("  " .. right) or "")
-        end
-        tipLine(tooltip, "  " .. L(label), right, 0.85, 0.85, 0.85)
-    end
+    local section, grey, line = UI.common.tooltipWriters(tooltip, TIP_HEAD)
     local house, colour = UI.houseName()
     if stale ~= nil then
         offerLines(view, section, line)
@@ -1338,135 +1479,20 @@ local function tooltipLines(tooltip, data)
         end
     end
     if ref then
-        -- The usual price against the long 30-day one (Market.longTrend), once it is a week old.
-        local trend, ratio, long = F.Market.longTrend(h, now)
-        if trend then
-            line("30-day price", U.money(long) .. "  " .. grey(refPercent(ratio - 1)))
-        end
-        if trend == "peak" then
-            tipLine(
-                tooltip,
-                "  "
-                    .. string.format(
-                        L("%d%% above its 30-day price: a peak, buying to resell is riskier"),
-                        UI.pct(ratio - 1)
-                    ),
-                "",
-                1,
-                0.6,
-                0.25
-            )
-        elseif trend == "dip" then
-            tipLine(
-                tooltip,
-                "  "
-                    .. string.format(
-                        L("%d%% below its 30-day price: a dip, cheap to buy, sell without hurry"),
-                        UI.pct(1 - ratio)
-                    ),
-                "",
-                0.25,
-                1,
-                0.25
-            )
-        end
-        if ref.disagree then
-            tipLine(
-                tooltip,
-                "  "
-                    .. string.format(
-                        L("Your scans and the community differ by %d%%: the median is uncertain"),
-                        UI.pct(ref.gap)
-                    ),
-                "",
-                1,
-                0.6,
-                0.25
-            )
-        end
-        if ref.under.flagged then
-            tipLine(
-                tooltip,
-                "  " .. string.format(L("%d%% below the 14-day median (information only)"), UI.pct(1 - ref.under.ratio)),
-                "",
-                0.25,
-                1,
-                0.25
-            )
-        end
+        UI.common.tipTrend(tooltip, h, now, ref, grey, line)
     end
     if not h and not bound and prefs.tooltipDemand ~= false then
-        -- Gear with no scan data of its own (one ending nobody sells now): Est./day and Sure of its
-        -- other endings, else of gear of about the same price, as My items shows them (~).
-        local item = U.parseKey(key)
-        local at = chainAdvice and chainAdvice.post or advice and advice.post
-        local other = item and item.kind == "gear" and F.Deals.siblingEstimate(key, now)
-        if not other and item and item.kind == "gear" and U.finite(at) and at > 0 then
-            other = F.Deals.peerEstimate(at, now)
-        end
-        if other then
-            section("Demand")
-            line("Your last scan", U.finite(market.scannedAt) and UI.age(market.scannedAt) or L("none yet"))
-            local from = other.peers and string.format(L("%d gear items of about this price"), other.n or 0)
-                or string.format(L("%d other versions"), other.n or 0)
-            line("Estimated sales / day", "~" .. UI.perDayText(other.perDay or 0), from)
-            if U.finite(at) then
-                line(
-                    "Sure",
-                    string.format(
-                        L("Sells at %s - %s"),
-                        U.money(at),
-                        U.finite(other.sure) and (L("Sure") .. " ~" .. UI.pct(other.sure) .. "%") or L("Sure unknown")
-                    ),
-                    from
-                )
-            end
-        end
+        UI.common.tipGearDemand(
+            key,
+            now,
+            market,
+            chainAdvice and chainAdvice.post or advice and advice.post,
+            section,
+            line
+        )
     end
-    local sale = lastSold
-    if prefs.tooltipStock ~= false and ((position and position.qty > 0) or onSale > 0 or sale) then
-        section("Yours")
-        if sale then
-            tipLine(
-                tooltip,
-                "  " .. L("Your last sale"),
-                UI.C.dim
-                    .. "("
-                    .. UI.age(sale.at)
-                    .. ", "
-                    .. L("after the cut")
-                    .. ")|r  "
-                    .. string.format(L("%s each"), U.money(math.floor(sale.amount / sale.qty))),
-                0.5,
-                0.8,
-                1
-            )
-        end
-        if position and position.qty > 0 then
-            tipLine(
-                tooltip,
-                "  " .. L("You hold"),
-                string.format(L("%d, paid %s each"), position.qty, U.money(math.floor(position.cost / position.qty)))
-                    .. (
-                        (position.lost or 0) > 0
-                            and (" " .. string.format(L("(%s lost on reposts)"), U.money(position.lost)))
-                        or ""
-                    ),
-                0.5,
-                0.8,
-                1
-            )
-        end
-        if onSale > 0 then
-            tipLine(
-                tooltip,
-                "  " .. L("On sale by you"),
-                string.format(L("%d at %s"), onSale, onSalePrice and U.money(math.floor(onSalePrice)) or "?"),
-                0.5,
-                0.8,
-                1
-            )
-        end
+    if prefs.tooltipStock ~= false then
+        UI.common.tipStock(tooltip, section, lastSold, position, onSale, onSalePrice)
     end
     UI.tipCache = {
         key = key,
@@ -1513,7 +1539,7 @@ function UI.tooltips()
     end
     UI.tooltipHooked = true
     local function safe(tooltip, data)
-        local ok, err = pcall(tooltipLines, tooltip, data)
+        local ok, err = pcall(UI.tooltipLines, tooltip, data)
         if not ok and F.Engine.report then
             F.Engine.report("tooltip: " .. tostring(err))
         end
@@ -1534,4 +1560,7 @@ UI.common.joinMoney = joinMoney
 UI.common.lastSale = lastSale
 UI.common.lowestOf = lowestOf
 UI.common.ownSelling = ownSelling
-UI.common.sourceText = sourceText
+UI.common.refPercent = refPercent
+UI.common.stackOf = stackOf
+UI.common.tipLine = tipLine
+UI.common.recommendation = recommendation

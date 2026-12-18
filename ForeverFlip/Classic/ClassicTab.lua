@@ -142,7 +142,6 @@ ForeverFlip.classicWindow(function()
     local BEST = { vendor = "Vendor", auction = "AH", disenchant = "Disenchant" }
     local bestReason = UI.common.bestReason
 
-    local ROUTE = UI.ROUTE
     function UI.bestLines(w)
         local q = w.quote or {}
         local vendor = q.vendor and q.vendor > 0 and q.vendor or nil
@@ -182,65 +181,7 @@ ForeverFlip.classicWindow(function()
         if reason then
             head[2] = gold("Why") .. " " .. reason
         end
-        local lines = {}
-        local detail = UI.optionDetail
-        local function route(id, brings, how)
-            local best = w.name == id
-            local v = ROUTE[id]
-            lines[#lines + 1] = UI.optionHead(best, v[1], v[2]) .. "  " .. brings .. UI.optionMark(best, "(best)")
-            if how then
-                lines[#lines + 1] = detail(how)
-            end
-        end
-        local order = { "auction", "vendor", "disenchant" }
-        for i, id in ipairs(order) do
-            if id == w.name then
-                table.remove(order, i)
-                table.insert(order, 1, id)
-                break
-            end
-        end
-        for _, id in ipairs(order) do
-            if id == "auction" then
-                if q.net and q.post then
-                    local how = string.format(
-                        L("posted at %s: the %d%% cut %s, deposits expected to be lost %s"),
-                        U.money(q.post),
-                        UI.pct(F.Market.CUT),
-                        U.money(q.post - F.Market.net(q.post, 1)),
-                        U.money(q.lost or 0)
-                    )
-                    if q.profit then
-                        how = how .. "; " .. L("profit each") .. " " .. UI.signed(q.profit)
-                    end
-                    route("auction", string.format(L("brings %s each"), U.money(q.net)), how)
-                else
-                    route(
-                        "auction",
-                        L("no price yet"),
-                        q.guess and L("only a guess so far: Check price reads the listings")
-                            or L("Check price reads the current listings")
-                    )
-                end
-            elseif id == "vendor" then
-                if vendor then
-                    local how = L("at once, no cut and no deposit")
-                    if q.vendorHow == "estimate" then
-                        how = how .. "; " .. L("less the safety margin")
-                    end
-                    route("vendor", string.format(L("pays %s each"), U.money(vendor)), how)
-                else
-                    route("vendor", L("does not buy it"))
-                end
-            elseif q.disenchant and q.disenchant > 0 then
-                route(
-                    "disenchant",
-                    string.format(L("about %s in materials"), U.money(q.disenchant)),
-                    L("the expected materials at their current prices")
-                )
-            end
-        end
-        return head, lines
+        return head, UI.common.saleRoutes(w, q, vendor)
     end
 
     function UI.bestTooltip(cell, w, name)

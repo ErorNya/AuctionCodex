@@ -15,6 +15,28 @@ db.realmName = nil
 """
 
 
+
+REHOME = """
+db.markets['?-Alliance'] = { history = { a = { n = 'new' } } }
+db.markets['-Alliance'] = { history = { a = { n = 'old' }, b = { n = 'kept' } } }
+db.cuts = { ['?-Alliance'] = 0.05 }
+db.chars['?-Me'] = { journal = { { at = 20 } }, invoices = { { at = 20 } },
+    listings = { { at = 20, scope = '?-Alliance' } }, positions = {} }
+db.chars['-Me'] = { journal = { { at = 10 } }, invoices = { { at = 10 } }, positions = { b = 1 } }
+local rows = '1,1,100,0,0,3,0,c,'
+local old = F.Raw.chain(F.Raw.chain(0, rows), '?-Alliance|500|1')
+ForeverFlipRaw = { scans = { { scope = '?-Alliance', realm = '?', at = 500, count = 1, seal = old, rows = rows } } }
+assert(E.rehome() == true)
+local h = db.markets['EU Normal-Alliance'].history
+assert(h.a.n == 'new' and h.b.n == 'kept', 'the newer record stays, the rest is added')
+assert(db.markets['?-Alliance'] == nil and db.markets['-Alliance'] == nil and db.chars['?-Me'] == nil)
+assert(db.cuts['EU Normal-Alliance'] == 0.05)
+local c = db.chars['EU Normal-Me']
+assert(c.journal[1].at == 10 and c.journal[2].at == 20 and c.invoices[1].at == 20 and c.positions.b == 1)
+assert(c.listings[1].scope == 'EU Normal-Alliance')
+assert(E.rehome() == false, 'once')
+local s = ForeverFlipRaw.scans[1]
+"""
 class RealmlessTests(unittest.TestCase):
     def test_a_saved_name_from_another_region_does_not_override_the_active_ruleset(self):
         run(REALMLESS + """db.realmName = 'US Normal'
@@ -51,30 +73,12 @@ class RealmlessTests(unittest.TestCase):
         assert(E.realmName() == 'EU PvP', E.realmName())""")
 
     def test_what_was_saved_without_a_name_moves_there(self):
-        """The Sync repository also checks the renamed scans against its own seal (test_sync_realmless.py)."""
-        run(REALMLESS + """
-        db.markets['?-Alliance'] = { history = { a = { n = 'new' } } }
-        db.markets['-Alliance'] = { history = { a = { n = 'old' }, b = { n = 'kept' } } }
-        db.cuts = { ['?-Alliance'] = 0.05 }
-        db.chars['?-Me'] = { journal = { { at = 20 } }, invoices = { { at = 20 } },
-            listings = { { at = 20, scope = '?-Alliance' } }, positions = {} }
-        db.chars['-Me'] = { journal = { { at = 10 } }, invoices = { { at = 10 } }, positions = { b = 1 } }
-        local rows = '1,1,100,0,0,3,0,c,'
-        local old = F.Raw.chain(F.Raw.chain(0, rows), '?-Alliance|500|1')
-        ForeverFlipRaw = { scans = { { scope = '?-Alliance', realm = '?', at = 500, count = 1, seal = old, rows = rows } } }
-        assert(E.rehome() == true)
-        local h = db.markets['EU Normal-Alliance'].history
-        assert(h.a.n == 'new' and h.b.n == 'kept', 'the newer record stays, the rest is added')
-        assert(db.markets['?-Alliance'] == nil and db.markets['-Alliance'] == nil and db.chars['?-Me'] == nil)
-        assert(db.cuts['EU Normal-Alliance'] == 0.05)
-        local c = db.chars['EU Normal-Me']
-        assert(c.journal[1].at == 10 and c.journal[2].at == 20 and c.invoices[1].at == 20 and c.positions.b == 1)
-        assert(c.listings[1].scope == 'EU Normal-Alliance')
-        assert(E.rehome() == false, 'once')
-        local s = ForeverFlipRaw.scans[1]
-        assert(s.scope == 'EU Normal-Alliance' and s.realm == 'EU Normal' and s.count == 1, s.scope)
-        assert(s.seal == F.Raw.chain(F.Raw.chain(0, rows), 'EU Normal-Alliance|500|1'), 'sealed under the new name')""")
-
+        """The Sync repository checks the renamed scan against its own seal."""
+        run(REALMLESS + REHOME + """
+        assert(s.scope == 'EU Normal-Alliance' and s.realm == 'EU Normal', s.scope)
+        assert(s.count == 1, s.count)
+        assert(s.seal == F.Raw.chain(F.Raw.chain(0, rows), 'EU Normal-Alliance|500|1'),
+               'sealed under the new name')""")
     def test_a_scan_refused_for_its_empty_name_is_renamed_too(self):
         """Issue 3: 3.3.0 kept scans of "-Horde", which Sync refused as a bad auction house name."""
         run(REALMLESS + """

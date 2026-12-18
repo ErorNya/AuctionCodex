@@ -14,6 +14,24 @@ F.db.settings.shareReceive = true
 
 
 class CloseScanTests(unittest.TestCase):
+    def test_an_old_scan_can_be_replaced_without_treating_missing_lots_as_sales(self):
+        run('''local F=ForeverFlip
+        enableTimeLeft()
+        addItem(10,"Ore",1,"commodity")
+        addItem(11,"Cloth",1,"commodity")
+        for i=1,20 do addAuction(i<=11 and 10 or 11,100,1) end
+        fullScan()
+        local scope=F.Engine.scope()
+        local h=F.Data.market(F.db,scope).history["c:11"]
+        local lots=h.lots
+        assert(lots and F.Scan.last.total==20)
+        now=now+F.Scan.RECENT+1
+        for i=20,12,-1 do auctions[i]=nil end
+        assert(not F.Scan.isShort(scope,11))
+        fullScan()
+        assert(F.Scan.last.total==11)
+        assert(h.lots==lots,"55% of the previous house cannot prove a sale")''')
+
     def test_scans_under_five_minutes_apart_record_no_sales(self):
         # The lots of two scans a few minutes apart: what changed between them is not measured.
         run('''local S=ForeverFlip.Scan

@@ -364,9 +364,9 @@ function S.dropSkipped()
     end
 end
 
--- Judges one lowest price. Also used for prices the player's own browsing shows. `gear`: one key
+-- Judges one lowest price. Also used for prices the player's own browsing shows. `isGear`: one key
 -- of several endings priced by one browse row; readRow lists and counts them together.
-function S.judge(key, id, price, history, gear, ctx)
+function S.judge(key, id, price, history, isGear, ctx)
     if F.Shopping and F.Shopping.blocked(key) then
         return false
     end
@@ -391,7 +391,7 @@ function S.judge(key, id, price, history, gear, ctx)
     end
     S.judged[key] = { price = price, at = t }
     local score = (limit - price) / limit
-    if gear then
+    if isGear then
         enqueue(key, score)
         return true
     end
@@ -824,7 +824,8 @@ function S.onResults(first, rows, whole, incomplete)
     if not rows then
         rows, whole = F.AH.browseResults(), true
     end
-    local from, total = 1, nil
+    local from = 1
+    local total
     if not q then
         if whole then
             if first or #rows < S.outsideRead then

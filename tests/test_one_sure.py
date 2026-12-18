@@ -4,13 +4,8 @@ route that is unlikely to sell is never the recommendation."""
 
 import unittest
 
-from test_addon import SETUP, clean, run
+from test_addon import SETUP, clean, run, TOOLTIP
 
-TIP = """
-    tooltipLines = {}
-    GameTooltip.itemLink = link(10)
-    for _, fn in ipairs(tooltipCalls) do fn(GameTooltip) end
-    return table.concat(tooltipLines, ' ## ')"""
 
 
 # A busy ore: 110 units sold at 6s in 4 hours, but rivals undercut eight times an hour.
@@ -47,7 +42,8 @@ class SureTests(unittest.TestCase):
         local history = F.Data.market(F.db, F.Engine.scope()).history
         history['c:10'] = h
         -- One Sure for an item and a price, whatever the quantity.
-        assert(type(F.Deals.sureAt('c:10', 600, 0)) == 'number')""")
+        local sure = F.Deals.sureAt('c:10', 600, 0)
+        assert(math.abs(sure - 0.48691340532672) < 1e-12, sure)""")
 
 
     def test_old_posts_are_still_judged_on_their_whole_quantity(self):
@@ -84,14 +80,14 @@ class RouteTests(unittest.TestCase):
     def test_only_an_unlikely_auction_recommends_nothing(self):
         text = clean(run(SETUP + '''fullScan(); local F = ForeverFlip
         F.Deals.sureAt = function() return 0.01 end
-        F.Market.env.vendorPrice = function() return nil end''' + TIP))
+        F.Market.env.vendorPrice = function() return nil end''' + TOOLTIP))
         self.assertIn('Recommendation = hold, nothing sells now', text)
         self.assertIn('unlikely to sell (Sure 1%)', text)
 
     def test_the_recommendation_names_the_price_to_post(self):
         text = clean(run(SETUP + '''fullScan(); local F = ForeverFlip
         F.Deals.sureAt = function() return 0.9 end
-        F.Market.env.vendorPrice = function() return 1, 'client' end''' + TIP))
+        F.Market.env.vendorPrice = function() return 1, 'client' end''' + TOOLTIP))
         rec = text.split('Recommendation = ')[1].split(' ## ')[0]
         self.assertRegex(rec, r'^Auction at \d')
         self.assertNotIn('80%:', text)

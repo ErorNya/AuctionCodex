@@ -712,6 +712,217 @@ local function browseFailed()
     end
 end
 
+local function addonLoaded(addon)
+    if addon == "ForeverFlip" then
+        -- The client may fail to read the saved file (other Forever addons report it). Starting
+        -- empty would overwrite the real file at logout, so the player is asked first.
+        E.noSavedData = type(ForeverFlipData) ~= "table"
+        ForeverFlipData = F.Data.open(ForeverFlipData)
+        F.db = ForeverFlipData
+        F.Data.adoptEndings(F.db)
+        -- Before the dialog below: its text and buttons are translated when it is built.
+        F.Locale.apply(F.db.settings.language)
+        if F.selectInterface then
+            F.selectInterface()
+        end
+        if E.noSavedData and F.UI and F.UI.noSavedData then
+            F.UI.noSavedData()
+        end
+        F.Log.init()
+        local fit = F.db.fitDropped
+        if type(fit) == "table" then
+            F.db.fitDropped = nil
+            local text = "Saved data neared the client's limit: %d items not seen for the longest time were forgotten."
+            F.Log.add("info", string.format(F.Locale.text(text), tonumber(fit.items) or 0))
+        end
+        E.hookReplicate()
+        F.AH.hookBrowse()
+        F.AH.hookRequests()
+        E.rehome()
+        E.applyCut()
+        F.Mail.hook()
+        F.Merchant.hook()
+        F.Share.register()
+        F.Raw.startImport()
+        F.Raw.announceUpdate()
+        F.Raw.prune()
+        F.Bids.prune()
+        if F.UI and F.UI.tooltips then
+            F.UI.tooltips()
+        end
+    end
+    if F.UI and F.UI.awaitingHouse and AuctionHouseFrame then
+        F.UI.attach()
+    end
+    -- The profession book loads on demand (or is already there): our button goes under it.
+    if (addon == "ForeverFlip" or addon == "Blizzard_ProfessionsBook") and F.UI and F.UI.professionBook then
+        F.UI.professionBook()
+    end
+end
+
+local function openHouse()
+    -- Each visit spends on its own; a bid counted in an earlier one is not taken off this one's.
+    E.spent = 0
+    E.visit = (E.visit or 0) + 1
+    F.AH.refreshPlayer()
+    E.rehome() -- the rules or the region may not have been told at login
+    rememberHomeScope()
+    F.AH.readPriceStep()
+    F.Trade.readDurations()
+    E.house = E.detectHouse()
+    E.applyCut()
+    local scope = E.scope()
+    -- Price checks are kept for the house they were made at: another house's cheapest prices
+    -- would price posts and call own auctions undercut here.
+    if E.openedScope and E.openedScope ~= scope and F.Trade.forgetHouse then
+        F.Trade.forgetHouse()
+    end
+    E.openedScope = scope
+    F.Scan.restore(scope)
+    F.Scan.resume(scope)
+    if F.UI then
+        F.UI.attach()
+        F.UI.auctionHouseShown()
+    end
+    F.Trade.ownedDue = 0
+end
+
+local function closeHouse()
+    F.AH.throttleReset()
+    F.Scan.stop()
+    F.Trade.checkQueue = nil
+    F.Trade.dismissPostWarning()
+    F.Trade.checkingOwned = nil
+    F.Trade.held = {}
+    F.Deals.clear()
+    F.Sniper.reset()
+    F.Shopping.lookup = nil
+    F.Trade.cancel()
+    E.house = nil
+    E.applyCut()
+    if F.UI then
+        F.UI.auctionHouseClosed()
+    end
+end
+
+local function browseResults(updated, ...)
+    -- Every browse answer teaches item-key versions (AH.browseAnswer). A gear search browses for
+    -- the item's versions; every other browse feeds the sniper. UPDATED brings a new list, read
+    -- from its first row even when no browse sent through the hook (AH.hookBrowse) said so.
+    local rows, whole, incomplete, rejected = F.AH.browseAnswer(updated, ...)
+    if not rows then
+        browseFailed()
+    elseif
+        not F.Shopping.onBrowse()
+        and not F.Deals.onPreBrowse(rows, whole, incomplete, rejected)
+        and not F.Deals.onBrowse(whole and rows or nil, incomplete, rejected)
+    then
+        E.emit("houseBrowse", rows, updated, rejected and rejected.bidOnly)
+        F.Sniper.onResults(updated, rows, whole, incomplete)
+    end
+end
+
+local function recordMoney(event)
+    if event == "PLAYER_MONEY" then
+        F.Trade.onMoney()
+        F.Scan.onMoney()
+        if MerchantFrame and MerchantFrame:IsShown() then
+            F.Merchant.watchBuyback(false)
+        end
+    end
+    F.Analytics.recordGold()
+    if event == "PLAYER_ENTERING_WORLD" then
+        rememberHomeScope()
+        F.Trade.repairInvoices()
+        F.AH.readPriceStep() -- the Sell page prices posts before the auction house opens
+        F.Trade.readDurations()
+        F.Log.entered()
+        if F.UI and F.UI.enteredWorld then
+            F.UI.enteredWorld()
+        end
+        F.Advisor.login()
+        F.Advisor.bagsChanged()
+        if not F.Shopping.checked then
+            F.Shopping.checked = true
+            -- A little later, so the line is not lost among the login messages.
+            F.Share.later(8, function()
+                local line = F.Shopping.loginCheck()
+                if line then
+                    F.Log.say("Forever Flip: " .. line)
+                end
+            end, "shopping")
+        end
+    end
+    if event == "PLAYER_ENTERING_WORLD" and not F.Share.joined then
+        -- The game joins its own channels first; joining ours a few seconds later keeps their order.
+        F.Share.later(8, F.Share.join, "join")
+    end
+end
+
+local function logout()
+    -- Left at every logout and reload: a channel the client remembers comes back before the
+    -- game's own and takes slot 1.
+    F.Share.leave()
+    F.Raw.stopImport()
+    if F.resetPending then
+        -- The player asked for a clean start (F.resetAll): only the settings are written.
+        ForeverFlipData, ForeverFlipRaw = F.Data.reset(F.db), nil
+        return true
+    end
+    -- Each step on its own: an error in one must not keep the others, or fitSave, from running.
+    E.try("Analytics.recordGold", F.Analytics.recordGold)
+    E.try("Advisor.logout", F.Advisor.logout)
+    -- Saves checks and vendor deals found since the scan (SavedVariables are written next).
+    E.try("Scan.save", F.Scan.save)
+    -- Last: a file the client cannot read loses everything at the next logout (D.fitSave).
+    local ok, count, dropped = pcall(F.Data.fitSave, F.db, ForeverFlipRaw)
+    if not ok then
+        E.report("Data.fitSave: " .. tostring(count))
+    elseif dropped > 0 then
+        F.db.fitDropped = { at = E.clock(), items = dropped, constants = count }
+    end
+end
+
+local function mailChanged(event)
+    if event ~= "MAIL_INBOX_UPDATE" then
+        F.Mail.open = event == "MAIL_SHOW"
+    end
+    if event == "MAIL_SHOW" then
+        F.Advisor.mailOpened()
+    end
+    if event == "MAIL_CLOSED" then
+        F.Mail.stop()
+        local line = F.Advisor.mailClosed()
+        if line then
+            F.Log.say("Forever Flip: " .. line)
+        end
+        F.Advisor.report()
+    else
+        F.Mail.snapshot()
+        -- Not at MAIL_SHOW: the inbox is still empty then.
+        if event == "MAIL_INBOX_UPDATE" and F.Mail.open then
+            F.Advisor.mailbox()
+        end
+    end
+    if F.UI and F.UI.mail then
+        F.UI.mail(F.Mail.open)
+    end
+end
+
+local function bagsChanged()
+    F.AH.invalidateBags()
+    E.emit("inventoryChanged")
+    F.Advisor.bagsChanged()
+    F.Trade.onBags()
+    F.Merchant.settle() -- merchant purchases are booked as their units arrive
+    -- Items sold to a merchant leave the bags a moment after the click: the merchant lists
+    -- are built again once the bags settled, not on the next click.
+    if MerchantFrame and MerchantFrame:IsShown() and F.UI and F.UI.merchant then
+        F.Merchant.watchBuyback(false)
+        F.UI.merchant(true)
+    end
+end
+
 function E.handle(event, ...)
     if F.Log.dev() and (event ~= "ADDON_LOADED" or ... == "ForeverFlip") then
         traceEvent(event, ...)
@@ -721,98 +932,16 @@ function E.handle(event, ...)
         return
     end
     if event == "ADDON_LOADED" then
-        if ... == "ForeverFlip" then
-            -- The client may fail to read the saved file (other Forever addons report it). Starting
-            -- empty would overwrite the real file at logout, so the player is asked first.
-            E.noSavedData = type(ForeverFlipData) ~= "table"
-            ForeverFlipData = F.Data.open(ForeverFlipData)
-            F.db = ForeverFlipData
-            F.Data.adoptEndings(F.db)
-            -- Before the dialog below: its text and buttons are translated when it is built.
-            F.Locale.apply(F.db.settings.language)
-            if F.selectInterface then
-                F.selectInterface()
-            end
-            if E.noSavedData and F.UI and F.UI.noSavedData then
-                F.UI.noSavedData()
-            end
-            F.Log.init()
-            local fit = F.db.fitDropped
-            if type(fit) == "table" then
-                F.db.fitDropped = nil
-                local text =
-                    "Saved data neared the client's limit: %d items not seen for the longest time were forgotten."
-                F.Log.add("info", string.format(F.Locale.text(text), tonumber(fit.items) or 0))
-            end
-            E.hookReplicate()
-            F.AH.hookBrowse()
-            F.AH.hookRequests()
-            E.rehome()
-            E.applyCut()
-            F.Mail.hook()
-            F.Merchant.hook()
-            F.Share.register()
-            F.Raw.startImport()
-            F.Raw.announceUpdate()
-            F.Raw.prune()
-            F.Bids.prune()
-            if F.UI and F.UI.tooltips then
-                F.UI.tooltips()
-            end
-        end
-        if F.UI and F.UI.awaitingHouse and AuctionHouseFrame then
-            F.UI.attach()
-        end
-        -- The profession book loads on demand (or is already there): our button goes under it.
-        if (... == "ForeverFlip" or ... == "Blizzard_ProfessionsBook") and F.UI and F.UI.professionBook then
-            F.UI.professionBook()
-        end
+        addonLoaded(...)
         return
     end
     if not F.db then
         return
     end
     if event == "AUCTION_HOUSE_SHOW" then
-        -- Each visit spends on its own; a bid counted in an earlier one is not taken off this one's.
-        E.spent = 0
-        E.visit = (E.visit or 0) + 1
-        F.AH.refreshPlayer()
-        E.rehome() -- the rules or the region may not have been told at login
-        rememberHomeScope()
-        F.AH.readPriceStep()
-        F.Trade.readDurations()
-        E.house = E.detectHouse()
-        E.applyCut()
-        local scope = E.scope()
-        -- Price checks are kept for the house they were made at: another house's cheapest prices
-        -- would price posts and call own auctions undercut here.
-        if E.openedScope and E.openedScope ~= scope and F.Trade.forgetHouse then
-            F.Trade.forgetHouse()
-        end
-        E.openedScope = scope
-        F.Scan.restore(scope)
-        F.Scan.resume(scope)
-        if F.UI then
-            F.UI.attach()
-            F.UI.auctionHouseShown()
-        end
-        F.Trade.ownedDue = 0
+        openHouse()
     elseif event == "AUCTION_HOUSE_CLOSED" then
-        F.AH.throttleReset()
-        F.Scan.stop()
-        F.Trade.checkQueue = nil
-        F.Trade.dismissPostWarning()
-        F.Trade.checkingOwned = nil
-        F.Trade.held = {}
-        F.Deals.clear()
-        F.Sniper.reset()
-        F.Shopping.lookup = nil
-        F.Trade.cancel()
-        E.house = nil
-        E.applyCut()
-        if F.UI then
-            F.UI.auctionHouseClosed()
-        end
+        closeHouse()
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
         F.Scan.onReplicate()
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" or event == "COMMODITY_SEARCH_RESULTS_ADDED" then
@@ -847,21 +976,7 @@ function E.handle(event, ...)
     elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
         F.AH.throttleReset()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
-        -- Every browse answer teaches item-key versions (AH.browseAnswer). A gear search browses for
-        -- the item's versions; every other browse feeds the sniper. UPDATED brings a new list, read
-        -- from its first row even when no browse sent through the hook (AH.hookBrowse) said so.
-        local updated = event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"
-        local rows, whole, incomplete, rejected = F.AH.browseAnswer(updated, ...)
-        if not rows then
-            browseFailed()
-        elseif
-            not F.Shopping.onBrowse()
-            and not F.Deals.onPreBrowse(rows, whole, incomplete, rejected)
-            and not F.Deals.onBrowse(whole and rows or nil, incomplete, rejected)
-        then
-            E.emit("houseBrowse", rows, updated, rejected and rejected.bidOnly)
-            F.Sniper.onResults(updated, rows, whole, incomplete)
-        end
+        browseResults(event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", ...)
     elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
         browseFailed()
     elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
@@ -913,92 +1028,13 @@ function E.handle(event, ...)
         end
         return
     elseif event == "PLAYER_MONEY" or event == "PLAYER_ENTERING_WORLD" then
-        if event == "PLAYER_MONEY" then
-            F.Trade.onMoney()
-            F.Scan.onMoney()
-            if MerchantFrame and MerchantFrame:IsShown() then
-                F.Merchant.watchBuyback(false)
-            end
-        end
-        F.Analytics.recordGold()
-        if event == "PLAYER_ENTERING_WORLD" then
-            rememberHomeScope()
-            F.Trade.repairInvoices()
-            F.AH.readPriceStep() -- the Sell page prices posts before the auction house opens
-            F.Trade.readDurations()
-            F.Log.entered()
-            if F.UI and F.UI.enteredWorld then
-                F.UI.enteredWorld()
-            end
-            F.Advisor.login()
-            F.Advisor.bagsChanged()
-            if not F.Shopping.checked then
-                F.Shopping.checked = true
-                -- A little later, so the line is not lost among the login messages.
-                F.Share.later(8, function()
-                    local line = F.Shopping.loginCheck()
-                    if line then
-                        F.Log.say("Forever Flip: " .. line)
-                    end
-                end, "shopping")
-            end
-        end
-        if event == "PLAYER_ENTERING_WORLD" and not F.Share.joined then
-            -- The game joins its own channels first; joining ours a few seconds later keeps their order.
-            F.Share.later(8, F.Share.join, "join")
-        end
+        recordMoney(event)
     elseif event == "PLAYER_LOGOUT" then
-        -- Left at every logout and reload: a channel the client remembers comes back before the
-        -- game's own and takes slot 1.
-        F.Share.leave()
-        F.Raw.stopImport()
-        if F.resetPending then
-            -- The player asked for a clean start (F.resetAll): only the settings are written.
-            ForeverFlipData, ForeverFlipRaw = F.Data.reset(F.db), nil
+        if logout() then
             return
         end
-        -- Each step on its own: an error in one must not keep the others, or fitSave, from running.
-        local function step(name, fn)
-            local done, err = pcall(fn)
-            if not done then
-                E.report(name .. ": " .. tostring(err))
-            end
-        end
-        step("Analytics.recordGold", F.Analytics.recordGold)
-        step("Advisor.logout", F.Advisor.logout)
-        -- Saves checks and vendor deals found since the scan (SavedVariables are written next).
-        step("Scan.save", F.Scan.save)
-        -- Last: a file the client cannot read loses everything at the next logout (D.fitSave).
-        local ok, count, dropped = pcall(F.Data.fitSave, F.db, ForeverFlipRaw)
-        if not ok then
-            E.report("Data.fitSave: " .. tostring(count))
-        elseif dropped > 0 then
-            F.db.fitDropped = { at = E.clock(), items = dropped, constants = count }
-        end
     elseif event == "MAIL_SHOW" or event == "MAIL_CLOSED" or event == "MAIL_INBOX_UPDATE" then
-        if event ~= "MAIL_INBOX_UPDATE" then
-            F.Mail.open = event == "MAIL_SHOW"
-        end
-        if event == "MAIL_SHOW" then
-            F.Advisor.mailOpened()
-        end
-        if event == "MAIL_CLOSED" then
-            F.Mail.stop()
-            local line = F.Advisor.mailClosed()
-            if line then
-                F.Log.say("Forever Flip: " .. line)
-            end
-            F.Advisor.report()
-        else
-            F.Mail.snapshot()
-            -- Not at MAIL_SHOW: the inbox is still empty then.
-            if event == "MAIL_INBOX_UPDATE" and F.Mail.open then
-                F.Advisor.mailbox()
-            end
-        end
-        if F.UI and F.UI.mail then
-            F.UI.mail(F.Mail.open)
-        end
+        mailChanged(event)
     elseif event == "TRADE_SKILL_CLOSE" then
         E.recipesAt, E.recipesDue, E.recipeRetries = nil, nil, nil
     elseif event == "TRADE_SKILL_ITEM_CRAFTED_RESULT" then
@@ -1033,17 +1069,7 @@ function E.handle(event, ...)
             return
         end
     elseif event == "BAG_UPDATE_DELAYED" then
-        F.AH.invalidateBags()
-        E.emit("inventoryChanged")
-        F.Advisor.bagsChanged()
-        F.Trade.onBags()
-        F.Merchant.settle() -- merchant purchases are booked as their units arrive
-        -- Items sold to a merchant leave the bags a moment after the click: the merchant lists
-        -- are built again once the bags settled, not on the next click.
-        if MerchantFrame and MerchantFrame:IsShown() and F.UI and F.UI.merchant then
-            F.Merchant.watchBuyback(false)
-            F.UI.merchant(true)
-        end
+        bagsChanged()
     elseif
         event == "UNIT_SPELLCAST_START"
         or event == "UNIT_SPELLCAST_SUCCEEDED"
@@ -1131,11 +1157,10 @@ end)
 -- window: it is read too. WoW Forever does not always send REPLICATE_ITEM_LIST_UPDATE, so the call
 -- itself is watched (TSM hooks it the same way).
 function E.hookReplicate()
-    if E.replicateHooked or not hooksecurefunc or not C_AuctionHouse or not C_AuctionHouse.ReplicateItems then
+    if E.replicateHooked then
         return
     end
-    E.replicateHooked = true
-    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
+    E.replicateHooked = F.AH.onReplicate(function()
         if not F.AH.replicating then
             F.Scan.onOtherScan()
         end
@@ -1429,7 +1454,8 @@ function E.keyPost()
     E.input()
     local ok, why = F.Trade.postNext()
     if not ok and why == "nothing_to_post" then
-        ok, why = F.Trade.postAll()
+        local _, result = F.Trade.postAll()
+        why = result
     end
     E.notify(why)
 end

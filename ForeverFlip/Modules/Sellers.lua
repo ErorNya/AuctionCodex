@@ -109,7 +109,8 @@ local function status(row, list)
         end
         return list and list[key] and "blocked" or "known"
     end
-    local excluded, known, unknown, first, mixed = 0, 0, false
+    local excluded, known, unknown = 0, 0, false
+    local first, mixed
     owners(row, function(name)
         local key = identity(name)
         if not key then

@@ -2196,14 +2196,14 @@ local function header(w, size, x, y)
     for _, piece in ipairs({ left, right }) do
         piece:SetHeight(1)
         if piece.SetGradient and CreateColor then
-            local clear, full =
+            local transparent, full =
                 CreateColor(C.blue[1], C.blue[2], C.blue[3], 0), CreateColor(C.blue[1], C.blue[2], C.blue[3], 0.8)
             try(
                 piece.SetGradient,
                 piece,
                 "HORIZONTAL",
-                piece == left and clear or full,
-                piece == left and full or clear
+                piece == left and transparent or full,
+                piece == left and full or transparent
             )
         else
             piece:SetAlpha(0.4)
@@ -3059,7 +3059,8 @@ function T.kpis(parent, specs, h)
     row:SetHeight(h)
     local m = T.metrics.tile
     local band = specs[1][3] == "green" and 2 or 1
-    local tiles, gap, lastWidth = {}, m.gap
+    local tiles, gap = {}, m.gap
+    local lastWidth
     local function place()
         -- A newly shown strategy page can still report its initial
         -- 3-unit insets. Use the resolved anchors as soon as they exist.
@@ -3073,8 +3074,8 @@ function T.kpis(parent, specs, h)
         for i, tile in ipairs(tiles) do
             if w ~= lastWidth then
                 tile:ClearAllPoints()
-                local left = (i - 1) * (each + gap)
-                tile:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
+                local offset = (i - 1) * (each + gap)
+                tile:SetPoint("TOPLEFT", row, "TOPLEFT", offset, 0)
                 tile:SetSize(each, h)
             end
             -- The card's absolute position can change at the same width.
@@ -3281,8 +3282,8 @@ end
 -- Lua 5.1's string.upper uses the host locale on each byte, including UTF-8
 -- continuation bytes. Capitalize only ASCII letters in the visible caption.
 local capitals = {}
-for code = string.byte("a"), string.byte("z") do
-    capitals[string.char(code)] = string.char(code - 32)
+for byte = string.byte("a"), string.byte("z") do
+    capitals[string.char(byte)] = string.char(byte - 32)
 end
 function T.caps(text)
     if type(text) ~= "string" or not text:find("[a-z]") then

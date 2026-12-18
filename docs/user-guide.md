@@ -32,7 +32,7 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 
 Players see short version names: addon **0x34** and Forever Flip Sync **0xAB** are release 3.4.0,
 the current stable release. A trailing **b** marks a beta: the beta being tested now is addon
-**0x36b** with Sync **0xADb**, both 3.6.0-beta.1. Files, tags and the TOC keep the numbers
+**0x36b2** with Sync **0xADb2**, both 3.6.0-beta.2. Files, tags and the TOC keep the numbers
 (`ForeverFlip-3.4.0.zip`, `v3.4.0`). `/ff diag` shows the version the game loaded.
 
 ## The Forever Flip tab

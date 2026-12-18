@@ -444,7 +444,7 @@ local function join(a, b)
     return b == "" and a or (a .. "  " .. b)
 end
 
-local function stockText(r, g, buyback, wide)
+local function stockText(r, g, buyback)
     local name = g.name or "?"
     local money = (buyback or g.price > 0) and U.noteMoney(g.price) or ""
     local currency = not buyback and g.extended and (UI.C.soft .. L("special currency") .. "|r") or ""
@@ -464,19 +464,17 @@ local function stockText(r, g, buyback, wide)
         and last.currency == currency
         and last.left == left
         and last.size == th().textDelta
-        and last.wide == wide
     then
         return
     end
-    r.stock = { name = name, money = money, currency = currency, left = left, size = th().textDelta, wide = wide }
-    local width = wide and WIN_W - 2 * (INSET + GOODS_PAD) - GOODS_ICON - GOODS_GAP or GOODS_WIDTH
+    r.stock = { name = name, money = money, currency = currency, left = left, size = th().textDelta }
+    local width = WIN_W - 2 * (INSET + GOODS_PAD) - GOODS_ICON - GOODS_GAP
 
     local extra
     local price = join(join(money, currency), left)
-    -- On short pages use the same two columns as an auction row. A long
-    -- translated price or name can use a second line without crossing over.
-    local priceWidth = wide and math.floor(width * 0.46) or width
-    local nameWidth = wide and width - priceWidth - 12 or width
+    -- A long translated price or name can use a second line without crossing over.
+    local priceWidth = math.floor(width * 0.46)
+    local nameWidth = width - priceWidth - 12
     local more = splitName(r.name, name, nameWidth)
     if not fitsLine(r.price, price, priceWidth) then
         if currency ~= "" and fitsLine(r.price, join(money, left), priceWidth) then
@@ -488,25 +486,19 @@ local function stockText(r, g, buyback, wide)
     end
     r.nameMore:SetText(more or "")
     r.priceMore:SetText(extra or "")
-    local count = 1 + (more and 1 or 0) + (price ~= "" and 1 or 0) + (extra and 1 or 0)
-    r.tall = not wide and count == 4
-    local y = count == 2 and 9 or (count - 1) * 8.5
     for _, fs in ipairs({ r.name, r.nameMore, r.price, r.priceMore }) do
         local right = fs == r.price or fs == r.priceMore
         fs:SetWidth(right and priceWidth or nameWidth)
-        fs:SetJustifyH(wide and right and "RIGHT" or "LEFT")
+        fs:SetJustifyH(right and "RIGHT" or "LEFT")
         local shown = (fs:GetText() or "") ~= ""
         fs:SetShown(shown)
         if shown then
             fs:ClearAllPoints()
-            if wide and right then
+            if right then
                 fs:SetPoint("RIGHT", r, "RIGHT", -GOODS_PAD, fs == r.priceMore and -10 or extra and 10 or 0)
             else
-                if wide then
-                    y = fs == r.nameMore and -10 or more and 10 or 0
-                end
+                local y = fs == r.nameMore and -10 or more and 10 or 0
                 fs:SetPoint("LEFT", r.icon, "RIGHT", GOODS_GAP, y)
-                y = y - (count == 2 and 20 or 17)
             end
         end
     end
@@ -596,10 +588,6 @@ local function grid(page, count, onClick)
 end
 
 -- One column: the narrow window has room for a name, a price and the count held on one row.
-local function wideStock()
-    return true
-end
-
 local function arrangeStock(page, list, count)
     if count == 0 then
         return
@@ -608,23 +596,16 @@ local function arrangeStock(page, list, count)
     local reserve = list == MW.goods and 42 or 4
     local room = WIN_H - FOOT - MW.headerHeight - TABS - top - reserve
     local pitch = math.min(56, math.floor(room / #list))
-    local i = 1
-    while i <= count do
-        local wide = wideStock(list, count, i)
-        local last = wide and i or i + 1
-        local tall = rawget(list[i], "tall") or not wide and rawget(list[last], "tall")
-        local step = tall and pitch or pitch - 2
-        for j = i, last do
-            local r = list[j]
-            if rawget(r, "stockTop") ~= top or rawget(r, "stockStep") ~= step or r.wideStock ~= wide then
-                r.stockTop, r.stockStep, r.wideStock = top, step, wide
-                r:SetHeight(step - 6)
-                r:ClearAllPoints()
-                r:SetPoint("TOPLEFT", page, j == i and "TOPLEFT" or "TOP", j == i and INSET or 4, -top)
-                r:SetPoint("TOPRIGHT", page, j == last and "TOPRIGHT" or "TOP", j == last and -INSET or -4, -top)
-            end
+    local step = pitch - 2
+    for i = 1, count do
+        local r = list[i]
+        if rawget(r, "stockTop") ~= top or rawget(r, "stockStep") ~= step then
+            r.stockTop, r.stockStep, r.wideStock = top, step, true
+            r:SetHeight(step - 6)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", page, "TOPLEFT", INSET, -top)
+            r:SetPoint("TOPRIGHT", page, "TOPRIGHT", -INSET, -top)
         end
-        i = last + 1
         top = top + pitch
     end
 end
@@ -1117,7 +1098,7 @@ local function refreshGoods()
                     r.icon:SetVertexColor(1, 0.48, 0.48)
                 end
             end
-            stockText(r, g, false, wideStock(MW.goods, count, i))
+            stockText(r, g, false)
             qualityColor(r, g.link)
             r.count:SetText(g.stack > 1 and g.stack or "")
             r:SetEnabled(canBuyGoods(g))
@@ -1144,7 +1125,7 @@ local function refreshBuyback()
             r.buyback, r.link = i, g.link
             r.buybackStack, r.buybackPrice = g.stack, g.price
             r.icon:SetTexture(g.link and icon(tonumber(g.link:match("item:(%d+)"))) or g.texture)
-            stockText(r, g, true, wideStock(MW.buyback, n, i))
+            stockText(r, g, true)
             qualityColor(r, g.link)
             r.count:SetText(g.stack > 1 and g.stack or "")
         else
@@ -1228,8 +1209,8 @@ function UI.merchant(open)
     local gear = F.Trade.unusableGearList()
     -- One merchant sale at a time: while one goes, the gear button waits for it.
     local selling = F.Trade.sellingToVendor and F.Trade.sellingToVendor()
-    local function busy(text)
-        return selling and L("Selling...") or text
+    local function busy(message)
+        return selling and L("Selling...") or message
     end
     UI.merchantView.sellGear:SetText(
         busy(#gear > 0 and string.format(L("Gear I can't use (%d)"), #gear) or L("No unusable gear"))

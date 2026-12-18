@@ -28,6 +28,15 @@ local function finish()
 end
 """
 
+PARTIAL_REPLICATE = """
+local original=A.replicateRow
+A.replicateRow=function(i,reuse)
+    local row=original(i,reuse)
+    if i==1 then row.complete=false end
+    return row
+end
+"""
+
 
 class FullScanPipelineTests(unittest.TestCase):
     def test_unread_items_remain_unknown_after_reload(self):
@@ -53,12 +62,7 @@ class FullScanPipelineTests(unittest.TestCase):
         addAuction(40,5,7)
         local lead={key='c:40',kind='commodity',id=40,mode='vendor',found=now-950,profit=95}
         F.Deals.replace({lead},scope)
-        local original=A.replicateRow
-        A.replicateRow=function(i,reuse)
-            local row=original(i,reuse)
-            if i==1 then row.complete=false end
-            return row
-        end
+        """ + PARTIAL_REPLICATE + """
         begin()
         now=now+S.RECOVER+1
         finish()
@@ -79,12 +83,7 @@ class FullScanPipelineTests(unittest.TestCase):
         local lots=M.packLots({20,10,3})
         local h={lots=lots,lotsAt=now-900,scan={at=now-900,low=20},units=10}
         history[key]=h
-        local original=A.replicateRow
-        A.replicateRow=function(i,reuse)
-            local row=original(i,reuse)
-            if i==1 then row.complete=false end
-            return row
-        end
+        """ + PARTIAL_REPLICATE + """
         begin()
         now=now+S.RECOVER+1
         finish()

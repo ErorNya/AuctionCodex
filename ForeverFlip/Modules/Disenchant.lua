@@ -190,8 +190,8 @@ function DE.outcomes(quality, level, classID, expansion)
         return own, "yours"
     end
     if DE.retail() then
-        local row = expansion == DE.MIDNIGHT_EXPANSION and DE.MIDNIGHT[quality]
-        return row or nil, row and "table" or nil
+        local yields = expansion == DE.MIDNIGHT_EXPANSION and DE.MIDNIGHT[quality]
+        return yields or nil, yields and "table" or nil
     end
     if quality == 2 then
         local shard = row[7]
@@ -458,27 +458,12 @@ function DE.queue()
                     local _, _, quality, level, _, _, _, _, _, _, _, classID, _, _, expansion = U.itemInfo(id)
                     if left[key] > 0 and DE.band(quality, level, classID, expansion) and not DE.refuses(id) then
                         left[key] = left[key] - (tonumber(info.stackCount) or 1)
-                        local guid
-                        local location
-                        if ItemLocation and ItemLocation.CreateFromBagAndSlot then
-                            local ok, value = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bag, slot)
-                            if ok then
-                                location = value
-                            end
-                        end
-                        if C_Item.GetItemGUID and location then
-                            local ok, value = pcall(C_Item.GetItemGUID, location)
-                            if ok and type(value) == "string" and value ~= "" then
-                                guid = value
-                            end
-                        end
-                        guid = guid or info.itemGUID
                         out[#out + 1] = {
                             bag = bag,
                             slot = slot,
                             id = id,
                             link = info.hyperlink,
-                            guid = guid,
+                            guid = F.Compat.currentGuid(bag, slot, info),
                         }
                     end
                 end

@@ -1,14 +1,11 @@
-"""Review fixes of the auction house window (UI.lua, Shopping.lua, Locale.lua): each test is the
-failure the review found, reproduced, and the behaviour that replaces it.
-
-Review fixes of the auction house window, second part (UI.lua, Locale.lua): each test is the
-failure the review found, reproduced, and the behaviour that replaces it."""
+"""The auction house pages, their controls and the settings shared by both windows."""
 
 import pathlib
 import re
 import unittest
 
 from test_addon import SETUP, SNIPE, run, runtime
+from test_classic_ui import classic
 from test_hidden_items import HIDE
 from test_locale import unescape
 
@@ -543,7 +540,7 @@ end
 
 # Settings, Key bindings: the first button waits for a key. The game gives a key press to the
 # catcher only while it is on screen.
-KEYS = PAGE_BASE + r'''bound = { W = 'MOVEFORWARD', B = 'OPENALLBAGS' }; saved = 0
+START_CAPTURE = r'''bound = { W = 'MOVEFORWARD', B = 'OPENALLBAGS' }; saved = 0
 function GetBindingKey(cmd) for k, c in pairs(bound) do if c == cmd then return k end end end
 function SetBinding(key, cmd) bound[key] = cmd end
 function SaveBindings() saved = saved + 1 end
@@ -556,6 +553,7 @@ UI.show('settings'); UI.show('settings:keys')
 UI.keyButtons[1]:Click()
 assert(UI.capturing == 'FOREVERFLIP_BUY' and UI.keyCatcher:IsVisible())
 '''
+KEYS = PAGE_BASE + START_CAPTURE
 
 
 SETTINGS = PAGE_BASE + r'''UI.show('settings')
@@ -568,6 +566,13 @@ end
 
 
 class KeyCaptureTests(unittest.TestCase):
+    def test_classic_captures_a_key_and_releases_the_keyboard(self):
+        classic().execute(START_CAPTURE + r'''press('B')
+        assert(bound.B == 'FOREVERFLIP_BUY' and saved == 1 and UI.capturing == nil)
+        assert(not UI.keyCatcher:IsShown())
+        press('W')
+        assert(bound.W == 'MOVEFORWARD' and saved == 1)''')
+
     def test_closing_the_auction_house_ends_a_waiting_capture(self):
         # The pages are in Forever Flip's own window, which goes with the house.
         run(KEYS + r'''gameHide(AuctionHouseFrame); gameHide(UI.win.frame); fire('AUCTION_HOUSE_CLOSED')

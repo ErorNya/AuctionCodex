@@ -79,15 +79,7 @@ ForeverFlip.classicWindow(function()
 
     local ownedWork = UI.common.ownedWork
 
-    function UI.runningWork()
-        for _, work in ipairs({ scanWork, quickWork, batchWork, ownedWork }) do
-            local line, share = work()
-            if line then
-                return line, share
-            end
-        end
-        return nil
-    end
+    UI.runningWork = UI.common.workProgress(scanWork, batchWork)
 
     local function quickOffered(cooldown)
         return (cooldown > 0 or not F.Compat.caps.fullScan) and F.Sniper.canQuick()
@@ -445,104 +437,6 @@ ForeverFlip.classicWindow(function()
                 UI.refreshMessages()
             end
         end
-    end
-
-    local dealItem = UI.common.dealItem
-
-    -- The game's lists: browse results (one row per item), the auctions of an item, the price tiers of
-    -- a commodity.
-    local BUY_LISTS = {
-        { "BrowseResultsFrame", false },
-        { "ItemBuyFrame", true },
-        { "CommoditiesBuyFrame", true },
-    }
-
-    -- The game's row -> its mark texture. Kept here from the first line that uses it: highlightBrowse
-    -- runs from the update loop before this section is read.
-    local marks = setmetatable({}, { __mode = "k" })
-
-    function UI.highlightBrowse()
-        if not AuctionHouseFrame or not F.db then
-            return
-        end
-        -- Off: the game's rows are not looked at at all. The marks of the rows seen before the switch
-        -- were turned off are hidden here, once (hideMarks empties the table), and not twice a second.
-        if not F.db.settings.highlight then
-            if next(marks) then
-                UI.hideMarks()
-            end
-            return
-        end
-        for _, spec in ipairs(BUY_LISTS) do
-            local frame = rawget(AuctionHouseFrame, spec[1])
-            local list = type(frame) == "table" and rawget(frame, "ItemList")
-            local box = type(list) == "table" and rawget(list, "ScrollBox")
-            if type(box) == "table" and frame:IsShown() then
-                UI.markRows(box, spec[2], frame)
-            end
-        end
-    end
-
-    -- The marks in the game's Buy tab must leave its code untouched: the game blames an addon for any
-    -- protected action (a purchase) whose code read a value the addon wrote or made. Calling the list's
-    -- own Lua methods (ForEachFrame, GetElementData, GetItemID) or writing a field into its rows did
-    -- both, and the player buying in the Buy tab sees "ForeverFlip has been blocked from an action
-    -- only available to the Blizzard UI". So the rows come from the game's own method
-    -- ScrollBox:GetFrames() (the view's list; the widget is not a Lua table, so not ScrollTarget),
-    -- their data is only read (rawget), and the marks are kept here (in `marks`, above highlightBrowse).
-
-    local eachRow = UI.common.eachRow
-    local rowData = UI.common.rowData
-
-    -- The mark of a row of the game's Buy tab (tests and the off switch).
-    function UI.markOf(row)
-        return marks[row]
-    end
-
-    function UI.hideMarks()
-        for row, mark in pairs(marks) do
-            mark:Hide()
-            marks[row] = nil
-        end
-    end
-
-    function UI.markRows(box, perRow, frame)
-        local on = F.db.settings.highlight
-        eachRow(box, function(row)
-            local data = rowData(row)
-            local id, price, link
-            if type(data) == "table" then
-                local key = rawget(data, "itemKey")
-                id = type(key) == "table" and rawget(key, "itemID") or rawget(data, "itemID")
-                if not id and frame then
-                    local itemKey = rawget(frame, "itemKey")
-                    id = type(itemKey) == "table" and rawget(itemKey, "itemID") or rawget(frame, "itemID")
-                end
-                price = data.minPrice or data.buyoutAmount or data.unitPrice
-                link = data.itemLink
-                if data.containsOwnerItem or (data.numOwnerItems or 0) >= (data.quantity or 1) then
-                    id = nil
-                end
-            end
-            local mark = marks[row]
-            if not mark and not on then
-                return
-            end
-            -- One look at the price per row: the cost (the deals list, then the sniper's market history)
-            -- is too high to pay twice a second for the same row.
-            local deal = on and id and dealItem(id, price, link, perRow)
-            if not mark and deal then
-                mark = row:CreateTexture(nil, "OVERLAY")
-                marks[row] = mark
-                mark:SetColorTexture(0.25, 1, 0.25, 0.9)
-                mark:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-                mark:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-                mark:SetWidth(4)
-            end
-            if mark then
-                mark:SetShown(not not deal)
-            end
-        end)
     end
 
     -- Price history window -------------------------------------------------------------------------------

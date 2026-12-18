@@ -884,7 +884,7 @@ end
 
 -- Capture every item in the selected category, independently of pagination and later updates.
 function UI.statusTargets(unordered)
-    ---@type boolean|fun(key: string, complete: function): boolean
+    ---@type boolean|fun(key: string, complete: function, ahead: boolean): boolean
     local verifyDeals = false
     local keys, scope = {}, UI.section
     if UI.section == "deals" then

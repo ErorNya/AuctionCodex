@@ -733,8 +733,8 @@ local function lotsOf(key, id, history, ctx, product)
     if merchant then
         rows[#rows + 1] = { unit = merchant, qty = math.huge, guessed = guessed }
     end
-    local own, source = C.materialCost(history, id, ctx, product)
-    if source == "craft" then
+    local own, costSource = C.materialCost(history, id, ctx, product)
+    if costSource == "craft" then
         rows[#rows + 1] = { unit = own, qty = math.huge, make = true }
     end
     if #rows == 0 then
@@ -1014,7 +1014,8 @@ function C.shopMaterials(recipeID, count)
         if not plan then
             return 0, nil, why
         end
-        local added, first = 0
+        local added = 0
+        local first
         for _, w in ipairs(C.materialOrder(plan)) do
             if F.Shopping.widen(w.key, w.max, w.qty, w.name) then
                 first = first or w.key
@@ -1041,7 +1042,8 @@ end
 -- by its materials, C.expand): needs[itemID] = units to buy. Returns
 -- how many entries the list took and the first key to show.
 function C.shopNeeds(needs)
-    local added, first = 0
+    local added = 0
+    local first
     for _, w in ipairs(C.needOrder(needs)) do
         -- An entry already there is widened, its quantity not added to: an entry never counts
         -- down as units are bought (F.Shopping.bought), so each click would grow it by a day of

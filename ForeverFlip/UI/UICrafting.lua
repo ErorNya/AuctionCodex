@@ -427,12 +427,13 @@ function UI.craftTooltip(owner, e)
         UI.tipPair(tip, left, right, r or 0.6, g or 0.6, b or 0.6)
     end
     tip:SetOwner(owner, "ANCHOR_RIGHT")
+    local title = UI.classic and (e.name or ("#" .. e.id)) or recipeName(e)
     if e.learned == false then
-        tip:SetText(recipeName(e), 0.6, 0.6, 0.6)
+        tip:SetText(title, 0.6, 0.6, 0.6)
     else
-        tip:SetText(recipeName(e), 1, 1, 1)
+        tip:SetText(title, 1, 1, 1)
     end
-    tip:AddLine(UI.C.gold .. "Forever Flip|r  " .. grey(L("Crafting")))
+    tip:AddLine(UI.C.gold .. (UI.classic and "ForeverFlip" or "Forever Flip") .. "|r  " .. grey(L("Crafting")))
     if e.learned == false then
         tip:AddLine("  " .. L("Not learned by this character: it cannot be crafted yet."), 1, 0.6, 0.3, true)
     end

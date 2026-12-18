@@ -307,7 +307,7 @@ ForeverFlip.classicWindow(function()
         end
         UI.placeJournalLines(u ~= nil)
         -- The view chosen under Journal and profit: all purchases, or those of one way of dealing.
-        local lots, held, pending = {}, {}, {}
+        local held, pending = {}, {}
         for _, item in ipairs(F.AH.merchantItems()) do
             held[item.key] = (held[item.key] or 0) + item.count
         end
@@ -318,7 +318,7 @@ ForeverFlip.classicWindow(function()
                 pending[lot.key] = (pending[lot.key] or 0) + lot.left
             end
         end
-        lots = UI.journalLots()
+        local lots = UI.journalLots()
         local selected
         for _, lot in ipairs(lots) do
             local pick = UI.journalSelected

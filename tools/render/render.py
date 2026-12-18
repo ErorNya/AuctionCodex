@@ -179,31 +179,20 @@ class Layout:
             ax, ay = hx[hp] + (p["x"] or 0), vy[vp] - (p["y"] or 0)
             hm, vm = split(p["point"])
             xs[hm], ys[vm] = ax, ay
-        if "LEFT" in xs and "RIGHT" in xs:
-            x0, x1 = xs["LEFT"], xs["RIGHT"]
-        elif "LEFT" in xs:
-            x0 = xs["LEFT"]
-            x1 = x0 + (width or 0)
-        elif "RIGHT" in xs:
-            x1 = xs["RIGHT"]
-            x0 = x1 - (width or 0)
-        else:
-            c = xs["CENTER"]
-            x0, x1 = c - (width or 0) / 2, c + (width or 0) / 2
-        if "TOP" in ys and "BOTTOM" in ys:
-            y0, y1 = ys["TOP"], ys["BOTTOM"]
-        elif "TOP" in ys:
-            y0 = ys["TOP"]
-            y1 = y0 + (height or 0)
-        elif "BOTTOM" in ys:
-            y1 = ys["BOTTOM"]
-            y0 = y1 - (height or 0)
-        else:
-            c = ys["CENTER"]
-            y0, y1 = c - (height or 0) / 2, c + (height or 0) / 2
+        x0, x1 = extent(xs, "LEFT", "RIGHT", width or 0)
+        y0, y1 = extent(ys, "TOP", "BOTTOM", height or 0)
         r = (x0, y0, x1, y1)
         self.cache[k] = r
         return r
+
+
+def extent(anchors, start, end, size):
+    if start in anchors:
+        return anchors[start], anchors.get(end, anchors[start] + size)
+    if end in anchors:
+        return anchors[end] - size, anchors[end]
+    centre = anchors["CENTER"]
+    return centre - size / 2, centre + size / 2
 
 
 def split(point):

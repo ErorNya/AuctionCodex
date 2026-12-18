@@ -442,55 +442,12 @@ function UI.verdictReason(v, routes)
     )
 end
 
-local ROUTE = UI.ROUTE
-function UI.bestLines(w)
-    local q = w.quote or {}
-    local vendor = q.vendor and q.vendor > 0 and q.vendor or nil
-    -- The route is chosen at the market price; a minimum above it only lifts the price posted.
-    local auction = q.belowFloor and q.marketNet or q.net
-    local verdict
-    if w.name == "vendor" then
-        verdict = string.format(
-            L("Vendor pays %s each; auction at current market prices brings %s."),
-            U.money(vendor or 0),
-            auction and U.money(auction) or "-"
-        )
-    elseif w.name == "auction" then
-        verdict = L("AH") .. " " .. string.format(L("brings %s each"), q.net and U.money(q.net) or "-")
-        if vendor then
-            verdict = verdict .. "  ·  " .. L("Vendor") .. " " .. U.money(vendor)
-        end
-    elseif w.name == "undecided" then
-        verdict = L("not decided: both the auction house and a vendor pay.")
-    elseif w.name == "disenchant" then
-        verdict = string.format(
-            L("disenchanting brings %s more than selling it."),
-            U.money(math.max(0, (q.disenchant or 0) - math.max(vendor or 0, auction or 0)))
-        )
-    elseif q.guess then
-        verdict = L("not decided: the auction house price is only a guess until the listings are read.")
-    else
-        verdict = L("not decided yet: the auction house price is not known.")
-    end
-    local head = { gold("Best") .. " " .. verdict }
-    -- Both routes pay: the reason is the verdict's (F.Market.routeVerdict), unless the player chose.
-    local reason
-    if w.chosen then
-        reason = L("your choice")
-    elseif w.strategy and F.STRATEGY[w.strategy] then
-        reason = string.format(L("Bought for %s. You can change the sale method."), L(F.STRATEGY[w.strategy].label))
-    else
-        local verdictOf = w.routes and w.routes.verdict
-        reason = verdictOf and UI.verdictReason(verdictOf, w.routes) or bestReason(w, q, vendor, auction)
-    end
-    if reason then
-        head[2] = gold("Why") .. " " .. reason
-    end
+function UI.common.saleRoutes(w, q, vendor)
     local lines = {}
     local detail = UI.optionDetail
     local function route(id, brings, how)
         local best = w.name == id
-        local v = ROUTE[id]
+        local v = UI.ROUTE[id]
         lines[#lines + 1] = UI.optionHead(best, v[1], v[2]) .. "  " .. brings .. UI.optionMark(best, "(best)")
         if how then
             lines[#lines + 1] = detail(how)
@@ -544,7 +501,53 @@ function UI.bestLines(w)
             )
         end
     end
-    return head, lines
+    return lines
+end
+
+function UI.bestLines(w)
+    local q = w.quote or {}
+    local vendor = q.vendor and q.vendor > 0 and q.vendor or nil
+    -- The route is chosen at the market price; a minimum above it only lifts the price posted.
+    local auction = q.belowFloor and q.marketNet or q.net
+    local verdict
+    if w.name == "vendor" then
+        verdict = string.format(
+            L("Vendor pays %s each; auction at current market prices brings %s."),
+            U.money(vendor or 0),
+            auction and U.money(auction) or "-"
+        )
+    elseif w.name == "auction" then
+        verdict = L("AH") .. " " .. string.format(L("brings %s each"), q.net and U.money(q.net) or "-")
+        if vendor then
+            verdict = verdict .. "  ·  " .. L("Vendor") .. " " .. U.money(vendor)
+        end
+    elseif w.name == "undecided" then
+        verdict = L("not decided: both the auction house and a vendor pay.")
+    elseif w.name == "disenchant" then
+        verdict = string.format(
+            L("disenchanting brings %s more than selling it."),
+            U.money(math.max(0, (q.disenchant or 0) - math.max(vendor or 0, auction or 0)))
+        )
+    elseif q.guess then
+        verdict = L("not decided: the auction house price is only a guess until the listings are read.")
+    else
+        verdict = L("not decided yet: the auction house price is not known.")
+    end
+    local head = { gold("Best") .. " " .. verdict }
+    -- Both routes pay: the reason is the verdict's (F.Market.routeVerdict), unless the player chose.
+    local reason
+    if w.chosen then
+        reason = L("your choice")
+    elseif w.strategy and F.STRATEGY[w.strategy] then
+        reason = string.format(L("Bought for %s. You can change the sale method."), L(F.STRATEGY[w.strategy].label))
+    else
+        local verdictOf = w.routes and w.routes.verdict
+        reason = verdictOf and UI.verdictReason(verdictOf, w.routes) or bestReason(w, q, vendor, auction)
+    end
+    if reason then
+        head[2] = gold("Why") .. " " .. reason
+    end
+    return head, UI.common.saleRoutes(w, q, vendor)
 end
 
 -- Both routes of held stock in the tooltip (Market.sellRoutes): what each brings, what it costs,

@@ -273,7 +273,6 @@ ForeverFlip.classicWindow(function()
             id = "sell",
             label = "Sell",
             amount = "Price each",
-            rows = sellRows,
             empty = "Nothing in your bags to post.",
         },
         {
@@ -285,47 +284,7 @@ ForeverFlip.classicWindow(function()
         },
     }
 
-    local function tabOf(id)
-        for _, t in ipairs(TABS) do
-            if t.id == id then
-                return t
-            end
-        end
-        return TABS[1]
-    end
-
-    -- What the services see while this window is the one in use (Engine.screen).
-    function UI.simpleScreen(screen)
-        local w = UI.simple
-        if not (w and w:IsShown()) then
-            return false
-        end
-        screen.frame, screen.shown, screen.simple = true, true, true
-        screen.section = state.tab == "buy" and "deals" or state.tab == "sell" and "sell" or "auctions"
-        screen.filter, screen.selected, screen.selectedAt = "all", state.selected, state.selectedAt
-        screen.buyHoverKey, screen.vendorOrder, screen.order = state.hover, nil, nil
-        screen.pointer = w.IsMouseOver and w:IsMouseOver() and true or false
-        return true
-    end
-
-    local function select_(key)
-        local op = F.Trade.op
-        if op and (op.state == "quote" or op.state == "quoted") and not F.Trade.matchesQuote(key, "all") then
-            F.Trade.cancel() -- Confirm must never buy an item other than the selected one
-        end
-        state.selected, state.selectedAt = key, F.Engine.clock()
-        if state.tab == "buy" and key then
-            F.Trade.checkSelection(key)
-        end
-    end
-
-    -- A deal picked for the player (the buy keys) is highlighted here too.
-    F.Engine.listen("select", function(key)
-        local w = UI.simple
-        if w and w:IsShown() and state.tab == "buy" then
-            state.selected, state.selectedAt = key, F.Engine.clock()
-        end
-    end)
+    local tabOf, select_, readSellPrices = UI.common.simpleControls(TABS, state)
 
     local function say(why)
         if why then
@@ -502,25 +461,6 @@ ForeverFlip.classicWindow(function()
         return bar
     end
 
-    -- Prices are read as soon as the Sell tab shows its items, so the first press already posts.
-    local function readSellPrices(list)
-        if not list or not F.AH.isOpen() then
-            state.asked = nil
-            return
-        end
-        state.asked = state.asked or {}
-        local now, due = F.Engine.clock(), {}
-        for _, item in ipairs(list) do
-            if now - (state.asked[item.key] or -1000) > 300 then
-                state.asked[item.key] = now
-                due[#due + 1] = item
-            end
-        end
-        if #due > 0 then
-            F.Trade.readPrices(due)
-        end
-    end
-
     -- The game takes one post for each press of a button or key, never several. A notch of the wheel
     -- over the button counts as a press, so while the mouse is there rolling posts item after item. The
     -- binding is a temporary one of our own frame: nothing in the player's key bindings changes.
@@ -694,7 +634,7 @@ ForeverFlip.classicWindow(function()
         local list = state.tab == "sell" and F.Trade.toPostAll(true) or nil
         readSellPrices(list)
         local tab = tabOf(state.tab)
-        local rows = tab.rows(list)
+        local rows = list and sellRows(list) or tab.rows()
         state.offset = math.max(0, math.min(state.offset, #rows - ROWS))
         local found = false
         for _, e in ipairs(rows) do

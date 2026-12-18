@@ -74,14 +74,14 @@ function UI.dealSettingsLinks(view, vendor, shown)
         end)
     end
     if shown then
-        local text = view.empty
-        local _, breaks = (text:GetText() or ""):gsub("\n", "")
-        local measured = text.GetStringHeight and tonumber((text:GetStringHeight()))
+        local empty = view.empty
+        local _, breaks = (empty:GetText() or ""):gsub("\n", "")
+        local measured = empty.GetStringHeight and tonumber((empty:GetStringHeight()))
         local offset = -math.max(measured or 0, (breaks + 1) * 17) - 10
         if view.settingsOffset ~= offset then
             view.settingsOffset = offset
             view.profitSettings:ClearAllPoints()
-            view.profitSettings:SetPoint("TOP", text, "TOP", 0, offset)
+            view.profitSettings:SetPoint("TOP", empty, "TOP", 0, offset)
         end
         if view.emptyRule then
             view.emptyRule:Hide()
@@ -296,8 +296,8 @@ function UI.refreshSettingPixels()
         paint()
     end
     for _, page in pairs(UI.settingFrames or {}) do
-        for _, card in ipairs(rawget(page, "settingsCards") or {}) do
-            card.drawRules()
+        for _, section in ipairs(rawget(page, "settingsCards") or {}) do
+            section.drawRules()
         end
     end
 end
@@ -749,12 +749,12 @@ end
 
 F.Engine.listen("dealNotice", UI.showDealNotice)
 
-local function noticeOptions(card, label, key, values, controls)
-    local mid, caption = card.row(label)
+local function noticeOptions(section, label, key, values, controls)
+    local mid, caption = section.row(label)
     local nextButton
     for i = #values, 1, -1 do
         local pair = values[i]
-        local b = button(card, pair[1], pair[3] or 56, function()
+        local b = button(section, pair[1], pair[3] or 56, function()
             F.db.settings[key] = pair[2]
             UI.refreshMessages()
             UI.showDealNotice(L("New deal"), 10525)
@@ -762,7 +762,7 @@ local function noticeOptions(card, label, key, values, controls)
         if nextButton then
             b:SetPoint("RIGHT", nextButton, "LEFT", -4, 0)
         else
-            b:SetPoint("RIGHT", card, "TOPRIGHT", -12, mid)
+            b:SetPoint("RIGHT", section, "TOPRIGHT", -12, mid)
         end
         b:SetHeight(26)
         controls[b] = { key, pair[2] }
@@ -1361,6 +1361,21 @@ function UI.onCapturedKey(key)
     UI.refresh()
 end
 
+function UI.common.bindKeyButton(key, command, index)
+    if key.RegisterForClicks then
+        key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    end
+    key:SetScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then
+            UI.setBinding(command, nil)
+        else
+            UI.captureKey(command)
+        end
+    end)
+    key.command = command
+    UI.keyButtons[index] = key
+end
+
 function UI.createKeySettings(p)
     -- These are the shortcuts handled by UI.dealKey while Deals has
     -- keyboard focus. Account/character bindings remain independently editable.
@@ -1439,18 +1454,7 @@ function UI.createKeySettings(p)
         key:SetHeight(29)
         key:SetPoint("RIGHT", keys, "TOPRIGHT", -16, mid)
         UI.theme.variant(key, "key", true)
-        if key.RegisterForClicks then
-            key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        end
-        key:SetScript("OnClick", function(_, mouse)
-            if mouse == "RightButton" then
-                UI.setBinding(b[1], nil)
-            else
-                UI.captureKey(b[1])
-            end
-        end)
-        key.command = b[1]
-        UI.keyButtons[i] = key
+        UI.common.bindKeyButton(key, b[1], i)
     end
 end
 
@@ -1530,14 +1534,14 @@ function UI.createShareSettings(p)
     local exportMid = sendCard.row("Export as text")
     local importMid = sendCard.row("Import text")
     UI.shareExport = button(sendCard, "Export as text", 140, function()
-        local snap = F.Share.snapshot()
-        if not snap then
+        local snapshot = F.Share.snapshot()
+        if not snapshot then
             F.Engine.notify("no_scan")
             return
         end
         UI.showText(
             L("Last full scan as text: press Ctrl+A, then Ctrl+C, and send it to a friend."),
-            F.Share.encode(snap)
+            F.Share.encode(snapshot)
         )
     end)
     UI.shareExport:SetPoint("RIGHT", sendCard, "TOPRIGHT", -12, exportMid)
@@ -1670,15 +1674,15 @@ function UI.refreshShare()
                 UI.age(here.newest)
             )
         end
-        local facts = { house }
+        local houseFacts = { house }
         -- How many players' scans the community price rests on: each one more makes it better.
         if here and here.sharers and here.sharers > 0 then
-            facts[#facts + 1] = string.format(L("%d players share scans of this house"), here.sharers)
+            houseFacts[#houseFacts + 1] = string.format(L("%d players share scans of this house"), here.sharers)
             if not F.db.settings.rawScans then
-                facts[#facts + 1] = grey(L("Add yours: turn on Keep scans for Forever Flip Sync"))
+                houseFacts[#houseFacts + 1] = grey(L("Add yours: turn on Keep scans for Forever Flip Sync"))
             end
         end
-        groups[#groups + 1] = { "This house", facts }
+        groups[#groups + 1] = { "This house", houseFacts }
     else
         groups[#groups + 1] = { "Community", { grey(L("none: run the Forever Flip Sync helper to get it")) } }
     end
@@ -1905,14 +1909,14 @@ function UI.createGeneralSettings(p, safety, presets, parent)
     local mid, duration = posting.row("Auction duration, h")
     duration:SetPoint("RIGHT", posting, "RIGHT", -237, 0)
     UI.settingDurations = {}
-    for i, duration in ipairs({ 1, 2, 3, 0 }) do
-        local b = button(posting, UI.durationLabel(duration), i == 4 and 56 or 46, function()
-            UI.setDuration(duration)
+    for i, period in ipairs({ 1, 2, 3, 0 }) do
+        local b = button(posting, UI.durationLabel(period), i == 4 and 56 or 46, function()
+            UI.setDuration(period)
             UI.refreshGeneralSettings()
             UI.refresh()
         end)
-        b.value = duration
-        if duration == 0 then
+        b.value = period
+        if period == 0 then
             b:SetMotionScriptsWhileDisabled(true)
             UI.autoDurationTip(b)
         else
@@ -2333,9 +2337,9 @@ function UI.createDisplaySettings(p)
             local padding = exact and translated and #values >= 4 and 14 or 18
             local total = (#values - 1) * space
             for i, pair in ipairs(values) do
-                local label, b = titles[i], buttons[i]
-                local width = live and label and label.GetUnboundedStringWidth and label:GetUnboundedStringWidth()
-                local span = width and width > 0 and math.max(44, math.ceil(width) + padding) or pair[3]
+                local title, b = titles[i], buttons[i]
+                local titleWidth = live and title and title.GetUnboundedStringWidth and title:GetUnboundedStringWidth()
+                local span = titleWidth and titleWidth > 0 and math.max(44, math.ceil(titleWidth) + padding) or pair[3]
                 if exact then
                     span = math.floor(span + 0.5)
                 end
@@ -2345,8 +2349,8 @@ function UI.createDisplaySettings(p)
                 else
                     b:SetPoint("RIGHT", panel, "TOPRIGHT", -inset, y)
                 end
-                if label then
-                    label:SetWidth(span - 4)
+                if title then
+                    title:SetWidth(span - 4)
                 end
                 total = total + span
             end
@@ -2502,9 +2506,9 @@ function UI.createDisplaySettings(p)
     uk:SetPoint("RIGHT", look, "TOPRIGHT", -12, langMid)
     en:SetPoint("RIGHT", uk, "LEFT", -4, 0)
     choices[#choices + 1] = function()
-        local lang = F.db.settings.language or F.Locale.current
-        UI.theme.variant(en, lang == "uk" and "cell" or "cell-on", true)
-        UI.theme.variant(uk, lang == "uk" and "cell-on" or "cell", true)
+        local language = F.db.settings.language or F.Locale.current
+        UI.theme.variant(en, language == "uk" and "cell" or "cell-on", true)
+        UI.theme.variant(uk, language == "uk" and "cell-on" or "cell", true)
         syncChecks(p)
     end
     sync()

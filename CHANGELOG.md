@@ -47,6 +47,14 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **The Classic window keeps the same answers as Modern.** Shared page helpers now use one implementation,
+  so Sure, demand, key capture and item tooltips do not drift between the two layouts. The Classic key
+  catcher also releases the keyboard when its page closes.
+- **A lost auction row is not counted as a sale when the scan became short.** The scan keeps the previous
+  lot history until a complete comparison proves that the item sold.
+- **Own errors are recorded in the Errors log.** Calls that belong to Forever Flip now report their
+  failure while optional game calls remain guarded.
+
 - **Sync finds your characters' auction houses again.** It compared the game's folder
   `Lasqa-Twinpeaks` with the name the addon saves, `Lasqa Twinpeaks`, found no match and so had no
   house for site prices ("No character market found") or the community scan column.

@@ -5,6 +5,10 @@ import unittest
 from test_addon import SETUP, run
 
 
+# Both channel-order scenarios use the same lookup over the simulated channel slots.
+CHANNEL_NAME = "GetChannelName=function(name) for i=1,10 do if slots[i]==name then return i end end return 0 end\n"
+
+
 class PriceChannelTests(unittest.TestCase):
     def test_the_join_waits_for_the_games_own_channels(self):
         run('''local S=ForeverFlip.Share
@@ -37,7 +41,7 @@ class ChannelOrderTests(unittest.TestCase):
         run("""local S=ForeverFlip.Share
         -- As the client saved them: General 3, Trade 4; ours joined into the free slot 1.
         local slots={[1]=S.CHANNEL,[3]='General',[4]='Trade'}
-        GetChannelName=function(name) for i=1,10 do if slots[i]==name then return i end end return 0 end
+        """ + CHANNEL_NAME + """
         GetChannelList=function()
             local out={}
             for i=1,10 do
@@ -60,7 +64,7 @@ class ChannelOrderTests(unittest.TestCase):
         run("""local S=ForeverFlip.Share
         -- General 1, Trade 2, the player's own channel 4; ours joined into the gap at 3.
         local slots={[1]='General',[2]='Trade',[3]=S.CHANNEL,[4]='MyGuildRecruits'}
-        GetChannelName=function(name) for i=1,10 do if slots[i]==name then return i end end return 0 end
+        """ + CHANNEL_NAME + """
         GetChannelList=function()
             local out={}
             for i=1,10 do

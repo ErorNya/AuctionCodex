@@ -219,123 +219,7 @@ ForeverFlip.classicWindow(function()
         return t
     end
 
-    -- Widens a button whose label does not fit `width`. The game lets a button's text spill past its
-    -- frame and never cuts it, so a longer translation ran out of a right-anchored button and off the
-    -- window (the Ukrainian "Sell gear I can't use" needs about 210 px against 180). The text is
-    -- measured once the button has a font; without one the label's own length is the fallback.
-    function UI.fitButton(b, width)
-        local function fit()
-            if b.resetLabel then
-                b:resetLabel() -- measured in the normal font, unclipped
-            end
-            local fs = b.GetFontString and b:GetFontString()
-            local text = (b.GetText and b:GetText()) or ""
-            -- GetStringWidth is clipped to the font string's width once one has been set (the frame
-            -- grows, the string does not): the unbounded measure is the one that answers the question.
-            local need
-            if fs and fs.GetUnboundedStringWidth then
-                need = fs:GetUnboundedStringWidth()
-            elseif fs and fs.GetStringWidth then
-                need = fs:GetStringWidth()
-            end
-            if not need or need <= 0 then
-                need = #text * 7 -- letterfont: about 7 px a character, one line
-            end
-            b:SetSize(math.max(width or 0, math.ceil(need) + 20), b.labelHeight or 22)
-            if b.fitLabel then
-                b:fitLabel() -- the label in the grown button: back to the normal font if it fits now
-            end
-        end
-        fit()
-        -- A label set later (the counts of the merchant buttons) is measured then.
-        b.fitWidth = fit
-        return b
-    end
-
-    -- A label set after the button was laid out ("Rebuilding sales statistics...", "Post AH-worthy
-    -- (24)", "Buy (2 clicks)") cannot widen the button without pushing its neighbours, so it ran past
-    -- the frame. Every later label is measured against the button's own width: one that does not fit
-    -- takes the small font, and one that still does not fit is cut with "..." and shown whole on hover.
-    -- The wrapper sits on our own button only; the game's frames are never touched.
-    local SMALL = { "GameFontNormalSmall", "GameFontHighlightSmall", "GameFontDisableSmall" }
-    local NORMAL = { "GameFontNormal", "GameFontHighlight", "GameFontDisable" }
-    local function fonts(b, set)
-        local normal, highlight, disabled = _G[set[1]], _G[set[2]], _G[set[3]]
-        if normal and b.SetNormalFontObject then
-            b:SetNormalFontObject(normal)
-            b:SetHighlightFontObject(highlight or normal)
-            b:SetDisabledFontObject(disabled or normal)
-        end
-    end
-    function UI.keepLabelInside(b)
-        -- b.smallLabel: a button that sits among the game's own (the merchant's) keeps the small font.
-        b.resetLabel = function(self)
-            fonts(self, self.smallLabel and SMALL or NORMAL)
-            local fs = self.GetFontString and self:GetFontString()
-            if fs and fs.SetWidth then
-                fs:SetWidth(0) -- unbounded again, so the measure is the label's own
-            end
-            self.labelCut = nil
-        end
-        b.fitLabel = function(self)
-            local width = (self.GetWidth and self:GetWidth()) or 0
-            if width <= 0 then
-                return
-            end
-            local room = width - 14
-            self:resetLabel()
-            local need, fs = UI.labelWidth(self)
-            if need > room then
-                fonts(self, SMALL)
-                need, fs = UI.labelWidth(self)
-                if need > room and fs and fs.SetWidth then
-                    if fs.SetWordWrap then
-                        fs:SetWordWrap(false)
-                    end
-                    fs:SetWidth(room)
-                    self.labelCut = (self.GetText and self:GetText()) or ""
-                end
-            end
-            if self.labelCut and not self.labelTip then
-                -- The whole label on hover, unless the button already explains itself.
-                self.labelTip = true
-                self:HookScript("OnEnter", function(own)
-                    if own.labelCut and not GameTooltip:IsOwned(own) then
-                        GameTooltip:SetOwner(own, "ANCHOR_TOP")
-                        GameTooltip:SetText(own.labelCut, 1, 1, 1, 1, true)
-                        GameTooltip:Show()
-                    end
-                end)
-                self:HookScript("OnLeave", function(own)
-                    if GameTooltip:IsOwned(own) then
-                        GameTooltip:Hide()
-                    end
-                end)
-            end
-        end
-        local setText = b.SetText
-        b.SetText = function(self, value)
-            setText(self, value)
-            self:fitLabel()
-        end
-    end
-
-    local function button(parent, label, width, onClick)
-        local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-        b:SetSize(width or 110, 22)
-        b:SetText(L(label))
-        -- A label longer than the width would run out of the button: with a right-anchored button it
-        -- ran off the window (the Ukrainian "Sell gear I can't use" is 30 letters against 180 px). The
-        -- button takes the wider of the two, so a translation never overflows.
-        UI.fitButton(b, width or 110)
-        UI.keepLabelInside(b)
-        b:SetScript("OnClick", function(self, ...)
-            F.Engine.input()
-            return F.Log.action("click " .. tostring(self:GetText() or label), onClick, self, ...)
-        end)
-        return UI.skin("button", b)
-    end
-
+    local button = UI.common.button
     local editbox = UI.common.editbox
 
     local function inset(parent, atlas)
@@ -1010,64 +894,8 @@ ForeverFlip.classicWindow(function()
             anchor:SetPoint("BOTTOMRIGHT", parent, "TOPRIGHT", -(SCROLL_WIDTH + 4), -y)
         end
         box.top = top or 6
-        -- Does `s` fit one row? Measured by the game's font once the rows have a width; before that
-        -- (and in a client without the measure) about WRAP_CHARS letters a row.
-        local WRAP_CHARS = 110
         local probe = box.rowTexts[1]
-        local function fits(s, width)
-            if width and probe.GetUnboundedStringWidth then
-                probe:SetText(s)
-                local w = probe:GetUnboundedStringWidth()
-                if w and w > 0 then
-                    return w <= width
-                end
-            end
-            local plain = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
-            local _, letters = plain:gsub("[^\128-\191]", "") -- UTF-8: one count per letter
-            return letters <= WRAP_CHARS
-        end
-        -- The colour still open at the end of `s` (its last |c code with no |r after it), or nil.
-        local function openColour(s)
-            local last, at
-            for p, code in s:gmatch("()(|c%x%x%x%x%x%x%x%x)") do
-                last, at = code, p
-            end
-            if last and not s:find("|r", at, true) then
-                return last
-            end
-            return nil
-        end
-        local cache, cached = {}, 0
-        local function wrap(line, width)
-            local key = tostring(width) .. "\1" .. line
-            if cache[key] then
-                return cache[key]
-            end
-            local out = {}
-            if fits(line, width) then
-                out[1] = line
-            else
-                local indent = (line:match("^(%s*)") or "") .. "   "
-                local current
-                for word in line:gmatch("%S+") do
-                    if not current then
-                        current = (line:match("^(%s*)") or "") .. word
-                    elseif fits(current .. " " .. word, width) then
-                        current = current .. " " .. word
-                    else
-                        local colour = openColour(current)
-                        out[#out + 1] = current .. (colour and "|r" or "")
-                        current = indent .. (colour or "") .. word
-                    end
-                end
-                out[#out + 1] = current or line
-            end
-            if cached > 300 then
-                cache, cached = {}, 0
-            end
-            cache[key], cached = out, cached + 1
-            return out
-        end
+        local wrap = UI.common.wrapText(probe)
         local function rowsOf(lines)
             local width = probe.GetWidth and probe:GetWidth() or 0
             width = width > 0 and width or nil
@@ -1141,161 +969,15 @@ ForeverFlip.classicWindow(function()
     local function table_(parent, columns, rows, onClick, onSort)
         local t = { rows = {}, headers = {} }
         UI.tables[#UI.tables + 1] = t
-        if not onSort then
-            -- Built-in sorting: a header click sorts by that column, a second click reverses it. Names
-            -- start A to Z, numbers start with the largest.
-            onSort = function(index)
-                if t.sortIndex == index then
-                    t.descending = not t.descending
-                else
-                    t.sortIndex, t.descending = index, index ~= 1
-                end
-                UI.refresh()
-            end
-        end
         local header = CreateFrame("Frame", nil, parent)
         header:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -4)
         -- Room on the right for the scrollbar.
         header:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4 - SCROLL_WIDTH, -4)
         header:SetHeight(20)
-        -- A column's fourth field (optional) explains it in a tooltip over its header.
-        local function headerCell(label, width, align, index, tip)
-            local h = CreateFrame("Button", nil, header, "AuctionHouseTableHeaderStringTemplate")
-            if tip then
-                UI.tip(h, label, tip, "ANCHOR_TOP")
-            end
-            h:SetHeight(20)
-            if width then
-                h:SetWidth(width)
-            end
-            h.columnWidth = width -- for a test: does the name fit?
-            h:SetText(L(label))
-            local fs = h.GetFontString and h:GetFontString()
-            if fs then
-                fs:ClearAllPoints()
-                -- The sort arrow takes the right 11 px; narrow columns (Qty, Sure) keep their names
-                -- whole with the rest (the padding was 6 and 16, and "Qty" became "...").
-                fs:SetPoint("LEFT", h, "LEFT", 2, 0)
-                fs:SetPoint("RIGHT", h, "RIGHT", -11, 0)
-                fs:SetJustifyH(align or "RIGHT")
-                fs:SetWordWrap(false)
-                -- A name that still does not fit (a long translation) is cut with "...": the header
-                -- then names its column in full when hovered.
-                local measure = fs.GetUnboundedStringWidth or fs.GetStringWidth
-                local room = width and width - 13
-                if not tip and room and measure and (measure(fs) or 0) > room then
-                    UI.tip(h, nil, label, "ANCHOR_TOP")
-                end
-            end
-            -- The template's native handler expects a Blizzard owner; use our view instead.
-            h:SetScript("OnClick", onSort and function()
-                F.Log.action("sort " .. tostring(label), onSort, index)
-            end or nil)
-            h:SetEnabled(onSort ~= nil)
-            h.Arrow:ClearAllPoints()
-            h.Arrow:SetPoint("RIGHT", h, "RIGHT", -3, 0)
-            h.Arrow:SetSize(8, 8)
-            h.Arrow:Hide()
-            t.headers[index] = h
-            return h
-        end
-        -- Right-aligned fixed columns, laid out from the right edge.
-        local cells, x = {}, 0
-        for i = #columns, 2, -1 do
-            local c = columns[i]
-            local h = headerCell(c[1], c[2], c[3], i, c[4])
-            h:SetPoint("TOPRIGHT", header, "TOPRIGHT", -x, 0)
-            cells[i] = { x = x, width = c[2], align = c[3] }
-            x = x + c[2]
-        end
-        local first = headerCell(columns[1][1], nil, "LEFT", 1, columns[1][4])
-        first:SetPoint("TOPLEFT", header, "TOPLEFT", 0, 0)
-        first:SetPoint("TOPRIGHT", header, "TOPRIGHT", -x, 0)
-        -- Scrolling: a list longer than the rows is scrolled with the mouse wheel or the scrollbar on
-        -- the right; the first header says which entries are shown.
-        t.offset, t.size = 0, rows
-        function t.scroll(steps)
-            t.offset = math.max(0, (t.offset or 0) + steps * 3)
-            UI.refresh()
-        end
-        local function wheel(_, delta)
-            t.scroll(-delta)
-        end
-        if header.EnableMouseWheel then
-            header:EnableMouseWheel(true)
-            header:SetScript("OnMouseWheel", wheel)
-        end
-        t.wheel = wheel
-        local bar = UI.scrollBar(parent, header, rows * ROW, function(offset)
-            if offset ~= t.offset then
-                t.offset = offset
-                UI.refresh()
-            end
-        end, wheel)
-        t.bar = bar
-        UI.padList(t)
-        -- A sorted copy of `list` by the chosen column. `value(entry, column)` returns a number, a
-        -- string or nil; nil sorts last in both directions, equal values keep the list's order.
-        function t.sort(list, value)
-            local index = t.sortIndex
-            t.setSort(index, t.descending)
-            local out = {}
-            for i, e in ipairs(list) do
-                out[i] = e
-            end
-            t.sorted = out -- the whole list as shown, for the bulk buttons (UI.order)
-            if not index then
-                return t.window(out)
-            end
-            local keys, order = {}, {}
-            for i, e in ipairs(out) do
-                local v = value(e, index)
-                if type(v) == "string" then
-                    -- An item link sorts by the name it shows, not by its "|Hitem:<id>:..." text.
-                    local shown = U.linkName(v)
-                    if shown and shown ~= "" then
-                        v = shown
-                    end
-                    v = string.lower(v:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-                end
-                keys[e], order[e] = v, i
-            end
-            table.sort(out, function(a, b)
-                local va, vb = keys[a], keys[b]
-                if va == nil or vb == nil or type(va) ~= type(vb) or va == vb then
-                    if (va == nil) ~= (vb == nil) then
-                        return vb == nil
-                    end
-                    return order[a] < order[b]
-                end
-                if t.descending then
-                    return va > vb
-                end
-                return va < vb
-            end)
-            t.sorted = out
-            return t.window(out)
-        end
-        -- The part of a sorted list the rows show, from the scroll offset; the first header counts.
+        local cells, x = UI.common.tableColumns(t, header, columns, onSort)
+        UI.common.tableScroll(t, parent, header, rows, ROW)
         function t.window(list)
-            local total = #list
-            local label = L(columns[1][1])
-            if total <= t.size then
-                t.offset = 0
-                first:SetText(label)
-                bar.update(0, total, t.size)
-                return list
-            end
-            t.offset = math.max(0, math.min(t.offset or 0, total - t.size))
-            bar.update(t.offset, total, t.size)
-            first:SetText(
-                string.format("%s " .. UI.C.dim .. "(%d-%d / %d)|r", label, t.offset + 1, t.offset + t.size, total)
-            )
-            local out = {}
-            for i = 1, t.size do
-                out[i] = list[t.offset + i]
-            end
-            return out
+            return UI.common.visibleRows(t, list, columns[1][1])
         end
         function t.setSort(index, descending)
             for i, h in ipairs(t.headers) do
@@ -1420,19 +1102,7 @@ ForeverFlip.classicWindow(function()
         t.empty:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 10, -20)
         t.empty:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -10, -20)
         t.empty:SetSpacing(4)
-        -- Two tables share one page (the Deals page swaps its columns for the vendor filter): the one
-        -- not in use hides every region of its own, header, rows, scrollbar and empty text included.
-        t.frame = header
-        function t.show(shown)
-            header:SetShown(shown)
-            for _, r in ipairs(t.rows) do
-                r:SetShown(shown and r.key ~= nil)
-            end
-            if not shown then
-                t.empty:Hide()
-            end
-            t.bar:SetShown(shown)
-        end
+        UI.common.tableVisibility(t, header)
         return t
     end
 
@@ -1976,7 +1646,6 @@ ForeverFlip.classicWindow(function()
         blocked = "%d are on your ignore list",
     }
     function UI.noMedianText(stats)
-        local s = F.db.settings
         if F.Deals.medianOff() then
             return L(
                 "Market reset is off: its Per day or % of gold below the list is 0. Set both above 0: items whose every lot under the usual price (its median of the last 7 days, or its last market price) can be bought are offered, to relist alone at that price."
@@ -1990,40 +1659,7 @@ ForeverFlip.classicWindow(function()
             )
         end
         lines[#lines + 1] = L("No market reset right now. Why, for the items of the last scan:")
-        local order = {}
-        for reason, n in pairs(stats.medianReasons or {}) do
-            if NO_MEDIAN[reason] and n > 0 then
-                order[#order + 1] = { reason = reason, n = n }
-            end
-        end
-        table.sort(order, function(x, y)
-            return x.n > y.n
-        end)
-        for i = 1, math.min(5, #order) do
-            local r = order[i]
-            local line
-            if r.reason == "small" then
-                line = string.format(
-                    L(NO_MEDIAN.small),
-                    r.n,
-                    U.money(F.Market.thresholds(s).minProfit),
-                    UI.pct(F.Market.thresholds(s).minROI)
-                )
-            elseif r.reason == "budget" then
-                line = string.format(
-                    L(NO_MEDIAN.budget),
-                    r.n,
-                    U.money(F.Deals.medianRoom()),
-                    U.money(math.floor((tonumber(s.medianItemGold) or 0) * 10000))
-                )
-            elseif r.reason == "too_much" then
-                line = string.format(L(NO_MEDIAN.too_much), r.n, F.Market.RESET_MAX_LOTS)
-            else
-                line = string.format(L(NO_MEDIAN[r.reason]), r.n)
-            end
-            lines[#lines + 1] = "- " .. line
-        end
-        if not order[1] then
+        if not UI.common.rejectionReasons(lines, stats.medianReasons, NO_MEDIAN, true) then
             lines[#lines + 1] = "- " .. L("no full scan has been read yet")
         end
         lines[#lines + 1] = string.format(L("Left to spend on this page today: %s."), U.money(F.Deals.medianRoom()))
@@ -2034,33 +1670,7 @@ ForeverFlip.classicWindow(function()
         stats = stats or {}
         local s = F.db.settings
         local lines = { L("No resale right now. Why, for the items of the last scan:") }
-        local order = {}
-        for reason, n in pairs(stats.reasons or {}) do
-            if NO_RESALE[reason] and n > 0 then
-                order[#order + 1] = { reason = reason, n = n }
-            end
-        end
-        table.sort(order, function(a, b)
-            return a.n > b.n
-        end)
-        for i = 1, math.min(5, #order) do
-            local r = order[i]
-            local line
-            if r.reason == "small" then
-                line = string.format(
-                    L(NO_RESALE.small),
-                    r.n,
-                    U.money(F.Market.thresholds(s).minProfit),
-                    UI.pct(F.Market.thresholds(s).minROI)
-                )
-            elseif r.reason == "budget" then
-                line = string.format(L(NO_RESALE.budget), r.n, U.money(F.Deals.budget()), U.money(F.Deals.itemBudget()))
-            else
-                line = string.format(L(NO_RESALE[r.reason]), r.n)
-            end
-            lines[#lines + 1] = "- " .. line
-        end
-        if not order[1] then
+        if not UI.common.rejectionReasons(lines, stats.reasons, NO_RESALE, false) then
             lines[#lines + 1] = "- " .. L("no item has a price gap to resell into")
         end
         lines[#lines + 1] = string.format(
