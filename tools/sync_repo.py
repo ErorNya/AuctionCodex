@@ -20,7 +20,8 @@ def sync_folder() -> pathlib.Path | None:
     the first usual place that holds it, or None."""
     given = os.environ.get("FF_SYNC")
     if not given:
-        out = subprocess.run(["git", "config", "--get", "ff.sync"], cwd=ROOT, capture_output=True, text=True)
+        out = subprocess.run(["git", "config", "--get", "ff.sync"], cwd=ROOT, capture_output=True,
+                             text=True, encoding="utf-8", errors="replace")
         given = out.stdout.strip()
     if given:
         return pathlib.Path(given).resolve()

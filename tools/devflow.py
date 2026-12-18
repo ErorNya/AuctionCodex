@@ -85,10 +85,13 @@ RETAIL_PATHS = [
 ]
 STYLUA_PATHS = [str(ROOT.parent / ".tools" / "stylua" / "stylua.exe")]
 CODE = ("ForeverFlip/", "tests/", "tools/", ".stylua.toml", "requirements-dev.txt")
+# Text from git, gh and the tests is UTF-8, and so is a commit message: Python's default on Windows,
+# the ANSI code page, cannot encode every character a message may hold, and git reads its bytes as UTF-8.
+TEXT = {"text": True, "encoding": "utf-8", "errors": "replace"}
 
 
 def git(*args: str, check: bool = True, timeout: int = 120) -> str:
-    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, **TEXT, timeout=timeout)
     if check and out.returncode != 0:
         raise RuntimeError(out.stderr.strip() or f"git {' '.join(args)} failed")
     return out.stdout.strip()
@@ -141,7 +144,7 @@ def jobs() -> int:
 
 def one_module(name: str) -> subprocess.CompletedProcess[str]:
     cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", f"{name}.py", "-q"]
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=600)
+    return subprocess.run(cmd, cwd=ROOT, capture_output=True, **TEXT, timeout=600)
 
 
 def run_tests(word: str = "", verbose: bool = False) -> int:
@@ -172,7 +175,7 @@ def run_tests(word: str = "", verbose: bool = False) -> int:
         narrowed = matching_tests(name, word) if word not in name else []
         if narrowed:
             again = subprocess.run([sys.executable, "-m", "unittest", "-q"] + narrowed, cwd=ROOT,
-                                   capture_output=True, text=True, timeout=600)
+                                   capture_output=True, **TEXT, timeout=600)
             sys.stdout.write(again.stdout[-4000:])
             sys.stdout.write(again.stderr[-6000:])
         else:
@@ -225,7 +228,7 @@ def pyflakes() -> int:
         say("pyflakes is not installed: the Python check is skipped (pip install -r requirements-dev.txt)")
         return 0
     out = subprocess.run([sys.executable, "-m", "pyflakes", "tools", "tests"], cwd=ROOT,
-                         capture_output=True, text=True)
+                         capture_output=True, **TEXT)
     if out.returncode != 0:
         sys.stdout.write(out.stdout)
         sys.stderr.write(out.stderr)
@@ -357,7 +360,7 @@ def push() -> int:
     if not ahead():
         return 0
     out = subprocess.run(["git", "push", "--quiet", "origin", f"HEAD:{BRANCH}"], cwd=ROOT,
-                         capture_output=True, text=True, timeout=180)
+                         capture_output=True, **TEXT, timeout=180)
     if out.returncode != 0:
         say("push failed, it is tried again at the next commit: " + out.stderr.strip()[-300:])
         return 0
@@ -386,7 +389,7 @@ def commit(text: str = "") -> int:
         say("nothing to commit")
         return 0
     first = text.splitlines()[0]
-    result = subprocess.run(["git", "commit", "-F", "-"], cwd=ROOT, input=text, text=True,
+    result = subprocess.run(["git", "commit", "-F", "-"], cwd=ROOT, input=text, **TEXT,
                             capture_output=True)
     if result.returncode != 0:
         sys.stdout.write(result.stdout[-2000:] + result.stderr[-2000:])
@@ -548,7 +551,7 @@ def wait_for_ci(sha: str, timeout: int = 900) -> str:
     while True:
         out = subprocess.run(["gh", "run", "list", "--workflow", "CI", "--commit", sha,
                               "--json", "databaseId,status,conclusion"],
-                             cwd=ROOT, capture_output=True, text=True, timeout=60)
+                             cwd=ROOT, capture_output=True, **TEXT, timeout=60)
         runs = json.loads(out.stdout or "[]") if out.returncode == 0 else []
         verdict = ci_verdict(runs)
         if verdict in ("success", "failure"):
@@ -682,7 +685,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
     # The tests already ran on this code here and on GitHub CI, and the commit's hook runs them on the
     # version change: the build only has to show the package can be made.
     build = subprocess.run([sys.executable, str(ROOT / "tools" / "build.py"), "--output", "dist", "--skip-tests"],
-                           cwd=ROOT, capture_output=True, text=True)
+                           cwd=ROOT, capture_output=True, **TEXT)
     if build.returncode != 0:
         sys.stdout.write(build.stdout[-2000:] + build.stderr[-2000:])
         say("release stopped: the package does not build; the version files are changed but not "
@@ -704,7 +707,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
             f"both with: git push origin {BRANCH} v{version}")
         return 1
     out = subprocess.run(["git", "push", "origin", f"v{version}"], cwd=ROOT, capture_output=True,
-                         text=True, timeout=180)
+                         **TEXT, timeout=180)
     if out.returncode != 0:
         sys.stdout.write(out.stderr[-1000:])
         say(f"the tag v{version} is made but not pushed: git push origin v{version}")
@@ -716,7 +719,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
 
 def sync_git(*args: str) -> str:
     """git in the Sync repository; an empty answer when it fails."""
-    out = subprocess.run(["git", *args], cwd=SYNC.parent, capture_output=True, text=True, timeout=180)
+    out = subprocess.run(["git", *args], cwd=SYNC.parent, capture_output=True, **TEXT, timeout=180)
     return out.stdout.strip() if out.returncode == 0 else ""
 
 
@@ -744,7 +747,7 @@ def release_sync(version: str) -> bool:
             if diff.returncode != 1:
                 say(f"Sync: could not check the staged version in {SYNC.parent}")
                 return False
-        out = subprocess.run(["git", *step], cwd=SYNC.parent, capture_output=True, text=True, timeout=180)
+        out = subprocess.run(["git", *step], cwd=SYNC.parent, capture_output=True, **TEXT, timeout=180)
         if out.returncode != 0:
             sys.stdout.write(out.stdout[-1000:] + out.stderr[-1000:])
             say(f"Sync: git {' '.join(step)} failed in {SYNC.parent}")

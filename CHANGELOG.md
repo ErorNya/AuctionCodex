@@ -58,6 +58,8 @@ All notable changes are listed here. The format follows
 - A release attaches only the addon zip and `ForeverFlipSync.exe`. The two source archives and
   `SHA256SUMS.txt` repeated what GitHub already gives: the tag's source archives, the Sync source at
   the exact commit (linked in the notes) and each file's SHA-256 on the release page.
+- `devflow.py` passes commit messages to git and reads git, gh and test output as UTF-8, because
+  Windows' ANSI code page stopped a commit on `→` after staging everything.
 
 ## [3.6.0-beta.2] - 2026-12-18
 
