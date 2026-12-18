@@ -661,6 +661,7 @@ E.TRACE_NAME_ONLY = {
 local function readRecipes(now)
     E.recipesAt, E.recipesDue = now, nil
     local _, loading = F.Crafting.learn()
+    F.Crafting.saveProfile()
     if loading and (E.recipeRetries or 0) > 0 then
         E.recipeRetries = E.recipeRetries - 1
         E.recipesDue = now + (E.recipeRetries == 1 and 0.75 or 1.5)
@@ -833,6 +834,7 @@ local function recordMoney(event)
     F.Analytics.recordGold()
     if event == "PLAYER_ENTERING_WORLD" then
         rememberHomeScope()
+        F.Crafting.saveProfile()
         F.Trade.repairInvoices()
         F.AH.readPriceStep() -- the Sell page prices posts before the auction house opens
         F.Trade.readDurations()

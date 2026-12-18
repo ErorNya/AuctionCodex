@@ -1133,6 +1133,31 @@ function D.readDaily(char)
     return D.daily({ journal = char.journal })
 end
 
+-- A buy or a post also records the market it was made against: the usual price (mkt) and the
+-- cheapest lot (low) of the last scan of that house. The site compares your choices with them.
+function D.marketContext(entry)
+    if
+        (entry.kind ~= "buy" and entry.kind ~= "post")
+        or type(entry.key) ~= "string"
+        or type(entry.scope) ~= "string"
+    then
+        return
+    end
+    local m = F.db and type(F.db.markets) == "table" and F.db.markets[entry.scope]
+    local h = type(m) == "table" and type(m.history) == "table" and m.history[entry.key]
+    if type(h) ~= "table" then
+        return
+    end
+    if entry.mkt == nil and F.Market and F.Market.usual then
+        local usual = F.Market.usual(h)
+        entry.mkt = U.finite(usual) and usual > 0 and math.floor(usual + 0.5) or nil
+    end
+    local low = type(h.scan) == "table" and h.scan.low
+    if entry.low == nil and U.finite(low) and low > 0 then
+        entry.low = math.floor(low + 0.5)
+    end
+end
+
 function D.log(char, entry)
     -- A purchase names the auction house it was made at: a full scan of one house counts only the
     -- player's purchases there as its own (F.Scan.ownBought).
@@ -1152,6 +1177,7 @@ function D.log(char, entry)
     if entry.plan and entry.kind == "buy" and F.Plans then
         F.Plans.changed()
     end
+    D.marketContext(entry)
     D.logLotEvent(char, entry)
     D.daily(char)
     char.journal[#char.journal + 1] = entry

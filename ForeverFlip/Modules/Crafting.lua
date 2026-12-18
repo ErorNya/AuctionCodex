@@ -128,6 +128,43 @@ local function recipeSlots(r)
     return out
 end
 
+-- The character's profile for the site: class, level, faction and professions with their skill.
+-- Saved on entering the world and whenever a profession window is read; Sync sends it as FFP1.
+function C.saveProfile(now)
+    if not F.db or not F.Engine or not F.Engine.owner then
+        return
+    end
+    local c = F.Data.char(F.db, F.Engine.owner())
+    local function ask(fn)
+        if type(fn) ~= "function" then
+            return nil
+        end
+        local answer = { pcall(fn, "player") }
+        if answer[1] then
+            return unpack(answer, 2)
+        end
+    end
+    local _, class = ask(UnitClass)
+    local level = ask(UnitLevel)
+    local faction = ask(UnitFactionGroup)
+    local profs = {}
+    for _, p in ipairs(C.professions()) do
+        if p.line and p.rank then
+            profs[#profs + 1] = { line = p.line, rank = p.rank, max = p.maxRank }
+        end
+    end
+    local old = type(c.profile) == "table" and c.profile or {}
+    c.profile = {
+        at = now or (F.Engine.clock and F.Engine.clock()) or time(),
+        class = type(class) == "string" and class or old.class,
+        level = U.finite(level) and level > 0 and level or old.level,
+        faction = type(faction) == "string" and faction ~= "" and faction or old.faction,
+        -- A client that answers no professions keeps the last list it gave.
+        profs = #profs > 0 and profs or old.profs or {},
+    }
+    return c.profile
+end
+
 function C.learn()
     local T = C_TradeSkillUI
     if not F.db or not T or not T.GetRecipeSchematic or not personal(T) then
