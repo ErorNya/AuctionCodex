@@ -89,6 +89,24 @@ ForeverFlip.classicWindow(function()
 
     local typedNumber = UI.common.typedNumber
 
+    -- Create one of the right-aligned numeric fields used by General and Limits. Keeping the
+    -- placement and change handler in one helper prevents the two settings pages from drifting apart.
+    local function settingBox(page, field, x, y, width, index, boxes)
+        local label = text(page, "GameFontHighlight")
+        label:SetPoint("TOPLEFT", page, "TOPLEFT", x, y - 4)
+        label:SetWidth(width - 100)
+        label:SetWordWrap(false)
+        label:SetText(L(field[2]))
+        local e = editbox(page, 86)
+        e:SetPoint("TOPRIGHT", page, "TOPLEFT", x + width, y)
+        e:SetJustifyH("RIGHT")
+        e.field = field
+        hint(e, field[2], field[5])
+        e:SetScript("OnTextChanged", UI.updateSave)
+        boxes[index] = e
+        return e
+    end
+
     -- The pages in menu order (UI.GROUPS has the same ids as settings:<id>).
     UI.SETTING_PAGES = { "general", "auto", "display", "presets", "keys", "share", "messages", "data" }
 
@@ -306,18 +324,7 @@ ForeverFlip.classicWindow(function()
         UI.safetyBoxes = {}
         for i, f in ipairs(LIMIT_FIELDS) do
             local x, y = COL[f[3]], top - 22 - f[4] * 26
-            local label = text(p, "GameFontHighlight")
-            label:SetPoint("TOPLEFT", p, "TOPLEFT", x, y - 4)
-            label:SetWidth(WIDTH - 100)
-            label:SetWordWrap(false)
-            label:SetText(L(f[2]))
-            local e = editbox(p, 86)
-            e:SetPoint("TOPRIGHT", p, "TOPLEFT", x + WIDTH, y)
-            e:SetJustifyH("RIGHT")
-            e.field = f
-            hint(e, f[2], f[5])
-            e:SetScript("OnTextChanged", UI.updateSave)
-            UI.safetyBoxes[i] = e
+            settingBox(p, f, x, y, WIDTH, i, UI.safetyBoxes)
         end
         UI.loadSafety()
     end
@@ -862,30 +869,15 @@ ForeverFlip.classicWindow(function()
         heading(p, "Minimum profit", COL[1], -6, WIDTH)
         heading(p, "Money and prices", COL[2], -6, WIDTH)
         UI.settingBoxes = {}
-        local function box(i, f, x, y, page)
-            page = page or p
-            local label = text(page, "GameFontHighlight")
-            label:SetPoint("TOPLEFT", page, "TOPLEFT", x, y - 4)
-            label:SetWidth(WIDTH - 100)
-            label:SetWordWrap(false)
-            label:SetText(L(f[2]))
-            local e = editbox(page, 86)
-            e:SetPoint("TOPRIGHT", page, "TOPLEFT", x + WIDTH, y)
-            e:SetJustifyH("RIGHT")
-            e.field = f
-            hint(e, f[2], f[5])
-            e:SetScript("OnTextChanged", UI.updateSave)
-            UI.settingBoxes[i] = e
-        end
         local rows = { 0, 0 }
         local presetRows = { 0, 0 }
         for i, f in ipairs(fields) do
             if inPreset[f[1]] then
                 local col = f[1]:find("^vendor") and 2 or 1
-                box(i, f, COL[col], -100 - presetRows[col] * 26, presetPage)
+                settingBox(presetPage, f, COL[col], -100 - presetRows[col] * 26, WIDTH, i, UI.settingBoxes)
                 presetRows[col] = presetRows[col] + 1
             elseif f[4] <= 2 then
-                box(i, f, COL[f[4]], -30 - rows[f[4]] * 26)
+                settingBox(p, f, COL[f[4]], -30 - rows[f[4]] * 26, WIDTH, i, UI.settingBoxes)
                 rows[f[4]] = rows[f[4]] + 1
             end
         end
@@ -900,7 +892,7 @@ ForeverFlip.classicWindow(function()
         for i, f in ipairs(fields) do
             if f[4] > 2 then
                 local col = f[4] - 2
-                box(i, f, COL[col], top - 22 - rows[col] * 26)
+                settingBox(p, f, COL[col], top - 22 - rows[col] * 26, WIDTH, i, UI.settingBoxes)
                 rows[col] = rows[col] + 1
             end
         end
