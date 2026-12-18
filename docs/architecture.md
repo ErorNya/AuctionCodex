@@ -262,8 +262,10 @@ heaps at completion.
    and `Mail.step` continue them from OnUpdate, and they stop when the merchant or mailbox closes.
 5. **Fail soft.** Every event and frame handler runs under `xpcall`. API calls that may be missing
    on WoW Forever are guarded in `Compat.lua` (`C_Item.GetItemInfo` vs `GetItemInfo`,
-   `C_MerchantFrame.GetItemInfo` vs `GetMerchantItemInfo`) or `AH.lua` (`SendSellSearchQuery`); a
-   missing full scan shows "No full scan" instead of an error.
+   `C_Container` bag access, and `C_MerchantFrame.GetItemInfo` vs `GetMerchantItemInfo`) or
+   `AH.lua` (`SendSellSearchQuery`); a missing full scan shows "No full scan" instead of an error.
+   When a caller must continue after an error in our own code, `Engine.try(name, fn, ...)`
+   reports it once in the saved Errors log and returns whether the call ran successfully.
 6. **Bounded event history.** Transient records have caps or expiry; user catalogues such as shopping
    lists, posting rules, recipes and lifetime item statistics remain until explicitly changed.
    Do not discard accounting or settings as cache data.
