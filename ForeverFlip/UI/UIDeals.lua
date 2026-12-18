@@ -3636,10 +3636,15 @@ function UI.matchesAll(d, now, score)
     return UI.allRoute(d, now, score, true) ~= nil
 end
 
+-- Whether All shows a strategy at all (Settings -> Deals -> Strategies in All).
+function UI.allShows(route)
+    return F.db.settings[allSwitch[route]] ~= false
+end
+
 function UI.dealsForView(filter, score, actionable)
     local list = F.Deals.visible(filter)
     if not actionable then
-        F.Deals.appendReviews(filter, list)
+        F.Deals.appendReviews(filter, list, UI.allShows)
     end
     if filter ~= "all" then
         return list
@@ -3659,18 +3664,38 @@ function UI.dealsForView(filter, score, actionable)
 end
 
 -- Chips and the Check all button don't need a copy of the sorted results.
+-- One count for a page, the same rows its table lists: the chips, the side menu's Deals badge and
+-- the status line all read it, so All never shows fewer than a page it takes in. Returns the
+-- count, the review leads among it and, for "all", the checked deals among it.
 function UI.dealCount(filter, score, firstOnly)
-    local now, count = F.Engine.clock(), 0
+    local now, count, checked = F.Engine.clock(), 0, 0
     for _, d in ipairs(F.Deals.list) do
         if F.Deals.route(d, filter) and (filter ~= "all" or UI.allRoute(d, now, score)) then
             if firstOnly then
                 return 1
             end
             count = count + 1
+            if d.verified then
+                checked = checked + 1
+            end
         end
     end
-    local reviews = firstOnly and 0 or F.Deals.appendReviews(filter)
-    return count + reviews, reviews
+    if firstOnly then
+        return 0, 0
+    end
+    local reviews = 0
+    if filter == "all" then
+        local leads = {}
+        F.Deals.appendReviews("all", leads, UI.allShows)
+        for _, d in ipairs(leads) do
+            if UI.allRoute(d, now, score) then
+                reviews = reviews + 1
+            end
+        end
+    else
+        reviews = F.Deals.appendReviews(filter)
+    end
+    return count + reviews, reviews, checked
 end
 
 function UI.dealChipCounts(relayout, current, score)

@@ -2882,7 +2882,7 @@ function UI.menuBadges()
         return
     end
     local counts = {
-        Deals = { #(F.Deals.list or {}) },
+        Deals = { UI.dealCount and UI.dealCount("all") or #(F.Deals.list or {}) },
         Selling = { F.Trade.undercutList and #F.Trade.undercutList() or 0, true },
         ["Shopping list"] = { UI.shoppingMatches and UI.shoppingMatches() or 0 },
     }

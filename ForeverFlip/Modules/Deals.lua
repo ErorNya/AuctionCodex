@@ -1595,7 +1595,34 @@ function D.review(key, mode)
     end
 end
 
-function D.appendReviews(mode, out)
+-- The review leads of every strategy page, each item once: All lists what the Resale, To vendor and
+-- Disenchant pages list, so its count is never below one of theirs (All read 6 beside To vendor 69).
+-- `enabled(route)`: whether All shows that strategy (Settings -> Deals -> Strategies in All).
+D.REVIEW_MODES = { "flip", "vendor", "disenchant" }
+local function appendAllReviews(out, enabled)
+    local listed, n = {}, 0
+    for _, d in ipairs(D.list) do
+        listed[d.key] = true
+    end
+    for _, mode in ipairs(D.REVIEW_MODES) do
+        local rows = (not enabled or enabled(mode)) and reviewRows(mode)
+        for k, d in pairs(rows or {}) do
+            if not listed[k] and reviewAllowed(d) then
+                listed[k] = true
+                n = n + 1
+                if out then
+                    out[#out + 1] = d
+                end
+            end
+        end
+    end
+    return n
+end
+
+function D.appendReviews(mode, out, enabled)
+    if mode == "all" then
+        return appendAllReviews(out, enabled)
+    end
     local rows = reviewRows(mode)
     if not rows or not next(rows) then
         return 0

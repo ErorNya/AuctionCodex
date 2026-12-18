@@ -31,6 +31,9 @@ All notable changes are listed here. The format follows
 - **Simple mode moves the main window left by half the small window's width,** so the two sit
   centred together where the main window was; Expert mode moves it back. A small window you dragged
   elsewhere leaves the main window in place.
+- **All counts what the strategy pages list, each item once.** It left out the offers from the
+  scan that wait for a check, so All read 6 beside To vendor 69. The side menu's Deals badge and the
+  line "Deals: … • checked: …" show the same number as All now.
 - **Neutral, Alliance and Horde auction houses have their colours** on Between houses' route line.
 - **Post, Cancel and Bid stay pressable while Check all or the sniper search in the background,**
   because they blinked on and off with every search. A click while the server is busy makes the

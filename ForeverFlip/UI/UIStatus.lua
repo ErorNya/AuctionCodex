@@ -298,7 +298,12 @@ function UI.refreshStatus()
         UI.status:SetText(summary)
         return
     end
+    -- The same figure as the All chip and the menu's Deals badge (UI.dealCount).
     local checked, all = F.Deals.progress()
+    if UI.dealCount then
+        local count, _, verified = UI.dealCount("all")
+        all, checked = count, verified or 0
+    end
     local hot = F.Scan.hot and #F.Scan.hot or 0
     if UI.selected and F.Deals.pending(UI.selected) then
         UI.status:SetText(L(F.Deals.search and F.Deals.search.key == UI.selected and "checking..." or "queued"))
