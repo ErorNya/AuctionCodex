@@ -118,6 +118,14 @@ class InvoiceTests(unittest.TestCase):
         assert(#c.journal == n, 'its own mail books nothing: the purchase already was')
         assert(c.positions['i:30'].qty == 1, 'stock unchanged')''')
 
+    def test_subject_patterns_are_built_once_and_match_literally(self):
+        run(MAIL + '''local U=F.Util
+        local p=U.globalPattern('Auction won: %s (x.%)')
+        assert(p==U.globalPattern('Auction won: %s (x.%)'),'same pattern again')
+        assert(('Auction won: Linen Bag (x.%)'):match(p)=='Linen Bag')
+        assert(not ('Auction won: Linen Bag (xy%)'):match(p),'the dot is literal')
+        assert(U.globalPattern(nil)==nil)''')
+
 
 if __name__ == '__main__':
     unittest.main()

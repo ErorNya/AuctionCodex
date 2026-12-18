@@ -152,12 +152,20 @@ end
 
 -- A Lua pattern for one of the game's message templates ("You won an auction for %s"): the %s
 -- becomes a capture, everything else matches literally. nil when the template is missing.
+-- Built once per template: the mailbox matches every mail against five subjects on each inbox
+-- update and each paced take.
+local globalPatterns = {}
 function U.globalPattern(template)
     if type(template) ~= "string" then
         return nil
     end
-    local s = template:gsub("%%s", "\1"):gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%0"):gsub("\1", "(.+)")
-    return "^" .. s .. "$"
+    local pattern = globalPatterns[template]
+    if not pattern then
+        local s = template:gsub("%%s", "\1"):gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%0"):gsub("\1", "(.+)")
+        pattern = "^" .. s .. "$"
+        globalPatterns[template] = pattern
+    end
+    return pattern
 end
 
 -- Gear keys keep the client's spelling outside ASCII. A locale-dependent string.lower
