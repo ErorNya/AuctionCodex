@@ -35,7 +35,7 @@ The checked-in client API mirror is [Gethe/wow-ui-source at the reviewed commit]
 
 ### Analogue inventory
 
-The local evidence set includes `aux-forever`, `AuctionMin`, `AuctionHouseForever-v2.4.4-forever`, `ForeverAuctionMaster-1.1.0`, `ForeverForge`, `ForeverSell`, `PriceScanner`, `TheWoWDB_Forever`, `AuctioneerSuite`, `WOW4E_AH_Trader`, `AuctionatorPlus`, `PointBlankSniper`, `AnS`, `Journalator` and related market addons under [`references/addons`](../../../references/addons). The public search pass also inspected selected records from Better AH, Flipside, ForeverAuctionatorLedger, Gold Advisor Midnight, ShoppingConverter, BestCraft, CraftSim, BagBrother, Rarity, TipTac, Krowi, HandyNotes, Stockist, Goonberg, VendorFloor, DisenchantBuddy, Mailworthy and other adjacent addons. The GitHub API corpus used for triage contained 5,444 issue/PR records, then narrowed to the primary records linked below.
+The local evidence set includes `aux-forever`, `AuctionMin`, `AuctionHouseForever-v2.4.4-forever`, `ForeverAuctionMaster-1.1.0`, `ForeverForge`, `ForeverSell`, `PriceScanner`, `TheWoWDB_Forever`, `AuctioneerSuite`, `WOW4E_AH_Trader`, `AuctionatorPlus`, `PointBlankSniper`, `AnS`, `Journalator` and related market addons under `references/addons` in the workspace. The public search pass also inspected selected records from Better AH, Flipside, ForeverAuctionatorLedger, Gold Advisor Midnight, ShoppingConverter, BestCraft, CraftSim, BagBrother, Rarity, TipTac, Krowi, HandyNotes, Stockist, Goonberg, VendorFloor, DisenchantBuddy, Mailworthy and other adjacent addons. The GitHub API corpus used for triage contained 5,444 issue/PR records, then narrowed to the primary records linked below.
 
 The date filter covered 1 January–17 December 2026 for Midnight-era records. Examples anchoring the two seasons are ShoppingConverter #43 on 21 November, Gold Advisor Midnight #19 on 20 October and PR #22 on 3 December, Journalator #112 on 24 January and #123 on 23 March, and Forever Flip's own 2026 issue/PR/discussion records. Older PointBlankSniper and Auctionator compatibility issues are retained only when the same failure mode remains relevant to the current API.
 
@@ -113,7 +113,7 @@ These are the primary repositories used to derive the matrix. Their fixes are ev
 * [ShoppingConverter #43](https://github.com/Tharavol/ShoppingConverter/issues/43) — API existence did not imply usable data. Forever readiness was false immediately after AH open and reagent quality could be nil.
 * [Gold Advisor Midnight #19](https://github.com/crystaltech/GoldAdvisorMidnight/issues/19) — unhandled AH errors stalled a long scan and froze the UI.
 * [Gold Advisor PR #17](https://github.com/crystaltech/GoldAdvisorMidnight/pull/17) and [PR #22](https://github.com/crystaltech/GoldAdvisorMidnight/pull/22) — quote/cancel state and UI redraw ordering caused internal errors in Quick Buy.
-* [TheWoWDB Forever changelog](../../../references/addons/forever-2026-11/src/TheWoWDB_Forever-0.12.3-forever/TheWoWDB_Forever/CHANGELOG.md) — a wrong event name, quote event and confirmation handling had previously made buying and posting no-ops.
+* TheWoWDB Forever changelog (`references/addons/forever-2026-11/src/TheWoWDB_Forever-0.12.3-forever/TheWoWDB_Forever/CHANGELOG.md` in the workspace) — a wrong event name, quote event and confirmation handling had previously made buying and posting no-ops.
 
 ### Midnight API, taint and UI analogues
 
@@ -129,7 +129,7 @@ These are the primary repositories used to derive the matrix. Their fixes are ev
 
 ## Risks already covered or closed
 
-The existing [`forever-flip-addon-risk-audit-2026-12-17.md`](../../../docs/audits/forever-flip-addon-risk-audit-2026-12-17.md) has useful controls for stale auction events, duplicate auction IDs, accidental second post, malformed/secret throttle values, partial scans, Check All, route coverage, vendor rows, official packs, delayed names, combat lockdown, formula injection, bounded caches, corrupt state and private Sync boundaries. The Forever Flip PRs and discussions above also document the already closed secret-tooltip, channel-order, separator-glyph and localized shopping-list risks.
+The existing `docs/audits/forever-flip-addon-risk-audit-2026-12-17.md` in the workspace has useful controls for stale auction events, duplicate auction IDs, accidental second post, malformed/secret throttle values, partial scans, Check All, route coverage, vendor rows, official packs, delayed names, combat lockdown, formula injection, bounded caches, corrupt state and private Sync boundaries. The Forever Flip PRs and discussions above also document the already closed secret-tooltip, channel-order, separator-glyph and localized shopping-list risks.
 
 Those controls do **not** close the new cases in this report. In particular, existing stale-event tests do not establish ownership for a payload-less dropped event, and existing item-key tests do not protect a live bag slot from being replaced after the UI snapshot. Keep the controls and add the identity tests listed above.
 
@@ -139,7 +139,7 @@ Those controls do **not** close the new cases in this report. In particular, exi
 | ForeverFlipPrices channel moved after login/reload | [Forever Flip PR #11](https://github.com/ErorNya/ForeverFlip/pull/11), `Modules/Share.lua` channel discovery and ordering |
 | ruRU separator glyph | [Forever Flip PR #5](https://github.com/ErorNya/ForeverFlip/pull/5), locale checks |
 | Localised and Shift-click shopping-list item resolution | [Forever Flip Discussion #8](https://github.com/ErorNya/ForeverFlip/discussions/8), `test_shopping`, `test_auctionator` |
-| Stale auction callbacks, duplicate IDs, accidental second post, partial scans and malformed throttle values | [`forever-flip-addon-risk-audit-2026-12-17.md`](../../../docs/audits/forever-flip-addon-risk-audit-2026-12-17.md), `test_house_actions`, `test_scan_queue`, `test_scan_pipeline`, `test_forever12` |
+| Stale auction callbacks, duplicate IDs, accidental second post, partial scans and malformed throttle values | `docs/audits/forever-flip-addon-risk-audit-2026-12-17.md` in the workspace, `test_house_actions`, `test_scan_queue`, `test_scan_pipeline`, `test_forever12` |
 | Old official packs replacing newer or valid house data | `test_official_data`, `test_price_bridge`, `test_sync_pipeline` in the workspace audit set |
 
 “Covered” means the named scenario has a current control or test. It does not mean the surrounding operation is safe under the new identity and concurrency cases.
