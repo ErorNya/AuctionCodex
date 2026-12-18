@@ -32,12 +32,12 @@ The 18 December cleanup round is implemented in the four working repositories. T
 renders were compared across the main pages, and the 3.6.0-beta.2 archive contains every TOC path.
 The follow-up cleanup shares the remaining safe Classic advisor, analytics and tooltip helpers, extracts
 Classic status, simple-mode rows/actions, journal event lines, analytics chart drawing, crafting rows
-and selection, and settings numeric fields into local helpers, and keeps the LuaLS adapter signatures
+and selection, settings numeric fields and compact Bids/My bids table setup into local helpers, and keeps the LuaLS adapter signatures
 honest, and makes the site's and Studio's text and external-delivery failures observable. The addon
 suite passes 2,378 tests, Sync passes 345, the site passes 302, and
 Studio passes 20. StyLua, pyflakes, the package checks, and the temporary slop analyzers pass.
 The verified package is `ForeverFlip-3.6.0-beta.2.zip`, 165 entries, SHA-256
-`B393A745155DD629B71560101FD742D60CD65226BF2C42B7E5185422582C25DF`.
+`C4445E39AC39B214610E2A21AAECB26296ADE8BB2487394CA32A215DE0B04111`.
 The temporary PyPI and GitHub analyzers and luacheck were run without adding project dependencies.
 
 ## UI verification
@@ -126,3 +126,4 @@ client remain open. The read-only saved-data check passes, including the 2,500 m
 - [How it works](how-it-works.md) and the [sales model](analytics-model.md): formulas and rules.
 - [Testing](testing.md): the in-game checks and the automated tests.
 - The Sync helper and the aggregator are in `..\sync`; the collector and the site in `..\site`.
+
