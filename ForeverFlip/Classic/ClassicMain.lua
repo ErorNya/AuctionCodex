@@ -1694,6 +1694,15 @@ ForeverFlip.classicWindow(function()
         return table.concat(lines, "\n")
     end
 
+    -- Create the compact table and its footer used by pages whose rows end above a button bar.
+    -- Keeping these two frames together prevents page-specific copies from drifting in height.
+    local function pageTable(p, bottom, columns, rows, onClick)
+        local list = CreateFrame("Frame", nil, p)
+        list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, bottom)
+        return table_(list, columns, rows, onClick), footer(p, bottom - 4, "GameFontHighlightSmall")
+    end
+
     -- Locals the page files (UI*.lua, loaded after this file) share.
     UI.shared = {}
     UI.shared.F = F
@@ -1716,5 +1725,6 @@ ForeverFlip.classicWindow(function()
     UI.shared.table_ = table_
     UI.shared.dropSelection = dropSelection
     UI.shared.footer = footer
+    UI.shared.pageTable = pageTable
     UI.shared.inset = inset
 end)

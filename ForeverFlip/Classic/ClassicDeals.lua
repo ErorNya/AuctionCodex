@@ -17,6 +17,7 @@ ForeverFlip.classicWindow(function()
     local table_ = S.table_
     local dropSelection = S.dropSelection
     local footer = S.footer
+    local pageTable = S.pageTable
 
     -- Deals page -------------------------------------------------------------------------------------
     local DEAL_ROWS = 13
@@ -1464,14 +1465,6 @@ ForeverFlip.classicWindow(function()
 
     -- Bids page ----------------------------------------------------------------------------------------
     local BID_ROWS = 15 -- 24 + 15 x 20 = 324 of the 336 px above the 96 px footer area (page 432)
-    local function pageTable(p, bottom, columns, rows, onClick)
-        local list = CreateFrame("Frame", nil, p)
-        list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, bottom)
-        local table = table_(list, columns, rows, onClick)
-        return table, footer(p, bottom - 4, "GameFontHighlightSmall")
-    end
-
     function UI.createBids(p)
         local bidTable, bidBar = pageTable(
             p,

@@ -16,6 +16,7 @@ ForeverFlip.classicWindow(function()
     local nameOf = S.nameOf
     local table_ = S.table_
     local footer = S.footer
+    local pageTable = S.pageTable
     local gold = S.gold
 
     -- Sell page --------------------------------------------------------------------------------------
@@ -1032,11 +1033,9 @@ ForeverFlip.classicWindow(function()
     }
 
     function UI.createUndercuts(p)
-        local list = CreateFrame("Frame", nil, p)
-        list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 150)
-        UI.undercutTable = table_(
-            list,
+        local undercutTable, bar = pageTable(
+            p,
+            150,
             {
                 { "Name" },
                 { "Qty", 50 },
@@ -1052,7 +1051,7 @@ ForeverFlip.classicWindow(function()
                 UI.refresh()
             end
         )
-        local bar = footer(p, 146, "GameFontHighlightSmall")
+        UI.undercutTable = undercutTable
         bar.text:Hide()
         UI.fightBox = UI.scrollText(bar, 7, 6, 26)
         UI.fightText = UI.fightBox.text

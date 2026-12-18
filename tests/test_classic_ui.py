@@ -79,6 +79,7 @@ class ClassicUI(unittest.TestCase):
         lua.execute(r'''
             assert(#UI.bidTable.rows == 15 and UI.bidText)
             assert(#UI.myBidTable.rows == 15 and UI.myBidText)
+            assert(#UI.undercutTable.rows == 10 and UI.fightBox)
             UI.show('bids')
             assert(UI.bidButton:IsShown() and UI.bidCheckButton:IsShown())
             UI.show('mybids')
