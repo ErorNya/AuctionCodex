@@ -108,24 +108,7 @@ ForeverFlip.classicWindow(function()
             or false
     end
 
-    function UI.refreshStatus()
-        UI.refreshHouse()
-        UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
-        UI.sniperBox:SetChecked(F.db.settings.sniper)
-        UI.scanButton:SetEnabled(UI.scanReady())
-        local scope, keys = UI.statusTargets()
-        local batchDone, batchTotal, batchActive, batchFailed = F.Deals.batchProgress()
-        if F.Deals.stoppingWork() then
-            UI.bulkButton:SetText(L("Stop"))
-            UI.bulkButton:SetEnabled(true)
-        else
-            -- During a full scan this reads Check all (pressable: the checks wait for the scan):
-            -- Stop would end the scan the player is waiting for.
-            UI.bulkButton:SetText(L("Check all"))
-            UI.bulkButton:SetEnabled(
-                scope ~= nil and #keys > 0 and F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking()
-            )
-        end
+    local function refreshActiveWork(batchTotal, batchActive)
         local op = F.Trade.op
         if op and (op.state == "quote" or op.state == "quoted" or op.state == "awaiting") then
             UI.progress:SetValue(0)
@@ -134,18 +117,18 @@ ForeverFlip.classicWindow(function()
                     or op.state == "quote" and L("Asking the auction house for the price of the purchase...")
                     or L("Buying: waiting for the auction house...")
             )
-            return
+            return true
         end
         if F.Trade.postingNow() then
             UI.progress:SetValue(0)
             UI.status:SetText(L(MESSAGES.post_sent))
-            return
+            return true
         end
         local foreground, active = F.Deals.foreground()
         if foreground and not F.Scan.blocking() then
             UI.progress:SetValue(0)
             UI.status:SetText(L(active and "checking..." or "queued"))
-            return
+            return true
         end
         local scanLine, scanShare = scanWork()
         if scanLine then
@@ -154,7 +137,7 @@ ForeverFlip.classicWindow(function()
             -- The scan's own Stop: the button beside the progress offers it while a scan runs (Check
             -- all no longer does, since it means "check the page" during one). Its tooltip says so.
             UI.scanButton:SetText(L("Stop scan"))
-            return
+            return true
         end
         UI.progress:SetValue(0)
         local cooldown = math.floor(F.Scan.cooldown())
@@ -179,14 +162,14 @@ ForeverFlip.classicWindow(function()
         if quickLine then
             UI.status:SetText(quickLine)
             UI.progress:SetValue(0)
-            return
+            return true
         end
         local batch = F.Deals.batch
         if batchActive then
             local line, share = batchWork()
             UI.status:SetText(line)
             UI.progress:SetValue(share)
-            return
+            return true
         elseif batch and batchTotal > 0 and UI.completedBatch ~= batch then
             UI.completedBatch, UI.batchSummaryAt = batch, F.Engine.clock()
         end
@@ -195,8 +178,13 @@ ForeverFlip.classicWindow(function()
         if ownedLine then
             UI.status:SetText(ownedLine)
             UI.progress:SetValue(ownedShare)
-            return
+            return true
         end
+        return false
+    end
+
+    local function refreshIdleStatus(batchDone, batchTotal, batchFailed)
+        local batch = F.Deals.batch
         local msg = F.Engine.message
         if msg and F.Engine.clock() - (F.Engine.messageAt or 0) < 20 then
             UI.status:SetText(L(MESSAGES[msg] or msg))
@@ -249,6 +237,34 @@ ForeverFlip.classicWindow(function()
         else
             UI.status:SetText(UI.updateNote() .. L("Press Full scan to read the whole auction house."))
         end
+    end
+
+    local function refreshWorkStatus(batchDone, batchTotal, batchActive, batchFailed)
+        if refreshActiveWork(batchTotal, batchActive) then
+            return
+        end
+        refreshIdleStatus(batchDone, batchTotal, batchFailed)
+    end
+
+    function UI.refreshStatus()
+        UI.refreshHouse()
+        UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
+        UI.sniperBox:SetChecked(F.db.settings.sniper)
+        UI.scanButton:SetEnabled(UI.scanReady())
+        local scope, keys = UI.statusTargets()
+        local batchDone, batchTotal, batchActive, batchFailed = F.Deals.batchProgress()
+        if F.Deals.stoppingWork() then
+            UI.bulkButton:SetText(L("Stop"))
+            UI.bulkButton:SetEnabled(true)
+        else
+            -- During a full scan this reads Check all (pressable: the checks wait for the scan):
+            -- Stop would end the scan the player is waiting for.
+            UI.bulkButton:SetText(L("Check all"))
+            UI.bulkButton:SetEnabled(
+                scope ~= nil and #keys > 0 and F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking()
+            )
+        end
+        refreshWorkStatus(batchDone, batchTotal, batchActive, batchFailed)
     end
 
     -- The open auction house in short, and its colour: Alliance blue, Horde red, neutral gold, the
