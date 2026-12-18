@@ -2114,10 +2114,11 @@ function M.sellRoutes(q, count, s)
     count = math.max(1, math.floor(tonumber(count) or 1))
     local each = U.finite(q.cost) and q.cost > 0 and q.cost or 0
     local cost = each * count
+    local limits = M.thresholds(s)
     local out = {}
     if U.finite(q.vendor) and q.vendor > 0 then
         local revenue = q.vendor * count
-        local min = M.thresholds(s).vendorMinProfit
+        local min = limits.vendorMinProfit
         out.vendor = {
             revenue = revenue,
             cost = cost,
@@ -2137,7 +2138,7 @@ function M.sellRoutes(q, count, s)
         local cut = revenue - M.net(post, count)
         local lost = ((q.belowFloor and q.marketLost or q.lost) or 0) * count
         local profit = revenue - cut - lost - cost
-        local min, minROI = M.thresholds(s).minProfit, M.thresholds(s).minROI
+        local min, minROI = limits.minProfit, limits.minROI
         local roi = cost > 0 and profit / cost or nil
         out.auction = {
             revenue = revenue,
