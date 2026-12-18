@@ -136,6 +136,16 @@ class SellRouteTests(unittest.TestCase):
         return UI.routeLabel(r.name)''')
         self.assertTrue(clean(text).startswith('AH'), text)
 
+    def test_the_vendor_minimum_counts_for_each_unit_held(self):
+        # 5 units a merchant pays 1c over their cost each: under a 10c minimum a unit, as for one unit.
+        run(SELL + '''F.db.settings.vendorMinProfit=10
+        local q={post=1000,net=900,lost=0,tries=1,vendor=105,vendorHow='confirmed',cost=104,best='auction',value=900}
+        local one, five = w(q,1), w(q,5)
+        assert(not one.routes.vendor.pass and not five.routes.vendor.pass, five.routes.vendor.profit)
+        assert(five.routes.vendor.threshold == 50 and not five.routes.both)
+        q.cost = 90
+        assert(w(q,5).routes.vendor.pass and w(q,5).routes.both)''')
+
     def test_a_guessed_price_is_no_auction_route(self):
         run(SELL + '''local q={post=1000,net=900,guess=true,vendor=600,cost=0}
         local r=w(q,1)

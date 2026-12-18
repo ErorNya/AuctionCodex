@@ -2106,7 +2106,7 @@ end
 --   cut      the house cut (auction only)
 --   lost     the deposits expected to be lost before it sells (auction only)
 --   profit   revenue - cut - lost - cost
---   threshold  the minimum profit (auction: minProfit and minROI; vendor: vendorMinProfit)
+--   threshold  the minimum profit (auction: minProfit and minROI; vendor: vendorMinProfit a unit)
 --   pass     the route clears its threshold
 -- `both` is true when the two routes pass. nil fields mean the route cannot be judged.
 function M.sellRoutes(q, count, s)
@@ -2118,7 +2118,8 @@ function M.sellRoutes(q, count, s)
     local out = {}
     if U.finite(q.vendor) and q.vendor > 0 then
         local revenue = q.vendor * count
-        local min = limits.vendorMinProfit
+        -- vendorMinProfit is per unit (M.maxBuy, the vendor deals): each of the `count` units earns it.
+        local min = limits.vendorMinProfit * count
         out.vendor = {
             revenue = revenue,
             cost = cost,
@@ -2162,7 +2163,7 @@ end
 -- the choice is really open; an obvious one is made here:
 --   1. a vendor pays at least the auction house's profit (A) -> vendor: at once, nothing at risk;
 --   2. the auction house, counting the chance it does not sell (E, below), adds less than
---      ROUTE_GAIN of the vendor's profit (V), and at least vendorMinProfit -> vendor: not worth
+--      ROUTE_GAIN of the vendor's profit (V), and at least the vendor's threshold -> vendor: not worth
 --      the wait;
 --   3. nothing makes the auction house doubtful -> auction;
 --   4. something does (Sure under ROUTE_SURE, too few sales to trust the figures, a price war on
@@ -2197,7 +2198,7 @@ function M.routeVerdict(routes, info, s)
         out.way, out.why = "vendor", "vendor_more"
         return out
     end
-    if out.gain < math.max(M.ROUTE_GAIN * math.max(0, v.profit), M.thresholds(s).vendorMinProfit) then
+    if out.gain < math.max(M.ROUTE_GAIN * math.max(0, v.profit), v.threshold or M.thresholds(s).vendorMinProfit) then
         out.way, out.why = "vendor", "small_gain"
         return out
     end

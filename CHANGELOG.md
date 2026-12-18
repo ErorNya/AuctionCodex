@@ -49,6 +49,9 @@ All notable changes are listed here. The format follows
   house for site prices ("No character market found") or the community scan column.
 - **Sync no longer lists old duplicates as refused uploads.** A scan the data repository already
   had counts as published, and a real refusal shows for a week.
+- **The vendor minimum profit counts for each unit of a stack you hold, as Settings says.** A stack
+  passed it on its total: five units a merchant paid 5c over cost each cleared a 10c minimum, so the
+  item showed as paying both ways (AH / V) and could go to the merchant's list.
 
 ### Development
 
