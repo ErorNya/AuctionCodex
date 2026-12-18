@@ -37,6 +37,12 @@ All notable changes are listed here. The format follows
 - The selected and hovered table row reaches the right edge of the table.
 - More opens over another addon's page, and the header stays visible after leaving More.
 - On To vendor with nothing selected, **Buy first** and **Buy** no longer show together.
+- **Recipe and manual tooltips describe the recipe itself.** They showed the prices, sales and
+  advice of the item the recipe makes, because the game hands that item's link to the tooltip
+  (#15).
+- **Sync says when your own upload was refused.** "0 scans ready" now adds the data
+  repository's answer, such as a GitHub account younger than 7 days, so a refused upload no
+  longer looks like a broken download (#14).
 
 ## [3.6.0-beta.1] - 2026-12-17
 

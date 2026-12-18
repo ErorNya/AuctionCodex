@@ -376,6 +376,30 @@ end
 
 -- GetItemInfo moved to C_Item on the WoW Forever client; the global may be missing. The last three
 -- (subclass, bind type, expansion) are Retail's: the expansion decides what an item disenchants into.
+-- On WoW Forever a recipe's or manual's tooltip hands out the link of the item it makes, through
+-- GetItem and at times the data's hyperlink, while the tooltip data's id is the recipe the player
+-- points at; without this check the recipe showed the crafted item's prices (issue #15).
+function C.tooltipLink(tooltip, data)
+    local _, link = tooltip:GetItem()
+    local secret = C.secret
+    if secret(link) then
+        return nil
+    end
+    local want = type(data) == "table" and data.id or nil
+    if secret(want) or type(want) ~= "number" then
+        return type(link) == "string" and link or nil
+    end
+    if type(link) == "string" and tonumber(link:match("item:(%d+)")) == want then
+        return link
+    end
+    local hyperlink = data.hyperlink
+    if not secret(hyperlink) and type(hyperlink) == "string" and tonumber(hyperlink:match("item:(%d+)")) == want then
+        return hyperlink
+    end
+    local _, known = C.itemInfo(want)
+    return type(known) == "string" and known or "item:" .. want
+end
+
 function C.itemInfo(id)
     local get = documented(C_Item, "GetItemInfo", GetItemInfo)
     if not get then

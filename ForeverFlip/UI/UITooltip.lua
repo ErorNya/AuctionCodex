@@ -958,9 +958,9 @@ local function tooltipLines(tooltip, data)
     if prefs.tooltipShift and not (IsShiftKeyDown and IsShiftKeyDown()) then
         return
     end
-    local _, link = tooltip:GetItem()
     -- Retail 12 hides some tooltips' items (in combat, among others): a secret link cannot be read.
-    if F.Compat.secret(link) or type(link) ~= "string" then
+    local link = F.Compat.tooltipLink(tooltip, data)
+    if type(link) ~= "string" then
         return
     end
     local id = tonumber(link:match("item:(%d+)"))
