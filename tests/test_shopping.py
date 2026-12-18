@@ -24,7 +24,7 @@ class ShoppingTests(unittest.TestCase):
         UI.shopTable.rows[1]:Click()
         assert(D.search.key=='c:10' and not UI.shopBuy:IsEnabled())
         assert(UI.shopBar.glyph == 'scan-search' and UI.shopBar.summary:GetText()=='Checking live prices')
-        assert(UI.shopCheck.codexIcon and UI.shopBuy.codexIcon and not UI.shopCheck:IsEnabled())
+        assert(UI.shopCheck.ffIcon and UI.shopBuy.ffIcon and not UI.shopCheck:IsEnabled())
         assert(not lastCall('StartCommoditiesPurchase'))
         answer(); UI.refresh()
         assert(D.get('c:10','vendor') and D.buyHolding() and not D.buyHolding('c:10'))
@@ -162,16 +162,16 @@ class ShoppingTests(unittest.TestCase):
         function item:GetLeft() return 254 end
         function item:GetRight() return UI.shopQty:IsShown() and 949.72 or 1157.72 end
         UI.layoutShopEntry()
-        assert(item.codexField.art:IsShown())
+        assert(item.ffField.art:IsShown())
         item:SetText('Silk Cloth')
         assert(UI.shopMax:IsShown() and UI.shopQty:IsShown())
-        assert(not item.codexField.art:IsShown() and item.codexField.ring:IsShown())
+        assert(not item.ffField.art:IsShown() and item.ffField.ring:IsShown())
         UI.shopMax:SetText('2s')
         item:SetText('')
-        assert(not item.codexField.art:IsShown())
+        assert(not item.ffField.art:IsShown())
         UI.shopMax:SetText('')
         UI.layoutShopEntry()
-        assert(item.codexField.art:IsShown() and not UI.shopQty:IsShown())
+        assert(item.ffField.art:IsShown() and not UI.shopQty:IsShown())
         for _,e in ipairs({item, UI.hiddenItem}) do
             e:GetScript('OnEditFocusGained')(e)
             e:SetText('Ore')
@@ -191,8 +191,8 @@ class ShoppingTests(unittest.TestCase):
             function b:GetWidth() return self.width end
         end
         UI.show('shop:hidden')
-        local r, s=refresh.codexSlice, remove.codexSlice
-        assert(r.art:IsShown() and UI.hiddenRemove.codexSlice.art:IsShown())
+        local r, s=refresh.ffSlice, remove.ffSlice
+        assert(r.art:IsShown() and UI.hiddenRemove.ffSlice.art:IsShown())
         local art=s.art
         assert(art:IsShown() and art.width==99)
         UI.show('shop')

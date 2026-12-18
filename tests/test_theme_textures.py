@@ -11,7 +11,7 @@ THEME = (ADDON / "UI" / "UITheme.lua").read_text(encoding="utf-8")
 UI = "\n".join(path.read_text(encoding="utf-8") for path in (ADDON / "UI").glob("*.lua"))
 
 
-class CodexTextureTests(unittest.TestCase):
+class ThemeTextureTests(unittest.TestCase):
     def test_the_path_points_into_the_addon_media_folder(self):
         bs = chr(92) * 2
         self.assertIn(f'local PATH = "Interface{bs}AddOns{bs}ForeverFlip{bs}Media{bs}Codex-"', THEME)
@@ -162,21 +162,21 @@ class CodexTextureTests(unittest.TestCase):
             return { GetFont = function() return "Fonts\\\\FRIZQT__.TTF", size, "" end }
         end
         GameFontDisableLarge, GameFontHighlight, GameFontNormalSmall = gameFont(16), gameFont(12), gameFont(10)
-        CodexOffLarge, CodexTestFace, CodexGoldSmall = nil, nil, nil
+        ForeverFlipOffLarge, ForeverFlipTestFace, ForeverFlipGoldSmall = nil, nil, nil
         local theme = ForeverFlip.UI.theme
         local name = theme.fontName("GameFontDisableLarge")
-        assert(name == "CodexOffLarge", tostring(name))
+        assert(name == "ForeverFlipOffLarge", tostring(name))
         local f = fonts[name]
         -- An English client gets the addon's Inter in the game font's size.
         assert(f.file == theme.INTER and f.size == 16, "Inter in the game's size: " .. tostring(f.file))
         assert(f.color, "in the theme's colour")
-        local sized = theme.face("CodexTestFace", 13, { 1, 1, 1 })
-        assert(sized == fonts.CodexTestFace and sized.size == 13 and sized.file == theme.INTER)
+        local sized = theme.face("ForeverFlipTestFace", 13, { 1, 1, 1 })
+        assert(sized == fonts.ForeverFlipTestFace and sized.size == 13 and sized.file == theme.INTER)
         -- A client whose letters Inter lacks keeps the game's face.
         local locale = GetLocale
         GetLocale = function() return "zhCN" end
-        CodexTestFace = nil
-        local native = theme.face("CodexTestFace", 13, { 1, 1, 1 })
+        ForeverFlipTestFace = nil
+        local native = theme.face("ForeverFlipTestFace", 13, { 1, 1, 1 })
         GetLocale = locale
         assert(native.file == "Fonts\\\\FRIZQT__.TTF", tostring(native.file))
         -- Asked again, the copy is left as it is: setting it again made the game redraw every string
@@ -198,17 +198,17 @@ class CodexTextureTests(unittest.TestCase):
         local reads = 0
         function tip:GetItem() reads=reads+1; return "Item", "item:71" end
         UI.tipShow(tip)
-        assert(reads==0 and not rawget(tip,"codexIcon"))
+        assert(reads==0 and not rawget(tip,"ffIcon"))
         UI.tipShow(tip, true)
-        assert(tip.codexIcon:IsShown() and tip.codexIconRim:IsShown())
+        assert(tip.ffIcon:IsShown() and tip.ffIconRim:IsShown())
         -- No OnHide or OnTooltipCleared when a new owner takes over.
         UI.tipShow(tip)
-        assert(reads==1 and not tip.codexIcon:IsShown() and not tip.codexIconRim:IsShown())
+        assert(reads==1 and not tip.ffIcon:IsShown() and not tip.ffIconRim:IsShown())
         UI.tipShow(tip, true)
-        assert(tip.codexIcon:IsShown())
+        assert(tip.ffIcon:IsShown())
         function tip:GetItem() error("restricted") end
         UI.tipShow(tip, true)
-        assert(not tip.codexIcon:IsShown() and not tip.codexIconRim:IsShown())
+        assert(not tip.ffIcon:IsShown() and not tip.ffIconRim:IsShown())
         """)
 
     def test_shared_tooltip_and_popup_restore_the_game_art_after_use(self):
@@ -226,13 +226,13 @@ class CodexTextureTests(unittest.TestCase):
         tip.HookScript = tip.SetScript
         local border = native(tip, "NineSlice", 0.7)
         theme.tooltip(tip)
-        assert(border:GetAlpha() == 0 and tip.codexSurface.art.mid:IsShown())
+        assert(border:GetAlpha() == 0 and tip.ffSurface.art.mid:IsShown())
         theme.tooltip(tip)  -- a refresh may redraw the same item
         tip.scripts.OnTooltipCleared(tip)
-        assert(border:GetAlpha() == 0.7 and not tip.codexSurface.art.mid:IsShown())
+        assert(border:GetAlpha() == 0.7 and not tip.ffSurface.art.mid:IsShown())
         theme.tooltip(tip)
         tip.scripts.OnHide(tip)
-        assert(border:GetAlpha() == 0.7 and not tip.codexSurface.art.mid:IsShown())
+        assert(border:GetAlpha() == 0.7 and not tip.ffSurface.art.mid:IsShown())
         local dialog, button = CreateFrame("Frame"), CreateFrame("Button")
         dialog.HookScript, button.HookScript = dialog.SetScript, button.SetScript
         dialog.Buttons = { button }
@@ -240,7 +240,7 @@ class CodexTextureTests(unittest.TestCase):
         local plate = native(button, "normal", 0.8)
         button.GetNormalTexture = function() return plate end
         theme.popup(dialog, true)
-        local style = dialog.codexSurface.buttons[button]
+        local style = dialog.ffSurface.buttons[button]
         assert(background:GetAlpha() == 0 and plate:GetAlpha() == 0)
         assert(style.plate.name == "btn-red" and style.plate.m:IsShown())
         dialog.scripts.OnHide(dialog)
@@ -285,8 +285,8 @@ class CodexTextureTests(unittest.TestCase):
         assert(UI.win.view=="codex" and alpha==0 and scale==.85, 'the game frame stays hidden behind the setup')
         assert(#points==1 and points[1][1]=="TOPLEFT" and points[1][2]==UIParent
             and points[1][3]=="TOPRIGHT" and points[1][4] > 0)
-        assert(not rawget(house,"codexBg") and not rawget(house,"codexMoney") and not styled)
-        assert(not rawget(tab,"codexTabPlate") and not rawget(tab,"codexUp"))
+        assert(not rawget(house,"ffBg") and not rawget(house,"ffMoney") and not styled)
+        assert(not rawget(tab,"ffTabPlate") and not rawget(tab,"ffUp"))
         UI.welcomeFrame.close:Click()
         assert(UI.frame:IsShown() and UI.win.frame:IsShown() and not UI.welcomeFrame:IsShown())
         assert(UI.summary:GetText():find("Not scanned") and UI.summary:GetText():find("Auctions: 0"))
@@ -308,7 +308,7 @@ class CodexTextureTests(unittest.TestCase):
             local T = ForeverFlip.UI.theme
             local f = CreateFrame("Frame")
             T.panel(f, T.rgb.panel, T.rgb.line)
-            local bg, edge = f.codexBg, f.codexEdge[1]
+            local bg, edge = f.ffBg, f.ffEdge[1]
             for _, region in ipairs({bg, edge}) do
                 function region:SetAlpha(a) self.alpha = a end
                 function region:GetAlpha() return self.alpha end
@@ -316,7 +316,7 @@ class CodexTextureTests(unittest.TestCase):
             T.bare(f)
             assert(bg:GetAlpha() == 0 and edge:GetAlpha() == 0)
             T.panel(f)
-            assert(f.codexBg == bg and f.codexEdge[1] == edge and #f.codexEdge == 1)
+            assert(f.ffBg == bg and f.ffEdge[1] == edge and #f.ffEdge == 1)
             assert(bg:GetAlpha() == 1 and edge:GetAlpha() == 1)
             T.panel(f, T.rgb.panel2, false)
             assert(not edge:IsShown())
@@ -339,20 +339,20 @@ class CodexTextureTests(unittest.TestCase):
             local function draw(full)
                 UI.theme.cardRules(card, card, true, nil, nil, full)
                 local visible = 0
-                for _, t in pairs(card.codexRules) do
+                for _, t in pairs(card.ffRules) do
                     if type(t) == "table" and t:IsShown() then visible = visible + 1 end
                 end
                 return visible
             end
             assert(draw(false) == 4)
-            local first = card.codexRules[1]
+            local first = card.ffRules[1]
             assert(draw(true) == 3)
             width = 700
             assert(draw(false) == 3)
             y = -5
             assert(draw(false) == 0)
             x, y, width = 248, 150, 913
-            assert(draw(false) == 4 and card.codexRules[1] == first)
+            assert(draw(false) == 4 and card.ffRules[1] == first)
             UI.theme.houseRules(card, card, 299, 133, 1417, 841, true)
             assert(not first:IsShown())
         """)
@@ -375,13 +375,13 @@ class CodexTextureTests(unittest.TestCase):
             row.GetRight = function() return 368 end
             T.cardRules(row, row, false, 34)
             T.chipCount(row, 12)
-            local count, edges = row.codexBadge.text, row.codexRules
+            local count, edges = row.ffBadge.text, row.ffRules
             function count:SetTextColor(r, g, b) self.color = {r, g, b} end
-            row.codexPaint(false)
+            row.ffPaint(false)
             assert(edges.startCap:IsShown() and edges.endCap:IsShown())
             function edges.startCap:SetTexCoord(u, r, v, b) self.region = {u, r, v, b} end
             function edges.endCap:SetTexCoord(u, r, v, b) self.region = {u, r, v, b} end
-            row.codexPaint(false)
+            row.ffPaint(false)
             local function checkSlot(region, boundary, kind)
                 local slot = (boundary - 303) * 3 + kind
                 assert(region[1] * 1024 == 1 + (slot % 113) * 9)
@@ -391,30 +391,30 @@ class CodexTextureTests(unittest.TestCase):
             checkSlot(edges.startCap.region, 303, 0)
             checkSlot(edges.endCap.region, 425, 1)
             assert(count.color and count.color[1] == T.rgb.dim[1])
-            row.codexPaint(true)
+            row.ffPaint(true)
             checkSlot(edges.startCap.region, 303, 2)
             row.GetRight = function() return 20 + 1417 * 1180 / 1440 end
             T.cardRules(row, row, false, 34)
-            row.codexPaint(true)
+            row.ffPaint(true)
             checkSlot(edges.endCap.region, 1417, 1)
             row.GetRight = function() return 1200 end
             T.cardRules(row, row, false, 34)
-            row.codexPaint(true)
-            assert(not edges.startCap:IsShown() and not edges.endCap:IsShown() and row.codexBar:IsShown())
+            row.ffPaint(true)
+            assert(not edges.startCap:IsShown() and not edges.endCap:IsShown() and row.ffBar:IsShown())
             row.GetRight = function() return 368 end
             T.cardRules(row, row, false, 34)
             F.db.settings.accent = "emerald"
             T.applyPreferences()
             assert(not edges.startCap:IsShown() and not edges.endCap:IsShown())
-            assert(row.codexBar:IsShown() and count.color[1] == T.rgb.word[1])
+            assert(row.ffBar:IsShown() and count.color[1] == T.rgb.word[1])
             F.db.settings.accent = "violet"
             T.applyPreferences()
-            assert(edges.startCap:IsShown() and not row.codexBar:IsShown())
+            assert(edges.startCap:IsShown() and not row.ffBar:IsShown())
             assert(count.color[1] == T.rgb.word[1])
             height = 36
             T.cardRules(row, row, false, 34)
-            row.codexPaint(true)
-            assert(not edges.startCap:IsShown() and row.codexBar:IsShown())
+            row.ffPaint(true)
+            assert(not edges.startCap:IsShown() and row.ffBar:IsShown())
         """)
 
     def test_toolbar_slices_follow_state_size_and_accent(self):
@@ -424,7 +424,7 @@ class CodexTextureTests(unittest.TestCase):
             local w, h = 194, 36
             b.GetWidth = function() return w end
             b.GetHeight = function() return h end
-            local s = b.codexSlice
+            local s = b.ffSlice
             s:show(true)
             assert(s.art:IsShown() and not s.m:IsShown() and not s.ring:IsShown())
             s:set("btn-blue-off")
@@ -450,7 +450,7 @@ class CodexTextureTests(unittest.TestCase):
             b.GetWidth = function() return 131 end
             b.GetHeight = function() return 36 end
             b:SetEnabled(false)
-            local s = b.codexSlice
+            local s = b.ffSlice
             s:set("btn-off")
             s:show(true)
             assert(not b:IsEnabled() and s.art:IsShown() and not s.m:IsShown())
@@ -469,7 +469,7 @@ class CodexTextureTests(unittest.TestCase):
             b.GetHeight = function() return 18.45 end
             local s = T.box(b, "BACKGROUND", 0, "chart-on")
             local function draw(span)
-                card.codexRules = { origin = 604, width = span }
+                card.ffRules = { origin = 604, width = span }
                 T.chartButton(b, s, 1, card)
                 s:show(true)
             end
@@ -501,7 +501,7 @@ class CodexTextureTests(unittest.TestCase):
             local F, UI = ForeverFlip, ForeverFlip.UI
             UI.show("settings")
             local check = UI.strategySwitches.allFlip
-            local art = check.codexSwitch.texture
+            local art = check.ffSwitch.texture
             local x, y
             art.SetTexCoord = function(_, left, right, top, bottom)
                 assert((right - left) * 512 == 44 and (bottom - top) * 512 == 26)
@@ -524,9 +524,9 @@ class CodexTextureTests(unittest.TestCase):
             assert(limits:IsVisible() and limits:IsEnabled())
             limits:Click()
             assert(UI.settingFrames.safety:IsVisible() and UI.settingsBar:IsVisible())
-            assert(UI.saveButton.codexSlice.on)
+            assert(UI.saveButton.ffSlice.on)
             UI.show("settings:data")
-            assert(UI.resetDataButton.codexSlice.on and UI.resetSettingsButton.codexSlice.on)
+            assert(UI.resetDataButton.ffSlice.on and UI.resetSettingsButton.ffSlice.on)
         """)
 
     def test_settings_shortcuts_use_the_keycap_fallback_when_resized(self):

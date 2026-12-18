@@ -160,17 +160,17 @@ class TableTests(unittest.TestCase):
         local price=t.rows[1].cols[n-1]
         local list={a,b,z}
         t.window(list)
-        assert(price.codexRight>0 and not t.bar:IsShown())
+        assert(price.ffRight>0 and not t.bar:IsShown())
         t.setSort(n,true)
         assert(t.headers[n].Arrow:IsShown())
         for i=4,#t.rows+1 do list[i]=a end
         t.window(list)
-        assert(price.codexRight==-6 and t.bar:IsShown())
+        assert(price.ffRight==-6 and t.bar:IsShown())
         t.setSort(1,false)
         t.window({})
         assert(not t.headers[n].Arrow:IsShown() and not t.bar:IsShown())
         t.window({b})
-        assert(price.codexRight>0 and not t.bar:IsShown())
+        assert(price.ffRight>0 and not t.bar:IsShown())
         """)
 
     def test_all_filters_preserve_dedicated_routes_and_order(self):
@@ -223,19 +223,19 @@ class TableTests(unittest.TestCase):
         local first=t.rows[1]
         local meter=first.sureBar.track
         local price=first.cols[2]
-        local width,edge=t.headers[3].columnWidth,price.codexRight
+        local width,edge=t.headers[3].columnWidth,price.ffRight
         local sure=first.cols[6]
         local original=sure:GetSize()
         for i=1,3 do
             UI.show("deals:flip")
             assert(UI.dealView()==t and keys()=="c:20")
-            assert(t.headers[3].columnWidth~=width and price.codexRight~=edge)
-            assert(sure:GetSize()==sure.codexWidth-UI.SURE_BAR-7)
+            assert(t.headers[3].columnWidth~=width and price.ffRight~=edge)
+            assert(sure:GetSize()==sure.ffWidth-UI.SURE_BAR-7)
             assert(first.sureBar.track==meter)
             UI.show("deals:vendor")
             assert(UI.dealView()==UI.vendorTable and keys()=="c:10,c:30")
             UI.show("deals:all")
-            assert(UI.dealView()==t and price.codexRight==edge)
+            assert(UI.dealView()==t and price.ffRight==edge)
             assert(t.headers[3].columnWidth==width and sure:GetSize()==original)
             assert(first.sureBar.track==meter and D.list[1]==z)
         end

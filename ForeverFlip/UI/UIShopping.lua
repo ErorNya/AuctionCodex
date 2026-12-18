@@ -255,8 +255,8 @@ function UI.createShoppingActions(p, list)
         UI.hoverOnly(label)
         return label
     end
-    bar.summary = line(9, "CodexShopSummary", "white")
-    bar.detail = line(-9, "CodexShopDetail", "muted")
+    bar.summary = line(9, "ForeverFlipShopSummary", "white")
+    bar.detail = line(-9, "ForeverFlipShopDetail", "muted")
     function bar.layout(selected)
         if bar.expanded ~= selected then
             bar.expanded = selected
@@ -397,14 +397,14 @@ local function window()
         label:SetWordWrap(false)
         return label
     end
-    w.title = caption(-14, 44, theme.text("CodexReviewTitle", 16, colors.white))
-    w.summary = caption(-45, 18, theme.text("CodexReviewSummary", 12, colors.soft))
+    w.title = caption(-14, 44, theme.text("ForeverFlipReviewTitle", 16, colors.white))
+    w.summary = caption(-45, 18, theme.text("ForeverFlipReviewSummary", 12, colors.soft))
     w.summary:SetWordWrap(true)
     w.empty = text(w, "GameFontHighlight")
-    w.empty:SetFontObject(theme.text("CodexSellerEmpty", 14, colors.white))
+    w.empty:SetFontObject(theme.text("ForeverFlipSellerEmpty", 14, colors.white))
     w.empty:SetPoint("TOP", w, "TOP", 0, -HEADER - 20)
     w.help = text(w, "GameFontHighlightSmall")
-    w.help:SetFontObject(theme.text("CodexSellerHelp", 12, colors.muted))
+    w.help:SetFontObject(theme.text("ForeverFlipSellerHelp", 12, colors.muted))
     w.help:SetPoint("TOP", w.empty, "BOTTOM", 0, -9)
     w.help:SetWidth(SELLER_WIDTH - 48)
     w.help:SetWordWrap(true)
@@ -431,8 +431,8 @@ local function window()
         b:SetPoint("RIGHT", w, "TOPRIGHT", -18, y - ROW / 2)
         b:SetHeight(28)
         local row = {
-            title = caption(y - 6, 204, theme.text("CodexReviewRow", 13, colors.white)),
-            info = caption(y - 23, 204, theme.text("CodexReviewDetail", 11, colors.muted)),
+            title = caption(y - 6, 204, theme.text("ForeverFlipReviewRow", 13, colors.white)),
+            info = caption(y - 23, 204, theme.text("ForeverFlipReviewDetail", 11, colors.muted)),
             button = b,
             line = rule(y - ROW),
         }
@@ -762,12 +762,12 @@ local function suggestFrame(entry)
         row.icon:SetSize(18, 18)
         row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
         row.name = text(row, "GameFontHighlightSmall")
-        row.name:SetFontObject(T.text("CodexSuggestName", 12, C.white))
+        row.name:SetFontObject(T.text("ForeverFlipSuggestName", 12, C.white))
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
         row.price = text(row, "GameFontHighlightSmall")
-        row.price:SetFontObject(T.text("CodexSuggestPrice", 11.5, C.soft))
+        row.price:SetFontObject(T.text("ForeverFlipSuggestPrice", 11.5, C.soft))
         row.price:SetPoint("RIGHT", row, "RIGHT", -8, 0)
         row.price:SetJustifyH("RIGHT")
         row.name:SetPoint("RIGHT", row.price, "LEFT", -10, 0)

@@ -28,7 +28,7 @@ end
 local function segment(label)
     for _, w in ipairs(widgets) do
         if w.kind == "FontString" and w:GetText() == label and w.parent.kind == "Button"
-            and rawget(w.parent, "codexBg") then return w.parent end
+            and rawget(w.parent, "ffBg") then return w.parent end
     end
     error("missing segment " .. label)
 end
@@ -40,7 +40,7 @@ class SettingsPixelTests(unittest.TestCase):
         run(PIXELS + """
             UI.show("settings")
             local check = UI.strategySwitches.allFlip
-            local art = check.codexSwitch.texture
+            local art = check.ffSwitch.texture
             local track, knob = texture(check, 36, 20), texture(check, 15, 15)
             local draft, slider
             for _, edit in ipairs(UI.settingBoxes) do
@@ -100,10 +100,10 @@ class SettingsPixelTests(unittest.TestCase):
             end
             scale(1)
             checkSheet(true)
-            assert(not coins.codexBg:IsShown() and not letters.codexBg:IsShown())
+            assert(not coins.ffBg:IsShown() and not letters.ffBg:IsShown())
             scale(1.098)
             checkSheet(false)
-            assert(coins.codexBg:IsShown() and not letters.codexBg:IsShown())
+            assert(coins.ffBg:IsShown() and not letters.ffBg:IsShown())
             letters:Click()
             simple:Click()
             swatches[2]:Click()
@@ -113,11 +113,11 @@ class SettingsPixelTests(unittest.TestCase):
             for _, size in ipairs({.75, 1.464, 1, 1.098}) do
                 scale(size)
                 checkSheet(size == 1)
-                assert(not coins.codexBg:IsShown())
+                assert(not coins.ffBg:IsShown())
                 for _, b in ipairs({letters, simple}) do
-                    assert(b:IsEnabled() and b.codexBg:IsShown() == (size ~= 1))
-                    assert(math.abs(b.codexEdge.width * size - 1) < .001)
-                    for _, line in ipairs(b.codexEdge) do
+                    assert(b:IsEnabled() and b.ffBg:IsShown() == (size ~= 1))
+                    assert(math.abs(b.ffEdge.width * size - 1) < .001)
+                    for _, line in ipairs(b.ffEdge) do
                         assert(line:IsShown() == (size ~= 1))
                     end
                 end
@@ -136,7 +136,7 @@ class SettingsPixelTests(unittest.TestCase):
             local width = b.width
             for _, size in ipairs({1, 1.098, 1}) do
                 scale(size)
-                assert(b.width == width and b.codexBg:IsShown())
+                assert(b.width == width and b.ffBg:IsShown())
             end
         """)
 
@@ -160,8 +160,8 @@ class SettingsPixelTests(unittest.TestCase):
                 UI.setPixelPerfect(on)
                 UI.theme.panelRule(rule, coins.parent, 36)
                 assert(UI.theme.nativePixels(coins) and UI.theme.filteredArt(coins) ~= on)
-                assert(palette:IsShown() ~= on and coins.codexBg:IsShown() == on)
-                assert(check.codexSwitch.texture:IsShown() ~= on)
+                assert(palette:IsShown() ~= on and coins.ffBg:IsShown() == on)
+                assert(check.ffSwitch.texture:IsShown() ~= on)
                 assert(rule.h == (on and 1 or 5) and divider.h == (on and 1 or 5))
                 assert(shop.width >= #"Shopping list" * CHAR_WIDTH + 14)
                 assert(draft:GetText() == "13s")
@@ -182,12 +182,12 @@ class SettingsPixelTests(unittest.TestCase):
                 _G[key] = f
                 return f
             end
-            local heading = T.tracked("CodexCardHead", 9.25, T.rgb.white)
-            local label = T.text("CodexSettingLabel", 12)
-            local pref = T.face("CodexPreference", 10, T.rgb.white)
-            local desc = T.text("CodexSettingDescription", 10)
-            local button = T.text("CodexBtnPrimary", 12)
-            local status = T.statusFont("CodexStatus", 11.9)
+            local heading = T.tracked("ForeverFlipCardHead", 9.25, T.rgb.white)
+            local label = T.text("ForeverFlipSettingLabel", 12)
+            local pref = T.face("ForeverFlipPreference", 10, T.rgb.white)
+            local desc = T.text("ForeverFlipSettingDescription", 10)
+            local button = T.text("ForeverFlipBtnPrimary", 12)
+            local status = T.statusFont("ForeverFlipStatus", 11.9)
             local original = label.file
             for _,on in ipairs({true, false, true, false}) do
                 F.db.settings.pixelPerfect = on
@@ -205,7 +205,7 @@ class SettingsPixelTests(unittest.TestCase):
             scale(.81)
             assert(math.abs(label.size * .81 - 11) < .001)
             GetLocale = function() return "koKR" end
-            local fallback = T.text("CodexSettingFallback", 12)
+            local fallback = T.text("ForeverFlipSettingFallback", 12)
             assert(fallback.file ~= T.INTER and fallback.file ~= T.INTER_BOLD)
         """)
 
@@ -220,7 +220,7 @@ class SettingsPixelTests(unittest.TestCase):
             local chip = UI.chips[1].row
             local knob = texture(UI.strategySwitches.allFlip, 15, 15)
             local icons = {
-                {nav.codexNavIcon, 18}, {chip.codexNavIcon, 14}, {panel.headingIcon, 16},
+                {nav.ffNavIcon, 18}, {chip.ffNavIcon, 14}, {panel.headingIcon, 16},
                 {UI.win.tabs.buy.icon, 14}, {UI.win.mode.icon, 16}, {UI.win.close.icon, 16},
             }
             for _, pair in ipairs(icons) do
@@ -234,7 +234,7 @@ class SettingsPixelTests(unittest.TestCase):
                 UI.setPixelPerfect(on)
                 T.refreshIcons()
                 assert(knob.width == (on and 16 or 15) and knob.height == knob.width)
-                assert(nav.codexNavWash ~= on and nav.codexBar:IsShown() == on)
+                assert(nav.ffNavWash ~= on and nav.ffBar:IsShown() == on)
                 if on then
                     for _, pair in ipairs(icons) do
                         local icon, side = pair[1], pair[2]
@@ -244,7 +244,7 @@ class SettingsPixelTests(unittest.TestCase):
                     end
                     assert(chip.width == math.floor(chip.width))
                 else
-                    assert(nav.codexNavIcon.width == 22 and not T.scaledIcons[nav.codexNavIcon])
+                    assert(nav.ffNavIcon.width == 22 and not T.scaledIcons[nav.ffNavIcon])
                     assert(panel.headingIcon.width == 14 and UI.win.mode.icon.width == 19)
                 end
             end
@@ -310,7 +310,7 @@ class SettingsPixelTests(unittest.TestCase):
                         assert(UI.chipBar:GetHeight() == expectedHeight)
                         local right = 0
                         for i, row in ipairs(rows) do
-                            local icon, count = row.codexNavIcon, row.codexBadge.text
+                            local icon, count = row.ffNavIcon, row.ffBadge.text
                             assert(row.x == math.floor(row.x) and row.width == math.floor(row.width))
                             assert(row.y == (grid and i > 5 and 34 or 0))
                             assert(row.height == (i == 1 and expectedHeight or 28))

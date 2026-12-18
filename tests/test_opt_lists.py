@@ -72,7 +72,7 @@ class OptimizedListTests(unittest.TestCase):
         local layout, count = UI.layoutChips, 0
         function UI.layoutChips(chips) count = count + 1; return layout(chips) end
         UI.show('deals:vendor')
-        assert(count == 1 and UI.menuKids['deals:vendor'].codexBadge.text:GetText() == '60')
+        assert(count == 1 and UI.menuKids['deals:vendor'].ffBadge.text:GetText() == '60')
         local original = D.visible
         D.visible = function() error('settings queried hidden Deals') end
         UI.show('settings:display')
@@ -85,7 +85,7 @@ class OptimizedListTests(unittest.TestCase):
         assert(UI.bulkButton:IsEnabled())
         local scope, keys = UI.statusTargets()
         assert(scope == 'deals:all' and #keys == 1 and keys[1] == 'c:10')
-        assert(UI.menuKids['deals:all'].codexBadge.text:GetText() == '1')
+        assert(UI.menuKids['deals:all'].ffBadge.text:GetText() == '1')
         """)
 
     def test_simple_formats_visible_rows_and_retains_offscreen_selection(self):

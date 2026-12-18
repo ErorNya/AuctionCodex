@@ -34,7 +34,7 @@ class SellLineTests(unittest.TestCase):
         local card=view.sellList
         for _,value in ipairs({false,true,false}) do
             sharp=value
-            win.frame.codexScaleChanged()
+            win.frame.ffScaleChanged()
             assert(view.sharpCards==sharp and card.filteredSurface==sharp)
             assert(card.plainFill:IsShown()~=sharp)
             assert(card.material[1]:IsShown()==sharp)

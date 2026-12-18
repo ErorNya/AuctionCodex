@@ -100,12 +100,12 @@ end
 local function cardHeading(c, title, mid)
     local t = snap(c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
     if UI.theme.tracked then
-        t:SetFontObject(UI.theme.tracked("CodexCardHead", 9.25, UI.theme.rgb.word) or "GameFontNormalSmall")
+        t:SetFontObject(UI.theme.tracked("ForeverFlipCardHead", 9.25, UI.theme.rgb.word) or "GameFontNormalSmall")
     end
     local symbol = sectionIcons[title]
     if symbol then
         local icon = c:CreateTexture(nil, "OVERLAY")
-        icon.codex = true
+        icon.ff = true
         UI.theme.asset(icon, "icon-" .. symbol, 14, 16)
         icon:SetPoint("LEFT", c, "TOPLEFT", 13, mid - 1)
         local ink = UI.theme.rgb.word
@@ -169,7 +169,7 @@ local function card(p, title, side, y, rows, step)
     })[title]
     if subtitle then
         local note = text(c, "GameFontHighlightSmall")
-        note:SetFontObject(UI.theme.text("CodexCardNote", 10, UI.theme.rgb.dim))
+        note:SetFontObject(UI.theme.text("ForeverFlipCardNote", 10, UI.theme.rgb.dim))
         note:SetPoint("RIGHT", c, "TOPRIGHT", -15, -head / 2 - 1.5)
         note:SetText(L(subtitle))
         note:SetWordWrap(false)
@@ -192,7 +192,7 @@ local function card(p, title, side, y, rows, step)
             return mid
         end
         local name = snap(text(c, "GameFontHighlight"))
-        name:SetFontObject(UI.theme.text("CodexSettingLabel", 12, UI.theme.rgb.white))
+        name:SetFontObject(UI.theme.text("ForeverFlipSettingLabel", 12, UI.theme.rgb.white))
         name:SetPoint("TOPLEFT", c, "TOPLEFT", 16, mid + (wrap and 23 or about and 15 or 7))
         name:SetPoint("RIGHT", c, "RIGHT", -110, 0)
         name:SetJustifyH("LEFT")
@@ -201,7 +201,7 @@ local function card(p, title, side, y, rows, step)
         local a
         if about then
             a = snap(text(c, "GameFontHighlightSmall"))
-            a:SetFontObject(UI.theme.text("CodexSettingDescription", 10, UI.theme.rgb.white))
+            a:SetFontObject(UI.theme.text("ForeverFlipSettingDescription", 10, UI.theme.rgb.white))
             a:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, wrap and -1 or -2)
             a:SetPoint("RIGHT", c, "RIGHT", -110, 0)
             a:SetJustifyH("LEFT")
@@ -309,7 +309,7 @@ local function cardBox(c, f)
     local mid, caption, about = c.row(f[2], description, wrap)
     local e = snap(editbox(c, 80))
     -- Keep precise keyboard entry. Only show the input surround while editing.
-    local field = rawget(e, "codexField")
+    local field = rawget(e, "ffField")
     if field and e.HookScript then
         local function outline(visible)
             field.m:SetShown(visible)
@@ -363,7 +363,7 @@ local function cardBox(c, f)
     local groove = UI.theme.rect(track, "BORDER", 0, { 0.22, 0.22, 0.22 })
     fill:SetPoint("LEFT", rail, "LEFT", 0, 0)
     local handle = track:CreateTexture(nil, "OVERLAY")
-    handle.codex = true
+    handle.ff = true
     handle:SetTexture("Interface\\AddOns\\ForeverFlip\\Media\\Codex-dot", nil, nil, "TRILINEAR")
     handle:SetSize(13, 13)
     local radius = 6
@@ -455,7 +455,7 @@ local function settingSwitch(c, mid, checked)
         function art:paint(on, filtered)
             if not self.texture then
                 local t = box:CreateTexture(nil, "ARTWORK")
-                t.codex = true
+                t.ff = true
                 t:SetTexture(UI.theme.PATH .. "switch")
                 t:SetSize(44, 26)
                 t:SetPoint(
@@ -471,7 +471,7 @@ local function settingSwitch(c, mid, checked)
             self.texture:SetTexCoord(x / 512, (x + 44) / 512, v / 512, (v + 26) / 512)
             self.texture:SetShown(filtered)
         end
-        box.codexSwitch = art
+        box.ffSwitch = art
     end
     UI.skin("check", box)
     box:SetChecked(checked)
@@ -585,7 +585,7 @@ local function presetStrip(p)
     p.columnEnds = { strip.contentHeight, strip.contentHeight }
     local rgb = UI.theme.rgb
     local status = text(strip, "GameFontHighlightSmall")
-    status:SetFontObject(UI.theme.strong("CodexProfileStatus", 12, rgb.word))
+    status:SetFontObject(UI.theme.strong("ForeverFlipProfileStatus", 12, rgb.word))
     status:SetPoint("RIGHT", strip, "TOPRIGHT", -15, -UI.SET_HEAD / 2)
     UI.presetButtons = {}
     local function layout(_, width)
@@ -624,10 +624,10 @@ local function presetStrip(p)
             return label
         end
         local spec, title = UI.PRESETS[name], L(UI.PRESET_LABELS[name])
-        local label = line(33, 13, UI.theme.strong("CodexProfileName", 12, rgb.white), title)
-        line(12, 36, UI.theme.text("CodexProfileDetail", 11, rgb.muted), L(profiles[name][2]))
+        local label = line(33, 13, UI.theme.strong("ForeverFlipProfileName", 12, rgb.white), title)
+        line(12, 36, UI.theme.text("ForeverFlipProfileDetail", 11, rgb.muted), L(profiles[name][2]))
         local summary = string.format(L("%d%% ROI · %d%% per deal"), spec.minROI * 100, spec.spendShare * 100)
-        line(12, 63, UI.theme.text("CodexProfileNumbers", 11, rgb.soft), summary)
+        line(12, 63, UI.theme.text("ForeverFlipProfileNumbers", 11, rgb.soft), summary)
         function b.select(on)
             tint:SetShown(on)
             edge:SetShown(on)
@@ -841,7 +841,7 @@ end
 local function metric(c, label, key)
     local mid = c.row(label)
     local value = text(c, "GameFontHighlight")
-    value:SetFontObject(UI.theme.statusFont("CodexMetric", 13, UI.theme.rgb.word))
+    value:SetFontObject(UI.theme.statusFont("ForeverFlipMetric", 13, UI.theme.rgb.word))
     value:SetPoint("RIGHT", c, "TOPRIGHT", -16, mid)
     UI.scanMetrics[key] = value
 end
@@ -1378,7 +1378,7 @@ function UI.createKeySettings(p)
         key:SetPoint("RIGHT", shortcuts, "TOPRIGHT", -16, y)
         local surface = UI.theme.box(key, "BACKGROUND", 0, "keycap")
         local cap = key:CreateTexture(nil, "BACKGROUND")
-        cap.codex = true
+        cap.ff = true
         cap:SetTexture(UI.theme.PATH .. "switch")
         local v = (10 + i) * 32 + 1
         cap:SetTexCoord(151 / 512, 233 / 512, v / 512, (v + 29) / 512)
@@ -1395,7 +1395,7 @@ function UI.createKeySettings(p)
             end)
         end
         local label = text(key, "GameFontHighlightSmall")
-        label:SetFontObject(UI.theme.mono("CodexLocalKey", 10.5, UI.theme.rgb.white))
+        label:SetFontObject(UI.theme.mono("ForeverFlipLocalKey", 10.5, UI.theme.rgb.white))
         label:SetPoint("CENTER", key, "CENTER", 0, 1)
         label:SetText(spec[2])
     end
@@ -1406,7 +1406,7 @@ function UI.createKeySettings(p)
     UI.keyText:SetPoint("TOPRIGHT", how, "TOPRIGHT", -16, -UI.SET_HEAD - 12)
     UI.keyText:SetJustifyH("LEFT")
     UI.keyText:SetSpacing(5)
-    UI.keyText:SetFontObject(UI.theme.text("CodexKeyHint", 12, UI.theme.rgb.muted))
+    UI.keyText:SetFontObject(UI.theme.text("ForeverFlipKeyHint", 12, UI.theme.rgb.muted))
     UI.keyText:SetText(
         L(
             "Click a button, then press the key (with Shift, Ctrl or Alt if you like). Right-click clears a key; Escape cancels. The same keys are in the game's Key Bindings window under AddOns."
@@ -1572,10 +1572,10 @@ local function shareLine(n, height)
         row.label = text(p, "GameFontNormal")
         row.label:SetWidth(width - 8)
         row.label:SetWordWrap(false)
-        row.label:SetFontObject(UI.theme.statusFont("CodexShareLabel", 12, UI.theme.rgb.word))
+        row.label:SetFontObject(UI.theme.statusFont("ForeverFlipShareLabel", 12, UI.theme.rgb.word))
         row.value = text(p, "GameFontHighlight")
         row.value:SetWordWrap(false)
-        row.value:SetFontObject(UI.theme.text("CodexShareValue", 12, UI.theme.rgb.white))
+        row.value:SetFontObject(UI.theme.text("ForeverFlipShareValue", 12, UI.theme.rgb.white))
         UI.shareLines[n] = row
     end
     if row.height ~= height then
@@ -1968,7 +1968,7 @@ function UI.createGeneralSettings(p, safety, presets, parent)
     UI.presetTrading:SetPoint("RIGHT", UI.saveButton, "LEFT", -8, 0)
     UI.presetTrading:SetHeight(33)
     UI.draftLabel = text(bar, "GameFontHighlightSmall")
-    UI.draftLabel:SetFontObject(UI.theme.text("CodexSettingDraft", 11, UI.theme.rgb.muted))
+    UI.draftLabel:SetFontObject(UI.theme.text("ForeverFlipSettingDraft", 11, UI.theme.rgb.muted))
     UI.draftLabel:SetPoint("LEFT", bar, "LEFT", 15, 0)
     UI.draftLabel:SetPoint("RIGHT", UI.presetTrading, "LEFT", -14, 0)
     UI.draftLabel:SetJustifyH("LEFT")
@@ -2140,7 +2140,7 @@ local function choiceArt(c, key, mid, used)
         height = 38
     end
     local t = c:CreateTexture(nil, "ARTWORK")
-    t.codex = true
+    t.ff = true
     t:SetTexture(UI.theme.PATH .. "switch")
     t:SetSize(width, height)
     local center = 183 * scaleY - c.designTop - mid
@@ -2212,7 +2212,7 @@ local function scaleControl(c)
     info:SetPoint("RIGHT", down, "LEFT", -8, 0)
     local resolution = text(c, "GameFontHighlightSmall")
     resolution:SetPoint("RIGHT", c, "TOPRIGHT", -16, -UI.SET_HEAD / 2)
-    resolution:SetFontObject(UI.theme.mono("CodexSettingResolution", 12, UI.theme.rgb.word))
+    resolution:SetFontObject(UI.theme.mono("ForeverFlipSettingResolution", 12, UI.theme.rgb.word))
     UI.hoverOnly(resolution)
     UI.tip(resolution, nil, "Window on screen")
     hint(manual, "Manual", "Use the last manual scale for all Forever Flip windows.")
@@ -2275,7 +2275,7 @@ function UI.createDisplaySettings(p)
             pair[3] = pair[3] and pair[3] * choiceScale or width
             if not color then
                 local title = snap(text(b, "GameFontHighlightSmall"))
-                title:SetFontObject(UI.theme.face("CodexPreference", 10, rgb.white))
+                title:SetFontObject(UI.theme.face("ForeverFlipPreference", 10, rgb.white))
                 title:SetPoint("CENTER", b, "CENTER", 0, 0)
                 title:SetWordWrap(false)
                 title:SetJustifyH("CENTER")
@@ -2382,8 +2382,8 @@ function UI.createDisplaySettings(p)
                     swatches[i](live, active)
                 else
                     local b = buttons[i]
-                    b.codexBg:SetShown(live and active)
-                    for _, edge in ipairs(b.codexEdge) do
+                    b.ffBg:SetShown(live and active)
+                    for _, edge in ipairs(b.ffEdge) do
                         edge:SetShown(live and active)
                     end
                     local fg = active and rgb.white or rgb.muted
@@ -2608,7 +2608,7 @@ function UI.createDataSettings(p)
     UI.safetyText:SetPoint("RIGHT", learned, "RIGHT", -14, 0)
     UI.learnedCard = learned
     UI.safetyText:SetWordWrap(true)
-    UI.safetyText:SetFontObject(UI.theme.text("CodexLearned", 11.5, UI.theme.rgb.soft))
+    UI.safetyText:SetFontObject(UI.theme.text("ForeverFlipLearned", 11.5, UI.theme.rgb.soft))
     UI.hoverOnly(UI.safetyText)
     UI.safetyText:SetJustifyH("LEFT")
     UI.safetyText:SetJustifyV("TOP")

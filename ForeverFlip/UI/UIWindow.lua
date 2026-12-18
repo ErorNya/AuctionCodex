@@ -263,12 +263,12 @@ local function headerTab(parent, key, label, onClick, merchant, projected, x)
     b:SetHeight(W.HEAD)
     local fs = b:CreateFontString(nil, "OVERLAY")
     local m = th.metrics.header
-    local titleFont = merchant and th.strong("CodexMerchantTab", 11, C.muted)
-        or th.tracked("CodexHeadTab", 9.92, C.muted)
+    local titleFont = merchant and th.strong("ForeverFlipMerchantTab", 11, C.muted)
+        or th.tracked("ForeverFlipHeadTab", 9.92, C.muted)
     fs:SetFontObject(titleFont or GameFontHighlight)
     fs:SetText(th.caps(L(label)))
     local icon = b:CreateTexture(nil, "OVERLAY")
-    icon.codex = true
+    icon.ff = true
     -- Only the auction house's tabs and ours have an icon (the merchant's own tabs have none).
     local size = key == "codex" and m.mark or TAB_ICON[key] and m.icon
     local iw = size and size + m.space or 0
@@ -349,7 +349,7 @@ local function headerTab(parent, key, label, onClick, merchant, projected, x)
         if left then
             x = left
             b:SetPoint("TOPLEFT", parent, "TOPLEFT", left, 0)
-            if projected and th.filteredArt(b) and not rawget(b, "codexSelection") then
+            if projected and th.filteredArt(b) and not rawget(b, "ffSelection") then
                 th.headerSelection(b, left, width)
             end
         end
@@ -372,7 +372,7 @@ local function headerTab(parent, key, label, onClick, merchant, projected, x)
     local hover = th.rect(b, "HIGHLIGHT", 0, C.white, 0.05)
     hover:SetAllPoints()
     function b:select(on)
-        local wash = rawget(self, "codexSelection")
+        local wash = rawget(self, "ffSelection")
         local filtered = wash and not th.customAccent and th.filteredArt(b)
         if wash then
             wash:SetShown(on and filtered)
@@ -399,7 +399,7 @@ local function squareButton(parent, glyph, tip, onClick, bare)
         th.box(b, "BACKGROUND", 0, "chip")
     end
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon.codex = true
+    icon.ff = true
     icon:SetSize(16, 16)
     th.asset(icon, glyph)
     icon:SetPoint("CENTER")
@@ -596,7 +596,7 @@ local function buildHeader(win, frameRules)
 
     -- The brand: emblem and wordmark.
     local emblem = head:CreateTexture(nil, "OVERLAY")
-    emblem.codex = true
+    emblem.ff = true
     local projectedEmblem
     local mark = head:CreateFontString(nil, "OVERLAY")
     mark:SetPoint("LEFT", head, "LEFT", 59.9, 0.68)
@@ -604,7 +604,7 @@ local function buildHeader(win, frameRules)
     -- display face for custom palettes.
     local function logoPart(x, width, v)
         local art = head:CreateTexture(nil, "OVERLAY")
-        art.codex = true
+        art.ff = true
         art:SetTexture(th.PATH .. "header", nil, nil, "TRILINEAR")
         art:SetTexCoord(132 / 256, (132 + width) / 256, v / 128, (v + 21) / 128)
         art:SetSize(width, 21)
@@ -644,7 +644,7 @@ local function buildHeader(win, frameRules)
     end
     W.refreshMark()
     local tagline = head:CreateFontString(nil, "OVERLAY")
-    tagline:SetFontObject(th.mono("CodexTagline", 9, C.muted) or GameFontDisableSmall)
+    tagline:SetFontObject(th.mono("ForeverFlipTagline", 9, C.muted) or GameFontDisableSmall)
     tagline:Hide()
     tagline:SetPoint("TOPLEFT", mark, "BOTTOMLEFT", 0, -5)
     W.mark, W.tagline = mark, tagline
@@ -706,7 +706,7 @@ local function buildHeader(win, frameRules)
         local edge = mode:CreateTexture(nil, "BACKGROUND")
         modeBorder = edge
         th.border(mode, C.line)
-        edge.codex = true
+        edge.ff = true
         edge:SetTexture(th.PATH .. "toolbar")
         edge:SetTexCoord(2 / 1024, 34 / 1024, 432 / 512, 465 / 512)
         edge:SetSize(32, 33)
@@ -721,11 +721,11 @@ local function buildHeader(win, frameRules)
     purse:SetSize(95, 36)
     purse:SetPoint("RIGHT", mode, "LEFT", -18, 0)
     local label = purse:CreateFontString(nil, "OVERLAY")
-    label:SetFontObject(th.caption("CodexPurseLabel", 8.3, C.dim) or GameFontDisableSmall)
+    label:SetFontObject(th.caption("ForeverFlipPurseLabel", 8.3, C.dim) or GameFontDisableSmall)
     label:SetText(th.caps(L("Gold")))
     label:SetPoint("TOPRIGHT", purse, "TOPRIGHT", -1, -1)
     local money = purse:CreateFontString(nil, "OVERLAY")
-    money:SetFontObject(th.face("CodexPurse", 14, C.white) or GameFontHighlightLarge)
+    money:SetFontObject(th.face("ForeverFlipPurse", 14, C.white) or GameFontHighlightLarge)
     money:SetPoint("BOTTOMRIGHT", purse, "BOTTOMRIGHT", 0, 2.5)
     money:SetJustifyH("RIGHT")
     local balance
@@ -767,7 +767,7 @@ local function buildHeader(win, frameRules)
         more.place(x)
         if modeBorder then
             modeBorder:SetShown(not exact)
-            for _, edge in ipairs(mode.codexEdge) do
+            for _, edge in ipairs(mode.ffEdge) do
                 edge:SetShown(exact)
             end
         end
@@ -794,15 +794,15 @@ local function buildHeader(win, frameRules)
     -- The house as the model's .faction: the side in white mono capitals after a round dot in its
     -- colour, the cut in small grey under it, both at the right.
     local faction = head:CreateFontString(nil, "OVERLAY")
-    faction:SetFontObject(th.caption("CodexFaction", 10, C.white) or GameFontHighlight)
+    faction:SetFontObject(th.caption("ForeverFlipFaction", 10, C.white) or GameFontHighlight)
     faction:SetPoint("BOTTOMRIGHT", line, "LEFT", -19, 2)
     faction:SetJustifyH("RIGHT")
     local cut = head:CreateFontString(nil, "OVERLAY")
-    cut:SetFontObject(th.text("CodexFactionCut", 9.83, C.dim) or GameFontDisableSmall)
+    cut:SetFontObject(th.text("ForeverFlipFactionCut", 9.83, C.dim) or GameFontDisableSmall)
     cut:SetPoint("TOPRIGHT", line, "LEFT", -18, -2)
     cut:SetJustifyH("RIGHT")
     local dot = head:CreateTexture(nil, "OVERLAY")
-    dot.codex = true
+    dot.ff = true
     dot:SetTexture(th.PATH .. "toolbar")
     dot:SetTexCoord(48 / 1024, 74 / 1024, 432 / 512, 458 / 512)
     dot:SetSize(26, 26)
@@ -909,7 +909,7 @@ function UI.scaleWindow(frame, width, height)
         if UI.merchantWin and UI.merchantWin.frame == frame then
             T().refreshFonts()
         end
-        local repaint = rawget(frame, "codexScaleChanged")
+        local repaint = rawget(frame, "ffScaleChanged")
         if repaint then
             repaint()
         end

@@ -442,7 +442,7 @@ class BuyNavigationTests(unittest.TestCase):
             if w.kind=='Button' and w.parent==search.parent and w:GetText()=='' then star=w end
         end
         assert(star):Click()
-        local b,s=input.codexField,star.codexSlice
+        local b,s=input.ffField,star.ffSlice
         local function tint(self,r,g,b) self.tint={r,g,b} end
         b.ring.SetVertexColor,s.ring.SetVertexColor=tint,tint
         local function check(box,color)
@@ -464,7 +464,7 @@ class BuyNavigationTests(unittest.TestCase):
 
     def test_search_focus_and_scaling_keep_the_query_and_filters_live(self):
         run(BUY + """
-        local b=input.codexField
+        local b=input.ffField
         function input:GetWidth() return self.width end
         function input:GetHeight() return 35 end
         UI.theme.refreshEdges()

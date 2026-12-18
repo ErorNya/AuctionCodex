@@ -769,12 +769,12 @@ function UI.refreshAdvisor()
     end
     local stockReview = view == "positions"
     local bar, label = UI.advisorNote, UI.advisorText
-    bar.codexBg:SetShown(not stockReview)
-    for _, edge in ipairs(bar.codexEdge) do
+    bar.ffBg:SetShown(not stockReview)
+    for _, edge in ipairs(bar.ffEdge) do
         edge:SetShown(not stockReview)
     end
     label:SetFontObject(
-        stockReview and UI.theme.text("CodexStockAdvice", 10, UI.theme.rgb.white)
+        stockReview and UI.theme.text("ForeverFlipStockAdvice", 10, UI.theme.rgb.white)
             or UI.theme.fontObject("GameFontHighlightSmall")
     )
     label:SetSpacing(stockReview and 2 or 3)

@@ -622,7 +622,7 @@ class NativeLookTests(unittest.TestCase):
             for _,c in ipairs(UI.categories) do
                 assert(not rawget(c,'normal') or c.normal:GetAtlas()~='native-button')
                 assert(c.highlight:GetAtlas()~='native-highlight' and c.selected:GetAtlas()~='native-selected')
-                assert(c.codexNavIcon and c.codexBar)
+                assert(c.ffNavIcon and c.ffBar)
             end
             for _,p in ipairs({UI.leftPanel,UI.right}) do
                 assert(not rawget(p,'art') and not rawget(p,'NineSlice'))
@@ -668,7 +668,7 @@ class NativeMenuLayoutTests(unittest.TestCase):
         assert(w == 215 and h == 32, 'top entries 215 by 32')
         local sub = deals.subs[1]
         assert(not rawget(deals,'normal') and not rawget(sub,'normal'))
-        assert(deals.codexNavIcon and deals.codexBar and sub.codexChipBox)
+        assert(deals.ffNavIcon and deals.ffBar and sub.ffChipBox)
         assert(deals.selected:IsShown(), 'Bids keeps Deals selected')
         local chip = false
         for _, entry in ipairs(UI.chips or {}) do chip = chip or entry.row == sub end
@@ -705,7 +705,7 @@ class AntiUndercutTests(unittest.TestCase):
         function bar:GetHeight() return height end
         local function check(expected)
             assert(bar.topRule:IsShown() == expected and bar.bottomRule:IsShown() == expected)
-            assert(bar.codexCard.m:IsShown() and bar.text:IsShown())
+            assert(bar.ffCard.m:IsShown() and bar.text:IsShown())
         end
         UI.refreshUndercuts()
         local message = bar.text:GetText()

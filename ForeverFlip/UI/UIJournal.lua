@@ -86,7 +86,7 @@ function UI.createJournal(p)
         for i = 3, 7 do
             local price = row.cols[i]
             price.columnLift = i == 7 and 0 or i == 5 and -0.35 or 0.82
-            price:SetPoint("RIGHT", row, "RIGHT", price.codexRight, price.columnLift)
+            price:SetPoint("RIGHT", row, "RIGHT", price.ffRight, price.columnLift)
         end
     end
     -- The movements scroll independently of the table above them.
@@ -95,7 +95,7 @@ function UI.createJournal(p)
     UI.journalHistoryFrame:SetPoint("BOTTOMRIGHT", UI.journalList, "BOTTOMRIGHT", 0, UI.PAGE_ROW + UI.PAGE_GAP)
     UI.journalHistoryFrame:SetHeight(JOURNAL_DETAIL)
     UI.journalHistory = UI.scrollText(UI.journalHistoryFrame, 4, 8, 8, nil, 14, 12)
-    local note = UI.theme.text("CodexJournalHistory", 11, UI.theme.rgb.soft)
+    local note = UI.theme.text("ForeverFlipJournalHistory", 11, UI.theme.rgb.soft)
     for _, line in ipairs(UI.journalHistory.rowTexts) do
         line:SetFontObject(note)
     end
@@ -373,8 +373,8 @@ function UI.journalCounts(counts)
                 local id = k.id and k.id:match("^journal:(.+)$")
                 if id and UI.theme and UI.theme.chipCount then
                     local n = counts[id] or 0
-                    changed = changed or rawget(k, "codexCount") ~= n
-                    k.codexCount = n
+                    changed = changed or rawget(k, "ffCount") ~= n
+                    k.ffCount = n
                     UI.theme.chipCount(k, n)
                 end
             end
@@ -488,9 +488,9 @@ function UI.refreshJournal()
     for _, b in pairs(UI.journalResolve or {}) do
         b:SetShown(not scope)
         b:SetEnabled(enabled)
-        b.codexSlice:set(enabled and "btn-gray" or "chip")
+        b.ffSlice:set(enabled and "btn-gray" or "chip")
     end
-    UI.exportButton.codexSlice:set("tab-active")
+    UI.exportButton.ffSlice:set("tab-active")
     table.sort(lots, function(a, b)
         if (a.at or 0) ~= (b.at or 0) then
             return (a.at or 0) > (b.at or 0)

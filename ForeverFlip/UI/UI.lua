@@ -443,9 +443,9 @@ local function fonts(b, set)
         return _G[theme and theme.fontName(name) or name]
     end
     local normal, highlight, disabled = pick(set[1]), pick(set[2]), pick(set[3])
-    if theme and UI.codexButtonFonts then
+    if theme and UI.ffButtonFonts then
         -- A themed button keeps the face of its variant; only the size is the label's to change.
-        normal, highlight, disabled = UI.codexButtonFonts(b, normal, highlight, disabled)
+        normal, highlight, disabled = UI.ffButtonFonts(b, normal, highlight, disabled)
     end
     if normal and b.SetNormalFontObject then
         b:SetNormalFontObject(normal)
@@ -986,13 +986,13 @@ function UI.scrollBar(parent, anchor, height, onScroll, wheel)
                 atlas(tex, name .. variant)
             end
         end
-        b.codexArrow = function()
+        b.ffArrow = function()
             paint("", 0.82)
         end
         b:SetScript("OnEnter", function()
             paint("-over", 1)
         end)
-        b:SetScript("OnLeave", b.codexArrow)
+        b:SetScript("OnLeave", b.ffArrow)
         b:SetScript("OnMouseDown", function()
             paint("-down", 0.6)
         end)
@@ -1061,8 +1061,8 @@ function UI.scrollBar(parent, anchor, height, onScroll, wheel)
         state.max = math.max(0, total - visible)
         bar.back:SetEnabled(offset > 0)
         bar.forward:SetEnabled(offset < state.max)
-        bar.back.codexArrow()
-        bar.forward.codexArrow()
+        bar.back.ffArrow()
+        bar.forward.ffArrow()
         -- A text block whose lines all fit has no scrollbar at all, as in the concept; a table keeps
         -- its track.
         if bar.autoHide then
@@ -1330,7 +1330,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
             UI.refresh()
         end
     end
-    if size and UI.theme and not rawget(parent, "codexBg") then
+    if size and UI.theme and not rawget(parent, "ffBg") then
         UI.theme.panel(parent, UI.theme.rgb.panel, UI.theme.rgb.line)
     end
     local header = CreateFrame("Frame", nil, parent)
@@ -1575,7 +1575,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
             place()
         else
             local lift = rawget(cell, "columnLift") or textLift
-            cell:SetPoint("RIGHT", row, "RIGHT", cell.codexRight, lift - (rawget(row, "baseline") or 0))
+            cell:SetPoint("RIGHT", row, "RIGHT", cell.ffRight, lift - (rawget(row, "baseline") or 0))
         end
     end
     -- Project the dividers only after the parent has been laid out. Lists
@@ -1600,7 +1600,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
         end
         local origin = top - bottom
         local limit = available and origin + available
-        if available and topInset == 1 and rawget(parent, "codexCard") then
+        if available and topInset == 1 and rawget(parent, "ffCard") then
             UI.theme.cardRules(
                 header,
                 parent,
@@ -1704,7 +1704,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
         for _, r in ipairs(t.rows) do
             local cell = r.cols[last - 1]
             if not rawget(cell, "placeInColumn") then
-                cell.codexRight = right
+                cell.ffRight = right
                 alignCell(r, cell)
             end
         end
@@ -1915,12 +1915,12 @@ local function table_(parent, columns, rows, onClick, onSort, size)
             if UI.theme and UI.theme.numericFont then
                 c:SetFontObject(UI.theme.numericFont())
             end
-            c.codexRight = cellRight(n, cells[n].x, cells[n].align)
+            c.ffRight = cellRight(n, cells[n].x, cells[n].align)
             alignCell(r, c)
             c:SetWidth(cells[n].width - (cells[n].align == "LEFT" and cells[n].inset + 6 or 10))
             c:SetJustifyH(cells[n].align or "RIGHT")
             c:SetWordWrap(false)
-            c.codexWidth = cells[n].width - (cells[n].align == "LEFT" and cells[n].inset + 6 or 10)
+            c.ffWidth = cells[n].width - (cells[n].align == "LEFT" and cells[n].inset + 6 or 10)
             r.cols[n - 1] = c
         end
         if r.RegisterForClicks then
@@ -2047,11 +2047,11 @@ local function table_(parent, columns, rows, onClick, onSort, size)
             for _, r in ipairs(t.rows) do
                 local c = r.cols[n - 1]
                 c:SetShown(visible)
-                c.codexRight = cellRight(n, right, spec.align)
-                c.codexWidth = math.max(1, width - (spec.align == "LEFT" and spec.inset + 6 or 10))
+                c.ffRight = cellRight(n, right, spec.align)
+                c.ffWidth = math.max(1, width - (spec.align == "LEFT" and spec.inset + 6 or 10))
                 alignCell(r, c)
                 if not rawget(c, "placeInColumn") then
-                    c:SetWidth(c.codexWidth)
+                    c:SetWidth(c.ffWidth)
                 end
             end
             right = right + requested
@@ -2074,7 +2074,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
     end
     placeMessage(down)
     t.empty:SetJustifyH("CENTER")
-    t.empty:SetFontObject(UI.theme.face("CodexEmptyList", 12, UI.theme.rgb.dim))
+    t.empty:SetFontObject(UI.theme.face("ForeverFlipEmptyList", 12, UI.theme.rgb.dim))
     t.empty:SetSpacing(4)
     -- Strategy tables fill their explanation after laying out the rows.
     -- Recheck wrapping after a filter, font size or language change.
@@ -2146,7 +2146,7 @@ function UI.create()
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
     UI.theme.refreshEdges()
-    f.codexSkip = true
+    f.ffSkip = true
     -- The site's layout: the menu runs down the left from the header to the foot; on the right the
     -- scan bar, the chips of the open group's pages and the page under them.
     local toolbar = CreateFrame("Frame", nil, f)
@@ -2219,7 +2219,7 @@ function UI.create()
     -- footer (UI.placeHouse).
     UI.houseBadge = text(bottom, "GameFontNormalLarge")
     -- A size above the large font, as the concept names the house.
-    local badgeFont = UI.theme and UI.theme.face and UI.theme.face("CodexHouseBadge", 15, { 1, 1, 1 })
+    local badgeFont = UI.theme and UI.theme.face and UI.theme.face("ForeverFlipHouseBadge", 15, { 1, 1, 1 })
     if badgeFont then
         UI.houseBadge:SetFontObject(badgeFont)
     end
@@ -2361,7 +2361,7 @@ function UI.create()
         fill:SetWidth(1)
         local function stop(layer, v)
             local t = fill:CreateTexture(nil, "ARTWORK", nil, layer)
-            t.codex = true
+            t.ff = true
             t:SetTexture(theme.PATH .. "scan")
             t:SetTexCoord(0, 1, v, v + 0.25)
             t:SetAllPoints()
@@ -2371,7 +2371,7 @@ function UI.create()
         -- The default gradient includes the panel's two-pixel fringe.
         -- Anchor it to the live fill so the scan and cooldown drive its length.
         local gradient = fill:CreateTexture(nil, "ARTWORK")
-        gradient.codex = true
+        gradient.ff = true
         gradient:SetTexture(theme.PATH .. "scan")
         gradient:SetTexCoord(0, 195 / 256, 8 / 16, 15 / 16)
         gradient:SetPoint("TOPLEFT", fill, "TOPLEFT", -2, 2)
@@ -2880,7 +2880,7 @@ function UI.layoutChips(chips)
                     UI.theme.cardRules(row, row, false, 34)
                 end
                 row.selected:SetShown(chip.on and true or false)
-                local paint = rawget(row, "codexPaint")
+                local paint = rawget(row, "ffPaint")
                 if paint then
                     paint(chip.on and true or false)
                 end
@@ -3006,11 +3006,11 @@ function UI.paintSummary()
     local sniperTop
     for line in (summary .. "\n"):gmatch("(.-)\n") do
         n = n + 1
-        local fs = pooled(rows, n, "CodexSummaryLabel", 9.43, th.rgb.dim, "LEFT")
+        local fs = pooled(rows, n, "ForeverFlipSummaryLabel", 9.43, th.rgb.dim, "LEFT")
         local valueText = pooled(
             UI.summaryValues,
             n,
-            n == 1 and "CodexSummaryAge" or "CodexSummaryValue",
+            n == 1 and "ForeverFlipSummaryAge" or "ForeverFlipSummaryValue",
             n == 1 and 11.47 or 12,
             th.rgb.white,
             "LEFT"
@@ -3020,7 +3020,7 @@ function UI.paintSummary()
         local label, value = line:match("^(.-):%s+(.+)$")
         local y, visible, hasValue = 0, shown and line ~= "", false
         if n == 1 then
-            local caption = th.caption("CodexSummaryCaption", 9, th.rgb.dim)
+            local caption = th.caption("ForeverFlipSummaryCaption", 9, th.rgb.dim)
             if caption then
                 fs:SetFontObject(caption)
             end
@@ -3035,7 +3035,7 @@ function UI.paintSummary()
             figure = figure + 1
             local col, row = (figure - 1) % 2, math.floor((figure - 1) / 2)
             y = GRID_TOP + row * GRID_STEP
-            local named = th.text("CodexSummaryLabel", 9.43, th.rgb.dim)
+            local named = th.text("ForeverFlipSummaryLabel", 9.43, th.rgb.dim)
             if named then
                 fs:SetFontObject(named)
             end
@@ -3057,7 +3057,7 @@ function UI.paintSummary()
             y = sniperTop + (sniper - 1) * SNIPER_STEP
             local on = F.db.settings.sniper
             local c = on and th.rgb.soft or th.rgb.muted
-            local sniperFont = th.text("CodexSummarySniper", 10.65, c)
+            local sniperFont = th.text("ForeverFlipSummarySniper", 10.65, c)
             if sniperFont then
                 fs:SetFontObject(sniperFont)
             end
@@ -3558,10 +3558,10 @@ function UI.inputRow(p, hintText)
     ghost:SetPoint("LEFT", e, "LEFT", 6, 0)
     ghost:SetText(L(hintText))
     if UI.theme and UI.theme.face then
-        ghost:SetFontObject(UI.theme.face("CodexFieldHint", 12, UI.theme.rgb.dim))
+        ghost:SetFontObject(UI.theme.face("ForeverFlipFieldHint", 12, UI.theme.rgb.dim))
     end
     local function paint()
-        ghost:SetShown((e:GetText() or "") == "" and not e.codexField.typing)
+        ghost:SetShown((e:GetText() or "") == "" and not e.ffField.typing)
     end
     local function changed()
         paint()

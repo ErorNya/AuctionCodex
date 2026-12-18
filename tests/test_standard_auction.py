@@ -37,7 +37,7 @@ class StandardAuctionTests(unittest.TestCase):
             assert(not UI.win.frame:IsShown() and not UI.frame:IsShown() and not UI.canShowStandardAuction())
             assert(house.alpha == .92 and house.scale == .85 and house.strata == "HIGH")
             assert(#points == 1 and points[1][2] == UIParent and points[1][4] == 77 and points[1][5] == -51)
-            assert(not rawget(house, "codexBg") and not rawget(browse, "codexBg"))
+            assert(not rawget(house, "ffBg") and not rawget(browse, "ffBg"))
             assert(#calls == count and clicks == 0 and F.Engine.spent == 351)
             assert(not s.openSimple and s.startTab == "codex" and s.openPage == "shop")
             UI.tabButton:Click()

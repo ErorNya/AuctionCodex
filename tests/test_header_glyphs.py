@@ -27,10 +27,10 @@ class HeaderGlyphTests(unittest.TestCase):
                 return f
             end
             T.refreshFonts()
-            local label = T.text("CodexSettingLabel", 12)
-            local pref = T.text("CodexPreference", 10)
-            local goods = T.text("CodexGoodsName", 13)
-            local common = T.text("CodexBody", 12)
+            local label = T.text("ForeverFlipSettingLabel", 12)
+            local pref = T.text("ForeverFlipPreference", 10)
+            local goods = T.text("ForeverFlipGoodsName", 13)
+            local common = T.text("ForeverFlipBody", 12)
             local function close(a,b) return math.abs(a-b) < .00001 end
             assert(close(label.size * ratio,13) and close(pref.size * ratio,12))
             assert(close(goods.size * .75,10) and common.size == 12)
@@ -54,7 +54,7 @@ class HeaderGlyphTests(unittest.TestCase):
             b.GetEffectiveScale = function() return .8 * ratio end
             b.GetWidth = function() return 194 end
             b.GetHeight = function() return 36 end
-            local slice, rule = b.codexSlice, b:CreateTexture()
+            local slice, rule = b.ffSlice, b:CreateTexture()
             function rule:SetHeight(h) self.h = h end
             function rule:SetSnapToPixelGrid(s) self.snap = s end
             local divider = b:CreateTexture()
@@ -75,7 +75,7 @@ class HeaderGlyphTests(unittest.TestCase):
             local UI = ForeverFlip.UI
             UI.show("deals:all")
             local T, row = UI.theme, UI.categories[1]
-            local wash, bar = row.selected, row.codexBar
+            local wash, bar = row.selected, row.ffBar
             function wash:SetTexCoord(u, r, v, b) self.w, self.h = (r - u)*1024, (b - v)*512 end
             local width, height = row.width, row.height
             T.navPosition(row, 1, T.expert.menuTop)
@@ -197,7 +197,7 @@ class HeaderGlyphTests(unittest.TestCase):
             function UIParent:GetEffectiveScale() return .8 end
             function f:GetEffectiveScale() return scale end
             T.edges(f, f, T.rgb.line)
-            local edges = f.codexEdge
+            local edges = f.ffEdge
             assert(math.abs(edges[3].width - .8) < .001)
             scale = .64
             T.refreshEdges()
@@ -229,7 +229,7 @@ class HeaderGlyphTests(unittest.TestCase):
                 for _, offset in ipairs({0, 115}) do
                     x, y = 120 + offset, 900 - offset
                     t.cardRules(card, card)
-                    local pair = rawget(card, "codexRules")
+                    local pair = rawget(card, "ffRules")
                     assert(pair and math.abs(pair.origin - 50) < .001)
                     assert(math.abs(pair.left - 65) < .001 and pair[1]:IsShown())
                 end
@@ -258,7 +258,7 @@ class HeaderGlyphTests(unittest.TestCase):
             local T = UI.theme
             UI.show("deals:all")
             for i, row in ipairs(UI.categories) do
-                local icon, hover = row.codexNavIcon, row.highlight
+                local icon, hover = row.ffNavIcon, row.highlight
                 function icon:SetTexCoord(u, r, v, bottom) self.u, self.v = u, v end
                 row.selected:Show()
                 assert(icon.width == 22 and icon.u == (4 + 32*((i-1)%3))/1024)
@@ -268,7 +268,7 @@ class HeaderGlyphTests(unittest.TestCase):
                 assert(hover == row.highlight)
             end
             local row = UI.categories[1]
-            local icon = row.codexNavIcon
+            local icon = row.ffNavIcon
             function icon:SetTexture(path) self.path = path end
             function icon:SetVertexColor(r, g, b) self.tint = r end
             F.db.settings.accent = "emerald"
@@ -288,7 +288,7 @@ class HeaderGlyphTests(unittest.TestCase):
             UI.menuMaxOffset = 1
             row.selected:Hide()
             assert(icon.path == T.PATH .. "icons" and icon.tint == T.rgb.muted[1])
-            assert(UI.menuKids["deals:all"].codexNavIcon.width == T.metrics.chip.icon)
+            assert(UI.menuKids["deals:all"].ffNavIcon.width == T.metrics.chip.icon)
         """)
 
     def test_tab_icons_follow_the_real_border_and_revert_on_scale_or_palette_changes(self):
@@ -297,8 +297,8 @@ class HeaderGlyphTests(unittest.TestCase):
             local T = UI.theme
             UI.show("deals:all")
             local row = UI.chips[1].row
-            local icon, rules = row.codexNavIcon, {left=248.29, origin=112, first=137, bottom=171, width=65}
-            row.codexRules = rules
+            local icon, rules = row.ffNavIcon, {left=248.29, origin=112, first=137, bottom=171, width=65}
+            row.ffRules = rules
             function icon:SetTexture(path) self.path = path end
             function icon:SetTexCoord(u, r, v, b) self.u, self.v = u * 1024, v * 512 end
             function icon:SetPoint(anchor, target, rel, x, y)
@@ -309,11 +309,11 @@ class HeaderGlyphTests(unittest.TestCase):
             assert(rules.startCap:IsShown() and rules.endCap:IsShown())
             assert(icon.target == row and icon.anchor == "TOPLEFT" and icon.y == -5)
             local previous = icon.x
-            row.codexPaint(false)
+            row.ffPaint(false)
             assert(icon.u == 129 and icon.x == previous - 1)
             local old = icon.v
             rules.left = rules.left + 1
-            row.codexPaint(false)
+            row.ffPaint(false)
             assert(icon.v ~= old and icon.v % 20 == 1 and icon.v <= 481)
             local function fallback()
                 T.refreshChipInk()
@@ -356,7 +356,7 @@ class HeaderGlyphTests(unittest.TestCase):
             UI.show("deals:all")
             local scan, sniper, bulk = UI.scanButton, UI.sniperButton, UI.bulkButton
             local function observe(b, u, gap)
-                local icon = b.codexIcon
+                local icon = b.ffIcon
                 b.smallLabel = false
                 function b:GetWidth() return self.width end
                 function b:GetHeight() return self.labelHeight end
@@ -380,14 +380,14 @@ class HeaderGlyphTests(unittest.TestCase):
             local search = observe(scan, 132, 6)
             local cross = observe(sniper, 164, 5)
             local check = observe(bulk, 196, 4.5)
-            cross.codexSpin = {
+            cross.ffSpin = {
                 Play = function(self) self.playing = true end,
                 Stop = function(self) self.playing = false end,
             }
             sniper:SetText("Sniper: ON")
-            assert(cross.path == T.PATH .. "icons" and cross.r == T.rgb.green[1] and cross.codexSpin.playing)
+            assert(cross.path == T.PATH .. "icons" and cross.r == T.rgb.green[1] and cross.ffSpin.playing)
             sniper:SetText("Sniper: OFF")
-            assert(cross.path == T.PATH .. "header" and not cross.codexSpin.playing)
+            assert(cross.path == T.PATH .. "header" and not cross.ffSpin.playing)
             bulk:SetText("Stop")
             assert(check.path == T.PATH .. "icons" and check.width == 16)
             bulk:SetText("Check all")

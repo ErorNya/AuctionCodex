@@ -73,10 +73,10 @@ F.Data.log(c, { at = now, kind = 'buy', key = 'c:10', name = 'Linen Cloth', qty 
         run(self.BUY + """UI.show('journal:all')
         local function checkFooter(enabled)
             assert(UI.exportButton:IsShown() and UI.exportButton:IsEnabled())
-            assert(UI.exportButton.codexSlice.name == 'tab-active')
+            assert(UI.exportButton.ffSlice.name == 'tab-active')
             for _, b in pairs(UI.journalResolve) do
                 assert(b:IsShown() and b:IsEnabled() == enabled)
-                assert(b.codexSlice.name == (enabled and 'btn-gray' or 'chip'))
+                assert(b.ffSlice.name == (enabled and 'btn-gray' or 'chip'))
             end
         end
         checkFooter(false)

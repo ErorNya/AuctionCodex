@@ -37,7 +37,7 @@ class CompactListTests(unittest.TestCase):
         end
         local font=UI.theme.text
         UI.theme.text=function(key,...)
-            if key=='CodexStrategyHint' then return key end
+            if key=='ForeverFlipStrategyHint' then return key end
             return font(key,...)
         end
         fire('AUCTION_HOUSE_SHOW')
@@ -60,7 +60,7 @@ class CompactListTests(unittest.TestCase):
         end
         local left=UI.dealBox.rowTexts[1]
         local right=UI.transferState.help
-        assert(right.chosenFont=='CodexStrategyHint' and left.chosenFont==right.chosenFont)
+        assert(right.chosenFont=='ForeverFlipStrategyHint' and left.chosenFont==right.chosenFont)
         for _,hint in ipairs({left,right}) do
             assert(hint.offsets.BOTTOMLEFT[3]==5 and hint.offsets.BOTTOMLEFT[4]==10)
         end

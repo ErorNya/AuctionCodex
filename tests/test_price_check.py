@@ -82,7 +82,7 @@ class MyItemsTests(unittest.TestCase):
     def test_for_sale_and_hidden_are_menu_views(self):
         run(SELL + '''local kids=UI.menuKids
         assert(kids['sell:sale'] and kids['sell:hidden'])
-        assert(kids['sell:sale'].codexBadge.text:GetText()=='1', kids['sell:sale'].codexBadge.text:GetText())
+        assert(kids['sell:sale'].ffBadge.text:GetText()=='1', kids['sell:sale'].ffBadge.text:GetText())
         assert(kids['sell:sale']:IsShown() and kids['sell:sale'].selected:IsShown())
         kids['sell:hidden']:Click()
         assert(UI.sellView=='hidden' and UI.sellSelected==nil)

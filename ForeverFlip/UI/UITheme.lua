@@ -111,15 +111,15 @@ end
 -- Typography: inherit the client's localized game fonts, including shadows and outlines.
 -- Never replace global Blizzard FontObjects; only tint our own copies.
 local FONT_MAP = {
-    GameFontNormal = { "CodexGold", C.gold },
-    GameFontNormalSmall = { "CodexGoldSmall", C.gold },
-    GameFontNormalLarge = { "CodexGoldLarge", C.gold },
-    GameFontHighlight = { "CodexText", C.white },
-    GameFontHighlightSmall = { "CodexTextSmall", C.white },
-    GameFontHighlightLarge = { "CodexTextLarge", C.white },
-    GameFontDisable = { "CodexOff", C.muted },
-    GameFontDisableSmall = { "CodexOffSmall", C.muted },
-    GameFontDisableLarge = { "CodexOffLarge", C.muted },
+    GameFontNormal = { "ForeverFlipGold", C.gold },
+    GameFontNormalSmall = { "ForeverFlipGoldSmall", C.gold },
+    GameFontNormalLarge = { "ForeverFlipGoldLarge", C.gold },
+    GameFontHighlight = { "ForeverFlipText", C.white },
+    GameFontHighlightSmall = { "ForeverFlipTextSmall", C.white },
+    GameFontHighlightLarge = { "ForeverFlipTextLarge", C.white },
+    GameFontDisable = { "ForeverFlipOff", C.muted },
+    GameFontDisableSmall = { "ForeverFlipOffSmall", C.muted },
+    GameFontDisableLarge = { "ForeverFlipOffLarge", C.muted },
 }
 -- The concept's text is Inter (SIL OFL, Media/Inter-*.ttf, Latin and Cyrillic): Regular for text and
 -- numbers, SemiBold for the violet headings and labels. A client whose language needs other letters
@@ -161,44 +161,44 @@ local checkPaint = setmetatable({}, { __mode = "k" })
 local fontRatios = {}
 local function fontGroup(key)
     if
-        key:find("^CodexMerchant")
-        or key:find("^CodexGoods")
-        or key:find("^CodexOffer")
-        or key == "CodexBuybackNote"
-        or key == "CodexSellStack"
-        or key == "CodexSellNote"
+        key:find("^ForeverFlipMerchant")
+        or key:find("^ForeverFlipGoods")
+        or key:find("^ForeverFlipOffer")
+        or key == "ForeverFlipBuybackNote"
+        or key == "ForeverFlipSellStack"
+        or key == "ForeverFlipSellNote"
     then
         return "merchant"
     end
     if
-        key:find("^CodexSimple")
-        or key == "CodexSegment"
-        or key == "CodexHeadTab"
-        or key == "CodexFaction"
-        or key == "CodexFactionCut"
-        or key == "CodexPurseLabel"
+        key:find("^ForeverFlipSimple")
+        or key == "ForeverFlipSegment"
+        or key == "ForeverFlipHeadTab"
+        or key == "ForeverFlipFaction"
+        or key == "ForeverFlipFactionCut"
+        or key == "ForeverFlipPurseLabel"
     then
         return "window"
     end
     if
-        key:find("^CodexSetting")
-        or key:find("^CodexCard")
-        or key:find("^CodexKpi")
-        or key:find("^CodexInsight")
-        or key:find("^CodexCategory")
-        or key:find("^CodexSummary")
-        or key == "CodexPageTab"
-        or key == "CodexCompactTab"
-        or key == "CodexStrategyHint"
-        or key == "CodexChipCount"
-        or key == "CodexKeyBinding"
-        or key == "CodexPreference"
-        or key == "CodexTable"
-        or key == "CodexNumeric"
-        or key == "CodexMono"
-        or key == "CodexMonoAccent"
-        or key == "CodexSubCategory"
-        or key == "CodexSidebar"
+        key:find("^ForeverFlipSetting")
+        or key:find("^ForeverFlipCard")
+        or key:find("^ForeverFlipKpi")
+        or key:find("^ForeverFlipInsight")
+        or key:find("^ForeverFlipCategory")
+        or key:find("^ForeverFlipSummary")
+        or key == "ForeverFlipPageTab"
+        or key == "ForeverFlipCompactTab"
+        or key == "ForeverFlipStrategyHint"
+        or key == "ForeverFlipChipCount"
+        or key == "ForeverFlipKeyBinding"
+        or key == "ForeverFlipPreference"
+        or key == "ForeverFlipTable"
+        or key == "ForeverFlipNumeric"
+        or key == "ForeverFlipMono"
+        or key == "ForeverFlipMonoAccent"
+        or key == "ForeverFlipSubCategory"
+        or key == "ForeverFlipSidebar"
     then
         return "page"
     end
@@ -213,18 +213,18 @@ function T.pixelFontHeight(frame, size)
 end
 
 local pixelSizes = {
-    CodexCardHead = 11,
-    CodexCardNote = 11,
-    CodexPreference = 12,
-    CodexSettingDescription = 12,
-    CodexHeadTab = 11,
-    CodexPurseLabel = 11,
-    CodexSummaryCaption = 11,
-    CodexSummaryLabel = 11,
-    CodexKpiLabel = 10,
-    CodexChartTab = 10,
-    CodexChipCount = 10,
-    CodexCompactTab = 11,
+    ForeverFlipCardHead = 11,
+    ForeverFlipCardNote = 11,
+    ForeverFlipPreference = 12,
+    ForeverFlipSettingDescription = 12,
+    ForeverFlipHeadTab = 11,
+    ForeverFlipPurseLabel = 11,
+    ForeverFlipSummaryCaption = 11,
+    ForeverFlipSummaryLabel = 11,
+    ForeverFlipKpiLabel = 10,
+    ForeverFlipChartTab = 10,
+    ForeverFlipChipCount = 10,
+    ForeverFlipCompactTab = 11,
 }
 
 local function fontHeight(key, size)
@@ -233,7 +233,7 @@ local function fontHeight(key, size)
     end
     local ratio = fontRatios[fontGroup(key)]
     if fontRatios.exact then
-        if key == "CodexSettingLabel" or key == "CodexSidebar" or key == "CodexPageTab" then
+        if key == "ForeverFlipSettingLabel" or key == "ForeverFlipSidebar" or key == "ForeverFlipPageTab" then
             size = size + 1
         else
             size = pixelSizes[key] or size
@@ -248,7 +248,7 @@ local function fontHeight(key, size)
     local pixels = math.floor(physical + 0.5)
     -- Give short settings captions one extra pixel when there is room.
     -- Keep long descriptions and numbers within their column widths.
-    if key == "CodexPreference" or key == "CodexCardHead" then
+    if key == "ForeverFlipPreference" or key == "ForeverFlipCardHead" then
         pixels = math.max(pixels, math.min(12, math.floor(physical * 1.10)))
     end
     if pixels < 1 or math.abs(pixels - physical) > physical * 0.101 then
@@ -298,7 +298,7 @@ local function nativeFont(key, base, color, size, flags, fontFile, mono)
             f:CopyFontObject(base)
         end
         local _, baseSize, inheritedFlags = base:GetFont()
-        local file = (crisp and key == "CodexBtnPrimary" and ownFace(color) and INTER_BOLD)
+        local file = (crisp and key == "ForeverFlipBtnPrimary" and ownFace(color) and INTER_BOLD)
             or (crisp and (mono == "text" or mono == "status") and ownFace(color))
             or (mono == "text" and ownFace(color) and (size < 12 and SMALL or BODY))
             or (mono == "status" and ownFace(color) and STATUS)
@@ -351,7 +351,7 @@ function T.tracked(key, size, color)
     return nativeFont(key, GameFontHighlightSmall, color or C.muted, size, "", nil, "tracked")
 end
 function T.chartFont()
-    return nativeFont("CodexChartTab", GameFontHighlightSmall, C.muted, 8.45, "", nil, "chart")
+    return nativeFont("ForeverFlipChartTab", GameFontHighlightSmall, C.muted, 8.45, "", nil, "chart")
 end
 function T.caption(key, size, color)
     return nativeFont(key, GameFontHighlightSmall, color or C.muted, size, "", nil, "caption")
@@ -366,17 +366,17 @@ function T.figures(key, size)
 end
 
 function T.tableFont()
-    return T.text("CodexTable", 12, C.white)
+    return T.text("ForeverFlipTable", 12, C.white)
 end
 function T.numericFont()
-    return T.text("CodexNumeric", 12, C.white)
+    return T.text("ForeverFlipNumeric", 12, C.white)
 end
 function T.bodyFont()
-    return face("CodexBody", 12, C.white)
+    return face("ForeverFlipBody", 12, C.white)
 end
 -- Column names and small labels: monospaced and muted, as the site's table heads.
 function T.monoFont(color)
-    local key = color and "CodexMonoAccent" or "CodexMono"
+    local key = color and "ForeverFlipMonoAccent" or "ForeverFlipMono"
     return T.tracked(key, 9.25, color)
 end
 
@@ -387,19 +387,19 @@ end
 -- The scan summary under the menu is set a size below the menu and a little further apart, as in the
 -- concept: at the menu's size its seven lines do not fit above the Simple mode button.
 function T.summaryFont()
-    return face("CodexSummary", 10, C.white)
+    return face("ForeverFlipSummary", 10, C.white)
 end
 
 -- A field's gold label beside its box (Sell at): the concept sets it in the regular weight.
 function T.labelFont()
-    return nativeFont("CodexLabel", GameFontHighlightSmall, C.gold, 11, "", nil, true)
+    return nativeFont("ForeverFlipLabel", GameFontHighlightSmall, C.gold, 11, "", nil, true)
 end
 
 -- Textures
 -- A flat rectangle that is ours: the game never owns it, so a strip pass leaves it alone.
 function T.rect(frame, layer, sub, color, alpha)
     local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
-    t.codex = true
+    t.ff = true
     t:SetColorTexture(color[1], color[2], color[3], alpha or 1)
     return t
 end
@@ -525,7 +525,7 @@ function T.refreshEdges()
     T.refreshFonts()
     T.refreshTableRules()
     for owner in pairs(edgeOwners) do
-        local edge = rawget(owner, "codexEdge")
+        local edge = rawget(owner, "ffEdge")
         if edge and edge.target then
             sizeEdges(owner, edge)
         end
@@ -547,13 +547,13 @@ function T.refreshEdges()
 end
 
 function T.edges(owner, target, color, alpha, pad)
-    local edge = rawget(owner, "codexEdge")
+    local edge = rawget(owner, "ffEdge")
     pad = pad or 0
     if not edge or rawget(edge, "target") ~= target then
         edge = { target = target }
         local function line(a, b)
             local t = owner:CreateTexture(nil, "BORDER")
-            t.codex = true
+            t.ff = true
             snapContour(t)
             t:SetPoint(a, target, a, a:find("LEFT") and -pad or pad, a:find("TOP") and pad or -pad)
             t:SetPoint(b, target, b, b:find("LEFT") and -pad or pad, b:find("TOP") and pad or -pad)
@@ -563,7 +563,7 @@ function T.edges(owner, target, color, alpha, pad)
         line("BOTTOMLEFT", "BOTTOMRIGHT")
         line("TOPLEFT", "BOTTOMLEFT")
         line("TOPRIGHT", "BOTTOMRIGHT")
-        owner.codexEdge = edge
+        owner.ffEdge = edge
         edgeOwners[owner] = true
         sizeEdges(owner, edge)
     end
@@ -573,11 +573,11 @@ function T.edges(owner, target, color, alpha, pad)
 end
 -- A panel with no fill and no outline: the model's page and side list sit on the window itself.
 function T.bare(frame)
-    local bg = rawget(frame, "codexBg")
+    local bg = rawget(frame, "ffBg")
     if bg and bg.SetAlpha then
         bg:SetAlpha(0)
     end
-    for _, t in ipairs(rawget(frame, "codexEdge") or {}) do
+    for _, t in ipairs(rawget(frame, "ffEdge") or {}) do
         t:SetAlpha(0)
     end
 end
@@ -587,11 +587,11 @@ end
 
 -- One anchored surface, rather than nine separately placed image regions.
 function T.surface(frame, color, edge)
-    local bg = rawget(frame, "codexBg")
+    local bg = rawget(frame, "ffBg")
     if not bg then
         bg = T.rect(frame, "BACKGROUND", -7, color or C.plate)
         bg:SetAllPoints(frame)
-        frame.codexBg = bg
+        frame.ffBg = bg
     end
     T.border(frame, edge or C.hair)
     return bg
@@ -794,7 +794,7 @@ function T.postUnit(box, index, inset)
     T.priceCoin(coin, index)
     coin:SetPoint("RIGHT", box, "RIGHT", -inset, 0)
     local letter = box:CreateFontString(nil, "OVERLAY")
-    letter:SetFontObject(T.strong("CodexPriceUnit" .. index, 10, unitColors[index]))
+    letter:SetFontObject(T.strong("ForeverFlipPriceUnit" .. index, 10, unitColors[index]))
     letter:SetPoint("CENTER", coin, "CENTER", 0, 0)
     letter:SetText(("gsc"):sub(index, index))
     box.unitCoin, box.unitLabel = coin, letter
@@ -832,7 +832,7 @@ function T.progressFill(button)
     inner:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
     inner:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
     local tex = inner:CreateTexture(nil, "ARTWORK")
-    tex.codex = true
+    tex.ff = true
     sliced(tex, "btn")
     tex:SetAllPoints(inner)
     tex:SetVertexColor(1, 1, 1, 0.18)
@@ -907,7 +907,7 @@ end
 
 local function picture(owner, layer, sub, name, side)
     local t = owner:CreateTexture(nil, layer, nil, sub)
-    t.codex = true
+    t.ff = true
     if side then
         t:SetSize(side, side)
     end
@@ -923,7 +923,7 @@ local function windowMaterial(owner, layer, level, target, simple, surface)
     local tiles = {}
     local function part(x, y, w, h, u, v)
         local tile = owner:CreateTexture(nil, layer, nil, level)
-        tile.codex = true
+        tile.ff = true
         tile:SetTexture(file)
         tile:SetTexCoord((u + 4) / side, (u + 4 + w) / side, (v + 4) / side, (v + 4 + h) / side)
         tile:SetPoint("TOPLEFT", target, "TOPLEFT", x, -y)
@@ -957,7 +957,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
     local s = {}
     local function piece(file, level)
         local t = owner:CreateTexture(nil, layer, nil, level)
-        t.codex = true
+        t.ff = true
         sliced(t, file)
         if h then
             t:SetHeight(h)
@@ -977,7 +977,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
         -- the fill, the fine hatch, the light (glows, lit top edge, inner shade), the header's
         -- sheen, the outline and the two lit corners.
         local shadow = owner:CreateTexture(nil, layer, nil, sub)
-        shadow.codex = true
+        shadow.ff = true
         sliced(shadow, "shadow")
         -- 0 20px 60px rgba(0,0,0,.45): the picture's solid middle starts 48 px in, so it is the
         -- window's size 20 px lower.
@@ -1018,7 +1018,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
             local function tile(i)
                 if not tiles[i] then
                     local part = owner:CreateTexture(nil, layer, nil, sub + 1)
-                    part.codex = true
+                    part.ff = true
                     part:SetTexture(PATH .. "hatch")
                     part:SetVertexColor(1, 1, 1, 0.013)
                     tiles[i] = part
@@ -1061,7 +1061,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
             s.light = piece("window-light", sub + 2)
             s.light:SetVertexColor(1, 1, 1, 1)
             local sheen = owner:CreateTexture(nil, layer, nil, sub + 3)
-            sheen.codex = true
+            sheen.ff = true
             sheen:SetHeight(T.expert.top)
             sheen:SetPoint("TOPLEFT", target, "TOPLEFT", 18, -1)
             sheen:SetPoint("TOPRIGHT", target, "TOPRIGHT", -1, -1)
@@ -1075,7 +1075,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
             s.sheen = sheen
         end
         local edge = owner:CreateTexture(nil, layer, nil, sub + 3)
-        edge.codex = true
+        edge.ff = true
         edge:SetTexture(PATH .. "edge")
         edge:SetHeight(1)
         edge:SetPoint("TOPLEFT", target, "TOPLEFT", 18, -1)
@@ -1086,7 +1086,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
         s.edgeLight = edge
         if s.frameRules then
             local glint = owner:CreateTexture(nil, layer, nil, sub + 3)
-            glint.codex = true
+            glint.ff = true
             glint:SetTexture(PATH .. "weave")
             glint:SetTexCoord(4 / 1024, 900 / 1024, 1012 / 1024, 1016 / 1024)
             glint:SetSize(896, 4)
@@ -1098,7 +1098,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
         local function corner(point, v)
             local mark = owner:CreateTexture(nil, layer, nil, math.min(7, sub + 5))
             local u = s.frameRules and 4 or 36
-            mark.codex = true
+            mark.ff = true
             mark:SetTexture(PATH .. "frame-lit")
             mark:SetTexCoord(u / 64, (u + 24) / 64, v / 64, (v + 24) / 64)
             mark:SetSize(24, 24)
@@ -1143,8 +1143,7 @@ function T.box(owner, layer, sub, name, target, h, outset)
         end
         self.hasFill = st[1] ~= nil
         -- Preferences rebuild the palette even while the user is typing.
-        local mark = self.fitControl
-            and (self.starred and C.coin or self.typing and C.word or rawget(owner, "codexRest"))
+        local mark = self.fitControl and (self.starred and C.coin or self.typing and C.word or rawget(owner, "ffRest"))
         local edge = mark or st[3]
         self.hasRing = edge ~= nil and not self.frameRules
         if edge then
@@ -1217,7 +1216,7 @@ local function hideRegions(frame)
     for _, r in ipairs({ frame:GetRegions() }) do
         if
             type(r) == "table"
-            and not rawget(r, "codex")
+            and not rawget(r, "ff")
             and r.SetAlpha
             and r.IsObjectType
             and r:IsObjectType("Texture")
@@ -1421,7 +1420,7 @@ end
 -- with its local shade and keep the two cut ends on the sliced outline.
 -- The optional design height fixes the far edge of bottom-aligned cards.
 function T.cardRules(owner, target, hasHead, designHeight, inset, full, house)
-    local pair = rawget(owner, "codexRules")
+    local pair = rawget(owner, "ffRules")
     if not target or fontRatios.exact then
         return hideCardRules(pair)
     end
@@ -1443,7 +1442,7 @@ function T.cardRules(owner, target, hasHead, designHeight, inset, full, house)
     end
     if not pair then
         pair = { T.rect(owner, "BACKGROUND", 4, C.line), T.rect(owner, "BACKGROUND", 4, C.line) }
-        owner.codexRules = pair
+        owner.ffRules = pair
     end
     local x0 = win.GetLeft and win:GetLeft()
     local x = x0 and target.GetLeft and target:GetLeft()
@@ -1487,7 +1486,7 @@ function T.cardRules(owner, target, hasHead, designHeight, inset, full, house)
     pair.left, pair.width = left, width
     pair.split = split
     pair.origin, pair.bottom, pair.first, pair.full = origin, bottom, first, full
-    local column = left and width >= 64 and not rawget(owner, "codexChip") and left
+    local column = left and width >= 64 and not rawget(owner, "ffChip") and left
     local startX = house and house[1] * 1180 / 1440 or column
     local endX = house and house[3] * 1180 / 1440 or column and column + width
     cardSide(owner, target, pair, leftEdges, startX, y, split, true)
@@ -1499,7 +1498,7 @@ function T.cardRules(owner, target, hasHead, designHeight, inset, full, house)
     local function place(rule, at, style, slot)
         local center = math.floor(at * scale + 0.5)
         local lead = 2
-        local pad = rawget(owner, "codexChip") and 5 or 8
+        local pad = rawget(owner, "ffChip") and 5 or 8
         -- The upper right corner of a totals tile carries its own lit edge.
         local skip = at == first and bottom == 261 and 50 or pad
         local a = left and math.floor(left + pad + 0.5)
@@ -1587,11 +1586,11 @@ end
 
 -- Buttons
 local FACES = {
-    normal = { "CodexBtn", C.white },
-    off = { "CodexBtnOff", C.dim },
+    normal = { "ForeverFlipBtn", C.white },
+    off = { "ForeverFlipBtnOff", C.dim },
     -- The open tab: the same face in gold, so the game's switch to the disabled font colours it.
-    tab = { "CodexTabOpen", C.gold },
-    primary = { "CodexBtnPrimary", C.white },
+    tab = { "ForeverFlipTabOpen", C.gold },
+    primary = { "ForeverFlipBtnPrimary", C.white },
 }
 local function buttonFont(kind)
     local entry = FACES[kind] or FACES.normal
@@ -1601,9 +1600,9 @@ end
 
 local function inactiveCaption(variant, small)
     if variant == "filter" then
-        return T.text(small and "CodexFilterSmall" or "CodexFilter", small and 10 or 12, C.word)
+        return T.text(small and "ForeverFlipFilterSmall" or "ForeverFlipFilter", small and 10 or 12, C.word)
     end
-    return small and face("CodexBtnSmallOff", 10, C.dim) or buttonFont("off")
+    return small and face("ForeverFlipBtnSmallOff", 10, C.dim) or buttonFont("off")
 end
 
 -- The captions that carry a colour: the scan buttons are red, the one action a page is about blue.
@@ -1660,12 +1659,12 @@ local function variantFor(text)
 end
 
 local function look(b)
-    local slice = rawget(b, "codexSlice")
+    local slice = rawget(b, "ffSlice")
     if not slice then
         return
     end
     local enabled = not b.IsEnabled or b:IsEnabled()
-    local variant = rawget(b, "codexVariant")
+    local variant = rawget(b, "ffVariant")
     local name = "btn-gray"
     if variant == "pager" then
         name = enabled and "pager" or "pager-off"
@@ -1694,13 +1693,13 @@ local function look(b)
     slice:set(name)
     -- The icon in front of the caption: green while the sniper runs (.btn.on svg), dimmed with the
     -- rest of a disabled button (.btn:disabled at 42%).
-    local glyph = rawget(b, "codexIcon")
+    local glyph = rawget(b, "ffIcon")
     if glyph then
         local c = variant == "on" and enabled and C.green or C.white
-        if not rawget(glyph, "codexToolbarInk") then
+        if not rawget(glyph, "ffToolbarInk") then
             glyph:SetVertexColor(c[1], c[2], c[3], enabled and 1 or 0.42)
         end
-        local spin = rawget(glyph, "codexSpin")
+        local spin = rawget(glyph, "ffSpin")
         if spin then
             if variant == "on" and enabled then
                 spin:Play()
@@ -1710,23 +1709,23 @@ local function look(b)
         end
     end
     if not enabled then
-        b.codexPressed:show(false)
+        b.ffPressed:show(false)
     end
-    -- A label the fit pass set in the small font (UI.codexButtonFonts) keeps it: in the normal size
+    -- A label the fit pass set in the small font (UI.ffButtonFonts) keeps it: in the normal size
     -- it no longer fits the width it was measured for.
-    local small = rawget(b, "codexSmall")
+    local small = rawget(b, "ffSmall")
     local off = inactiveCaption(variant, small)
     local font = not enabled and off
-        or small and face("CodexBtnSmall", 10, C.white)
+        or small and face("ForeverFlipBtnSmall", 10, C.white)
         or buttonFont(variant == "primary" and "primary" or "normal")
     -- A caption size of the button's own (the simple window's big button), kept through its states.
     if variant == "key" then
-        font = T.strong("CodexKeyBinding", 11, C.white)
+        font = T.strong("ForeverFlipKeyBinding", 11, C.white)
     end
-    local size = rawget(b, "codexSize")
+    local size = rawget(b, "ffSize")
     if size then
-        font = face("CodexBtn" .. size .. (enabled and "" or "Off"), size, enabled and C.white or C.dim)
-        off = face("CodexBtn" .. size .. "Off", size, C.dim)
+        font = face("ForeverFlipBtn" .. size .. (enabled and "" or "Off"), size, enabled and C.white or C.dim)
+        off = face("ForeverFlipBtn" .. size .. "Off", size, C.dim)
     end
     if font and b.SetNormalFontObject then
         b:SetNormalFontObject(font)
@@ -1741,7 +1740,7 @@ local function look(b)
 end
 
 function T.button(b, label)
-    if rawget(b, "codexSlice") then
+    if rawget(b, "ffSlice") then
         return b
     end
     for _, key in ipairs({ "Left", "Middle", "Right", "Center", "LeftDisabled", "MiddleDisabled", "RightDisabled" }) do
@@ -1755,12 +1754,12 @@ function T.button(b, label)
             end
         end
     end
-    b.codexSlice = T.slice3(b, "BACKGROUND", -6, nil, "btn-gray")
-    b.codexFill = b.codexSlice.m
+    b.ffSlice = T.slice3(b, "BACKGROUND", -6, nil, "btn-gray")
+    b.ffFill = b.ffSlice.m
     T.slice3(b, "HIGHLIGHT", 0, nil, "btn-light")
     T.slice3(b, "HIGHLIGHT", 1, nil, "btn-hover")
     local pressed = T.slice3(b, "BACKGROUND", -4, nil, "btn-pressed")
-    b.codexPressed = pressed
+    b.ffPressed = pressed
     pressed:show(false)
     if b.HookScript then
         try(b.HookScript, b, "OnMouseDown", function(self, mouse)
@@ -1772,7 +1771,7 @@ function T.button(b, label)
         try(b.HookScript, b, "OnMouseUp", release)
         try(b.HookScript, b, "OnHide", release)
     end
-    b.codexVariant = variantFor(label)
+    b.ffVariant = variantFor(label)
     look(b)
     if hooksecurefunc then
         for _, name in ipairs({ "SetEnabled", "Enable", "Disable" }) do
@@ -1780,9 +1779,9 @@ function T.button(b, label)
         end
         -- A caption that changes (Sniper: OFF / ON, Full scan / Stop) changes the colour with it.
         try(hooksecurefunc, b, "SetText", function(self, text)
-            local v = rawget(self, "codexFixed") or variantFor(text)
-            if v ~= rawget(self, "codexVariant") then
-                self.codexVariant = v
+            local v = rawget(self, "ffFixed") or variantFor(text)
+            if v ~= rawget(self, "ffVariant") then
+                self.ffVariant = v
                 look(self)
             end
         end)
@@ -1793,9 +1792,9 @@ end
 -- A button given its variant afterwards ("primary", "danger", nil for the plain one); `fixed` keeps
 -- it whatever the caption becomes (a page's last button is its primary one, whatever it reads).
 function T.variant(b, variant, fixed)
-    b.codexVariant = variant
+    b.ffVariant = variant
     if fixed then
-        b.codexFixed = variant
+        b.ffFixed = variant
     end
     look(b)
 end
@@ -1804,14 +1803,14 @@ end
 -- one surface at that size, retaining the regular sliced art for other
 -- states, dimensions and palettes. Text, progress and input stay live.
 function T.toolbarButton(b, u, width, left, style, v, height)
-    local slice = rawget(b, "codexSlice")
+    local slice = rawget(b, "ffSlice")
     if not slice then
         return
     end
     local art = slice.art
     if not art then
         art = b:CreateTexture(nil, "BACKGROUND", nil, -6)
-        art.codex = true
+        art.ff = true
         art:SetTexture(PATH .. "toolbar")
         slice.art = art
         if b.HookScript then
@@ -1835,7 +1834,7 @@ end
 -- Keep the sliced fill for wider translations, other scales and palettes.
 local chartWidths = { 93.712, 111.934, 118.008 }
 function T.chartButton(b, slice, index, card)
-    local rules = rawget(card, "codexRules")
+    local rules = rawget(card, "ffRules")
     local width = rules and rules.origin and rules.width
     local gutter = width and math.abs(width - 629.72) < 0.5
     if not width or (not gutter and math.abs(width - 633) >= 0.5) then
@@ -1845,7 +1844,7 @@ function T.chartButton(b, slice, index, card)
     slice.artStyle = "chart-on"
     if not slice.art then
         local art = b:CreateTexture(nil, "BACKGROUND", nil, 0)
-        art.codex = true
+        art.ff = true
         art:SetTexture(PATH .. "toolbar")
         art:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
         slice.art, slice.artWidth, slice.artHeight = art, chartWidths[index], 18.45
@@ -1879,13 +1878,13 @@ for i, width in ipairs({ 57, 57, 57, 57, 58, 57, 58, 57, 57, 58 }) do
     controlParts[i] = { 2 + (i - 1) * 68, 114, width + 4, 37, -2, 2, width, 33, style }
 end
 function T.searchControl(owner, role)
-    local s = rawget(owner, "codexField") or rawget(owner, "codexSlice")
+    local s = rawget(owner, "ffField") or rawget(owner, "ffSlice")
     if not s then
         return
     end
     local u, v, w, h, x, y, width, height, style = unpack(controlParts[role])
     local t = owner:CreateTexture(nil, "BACKGROUND", nil, -6)
-    t.codex = true
+    t.ff = true
     t:SetTexture(PATH .. "search")
     t:SetSize(w, h)
     t:SetPoint("TOPLEFT", owner, "TOPLEFT", x, y)
@@ -1907,7 +1906,7 @@ function T.searchControl(owner, role)
         s.m:SetAllPoints(owner)
     end
     function s.fitControl()
-        if s.typing or rawget(owner, "codexRest") or not T.filteredArt(owner) then
+        if s.typing or rawget(owner, "ffRest") or not T.filteredArt(owner) then
             return false
         end
         if style == "cell" then
@@ -1937,7 +1936,7 @@ function T.searchControl(owner, role)
     if style == "field" then
         local function focus(typing)
             s.typing = typing
-            s:outline(typing and C.word or rawget(owner, "codexRest") or C.hair)
+            s:outline(typing and C.word or rawget(owner, "ffRest") or C.hair)
             local hint = rawget(owner, "ghost")
             if hint and type(role) ~= "number" then
                 hint:SetShown(not typing and (owner:GetText() or "") == "")
@@ -1978,7 +1977,7 @@ local footerSlots = {
     cancel = { 510, 882, 158, 112, 116, -2 },
 }
 function T.footerButton(owner, role)
-    local s = rawget(owner, "codexSlice")
+    local s = rawget(owner, "ffSlice")
     if not s then
         return
     end
@@ -1991,7 +1990,7 @@ function T.footerButton(owner, role)
         return s:show(s.on)
     end
     local t = owner:CreateTexture(nil, "BACKGROUND", nil, -6)
-    t.codex = true
+    t.ff = true
     t:SetTexture(PATH .. "search")
     s.art = t
     local slot, previous
@@ -2031,7 +2030,7 @@ end
 
 -- Keep native input box and check button art, checked/disabled states and hit areas.
 function T.editbox(e)
-    if rawget(e, "codexBg") then
+    if rawget(e, "ffBg") then
         return e
     end
     -- The template's gold-edged field (InputBoxTemplate's Left, Middle, Right) under ours showed as
@@ -2049,7 +2048,7 @@ function T.editbox(e)
     box.m:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 2, 1)
     box.ring:ClearAllPoints()
     box.ring:SetAllPoints(box.m)
-    e.codexBg, e.codexField = box.m, box
+    e.ffBg, e.ffField = box.m, box
     if e.HookScript then
         try(e.HookScript, e, "OnEditFocusGained", function()
             if not box.fitControl then
@@ -2058,7 +2057,7 @@ function T.editbox(e)
         end)
         try(e.HookScript, e, "OnEditFocusLost", function()
             if not box.fitControl then
-                box:outline(rawget(e, "codexRest") or C.hair)
+                box:outline(rawget(e, "ffRest") or C.hair)
             end
         end)
     end
@@ -2067,9 +2066,9 @@ end
 
 -- The outline a field keeps while it is not being typed in (Sell at marks its field red).
 function T.fieldOutline(e, color)
-    local box = rawget(e, "codexField")
+    local box = rawget(e, "ffField")
     if box then
-        e.codexRest = color
+        e.ffRest = color
         box:outline(color or C.hair)
     end
 end
@@ -2095,7 +2094,7 @@ function T.check(box)
         track:SetPoint("CENTER", box, "CENTER", 0, 0)
     end
     local knob = box:CreateTexture(nil, "ARTWORK")
-    local switch = rawget(box, "codexSwitch")
+    local switch = rawget(box, "ffSwitch")
     snapContour(track)
     snapContour(knob)
     local function show()
@@ -2165,21 +2164,21 @@ end
 -- The header of a window: the emblem, the wordmark and, along the window's top edge, a violet line
 -- that fades out at both ends, as on the site. `size` is the wordmark's height in pixels.
 local function header(w, size, x, y)
-    if rawget(w, "codexHeader") then
+    if rawget(w, "ffHeader") then
         return
     end
-    w.codexHeader = true
+    w.ffHeader = true
     -- The emblem (Media/Logo.tga, the addon's icon) left of the wordmark, a hairline between them.
     local emblem = w:CreateTexture(nil, "OVERLAY")
-    emblem.codex = true
+    emblem.ff = true
     emblem:SetTexture("Interface\\AddOns\\ForeverFlip\\Media\\Codex-emblem", nil, nil, "TRILINEAR")
     emblem:SetSize(size + 16, size + 16)
     emblem:SetPoint("TOPLEFT", w, "TOPLEFT", x, y - 2)
-    w.codexEmblem = emblem
+    w.ffEmblem = emblem
     local rule = T.rect(w, "OVERLAY", 0, C.line)
     rule:SetSize(1, size + 10)
     rule:SetPoint("LEFT", emblem, "RIGHT", 9, 0)
-    w.codexRule = rule
+    w.ffRule = rule
     x = x + size + 34
     -- Keep the wordmark legible when the player changes the UI scale.
     local mark = w:CreateFontString(nil, "OVERLAY")
@@ -2192,7 +2191,7 @@ local function header(w, size, x, y)
     mark:SetWordWrap(false)
     mark:SetSize(size * 12, size + 12)
     mark:SetPoint("TOPLEFT", w, "TOPLEFT", x, y)
-    w.codexMark = mark
+    w.ffMark = mark
     local left, right = T.rect(w, "OVERLAY", 2, C.blue), T.rect(w, "OVERLAY", 2, C.blue)
     for _, piece in ipairs({ left, right }) do
         piece:SetHeight(1)
@@ -2226,7 +2225,7 @@ local function headerLine(w, y, offset)
     -- with a soft glow under it that fades out to the right, as in the concept.
     local low = T.rect(w, "ARTWORK", 0, C.line)
     low:SetHeight(1)
-    w.codexHeaderLow = low
+    w.ffHeaderLow = low
     local glow = picture(w, "ARTWORK", 1, "fracture-run")
     glow:SetHeight(12)
     glow:SetAlpha(0)
@@ -2268,7 +2267,7 @@ local function footerAccent(w)
 end
 
 function T.window(w, background)
-    if type(w) ~= "table" or rawget(w, "codexBg") then
+    if type(w) ~= "table" or rawget(w, "ffBg") then
         return w
     end
     stripChrome(w)
@@ -2279,7 +2278,7 @@ function T.window(w, background)
     if background and background.SetColorTexture then
         background:SetColorTexture(0, 0, 0, 0)
     end
-    w.codexBg = T.slice9(w, "BACKGROUND", -8, "window").mid
+    w.ffBg = T.slice9(w, "BACKGROUND", -8, "window").mid
     local title = rawget(w, "TitleContainer")
     local caption = title and rawget(title, "TitleText")
     local name = caption and caption.GetText and caption:GetText() or ""
@@ -2302,7 +2301,7 @@ function T.window(w, background)
         caption:SetText(name)
     end
     header(w, 22, 14, -8)
-    w.codexHeaderPlace = headerLine(w, -44, 252)
+    w.ffHeaderPlace = headerLine(w, -44, 252)
     footerAccent(w)
     local close = rawget(w, "CloseButton") or rawget(w, "close")
     if close then
@@ -2314,7 +2313,7 @@ end
 -- The close button, a thin cross.
 -- The standard close button retains Blizzard's texture and interaction states.
 function T.closeButton(b)
-    if rawget(b, "codexBg") then
+    if rawget(b, "ffBg") then
         return b
     end
     -- Use the standard button hit area and a visible close glyph on the branded shell.
@@ -2326,7 +2325,7 @@ function T.closeButton(b)
             end
         end
     end
-    b.codexBg = true
+    b.ffBg = true
     local x = picture(b, "OVERLAY", 0, "control-close")
     x:SetSize(15, 15)
     x:SetPoint("CENTER", b, "CENTER", -1, 0)
@@ -2341,7 +2340,7 @@ function T.panelArt(frame, art)
     if art and art.SetAlpha then
         art:SetAlpha(0)
     end
-    if not rawget(frame, "codexBg") then
+    if not rawget(frame, "ffBg") then
         T.surface(frame, C.plate, C.hair)
     end
 end
@@ -2352,10 +2351,10 @@ function T.panel(frame, color, line)
         return frame
     end
     stripChrome(frame)
-    local bg = rawget(frame, "codexBg")
+    local bg = rawget(frame, "ffBg")
     local c = color or C.plate
     local card = (not color and line == nil) or (color == C.panel and line == C.line)
-    local previousCard = rawget(frame, "codexCard")
+    local previousCard = rawget(frame, "ffCard")
     if previousCard then
         -- Re-applying the panel must not replace its cut texture with
         -- a solid rectangle or allocate four new straight edges.
@@ -2368,8 +2367,8 @@ function T.panel(frame, color, line)
     end
     if not bg and card then
         local panel = T.box(frame, "BACKGROUND", -7, "panel")
-        frame.codexCard = panel
-        frame.codexBg, frame.codexEdge = panel.m, { panel.ring }
+        frame.ffCard = panel
+        frame.ffBg, frame.ffEdge = panel.m, { panel.ring }
         local previous = 0
         function frame.cardInset(bottom)
             if previous == bottom then
@@ -2387,7 +2386,7 @@ function T.panel(frame, color, line)
     if not bg then
         bg = T.rect(frame, "BACKGROUND", -7, c)
         bg:SetAllPoints()
-        frame.codexBg = bg
+        frame.ffBg = bg
     else
         bg:SetColorTexture(c[1], c[2], c[3], 1)
     end
@@ -2406,13 +2405,13 @@ function T.headerSelection(b, x, width)
         return
     end
     local wash = b:CreateTexture(nil, "BACKGROUND", nil, 0)
-    wash.codex = true
+    wash.ff = true
     wash:SetTexture(PATH .. "toolbar")
     wash:SetTexCoord((left - 228) / 1024, (right - 228) / 1024, 60 / 512, 117 / 512)
     wash:SetPoint("TOPLEFT", b, "TOPLEFT", left - x, 0)
     wash:SetSize(right - left, 57)
     wash:Hide()
-    b.codexSelection = wash
+    b.ffSelection = wash
 end
 
 -- The fixed menu has five trading groups followed by the Settings rule.
@@ -2431,14 +2430,14 @@ function T.navRule(rule, anchor, fixed, depth, left, right)
 end
 
 function T.navPosition(row, slot, y)
-    local selected, bar = row.selected, rawget(row, "codexBar")
+    local selected, bar = row.selected, rawget(row, "ffBar")
     if not bar then
         return
     end
     selected:ClearAllPoints()
-    row.codexNavWash = slot and slot <= 6 and not T.customAccent and not fontRatios.exact or false
+    row.ffNavWash = slot and slot <= 6 and not T.customAccent and not fontRatios.exact or false
     bar:SetWidth(fontRatios.exact and 3 or T.metrics.nav.bar)
-    if row.codexNavWash then
+    if row.ffNavWash then
         local u = 516 + 256 * ((slot - 1) % 2)
         local v = 2 + 42 * math.floor((slot - 1) / 2)
         local start = 81 + 42 * (slot - 1) + (slot == 6 and 16 or 0)
@@ -2455,13 +2454,13 @@ function T.navPosition(row, slot, y)
         selected:SetAllPoints(row)
     end
     bar:SetColorTexture(C.blue[1], C.blue[2], C.blue[3], 1)
-    bar:SetShown(not row.codexNavWash and selected:IsShown())
+    bar:SetShown(not row.ffNavWash and selected:IsShown())
 end
 
 -- Match the two short sides of a page tab to the filtered horizontal rules.
 -- Keep the scalable, tintable border for other palettes and sub-tabs.
 local function chipEdges(row, on)
-    local pair = rawget(row, "codexRules")
+    local pair = rawget(row, "ffRules")
     if not pair then
         return
     end
@@ -2487,7 +2486,7 @@ local function chipEdges(row, on)
     if not pair.startCap then
         local function cap()
             local edge = row:CreateTexture(nil, "BACKGROUND", nil, 5)
-            edge.codex = true
+            edge.ff = true
             edge:SetTexture(PATH .. "chip")
             edge:SetSize(7, 32)
             return edge
@@ -2558,7 +2557,7 @@ for i, name in ipairs({
 end
 
 local function chipInk(row, icon, on, column)
-    local pair = rawget(row, "codexRules")
+    local pair = rawget(row, "ffRules")
     if
         not column
         or not pair
@@ -2577,13 +2576,13 @@ local function chipInk(row, icon, on, column)
     local center = math.floor(x + 0.5)
     local phase = math.floor((x - center) * 24 + 12.5)
     local u, v = column + (on and 20 or 0), 1 + phase * 20
-    if not rawget(row, "codexNavProjected") then
+    if not rawget(row, "ffNavProjected") then
         T.releaseIcon(icon)
         icon:SetTexture(PATH .. "sidebar", nil, nil, "TRILINEAR")
         icon:SetVertexColor(1, 1, 1)
         icon:ClearAllPoints()
         icon:SetSize(18, 18)
-        row.codexNavProjected = true
+        row.ffNavProjected = true
     end
     icon:SetTexCoord(u / 1024, (u + 18) / 1024, v / 512, (v + 18) / 512)
     icon:SetPoint("TOPLEFT", row, "TOPLEFT", center - pair.left - 3, pair.origin - 117)
@@ -2593,9 +2592,9 @@ end
 -- Use the tintable line icon for scrolled menus, secondary rows, scaled
 -- layouts and alternate palettes.
 local function navInk(row, icon, on)
-    local name = rawget(row, "codexNavName")
+    local name = rawget(row, "ffNavName")
     local slot = navSlots[name]
-    local chip = rawget(row, "codexChip")
+    local chip = rawget(row, "ffChip")
     local native = UI.WINDOW_W == 1180
         and UI.WINDOW_H == 787
         and not T.customAccent
@@ -2607,7 +2606,7 @@ local function navInk(row, icon, on)
     if native and slot and UI.categories and UI.categories[slot] == row and (UI.menuMaxOffset or 0) == 0 then
         local i = slot - 1
         local u, v = 4 + 32 * (i % 3), 4 + 32 * math.floor(i / 3) + (on and 64 or 0)
-        if not rawget(row, "codexNavProjected") then
+        if not rawget(row, "ffNavProjected") then
             local m = T.expert
             local top = m.top + m.pad + m.menuTop + i * m.menuStep + (slot == 6 and 13 or 0)
             local glyph = 81 + i * 42 + (slot == 6 and 16 or 0) + 10
@@ -2617,17 +2616,17 @@ local function navInk(row, icon, on)
             icon:ClearAllPoints()
             icon:SetSize(22, 22)
             icon:SetPoint("TOPLEFT", row, "TOPLEFT", 7, top - math.floor(glyph * 787 / 960 + 0.5) + 3)
-            row.codexNavProjected = true
+            row.ffNavProjected = true
         end
         icon:SetTexCoord(u / 1024, (u + 22) / 1024, v / 512, (v + 22) / 512)
         return
     end
-    if rawget(row, "codexNavProjected") then
+    if rawget(row, "ffNavProjected") then
         icon:ClearAllPoints()
         local m = chip and T.metrics.chip or T.metrics.nav
         T.asset(icon, "icon-" .. name, m.icon, chip and 14 or 18)
         icon:SetPoint("LEFT", row, "LEFT", m.inset + (chip and 0.5 or 0), -1)
-        row.codexNavProjected = nil
+        row.ffNavProjected = nil
     end
     local c = on and C.word or C.muted
     icon:SetVertexColor(c[1], c[2], c[3])
@@ -2635,7 +2634,7 @@ end
 
 function T.refreshChipInk()
     for _, chip in ipairs(UI.chips or {}) do
-        local paint = rawget(chip.row, "codexPaint")
+        local paint = rawget(chip.row, "ffPaint")
         if paint then
             paint(chip.on)
         end
@@ -2648,29 +2647,29 @@ function T.nav(row)
     -- A translucent highlight follows the open page and its icon.
     local selected, highlight = row.selected, row.highlight
     local function paint(on)
-        local bar = rawget(row, "codexBar")
-        local capped = rawget(row, "codexChip") and chipEdges(row, on)
+        local bar = rawget(row, "ffBar")
+        local capped = rawget(row, "ffChip") and chipEdges(row, on)
         if bar then
-            bar:SetShown(on and not capped and not rawget(row, "codexNavWash"))
+            bar:SetShown(on and not capped and not rawget(row, "ffNavWash"))
         end
         if row.label then
             local t = on and C.white or C.soft
-            if rawget(row, "codexChip") then
+            if rawget(row, "ffChip") then
                 t = on and C.word or C.muted
             end
             row.label:SetTextColor(t[1], t[2], t[3])
         end
-        local box = rawget(row, "codexChipBox")
+        local box = rawget(row, "ffChipBox")
         if box then
             box:set(on and "chip-on" or "chip")
-            chipCountTint(rawget(row, "codexBadge"), on)
+            chipCountTint(rawget(row, "ffBadge"), on)
         end
-        local icon = rawget(row, "codexNavIcon")
+        local icon = rawget(row, "ffNavIcon")
         if icon then
             navInk(row, icon, on)
         end
     end
-    if not rawget(row, "codexBox") then
+    if not rawget(row, "ffBox") then
         selected:ClearAllPoints()
         selected:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
         selected:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
@@ -2679,11 +2678,11 @@ function T.nav(row)
         selected:SetTexture(PATH .. "fade")
         selected:SetVertexColor(a[1], a[2], a[3])
         local bar = T.rect(row, "ARTWORK", 1, C.blue)
-        local trim = rawget(row, "codexChip") and 0 or T.metrics.nav.trim
+        local trim = rawget(row, "ffChip") and 0 or T.metrics.nav.trim
         bar:SetWidth(T.metrics.nav.bar)
         bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -trim)
         bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, trim)
-        row.codexBar = bar
+        row.ffBar = bar
         highlight:ClearAllPoints()
         highlight:SetAllPoints(row)
         T.asset(highlight, "btn-light")
@@ -2696,11 +2695,11 @@ function T.nav(row)
             paint(false)
             return hide(self, ...)
         end
-        row.codexPaint = paint
-        row.codexBox = true
+        row.ffPaint = paint
+        row.ffBox = true
     end
     if row.label then
-        row.label:SetFontObject(T.text("CodexSidebar", 12, C.soft) or T.fontObject("GameFontHighlightSmall"))
+        row.label:SetFontObject(T.text("ForeverFlipSidebar", 12, C.soft) or T.fontObject("GameFontHighlightSmall"))
     end
     paint(selected.IsShown and selected:IsShown() and true or false)
 end
@@ -2708,18 +2707,18 @@ end
 -- The line icon in front of a menu entry (Media/Codex-icon-*.tga, drawn by tools/icons from Lucide):
 -- grey, and violet while its page is open. The label moves right to make room.
 function T.navIcon(row, name)
-    if rawget(row, "codexNavIcon") then
-        return row.codexNavIcon
+    if rawget(row, "ffNavIcon") then
+        return row.ffNavIcon
     end
     local icon = row:CreateTexture(nil, "ARTWORK", nil, 2)
-    icon.codex = true
+    icon.ff = true
     T.asset(icon, "icon-" .. name, T.metrics.nav.icon, 18)
     icon:SetPoint("LEFT", row, "LEFT", T.metrics.nav.inset, -1)
     local selected = row.selected
     local on = selected and selected.IsShown and selected:IsShown()
     local c = on and C.word or C.muted
     icon:SetVertexColor(c[1], c[2], c[3])
-    row.codexNavIcon, row.codexNavName = icon, name
+    row.ffNavIcon, row.ffNavName = icon, name
     if row.label then
         row.label:ClearAllPoints()
         row.label:SetPoint("LEFT", row, "LEFT", T.navLabelInset(row), 0)
@@ -2732,30 +2731,30 @@ end
 -- the open one has a violet edge on the left and a violet label. The row keeps its menu parts
 -- (selected, label, icon), so whatever shows or hides `selected` also paints the chip.
 function T.chip(row)
-    if rawget(row, "codexChip") then
+    if rawget(row, "ffChip") then
         return row
     end
-    row.codexChip = true
+    row.ffChip = true
     T.nav(row)
     row.selected:SetAlpha(0)
-    row.label:SetFontObject(T.text("CodexPageTab", 11, C.muted) or T.fontObject("GameFontHighlightSmall"))
+    row.label:SetFontObject(T.text("ForeverFlipPageTab", 11, C.muted) or T.fontObject("GameFontHighlightSmall"))
     -- Keep tab text on one line. The final inset absorbs rounding in hinted
     -- fonts for labels without counters, including the longer Settings titles.
     row.label:SetWordWrap(false)
-    row.codexChipBox = T.box(row, "BACKGROUND", -2, "chip")
-    local bar = rawget(row, "codexBar")
+    row.ffChipBox = T.box(row, "BACKGROUND", -2, "chip")
+    local bar = rawget(row, "ffBar")
     if bar then
         bar:ClearAllPoints()
         bar:SetWidth(1.64)
         bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -4.1)
         bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
     end
-    local icon = rawget(row, "codexNavIcon")
+    local icon = rawget(row, "ffNavIcon")
     row.label:ClearAllPoints()
     if icon then
         icon:ClearAllPoints()
         local m = T.metrics.chip
-        T.asset(icon, "icon-" .. row.codexNavName, m.icon, 14)
+        T.asset(icon, "icon-" .. row.ffNavName, m.icon, 14)
         icon:SetPoint("LEFT", row, "LEFT", m.inset + 0.5, -1)
         -- The transparent fringe of a projected icon is outside the
         -- design box and must not affect the caption's layout.
@@ -2764,7 +2763,7 @@ function T.chip(row)
         row.label:SetPoint("LEFT", row, "LEFT", 10, 0)
     end
     row.label:SetPoint("RIGHT", row, "RIGHT", -T.metrics.chip.endPad, 0)
-    local paint = rawget(row, "codexPaint")
+    local paint = rawget(row, "ffPaint")
     if paint then
         paint(row.selected:IsShown() and true or false)
     end
@@ -2774,13 +2773,13 @@ end
 -- The model's count in a chip (.chip .b): a small dim figure after the label, violet on the open
 -- chip, no box. A missing count hides it.
 function T.chipCount(row, value)
-    local b = rawget(row, "codexBadge")
+    local b = rawget(row, "ffBadge")
     if not b then
         local fs = row:CreateFontString(nil, "OVERLAY")
-        fs:SetFontObject(T.text("CodexChipCount", 9, C.dim) or T.fontObject("GameFontHighlightSmall"))
+        fs:SetFontObject(T.text("ForeverFlipChipCount", 9, C.dim) or T.fontObject("GameFontHighlightSmall"))
         fs:SetPoint("RIGHT", row, "RIGHT", -9.5, 1)
         b = { text = fs }
-        row.codexBadge = b
+        row.ffBadge = b
     end
     local n = tonumber(value)
     local shown = n ~= nil and n >= 0
@@ -2932,34 +2931,34 @@ function T.navLabelInset(row)
 end
 
 function T.chipWidth(row, selected, compact)
-    if (rawget(row, "codexCompact") or false) ~= (compact or false) then
-        row.codexCompact = compact
+    if (rawget(row, "ffCompact") or false) ~= (compact or false) then
+        row.ffCompact = compact
         row.label:SetFontObject(
-            T.text(compact and "CodexCompactTab" or "CodexPageTab", 11, C.muted)
+            T.text(compact and "ForeverFlipCompactTab" or "ForeverFlipPageTab", 11, C.muted)
                 or T.fontObject("GameFontHighlightSmall")
         )
     end
     local m = T.metrics.chip
-    local badge = rawget(row, "codexBadge")
+    local badge = rawget(row, "ffBadge")
     local count = badge and badge.text:IsShown() and chipTextWidth(badge.text, 11.5) or 0
     if fontRatios.exact then
         return math.ceil(chipTextWidth(row.label, 13.5))
             + 20
-            + (rawget(row, "codexNavIcon") and 18 or 0)
+            + (rawget(row, "ffNavIcon") and 18 or 0)
             + (count > 0 and math.ceil(count) + 4 or 0)
     end
     return chipTextWidth(row.label, 13.5)
         + 2 * m.inset
         + (selected and designX or 0)
-        + (rawget(row, "codexNavIcon") and m.icon + m.gap or 0)
+        + (rawget(row, "ffNavIcon") and m.icon + m.gap or 0)
         + (count > 0 and count + m.gap or 0)
 end
 
 -- The counter may use some end padding when translated letters need it.
 -- Re-evaluate after fitting the whole row, including its new count.
 function T.fitChip(row, width, trim)
-    local badge = rawget(row, "codexBadge")
-    local icon = rawget(row, "codexNavIcon")
+    local badge = rawget(row, "ffBadge")
+    local icon = rawget(row, "ffNavIcon")
     local count = badge and badge.text:IsShown()
     if icon then
         icon:SetShown(not trim or trim <= 22)
@@ -3000,7 +2999,7 @@ function T.fitChip(row, width, trim)
         local m = T.metrics.chip
         row.label:SetPoint("LEFT", row, "LEFT", icon and m.inset + m.icon + m.gap or 10, 0)
         row.label:SetPoint("RIGHT", row, "RIGHT", -m.endPad, 0)
-        if icon and not rawget(row, "codexNavProjected") then
+        if icon and not rawget(row, "ffNavProjected") then
             icon:SetPoint("LEFT", row, "LEFT", m.inset + 0.5, -1)
         end
         return
@@ -3015,7 +3014,7 @@ function T.fitChip(row, width, trim)
     local room = width - measure(row.label) - measure(badge.text) - 3
     local offset = icon and m.icon + m.gap or 0
     local inset = U.clamp((room - offset) / 2, 2, icon and m.inset or 10)
-    if icon and not rawget(row, "codexNavProjected") then
+    if icon and not rawget(row, "ffNavProjected") then
         icon:SetPoint("LEFT", row, "LEFT", inset + 0.5, -1)
     end
     row.label:SetPoint("LEFT", row, "LEFT", inset + offset, 0)
@@ -3025,13 +3024,13 @@ end
 -- The count at the right of a menu entry (the site's .b): grey, violet on the open entry, red when
 -- it asks for action. Nil or zero hides it.
 function T.badge(row, value, red)
-    local b = rawget(row, "codexBadge")
+    local b = rawget(row, "ffBadge")
     if not b then
         b = { text = row:CreateFontString(nil, "OVERLAY") }
-        b.text:SetFontObject(T.mono("CodexBadge", 10, C.muted) or T.fontObject("GameFontHighlightSmall"))
+        b.text:SetFontObject(T.mono("ForeverFlipBadge", 10, C.muted) or T.fontObject("GameFontHighlightSmall"))
         b.text:SetPoint("RIGHT", row, "RIGHT", -10, 0)
         b.box = T.box(row, "ARTWORK", 3, "badge", b.text, 14, 6)
-        row.codexBadge = b
+        row.ffBadge = b
     end
     local n = tonumber(value)
     local shown = n ~= nil and n > 0
@@ -3095,7 +3094,7 @@ function T.kpis(parent, specs, h)
         -- upper right corner. Only its lower left 60 x 60 is visible.
         local orb = tile:CreateTexture(nil, "BACKGROUND", nil, 5)
         local edge = tile:CreateTexture(nil, "BACKGROUND", nil, 5)
-        orb.codex, edge.codex = true, true
+        orb.ff, edge.ff = true, true
         tile.orb = orb
         -- .ti: 36 px at 0.82, in the middle of the tile's height.
         local square = CreateFrame("Frame", nil, tile)
@@ -3109,7 +3108,7 @@ function T.kpis(parent, specs, h)
         function tile.paint()
             -- GetWidth can still reflect the provisional size during layout.
             -- The card rules have just resolved both anchors against the window.
-            local rules = rawget(tile, "codexRules")
+            local rules = rawget(tile, "ffRules")
             local x = rules and rules.origin and rules.left
             local pitch = band == 1 and 281.5 or 280.5
             local start = (303 + (i - 1) * pitch) * 1180 / 1440
@@ -3149,21 +3148,21 @@ function T.kpis(parent, specs, h)
         end
         -- .lbl: the caption in capitals, spaced, dim.
         local label = tile:CreateFontString(nil, "OVERLAY")
-        label:SetFontObject(T.caption("CodexKpiLabel", 9.1, C.dim) or T.fontObject("GameFontHighlightSmall"))
+        label:SetFontObject(T.caption("ForeverFlipKpiLabel", 9.1, C.dim) or T.fontObject("GameFontHighlightSmall"))
         label:SetPoint("TOPLEFT", tile, "TOPLEFT", m.text, -8.83)
         label:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
         label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
         label:SetText(T.caps(tostring(spec[2] or "")))
         local value = tile:CreateFontString(nil, "OVERLAY")
-        value:SetFontObject(T.strong("CodexKpiValue", 16, C.white) or T.fontObject("GameFontHighlight"))
+        value:SetFontObject(T.strong("ForeverFlipKpiValue", 16, C.white) or T.fontObject("GameFontHighlight"))
         value:SetPoint("TOPLEFT", tile, "TOPLEFT", m.text, -21.5)
         value:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
         value:SetJustifyH("LEFT")
         value:SetWordWrap(false)
         -- .sub: one dim line under the figure.
         local sub = tile:CreateFontString(nil, "OVERLAY")
-        sub:SetFontObject(T.text("CodexKpiSub", 10, C.dim) or T.fontObject("GameFontHighlightSmall"))
+        sub:SetFontObject(T.text("ForeverFlipKpiSub", 10, C.dim) or T.fontObject("GameFontHighlightSmall"))
         sub:SetPoint("TOPLEFT", tile, "TOPLEFT", m.text, -41.7)
         sub:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
         sub:SetJustifyH("LEFT")
@@ -3196,7 +3195,7 @@ local toolbarInk = {
     check = { u = 196, gap = 4.5 },
 }
 local function toolbarIcon(button, fs, icon, name)
-    local cell, slice = toolbarInk[name], rawget(button, "codexSlice")
+    local cell, slice = toolbarInk[name], rawget(button, "ffSlice")
     if not cell or not slice or not slice.art or slice.artHeight ~= 36 then
         return
     end
@@ -3204,17 +3203,17 @@ local function toolbarIcon(button, fs, icon, name)
         local use = slice.name == slice.artStyle
             and slice.art:IsShown()
             and not T.customAccent
-            and not rawget(button, "codexSmall")
+            and not rawget(button, "ffSmall")
             and T.textDelta == 0
             and T.filteredArt(button)
         if use and name == "search" then
             local label = button:GetText()
             use = label ~= F.Locale.text("Stop scan") and label ~= F.Locale.text("Stop quick scan")
         end
-        if use == (rawget(icon, "codexToolbarInk") == true) then
+        if use == (rawget(icon, "ffToolbarInk") == true) then
             return
         end
-        icon.codexToolbarInk = use
+        icon.ffToolbarInk = use
         icon:ClearAllPoints()
         if use then
             T.releaseIcon(icon)
@@ -3245,8 +3244,8 @@ end
 
 -- A line icon on the left of a text button (Full scan, Sniper, Check all), the text moved right of it.
 function T.buttonIcon(button, name, color, offset)
-    if rawget(button, "codexIcon") then
-        return button.codexIcon
+    if rawget(button, "ffIcon") then
+        return button.ffIcon
     end
     -- .btn svg: 20 px, 10 px before the caption, the two centred together (at 0.82: 16 and 8).
     local icon = picture(button, "OVERLAY", 2, "icon-" .. name, 16)
@@ -3270,11 +3269,11 @@ function T.buttonIcon(button, name, color, offset)
                 turn:SetDegrees(-360)
                 turn:SetDuration(3)
                 group:SetLooping("REPEAT")
-                icon.codexSpin = group
+                icon.ffSpin = group
             end
         end
     end
-    button.codexIcon = icon
+    button.ffIcon = icon
     look(button)
     return icon
 end
@@ -3308,17 +3307,17 @@ end
 -- A column header of a results table: monospaced muted text on the head grey, as on the site.
 function T.header(h, sharedBand)
     -- The model's headers are in capitals (thead th: uppercase).
-    if not rawget(h, "codexCaps") and h.SetText then
-        h.codexCaps = true
+    if not rawget(h, "ffCaps") and h.SetText then
+        h.ffCaps = true
         -- GetText still answers the header's own words (the sort and the tests find columns by them).
         local setText, getText = h.SetText, h.GetText
         h.SetText = function(self, value)
-            self.codexWords = value
+            self.ffWords = value
             return setText(self, T.caps(value))
         end
         if getText then
             h.GetText = function(self)
-                local words = rawget(self, "codexWords")
+                local words = rawget(self, "ffWords")
                 if words ~= nil then
                     return words
                 end
@@ -3347,9 +3346,9 @@ function T.header(h, sharedBand)
     if fs and fs.SetTextColor then
         fs:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
     end
-    if not sharedBand and not rawget(h, "codexTile") then
-        h.codexTile = T.rect(h, "BACKGROUND", -6, C.head)
-        h.codexTile:SetAllPoints(h)
+    if not sharedBand and not rawget(h, "ffTile") then
+        h.ffTile = T.rect(h, "BACKGROUND", -6, C.head)
+        h.ffTile:SetAllPoints(h)
     end
 end
 
@@ -3412,7 +3411,7 @@ function T.itemRim(owner, icon, preview, projected)
     local rim
     if projected then
         rim = owner:CreateTexture(nil, "OVERLAY", nil, 1)
-        rim.codex = true
+        rim.ff = true
         rim:SetTexture(PATH .. "rules")
         T.positionItemRim(rim, icon, 0, 0, T.metrics.table.icon - 2 * T.metrics.table.rim)
     else
@@ -3437,7 +3436,7 @@ function T.itemRim(owner, icon, preview, projected)
 end
 
 function T.tab(tab, selected, flat)
-    local plate = rawget(tab, "codexTabPlate")
+    local plate = rawget(tab, "ffTabPlate")
     if not plate then
         for _, field in ipairs({
             "Left",
@@ -3455,7 +3454,7 @@ function T.tab(tab, selected, flat)
         end
         hideRegions(tab)
         plate = T.slice3(tab, "BACKGROUND", -6, flat and 26 or 21, flat and "tab-flat" or "tab-idle")
-        tab.codexTabPlate = plate
+        tab.ffTabPlate = plate
         T.slice3(tab, "HIGHLIGHT", 0, flat and 26 or 21, "btn-light")
         if flat then
             -- The site's open tab: a violet line under the label.
@@ -3463,13 +3462,13 @@ function T.tab(tab, selected, flat)
             line:SetHeight(2)
             line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 12, 3)
             line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -12, 3)
-            tab.codexTabLine = line
+            tab.ffTabLine = line
         end
     end
     if flat then
         plate:set("tab-flat")
         plate:show(selected and true or false)
-        local line = rawget(tab, "codexTabLine")
+        local line = rawget(tab, "ffTabLine")
         if line then
             line:SetShown(selected and true or false)
         end
@@ -3540,7 +3539,7 @@ local function mute(region, hidden)
 end
 
 local function scopedSurface(frame, file, clearOnTooltip)
-    local surface = rawget(frame, "codexSurface")
+    local surface = rawget(frame, "ffSurface")
     if surface then
         return surface
     end
@@ -3574,7 +3573,7 @@ local function scopedSurface(frame, file, clearOnTooltip)
         return
     end
     surface = { art = art, hidden = hidden, buttons = buttons }
-    frame.codexSurface = surface
+    frame.ffSurface = surface
     return surface
 end
 
@@ -3611,7 +3610,7 @@ function T.tooltipIcon(tip, surface)
     if not file then
         return
     end
-    local icon = rawget(tip, "codexIcon")
+    local icon = rawget(tip, "ffIcon")
     if not icon then
         icon = tip:CreateTexture(nil, "ARTWORK")
         icon:SetSize(40, 40)
@@ -3620,12 +3619,12 @@ function T.tooltipIcon(tip, surface)
         local rim = picture(tip, "OVERLAY", 1, "item-rim")
         rim:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
         rim:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-        tip.codexIcon, tip.codexIconRim = icon, rim
+        tip.ffIcon, tip.ffIconRim = icon, rim
         surface.extra = { icon, rim }
     end
     icon:SetTexture(file)
     icon:Show()
-    tip.codexIconRim:Show()
+    tip.ffIconRim:Show()
 end
 
 local function popupButton(b, styles, hidden, variant)
@@ -3707,12 +3706,12 @@ end
 
 -- The status line: gold text in a box of its own with a dark border.
 function T.statusBox(label)
-    if type(label) ~= "table" or rawget(label, "codexBox") then
+    if type(label) ~= "table" or rawget(label, "ffBox") then
         return
     end
     -- The model's .statusline: plain text at the right of the toolbar, no box, in the soft grey.
-    label.codexBox = true
-    local font = T.statusFont("CodexStatus", 11.9, C.soft)
+    label.ffBox = true
+    local font = T.statusFont("ForeverFlipStatus", 11.9, C.soft)
     if font and label.SetFontObject then
         label:SetFontObject(font)
     end
@@ -3737,14 +3736,15 @@ function T.skin(kind, frame, background, label)
 end
 
 -- Retain the native font size chosen by the label-fit pass, including small labels.
-function UI.codexButtonFonts(b, normal, highlight, disabled)
-    if not rawget(b, "codexSlice") then
+function UI.ffButtonFonts(b, normal, highlight, disabled)
+    if not rawget(b, "ffSlice") then
         return normal, highlight, disabled
     end
     local small = normal == T.fontObject("GameFontNormalSmall")
-    b.codexSmall = small -- for look(), which sets the fonts again on every enable and disable
-    local variant = rawget(b, "codexVariant")
-    local f = small and face("CodexBtnSmall", 10, C.white) or buttonFont(variant == "primary" and "primary" or "normal")
+    b.ffSmall = small -- for look(), which sets the fonts again on every enable and disable
+    local variant = rawget(b, "ffVariant")
+    local f = small and face("ForeverFlipBtnSmall", 10, C.white)
+        or buttonFont(variant == "primary" and "primary" or "normal")
     local off = inactiveCaption(variant, small)
     return f or normal, f or highlight, off or disabled
 end

@@ -387,7 +387,7 @@ function UI.createSell(p)
         t:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 5)
         t:SetText(UI.theme.caps(L(caption)))
         if UI.theme and UI.theme.face then
-            t:SetFontObject(UI.theme.tracked("CodexFieldCaps", 9, UI.theme.rgb.dim))
+            t:SetFontObject(UI.theme.tracked("ForeverFlipFieldCaps", 9, UI.theme.rgb.dim))
         end
         return t
     end
@@ -483,7 +483,9 @@ function UI.createSell(p)
     UI.sellQty:SetHeight(UI.PAGE_ROW)
     -- The stack Post takes when the box is empty, in grey as the model's placeholder.
     UI.sellQtyGhost = UI.sellQty:CreateFontString(nil, "OVERLAY")
-    UI.sellQtyGhost:SetFontObject(UI.theme and UI.theme.face("CodexCoinHint", 12, UI.theme.rgb.dim) or GameFontDisable)
+    UI.sellQtyGhost:SetFontObject(
+        UI.theme and UI.theme.face("ForeverFlipCoinHint", 12, UI.theme.rgb.dim) or GameFontDisable
+    )
     UI.sellQtyGhost:SetPoint("RIGHT", UI.sellQty, "RIGHT", -9, 0)
     if UI.sellQty.SetJustifyH then
         UI.sellQty:SetJustifyH("RIGHT")
@@ -550,7 +552,7 @@ function UI.createSell(p)
             end
             UI.theme.postUnit(box, i, 7)
             local ghost = box:CreateFontString(nil, "OVERLAY")
-            ghost:SetFontObject(UI.theme.face("CodexCoinHint", 12, UI.theme.rgb.dim))
+            ghost:SetFontObject(UI.theme.face("ForeverFlipCoinHint", 12, UI.theme.rgb.dim))
             ghost:SetPoint("RIGHT", box, "RIGHT", -21, 0)
             ghost:SetJustifyH("RIGHT")
             box.ghost = ghost
@@ -1094,7 +1096,7 @@ local function saleChips(saleCount)
             return
         end
         if UI.theme and UI.theme.chipCount then
-            local badge = rawget(row, "codexBadge")
+            local badge = rawget(row, "ffBadge")
             if badge and badge.text:GetText() == tostring(n) and row.label:GetText() == L(name) then
                 return
             end
@@ -1660,7 +1662,7 @@ UI.UCARD = 40 + FIGHT_ROWS * FIGHT_LINE
 -- remains underneath and draws the whole border at other dimensions.
 local function warningRule(bar, v, height, y)
     local edge = bar:CreateTexture(nil, "BACKGROUND", nil, 4)
-    edge.codex = true
+    edge.ff = true
     edge:SetTexture(UI.theme.PATH .. "search")
     edge:SetTexCoord(2 / 1024, 896 / 1024, v / 256, (v + height) / 256)
     edge:SetSize(894, height)
@@ -1697,7 +1699,7 @@ function UI.createUndercuts(p)
     war:SetScript("OnShow", fitWarning)
     war.tag = text(war, "GameFontHighlightSmall")
     war.tag:SetPoint("LEFT", war, "LEFT", 14, 0)
-    war.tag:SetFontObject(UI.theme.caption("CodexWarTag", 9.25, UI.theme.rgb.dim))
+    war.tag:SetFontObject(UI.theme.caption("ForeverFlipWarTag", 9.25, UI.theme.rgb.dim))
     war.text = text(war, "GameFontHighlightSmall")
     war.text:SetPoint("LEFT", war.tag, "RIGHT", 12, 0)
     war.text:SetPoint("RIGHT", war, "RIGHT", -14, 0)
@@ -1705,7 +1707,7 @@ function UI.createUndercuts(p)
     war.text:SetJustifyH("LEFT")
     war.text:SetJustifyV("MIDDLE")
     war.text:SetWordWrap(true)
-    war.text:SetFontObject(UI.theme.text("CodexWarMessage", 11, UI.theme.rgb.white))
+    war.text:SetFontObject(UI.theme.text("ForeverFlipWarMessage", 11, UI.theme.rgb.white))
     UI.warBar = war
     local list = UI.pageList(p, UI.PAGE_ROW + 15 + UI.PAGE_GAP, false, UI.PAGE_ROW + UI.PAGE_GAP + UI.UCARD)
     UI.fightList = list
@@ -1745,8 +1747,8 @@ function UI.createUndercuts(p)
     card.prompt:SetPoint("LEFT", card, "LEFT", 15, 0)
     card.prompt:SetPoint("RIGHT", card, "RIGHT", -15, 0)
     card.prompt:SetJustifyH("CENTER")
-    card.prompt:SetFontObject(UI.theme.text("CodexUndercutPrompt", 12, UI.theme.rgb.muted))
-    local body = UI.theme.text("CodexUndercutDescription", 11.5, UI.theme.rgb.white)
+    card.prompt:SetFontObject(UI.theme.text("ForeverFlipUndercutPrompt", 12, UI.theme.rgb.muted))
+    local body = UI.theme.text("ForeverFlipUndercutDescription", 11.5, UI.theme.rgb.white)
     local cells = {}
     local function column()
         local fs = card:CreateFontString(nil, "OVERLAY")
@@ -2200,8 +2202,8 @@ function UI.refreshUndercuts()
     -- warning. Only a measured price war earns the stronger red label.
     local rgb = UI.theme.rgb
     local tint = #plans > 0 and rgb.red or rgb.panel
-    bar.codexCard.m:SetVertexColor(tint[1], tint[2], tint[3], #plans > 0 and 0.1 or 1)
-    bar.codexCard:outline(#plans > 0 and rgb.red or rgb.line, #plans > 0 and 0.55 or 0.8)
+    bar.ffCard.m:SetVertexColor(tint[1], tint[2], tint[3], #plans > 0 and 0.1 or 1)
+    bar.ffCard:outline(#plans > 0 and rgb.red or rgb.line, #plans > 0 and 0.55 or 0.8)
     bar.hasPlans = #plans > 0
     fitWarning(bar)
     if wars > 0 then

@@ -86,10 +86,10 @@ class DurationTests(unittest.TestCase):
         GameTooltip.itemLink=link(10)
         GameTooltip.HookScript=GameTooltip.SetScript
         UI.tipShow(GameTooltip,true)
-        assert(GameTooltip.codexIcon:IsShown())
+        assert(GameTooltip.ffIcon:IsShown())
         tooltipLines={}
         auto:GetScript('OnEnter')(auto)
-        assert(not GameTooltip.codexIcon:IsShown() and not GameTooltip.codexIconRim:IsShown())
+        assert(not GameTooltip.ffIcon:IsShown() and not GameTooltip.ffIconRim:IsShown())
         assert(table.concat(tooltipLines):find('176.7 h',1,true))
         assert(table.concat(tooltipLines):find('Auto will post for 2 hours.',1,true))
         local posted=false

@@ -91,7 +91,7 @@ class ModeTests(unittest.TestCase):
         local b, width = w.main, 370
         b.GetWidth = function() return width end
         b.GetHeight = function() return 51 end
-        local slice = b.codexSlice
+        local slice = b.ffSlice
         assert(not b:IsEnabled() and slice.artStyle == 'btn-blue-off')
         slice:set('btn-blue-off') -- the mock has no secure SetEnabled hook
         assert(slice.art:IsShown() and not slice.m:IsShown())

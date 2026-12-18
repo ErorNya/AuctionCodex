@@ -195,7 +195,7 @@ function UI.addSureBars(t, col, lift)
     end
     for _, r in ipairs(t.rows) do
         local cell = r.cols[col]
-        local right = rawget(cell, "codexRight")
+        local right = rawget(cell, "ffRight")
         local track = UI.theme.rect(r, "ARTWORK", 0, UI.theme.rgb.line)
         track:SetSize(UI.SURE_BAR, 3)
         if right then
@@ -203,13 +203,13 @@ function UI.addSureBars(t, col, lift)
             -- the column as its width changes, without creating new textures.
             local row = r
             function cell.placeInColumn()
-                local edge = cell.codexRight
+                local edge = cell.ffRight
                 local offset = -(rawget(row, "baseline") or 0)
                 track:SetPoint("RIGHT", row, "RIGHT", edge, offset)
                 cell:ClearAllPoints()
                 -- Match the numeric baseline without lifting the centred bar.
                 cell:SetPoint("RIGHT", row, "RIGHT", edge - UI.SURE_BAR - 7, offset + (lift or 0))
-                cell:SetWidth(math.max(20, (rawget(cell, "codexWidth") or 60) - UI.SURE_BAR - 7))
+                cell:SetWidth(math.max(20, (rawget(cell, "ffWidth") or 60) - UI.SURE_BAR - 7))
             end
             cell.placeInColumn()
         else
@@ -331,7 +331,7 @@ local function itemLinks(view, parent)
     local function link(label, action)
         local b = CreateFrame("Button", nil, parent)
         local fs = text(b, "GameFontHighlightSmall")
-        fs:SetFontObject(UI.theme.text("CodexItemLink", 10.5, UI.theme.rgb.word))
+        fs:SetFontObject(UI.theme.text("ForeverFlipItemLink", 10.5, UI.theme.rgb.word))
         fs:SetText(L(label))
         fs:SetPoint("LEFT")
         b.linkWidth = math.ceil(UI.textWidth(fs, L(label))) + 4
@@ -372,7 +372,6 @@ end
 -- The model's detail under a table (insight()): the chart card with the item, its price and the
 -- chart tabs, and the stat card of four facts beside it, `bottom` above the foot of the page `p`.
 function UI.buildInsight(p, bottom)
-    -- Violet Intelligence item insight: a compact, data-backed chart and the three decision metrics.
     -- The model's detail: the chart card, then the stat card 330 wide, 12 apart, over the action bar.
     local view = {}
     local insight = CreateFrame("Frame", nil, p)
@@ -390,7 +389,7 @@ function UI.buildInsight(p, bottom)
     itemName:SetPoint("TOPLEFT", itemIcon, "TOPRIGHT", 10, -1)
     itemName:SetPoint("RIGHT", insight, "LEFT", 196, 0)
     itemName:SetWordWrap(false)
-    itemName:SetFontObject(UI.theme.strong("CodexInsightTitle", 13, UI.theme.rgb.white))
+    itemName:SetFontObject(UI.theme.strong("ForeverFlipInsightTitle", 13, UI.theme.rgb.white))
 
     local itemTip = CreateFrame("Button", nil, insight)
     view.itemTip = itemTip
@@ -450,13 +449,13 @@ function UI.buildInsight(p, bottom)
     itemSource:SetPoint("TOPLEFT", itemName, "BOTTOMLEFT", 0, -3)
     itemSource:SetPoint("RIGHT", itemName, "RIGHT", 14, 0)
     itemSource:SetWordWrap(false)
-    itemSource:SetFontObject(UI.theme.text("CodexInsightSource", 10.25, UI.theme.rgb.muted))
+    itemSource:SetFontObject(UI.theme.text("ForeverFlipInsightSource", 10.25, UI.theme.rgb.muted))
     itemSource:SetText(L("Market reference"))
 
     local prompt = text(insight, "GameFontHighlightSmall")
     prompt:SetPoint("BOTTOMLEFT", insight, "BOTTOMLEFT", 16, 5)
     prompt:SetPoint("RIGHT", insight, "LEFT", 196, 0)
-    prompt:SetFontObject(UI.theme.text("CodexInsightPrompt", 10.5, UI.theme.rgb.word))
+    prompt:SetFontObject(UI.theme.text("ForeverFlipInsightPrompt", 10.5, UI.theme.rgb.word))
     prompt:SetJustifyH("LEFT")
     prompt:SetWordWrap(false)
     prompt:SetText(L("Select an item"))
@@ -466,11 +465,11 @@ function UI.buildInsight(p, bottom)
     -- Match the tabular figures of the price cell, so a one-digit value
     -- keeps its adjacent coin at the same position for every numeral.
     itemPrice:SetPoint("BOTTOMLEFT", insight, "BOTTOMLEFT", 16, 22.8)
-    itemPrice:SetFontObject(UI.theme.figures("CodexInsightPrice", 18.8))
+    itemPrice:SetFontObject(UI.theme.figures("ForeverFlipInsightPrice", 18.8))
 
     local itemChange = text(insight, "GameFontHighlightSmall")
     itemChange:SetPoint("LEFT", itemPrice, "RIGHT", 8, 0)
-    itemChange:SetFontObject(UI.theme.face("CodexInsightChange", 12, UI.theme.rgb.muted))
+    itemChange:SetFontObject(UI.theme.face("ForeverFlipInsightChange", 12, UI.theme.rgb.muted))
     -- The model's .chg: the change in a pill of its own colour at 14%.
     local changePill = UI.theme.rect(insight, "ARTWORK", 0, UI.theme.rgb.green, 0.14)
     changePill:SetPoint("TOPLEFT", itemChange, "TOPLEFT", -6, 2)
@@ -507,10 +506,10 @@ function UI.buildInsight(p, bottom)
         local caption = text(metrics, "GameFontHighlightSmall")
         caption:SetPoint("LEFT", icon, "RIGHT", 9, 0)
         caption:SetText(L(caption0))
-        caption:SetFontObject(UI.theme.text("CodexInsightMetric" .. i, 11.88, UI.theme.rgb.soft))
+        caption:SetFontObject(UI.theme.text("ForeverFlipInsightMetric" .. i, 11.88, UI.theme.rgb.soft))
         -- Leave enough room for the translated weekday, time and percentage.
         if (caption:GetStringWidth() or 0) > 110 then
-            caption:SetFontObject(UI.theme.text("CodexInsightCompact", 10.24, UI.theme.rgb.soft))
+            caption:SetFontObject(UI.theme.text("ForeverFlipInsightCompact", 10.24, UI.theme.rgb.soft))
         end
         if i > 1 then
             metricRules[i] = UI.theme.rect(metrics, "ARTWORK", 0, UI.theme.rgb.line)
@@ -520,10 +519,10 @@ function UI.buildInsight(p, bottom)
         value:SetPoint("LEFT", caption, "RIGHT", 6, 0)
         value:SetJustifyH("RIGHT")
         value:SetWordWrap(false)
-        value:SetFontObject(UI.theme.text("CodexInsightValue", 11.88, UI.theme.rgb.white))
+        value:SetFontObject(UI.theme.text("ForeverFlipInsightValue", 11.88, UI.theme.rgb.white))
         local note = text(metrics, "GameFontHighlightSmall")
         note:SetPoint("RIGHT", metrics, "TOPRIGHT", 0, -y)
-        note:SetFontObject(UI.theme.text("CodexInsightNote", 10.24, UI.theme.rgb.dim))
+        note:SetFontObject(UI.theme.text("ForeverFlipInsightNote", 10.24, UI.theme.rgb.dim))
         note:SetWordWrap(false)
         metricNotes[i] = note
         metricValues[i] = value
@@ -640,7 +639,7 @@ function UI.buildInsight(p, bottom)
             end,
         }
     end
-    local tabFont = UI.theme.text("CodexChartSegment", 10.24, UI.theme.rgb.dim)
+    local tabFont = UI.theme.text("ForeverFlipChartSegment", 10.24, UI.theme.rgb.dim)
     local tabHeight = 19
     local tabGap = 3
     local rangeTabs, spark
@@ -766,7 +765,7 @@ function UI.buildInsight(p, bottom)
         b:SetHeight(17)
         local fs = b:CreateFontString(nil, "OVERLAY")
         fs:SetPoint("CENTER", b, "CENTER", 0, 0)
-        fs:SetFontObject(UI.theme.mono("CodexRangeTab", 10, UI.theme.rgb.muted) or "GameFontHighlightSmall")
+        fs:SetFontObject(UI.theme.mono("ForeverFlipRangeTab", 10, UI.theme.rgb.muted) or "GameFontHighlightSmall")
         fs:SetText(UI.theme.caps(L(v[2])))
         b.label = fs
         b:SetWidth(rangeWidth)
@@ -881,7 +880,7 @@ function UI.buildInsight(p, bottom)
     -- the reserved range columns, even with a fractional scroll gutter.
     insightEmpty:SetPoint("TOPLEFT", chart, "TOPLEFT", rangeWidth + rangeGap + 1, -21)
     insightEmpty:SetPoint("BOTTOMRIGHT", chart, "BOTTOMRIGHT", -rangeWidth - rangeGap, 2)
-    insightEmpty:SetFontObject(UI.theme.text("CodexInsightEmpty", 11.15, UI.theme.rgb.dim))
+    insightEmpty:SetFontObject(UI.theme.text("ForeverFlipInsightEmpty", 11.15, UI.theme.rgb.dim))
     insightEmpty:SetJustifyH("CENTER")
     insightEmpty:SetWordWrap(true)
     insightEmpty:SetText(L("Select an item to see its prices."))
@@ -892,7 +891,7 @@ function UI.buildInsight(p, bottom)
     local bars = {}
     local bestBand = UI.theme.rect(spark, "BACKGROUND", 0, UI.theme.rgb.green, 0.1)
     local summary = text(spark, "GameFontHighlightSmall")
-    summary:SetFontObject(UI.theme.mono("CodexObserved", 10, UI.theme.rgb.soft))
+    summary:SetFontObject(UI.theme.mono("ForeverFlipObserved", 10, UI.theme.rgb.soft))
     summary:SetPoint("TOPLEFT", spark, "TOPLEFT", 0, 0)
     summary:SetPoint("TOPRIGHT", spark, "TOPRIGHT", 0, 0)
     summary:SetJustifyH("CENTER")
@@ -955,7 +954,7 @@ function UI.buildInsight(p, bottom)
                     bar = UI.theme.rect(spark, "ARTWORK", 0, ink.line),
                     label = text(spark, "GameFontHighlightSmall"),
                 }
-                b.label:SetFontObject(UI.theme.mono("CodexTimeTick", 9, ink.muted))
+                b.label:SetFontObject(UI.theme.mono("ForeverFlipTimeTick", 9, ink.muted))
                 bars[i] = b
             end
             local marked = best and p == best
@@ -1415,7 +1414,7 @@ function UI.strategyHint(page, insight, label)
     hint:ClearAllPoints()
     hint:SetPoint("BOTTOMLEFT", insight.frame, "TOPLEFT", 5, 10)
     hint:SetPoint("BOTTOMRIGHT", insight.frame, "TOPRIGHT", UI.STAT_CARD + (label and -25 or 5), 10)
-    hint:SetFontObject(UI.theme.text("CodexStrategyHint", 11, UI.theme.rgb.muted))
+    hint:SetFontObject(UI.theme.text("ForeverFlipStrategyHint", 11, UI.theme.rgb.muted))
     hint:SetJustifyH("LEFT")
     hint:SetWordWrap(false)
     if not label then
@@ -1442,8 +1441,8 @@ function UI.materialLine(lines, line, id, label, action, each, cost, qty, value,
 end
 
 local function materialRows(detail, box, spacing)
-    local body = UI.theme.text("CodexMaterial", 11.5, UI.theme.rgb.white)
-    local note = UI.theme.text("CodexMaterialNote", 11, UI.theme.rgb.soft)
+    local body = UI.theme.text("ForeverFlipMaterial", 11.5, UI.theme.rgb.white)
+    local note = UI.theme.text("ForeverFlipMaterialNote", 11, UI.theme.rgb.soft)
     local function materialTip(b)
         if GameTooltip and rawget(b, "material") then
             GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
@@ -1595,12 +1594,12 @@ function UI.strategyDetail(p, rows, spacing)
     rule:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -1, -30)
     rule:SetHeight(1)
     detail.metrics = S.text(detail, "GameFontHighlightSmall")
-    detail.metrics:SetFontObject(UI.theme.text("CodexDetailMetrics", 11.5, UI.theme.rgb.white))
+    detail.metrics:SetFontObject(UI.theme.text("ForeverFlipDetailMetrics", 11.5, UI.theme.rgb.white))
     detail.metrics:SetPoint("TOPRIGHT", detail, "TOPRIGHT", -14, -8)
     detail.metrics:SetJustifyH("RIGHT")
     detail.metrics:SetWordWrap(false)
     detail.title = S.text(detail, "GameFontHighlight")
-    detail.title:SetFontObject(UI.theme.strong("CodexDetailTitle", 12.5, UI.theme.rgb.white))
+    detail.title:SetFontObject(UI.theme.strong("ForeverFlipDetailTitle", 12.5, UI.theme.rgb.white))
     detail.title:SetPoint("TOPRIGHT", detail.metrics, "TOPLEFT", -14, 1)
     detail.title:SetWordWrap(false)
     local item = detail:CreateTexture(nil, "ARTWORK")
@@ -1831,19 +1830,19 @@ function UI.createDeals(p)
     UI.dealTables.all = UI.dealTable
     UI.addSureBars(UI.dealTable, 6, 1.35)
     local function styleDealColumns(t, column)
-        local font = UI.theme.text("CodexDealStatus", 11, UI.theme.rgb.white)
+        local font = UI.theme.text("ForeverFlipDealStatus", 11, UI.theme.rgb.white)
         for _, row in ipairs(t.rows) do
             -- The coloured gain uses inline money. The neutral price
             -- columns have their own coin bearing in the numeric font.
             for i = 2, column == 7 and 4 or 5 do
                 local price = row.cols[i]
                 price.columnLift = i == 5 and -0.35 or 1
-                price:SetPoint("RIGHT", row, "RIGHT", price.codexRight, price.columnLift)
+                price:SetPoint("RIGHT", row, "RIGHT", price.ffRight, price.columnLift)
             end
             local cell = row.cols[column]
             cell:SetFontObject(font)
             cell.columnLift = 0
-            cell:SetPoint("RIGHT", row, "RIGHT", cell.codexRight, 0)
+            cell:SetPoint("RIGHT", row, "RIGHT", cell.ffRight, 0)
         end
     end
     styleDealColumns(UI.dealTable, 7)
@@ -2114,7 +2113,7 @@ function UI.createDeals(p)
         if UI.theme then
             label:SetFontObject(
                 UI.theme.text(
-                    "CodexOrder" .. i,
+                    "ForeverFlipOrder" .. i,
                     i == 1 and 11.25 or 12,
                     i == 1 and UI.theme.rgb.soft or UI.theme.rgb.white
                 )
@@ -2601,7 +2600,7 @@ local function unitCost(d)
     return math.floor((d.cost or 0) / math.max(1, d.qty or 1) + 0.5)
 end
 
--- Leave the gap to the coin's transparent inset. Even a Codex font can
+-- Leave the gap to the coin's transparent inset. Even a Forever Flip font can
 -- fall back to a game font without a hair-space glyph at runtime.
 local function rowMoney(value, format)
     return (format or U.tableMoney)(value)
@@ -3458,10 +3457,10 @@ function UI.fillInsight(view, o, h, now)
     view.name:SetText(title)
     if view.lastTitle ~= title or view.titleSize ~= F.db.settings.textSize then
         view.lastTitle, view.titleSize = title, F.db.settings.textSize
-        view.name:SetFontObject(UI.theme.strong("CodexInsightTitle", 13, UI.theme.rgb.white))
+        view.name:SetFontObject(UI.theme.strong("ForeverFlipInsightTitle", 13, UI.theme.rgb.white))
         local measure = view.name.GetUnboundedStringWidth or view.name.GetStringWidth
         if (measure(view.name) or 0) > 135 then
-            view.name:SetFontObject(UI.theme.strong("CodexInsightCompactTitle", 11.25, UI.theme.rgb.white))
+            view.name:SetFontObject(UI.theme.strong("ForeverFlipInsightCompactTitle", 11.25, UI.theme.rgb.white))
         end
     end
     view.source:ClearAllPoints()
@@ -4482,7 +4481,7 @@ function UI.createShop(p)
         ghost:SetPoint("LEFT", e, "LEFT", 6, 0)
         ghost:SetText(L(pair[2]))
         if UI.theme and UI.theme.face then
-            ghost:SetFontObject(UI.theme.face("CodexFieldHint", 12, UI.theme.rgb.dim))
+            ghost:SetFontObject(UI.theme.face("ForeverFlipFieldHint", 12, UI.theme.rgb.dim))
         end
         local function paint()
             ghost:SetShown((e:GetText() or "") == "" and not (e.HasFocus and e:HasFocus()))

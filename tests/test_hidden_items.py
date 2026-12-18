@@ -21,7 +21,7 @@ class HiddenItemsTests(unittest.TestCase):
         run(HIDE + """
         assert(UI.menuGroup == UI.groupOf('sell:sale') and UI.menuId == 'sell:sale')
         assert(saleTab.selected:IsShown() and not hiddenTab.selected:IsShown())
-        assert(saleTab.codexBadge.text:GetText()=='2')
+        assert(saleTab.ffBadge.text:GetText()=='2')
         """)
 
     def test_selling_counts_refresh_from_either_auction_view(self):
@@ -32,7 +32,7 @@ class HiddenItemsTests(unittest.TestCase):
         putBag(0,3,10,5)
         F.UI.show('auctions')
         local function count(id)
-            local fs = F.UI.menuKids['sell:' .. id].codexBadge.text
+            local fs = F.UI.menuKids['sell:' .. id].ffBadge.text
             assert(fs:IsShown())
             return fs:GetText()
         end
@@ -49,7 +49,7 @@ class HiddenItemsTests(unittest.TestCase):
         run(HIDE + '''assert(row('i:30'));row('i:30'):Click();UI.sellHide:Click()
         assert(T.hidden('i:30') and not row('i:30'),'hidden from the list')
         for _,b in ipairs(T.toPostAll()) do assert(b.key~='i:30','not posted by Post all') end
-        assert(hiddenTab.codexBadge.text:GetText()=='1' and saleTab.codexBadge.text:GetText()=='1',hiddenTab.codexBadge.text:GetText())''')
+        assert(hiddenTab.ffBadge.text:GetText()=='1' and saleTab.ffBadge.text:GetText()=='1',hiddenTab.ffBadge.text:GetText())''')
 
     def test_leaving_a_selected_sale_clears_the_old_stack_size(self):
         run(HIDE + '''row('c:10'):Click()

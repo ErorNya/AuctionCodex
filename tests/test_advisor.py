@@ -363,11 +363,11 @@ class PageTests(unittest.TestCase):
         local UI = F.UI
         local function check(active, inactive)
             local a, b = UI.advisorButtons[active], UI.advisorButtons[inactive]
-            assert(a:IsVisible() and not a:IsEnabled() and a.codexSlice.name == 'tab-active', active)
-            assert(b:IsVisible() and b:IsEnabled() and b.codexSlice.name == 'chip', inactive)
+            assert(a:IsVisible() and not a:IsEnabled() and a.ffSlice.name == 'tab-active', active)
+            assert(b:IsVisible() and b:IsEnabled() and b.ffSlice.name == 'chip', inactive)
             b:Click()
-            assert(b:IsVisible() and not b:IsEnabled() and b.codexSlice.name == 'tab-active')
-            assert(a:IsEnabled() and a.codexSlice.name == 'chip')
+            assert(b:IsVisible() and not b:IsEnabled() and b.ffSlice.name == 'tab-active')
+            assert(a:IsEnabled() and a.ffSlice.name == 'chip')
         end
         UI.show('advisor:gather')
         check('gather_mining', 'gather_skinning')

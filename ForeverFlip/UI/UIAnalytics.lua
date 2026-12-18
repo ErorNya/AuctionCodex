@@ -483,7 +483,7 @@ local function overviewCard(parent, caption)
     local card = CreateFrame("Frame", nil, parent)
     UI.theme.panel(card, UI.theme.rgb.panel, UI.theme.rgb.line)
     local lbl = card:CreateFontString(nil, "OVERLAY")
-    lbl:SetFontObject(UI.theme.caption("CodexOverviewLabel", 9.1, UI.theme.rgb.dim) or "GameFontHighlightSmall")
+    lbl:SetFontObject(UI.theme.caption("ForeverFlipOverviewLabel", 9.1, UI.theme.rgb.dim) or "GameFontHighlightSmall")
     lbl:SetPoint("TOPLEFT", card, "TOPLEFT", 15.75, -13.1)
     lbl:SetPoint("RIGHT", card, "RIGHT", -12, 0)
     lbl:SetJustifyH("LEFT")
@@ -496,7 +496,7 @@ end
 local function small(parent, size, colour, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY")
     local tone = colour == UI.theme.rgb.dim and "Dim" or colour == UI.theme.rgb.muted and "Muted" or ""
-    fs:SetFontObject(UI.theme.text("CodexOverview" .. size .. tone, size, colour))
+    fs:SetFontObject(UI.theme.text("ForeverFlipOverview" .. size .. tone, size, colour))
     fs:SetJustifyH(justify or "LEFT")
     fs:SetWordWrap(false)
     return fs

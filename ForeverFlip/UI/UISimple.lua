@@ -243,7 +243,7 @@ local function welcomeCard(parent, th, iconName, title, detail, width, height, o
     picture:SetSize(16, 16)
     picture:SetPoint("TOPLEFT", 14, -13)
     local name = card:CreateFontString(nil, "OVERLAY")
-    name:SetFontObject(th.strong("CodexWelcomeCardName", 13, c.white))
+    name:SetFontObject(th.strong("ForeverFlipWelcomeCardName", 13, c.white))
     name:SetPoint("TOPLEFT", 38, -13)
     name:SetPoint("RIGHT", card, "RIGHT", right, 0)
     name:SetHeight(16)
@@ -251,7 +251,7 @@ local function welcomeCard(parent, th, iconName, title, detail, width, height, o
     name:SetWordWrap(false)
     name:SetText(L(title))
     local line = card:CreateFontString(nil, "OVERLAY")
-    line:SetFontObject(th.text("CodexWelcomeCardLine", 11, c.muted))
+    line:SetFontObject(th.text("ForeverFlipWelcomeCardLine", 11, c.muted))
     line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -38)
     line:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 8)
     line:SetJustifyH("LEFT")
@@ -330,7 +330,7 @@ local function buildWelcome()
     UI.scaleWindow(w, WELCOME_W, WELCOME_H)
     -- The header's violet line from the rail's edge across, not from the middle of the header (252
     -- is where the main window's wordmark ends).
-    local headerPlace = rawget(w, "codexHeaderPlace")
+    local headerPlace = rawget(w, "ffHeaderPlace")
     if headerPlace then
         headerPlace(-44, 16, 16)
     end
@@ -345,10 +345,10 @@ local function buildWelcome()
         f:SetText(value and L(value) or "")
         return f
     end
-    local title = th.strong("CodexWelcomeHeading", 18, c.white)
-    local sub = th.text("CodexWelcomeSub", 12, c.muted)
-    local body = th.text("CodexWelcomeBody", 12, c.soft)
-    local section = th.strong("CodexWelcomeSection", 12, c.word)
+    local title = th.strong("ForeverFlipWelcomeHeading", 18, c.white)
+    local sub = th.text("ForeverFlipWelcomeSub", 12, c.muted)
+    local body = th.text("ForeverFlipWelcomeBody", 12, c.soft)
+    local section = th.strong("ForeverFlipWelcomeSection", 12, c.word)
 
     -- The rail: the steps, the current one marked.
     local rail = CreateFrame("Frame", nil, w)
@@ -356,7 +356,7 @@ local function buildWelcome()
     rail:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 16, 66)
     rail:SetWidth(RAIL_W)
     th.panel(rail, c.plate, c.line)
-    local version = fs(rail, th.text("CodexWelcomeVersion", 11, c.dim), nil, "LEFT")
+    local version = fs(rail, th.text("ForeverFlipWelcomeVersion", 11, c.dim), nil, "LEFT")
     version:SetPoint("BOTTOMLEFT", rail, "BOTTOMLEFT", 14, 12)
     version:SetText(U.name .. " " .. tostring(F.version))
     w.stepButtons = {}
@@ -372,7 +372,7 @@ local function buildWelcome()
         bar:SetPoint("TOPLEFT", 0, 0)
         bar:SetPoint("BOTTOMLEFT", 0, 0)
         bar:SetWidth(3)
-        local number = fs(b, th.text("CodexWelcomeStepNo", 11, c.dim), nil, "CENTER")
+        local number = fs(b, th.text("ForeverFlipWelcomeStepNo", 11, c.dim), nil, "CENTER")
         number:SetPoint("LEFT", b, "LEFT", 12, 0)
         number:SetSize(16, 16)
         number:SetJustifyV("MIDDLE")
@@ -381,7 +381,7 @@ local function buildWelcome()
         th.asset(picture, "icon-" .. step[1], 16, 16)
         picture:SetSize(16, 16)
         picture:SetPoint("LEFT", b, "LEFT", 34, 0)
-        local name = fs(b, th.strong("CodexWelcomeStep", 13, c.white), step[2])
+        local name = fs(b, th.strong("ForeverFlipWelcomeStep", 13, c.white), step[2])
         name:SetPoint("LEFT", b, "LEFT", 58, 0)
         name:SetJustifyV("MIDDLE")
         function b.select(active)
@@ -685,7 +685,7 @@ local function buildWelcome()
         w.go(w.step - 1)
     end)
     w.back:SetPoint("RIGHT", w.nextButton, "LEFT", -8, 0)
-    w.dots = fs(w, th.text("CodexWelcomeDots", 11, c.dim), nil, "RIGHT")
+    w.dots = fs(w, th.text("ForeverFlipWelcomeDots", 11, c.dim), nil, "RIGHT")
     w.dots:SetSize(110, 20)
     w.dots:SetPoint("RIGHT", w.back, "LEFT", -16, 0)
     w.dots:SetJustifyV("MIDDLE")
@@ -1081,7 +1081,7 @@ end
 
 local function controlArt(owner, left, top, width, height, u, v)
     local art = owner:CreateTexture(nil, "BACKGROUND", nil, -6)
-    art.codex = true
+    art.ff = true
     art:SetTexture(UI.theme.PATH .. "simple-controls")
     controlCrop(art, width, height, u, v)
     art:SetPoint("TOPLEFT", owner, "TOPLEFT", left - 2, 2 - top)
@@ -1090,7 +1090,7 @@ local function controlArt(owner, left, top, width, height, u, v)
 end
 
 local function controlButton(b, width, height, u, v, style, top)
-    local slice = rawget(b, "codexSlice")
+    local slice = rawget(b, "ffSlice")
     if not slice then
         return
     end
@@ -1107,7 +1107,7 @@ local function controlButton(b, width, height, u, v, style, top)
 end
 
 local function primaryArt(b)
-    local slice = rawget(b, "codexSlice")
+    local slice = rawget(b, "ffSlice")
     if not slice or not slice.art then
         return
     end
@@ -1145,7 +1145,7 @@ local function tabButton(parent, width, index, caption, onClick)
     b.label = label
     if UI.theme then
         local th = UI.theme
-        label:SetFontObject(th.text("CodexSegment", 13, th.rgb.muted))
+        label:SetFontObject(th.text("ForeverFlipSegment", 13, th.rgb.muted))
         -- The middle third rounds inwards at both edges.
         local left = index == 1 and 0 or index == 2 and 2 / 3 or -2 / 3
         b.segFill = controlArt(b, left, 0, index == 2 and 118 or 120, 30, (index - 1) * 128, 48)
@@ -1234,17 +1234,17 @@ local function createRow(page, i)
     th.itemRim(r, r.icon)
     -- At the right the figure (13.5 px) over a small line (11.5 px): the deal's state, the count.
     r.value = text(r, "GameFontHighlight")
-    r.value:SetFontObject(th.figures("CodexSimpleValue", 14))
+    r.value:SetFontObject(th.figures("ForeverFlipSimpleValue", 14))
     r.value:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -3.25)
     r.value:SetJustifyH("RIGHT")
     r.detail = text(r, "GameFontDisableSmall")
-    r.detail:SetFontObject(th.figures("CodexSimpleDetail", 11))
+    r.detail:SetFontObject(th.figures("ForeverFlipSimpleDetail", 11))
     r.detail:SetTextColor(th.rgb.soft[1], th.rgb.soft[2], th.rgb.soft[3])
     r.detail:SetPoint("TOPRIGHT", r.value, "BOTTOMRIGHT", 0, -1.75)
     r.detail:SetJustifyH("RIGHT")
     r.detail:SetWordWrap(false)
     r.name = text(r, "GameFontHighlight")
-    r.name:SetFontObject(th.face("CodexSimpleName", 13, th.rgb.white))
+    r.name:SetFontObject(th.face("ForeverFlipSimpleName", 13, th.rgb.white))
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 12, 0.5)
     r.name:SetPoint("RIGHT", r, "RIGHT", -100, 0.5)
     r.name:SetJustifyH("LEFT")
@@ -1365,7 +1365,7 @@ local function createPostBar(w)
     bar:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", PAD, PAD + 50 + 34 + 6)
     local function caption(anchor, label, x)
         local t = text(bar, "GameFontDisableSmall")
-        t:SetFontObject(th.face("CodexFieldCaps", 9, th.rgb.dim))
+        t:SetFontObject(th.face("ForeverFlipFieldCaps", 9, th.rgb.dim))
         t:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", x or 0, 5)
         t:SetText(th.caps(L(label)))
         return t
@@ -1402,7 +1402,7 @@ local function createPostBar(w)
     local coinWidth = (priceWidth - 8) / 3
     local function ghosted(box)
         local ghost = box:CreateFontString(nil, "OVERLAY")
-        ghost:SetFontObject(th.face("CodexCoinHint", 12, th.rgb.dim))
+        ghost:SetFontObject(th.face("ForeverFlipCoinHint", 12, th.rgb.dim))
         ghost:SetJustifyH("RIGHT")
         box.ghost = ghost
         box:HookScript("OnTextChanged", function(self)
@@ -1534,21 +1534,21 @@ local function createSimple()
     page:SetAllPoints(w)
     local th = UI.theme
     -- The model's header: the emblem 34, the wordmark at 16 px beside it, no rule under it.
-    if rawget(w, "codexEmblem") then
-        w.codexEmblem:ClearAllPoints()
-        w.codexEmblem:SetTexture(th.PATH .. "simple-controls", nil, nil, "TRILINEAR")
-        w.codexEmblem:SetTexCoord(436 / 512, 471 / 512, 4 / 256, 38 / 256)
-        w.codexEmblem:SetSize(35, 34)
-        w.codexEmblem:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -13)
+    if rawget(w, "ffEmblem") then
+        w.ffEmblem:ClearAllPoints()
+        w.ffEmblem:SetTexture(th.PATH .. "simple-controls", nil, nil, "TRILINEAR")
+        w.ffEmblem:SetTexCoord(436 / 512, 471 / 512, 4 / 256, 38 / 256)
+        w.ffEmblem:SetSize(35, 34)
+        w.ffEmblem:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -13)
     end
-    if rawget(w, "codexRule") then
-        w.codexRule:Hide()
+    if rawget(w, "ffRule") then
+        w.ffRule:Hide()
     end
-    if rawget(w, "codexHeaderLow") then
-        w.codexHeaderLow:Hide()
+    if rawget(w, "ffHeaderLow") then
+        w.ffHeaderLow:Hide()
     end
-    if rawget(w, "codexMark") then
-        local mark = w.codexMark
+    if rawget(w, "ffMark") then
+        local mark = w.ffMark
         function w.refreshScaleMark()
             mark:SetFont(th.DISPLAY, th.pixelFontHeight(w, 15.5), "")
         end
@@ -1558,7 +1558,7 @@ local function createSimple()
         if mark.SetJustifyV then
             mark:SetJustifyV("MIDDLE")
         end
-        mark:SetPoint("LEFT", w.codexEmblem, "RIGHT", 9, 1)
+        mark:SetPoint("LEFT", w.ffEmblem, "RIGHT", 9, 1)
     end
     -- The tabs: one dark bar (.seg) with the three segments in it.
     local seg = CreateFrame("Frame", nil, page)
@@ -1589,7 +1589,7 @@ local function createSimple()
     w.second:SetPoint("TOPRIGHT", w, "TOPRIGHT", -PAD, -TOOLS_TOP)
     for _, b in ipairs({ w.scan, w.second }) do
         b.labelHeight = 36
-        b.codexSize = 13
+        b.ffSize = 13
         th.variant(b, "plain", true)
     end
     th.buttonIcon(w.scan, "search"):SetSize(15, 15)
@@ -1598,7 +1598,7 @@ local function createSimple()
     controlButton(w.second, half, 37, 192, 88, "btn-gray", -1)
     -- The status line over the big button (.sstatus): 12.5 px, muted, two lines at most.
     w.say = text(w, "GameFontHighlightSmall")
-    w.say:SetFontObject(th.text("CodexSimpleStatus", 12, th.rgb.muted))
+    w.say:SetFontObject(th.text("ForeverFlipSimpleStatus", 12, th.rgb.muted))
     w.say:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", PAD + 2, PAD + 52)
     w.say:SetPoint("RIGHT", w, "RIGHT", -PAD - 2, 0)
     w.say:SetHeight(34)
@@ -1710,7 +1710,7 @@ local function createSimple()
     w.main = action(w, "Buy", WIDTH - PAD * 2, primary)
     w.main:SetHeight(51)
     w.main.labelHeight = 50
-    w.main.codexSize = 15 -- the model's 17 px caption
+    w.main.ffSize = 15 -- the model's 17 px caption
     th.variant(w.main, "primary", true)
     w.main:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", PAD, PAD)
     w.main:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -PAD, PAD)
