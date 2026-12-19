@@ -48,3 +48,11 @@ The live WoW Forever checklist in [testing.md](testing.md#in-game-checklist) was
 publication. The remaining checks cover the real auction-house UI, scans, protected purchase,
 bid, posting, cancellation, merchant and mailbox actions. The release is published, but those
 client behaviours still need a separate recorded pass on the real client.
+
+## Documentation audit rerun
+
+After the release documentation was synchronized on 19 December 2026, the current working copies
+passed a local rerun. Addon `devflow.py test` passed with 2,477 tests in 211 modules. Sync passed
+400 tests with one expected Windows symbolic-link skip. Site discovery passed 323 Python tests and
+82 Node tests. Studio passed 20 tests. These counts are a later documentation-audit rerun and do
+not replace the release-run counts above.
