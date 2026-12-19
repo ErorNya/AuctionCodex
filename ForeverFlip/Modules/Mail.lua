@@ -98,6 +98,7 @@ local function signature(snap)
 end
 
 local settleJob
+local book
 
 -- Match surviving mail as a multiset: identical letters remain distinct occurrences.
 function Mail.snapshot()
@@ -115,13 +116,15 @@ function Mail.snapshot()
             current[i] = snap
             local sig = signature(snap)
             counts[sig] = (counts[sig] or 0) + 1
+        else
+            F.Engine.report("Mail.read: " .. tostring(snap))
         end
     end
     for sig, p in pairs(previous) do
         -- Removed letters were the recorded ones whose attachments the player took.
         p.recorded = math.max(0, p.recorded - math.max(0, p.count - (counts[sig] or 0)))
     end
-    for _, snap in pairs(current) do
+    for _, snap in ipairs(current) do
         local p = previous[signature(snap)]
         if p and p.recorded > 0 then
             snap.recorded = true
@@ -159,6 +162,17 @@ function Mail.snapshot()
             end
         end
     end
+    -- A seller invoice proves the sale before its gold is taken. Book it here so a player who reads
+    -- the mailbox with the game's own buttons does not leave a sale and its stock open until a
+    -- second visit. Buyer and failed-post mails still wait for the item or gold to be taken.
+    for _, snap in ipairs(current) do
+        if not snap.recorded and snap.invoice and snap.invoice.kind == "seller" then
+            local ok, err = pcall(book, snap)
+            if not ok then
+                F.Engine.report("Mail.book: " .. tostring(err))
+            end
+        end
+    end
 end
 
 local function subjectItem(subject, names)
@@ -183,6 +197,7 @@ local function snapAt(i)
     if not snap then
         local ok, s = pcall(read, i)
         if not ok then
+            F.Engine.report("Mail.read: " .. tostring(s))
             return nil
         end
         snap = s
@@ -192,11 +207,10 @@ local function snapAt(i)
 end
 
 -- Books a mail once.
-local function book(snap)
+book = function(snap)
     if snap.recorded or not F.db then
         return
     end
-    snap.recorded = true
     local inv = snap.invoice
     -- A post that came back. WoW Forever mails a cancelled auction's items with a buyer invoice
     -- (from the player): that is no purchase. Up to 2.0.0-beta.1 it was booked as one. The player
@@ -207,27 +221,32 @@ local function book(snap)
     end
     if name then
         F.Trade.onFailedPost(name, count)
+        snap.recorded = true
         return
     end
     if inv and inv.kind == "seller" and type(inv.item) == "string" then
         F.Trade.onInvoice(inv)
+        snap.recorded = true
         return
     end
     -- A buyer invoice comes with every item bought on the auction house, also through the game's
     -- Buy tab or another addon: purchases Forever Flip did not make are booked from it.
     if inv and inv.kind == "buyer" and type(inv.item) == "string" then
         F.Trade.onBuyerInvoice(inv, snap.link)
+        snap.recorded = true
         return
     end
     name = subjectItem(snap.subject, { "AUCTION_WON_MAIL_SUBJECT" })
     if name then
         F.Bids.won(name)
+        snap.recorded = true
         return
     end
     name = subjectItem(snap.subject, { "AUCTION_OUTBID_MAIL_SUBJECT" })
     if name then
         F.Bids.outbid(name)
     end
+    snap.recorded = true
 end
 
 settleJob = function(job, sig)

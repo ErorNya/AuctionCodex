@@ -28,6 +28,62 @@ function UI.closeControl(window)
     UI.theme.closeButton(close)
     return close
 end
+
+-- Imported site plans are refreshed from Sync, so Advisor removals are local hides keyed by the
+-- site's stable plan and item IDs. The confirmation keeps a row click from changing the plan by
+-- accident and gives both window styles the same cleanup behavior.
+function UI.confirmAdvisorDelete(kind, label, onAccept)
+    if not StaticPopupDialogs or not StaticPopup_Show then
+        return false
+    end
+    local text = kind == "plan" and string.format(L("Remove the plan %s from Advisor?"), tostring(label))
+        or kind == "item" and string.format(L("Remove the section %s from Advisor?"), tostring(label))
+        or kind == "stock" and string.format(L("Remove the stock row %s from Advisor?"), tostring(label))
+        or string.format(L("Remove %s from Advisor?"), tostring(label))
+    StaticPopupDialogs.FOREVERFLIP_ADVISOR_DELETE = {
+        text = text,
+        button1 = L("Remove"),
+        button2 = L("Cancel"),
+        OnAccept = onAccept,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    UI.popup("FOREVERFLIP_ADVISOR_DELETE", true)
+    return true
+end
+
+function UI.advisorRightClick(row)
+    local plan, item = rawget(row, "advisorPlan"), rawget(row, "advisorItem")
+    if plan and item then
+        local label = rawget(row, "advisorItemName") or tostring(item.item or item)
+        return UI.confirmAdvisorDelete("item", label, function()
+            if F.Plans.removeItem(plan, item) then
+                F.Advisor.cache.plan = nil
+                F.Engine.notify("saved")
+                UI.refresh()
+            end
+        end)
+    elseif plan then
+        local label = plan.title or plan.id
+        return UI.confirmAdvisorDelete("plan", label, function()
+            if F.Plans.removePlan(plan) then
+                F.Advisor.cache.plan = nil
+                F.Engine.notify("saved")
+                UI.refresh()
+            end
+        end)
+    elseif rawget(row, "advisorStockScope") and rawget(row, "advisorStockItem") then
+        local label = rawget(row, "advisorStockName") or tostring(row.advisorStockItem)
+        return UI.confirmAdvisorDelete("stock", label, function()
+            if F.Plans.removeStock(row.advisorStockScope, row.advisorStockItem) then
+                F.Engine.notify("saved")
+                UI.refresh()
+            end
+        end)
+    end
+    return false
+end
 F.UI = UI
 
 -- The colours of the window, by meaning: every page paints with these, not with raw |cff codes,
@@ -58,6 +114,7 @@ UI.ROUTE = {
     auction = { UI.C.good, "AH" },
     vendor = { UI.C.vendor, "Vendor" },
     disenchant = { UI.C.purple, "Disenchant" },
+    craft = { UI.C.good, "Craft" },
 }
 
 -- Tooltip blocks that weigh options (the routes of an item, the moves on an own auction): each
@@ -1659,6 +1716,9 @@ local function tableRows(t, parent, header, columns, rows, onClick, size, cells,
                 end
             end
             if t.measure and mouse ~= "RightButton" and UI.rangeClick(t, i) then
+                return
+            end
+            if mouse == "RightButton" and t.rightClick and t.rightClick(self) then
                 return
             end
             if F.historyClick(self, mouse) then

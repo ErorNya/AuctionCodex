@@ -991,6 +991,9 @@ end
 -- My items' Best column: the route alone (its price is in Sells at).
 local function routeText(w)
     local label = UI.routeLabel(w.name)
+    if label and w.name == "craft" and w.quote and w.quote.craftName then
+        label = label .. ": " .. tostring(w.quote.craftName)
+    end
     if not label then
         -- No auction price yet but a guess or a merchant's price: the likely route, greyed with a
         -- "?" so the row is never empty (the merchant's list and Post AH-worthy do not act on it).
@@ -1016,6 +1019,8 @@ local function routePrice(w, way)
         return U.finite(q.vendor) and q.vendor > 0 and q.vendor or nil
     elseif way == "auction" then
         return not q.guess and U.finite(q.post) and q.post > 0 and q.post or nil
+    elseif way == "craft" then
+        return U.finite(q.craft) and q.craft > 0 and q.craft or nil
     end
 end
 -- The Sells at column: one unit's price on the chosen route, both when the player still has to

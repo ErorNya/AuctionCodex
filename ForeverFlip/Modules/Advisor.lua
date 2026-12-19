@@ -261,6 +261,7 @@ function A.positions(now)
             if key then
                 local e = A.review({ qty = row.held, cost = row.cost }, key, now)
                 e.site = true
+                e.siteScope, e.siteItem = row.scope, row.item
                 if row.expired >= 2 and (e.verdict == "hold" or e.verdict == "slow" or e.verdict == "wait") then
                     e.verdict = "sell_now"
                 end

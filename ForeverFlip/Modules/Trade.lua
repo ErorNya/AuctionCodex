@@ -2766,6 +2766,12 @@ local function postableRoute(b, p, count, auctionOnly, slice)
     end
     local vendor = p and p.mode == "vendor"
     if not auctionOnly and not vendor and not (p and p.mode == "flip") then
+        -- Ordinary bag stock is normally left for Post all without a route lookup. A known craft
+        -- route is the exception: keep a material out when its recipe is the best exit.
+        if T.craftRoute(b.id) then
+            local name = T.sellWay(b.key, b.id, count, slice)
+            return name ~= "craft"
+        end
         return true
     end
     local cached = slice.posting and slice.posting[b.key]
@@ -2781,6 +2787,9 @@ local function postableRoute(b, p, count, auctionOnly, slice)
     end
     if vendor then
         return way == "auction"
+    end
+    if way == "craft" then
+        return false
     end
     if way == "undecided" then
         way = q and q.best
@@ -3008,15 +3017,39 @@ function T.hiddenItems()
     return out
 end
 
+-- The best learned recipe that uses an item as a material. Crafting is loaded after Trade, so the
+-- lookup stays late and harmless while the addon is loading.
+function T.craftRoute(id)
+    local C = F.Crafting
+    if C and C.materialRoute then
+        local ok, route = pcall(C.materialRoute, id)
+        if ok and type(route) == "table" and U.finite(route.value) and route.value > 0 then
+            return route
+        end
+    end
+    return nil
+end
+
 -- Where one unit of an item brings the most: "vendor" when a merchant pays at least what the
 -- auction house leaves after the cut and the deposits, "auction" when the auction house pays more,
--- "disenchant" when the materials are worth more (a character who can); "unknown" when the auction
--- house has no price for it yet (a guessed price does not count): the merchant's list and Post
--- AH-worthy never act on a guess. Returns way, value, quote
+-- "disenchant" when the materials are worth more (a character who can), and "craft" when a learned
+-- recipe uses the material for more; "unknown" when the auction house has no price for it yet (a
+-- guessed price does not count). The merchant's list and Post AH-worthy never act on a guess.
+-- Returns way, value, quote
 -- (T.quote): value is what one unit brings that way (for the auction house: after the cut and
 -- the deposits), quote.post the price to post at.
 function T.bestWay(key, id, slice)
     local q = T.quote(key, id, slice)
+    local craft = T.craftRoute(id)
+    if craft and q then
+        q.craft, q.craftName = craft.value, craft.name
+        local current = q.guess and q.vendor or q.value
+        -- A guessed auction price is not a real exit. The vendor price remains a valid comparison,
+        -- just as the tooltip's chain leaves the guessed auction route out.
+        if not q.best or not U.finite(current) or craft.value > current then
+            return "craft", craft.value, q
+        end
+    end
     if not q or not q.best then
         return "unknown", nil, q
     end

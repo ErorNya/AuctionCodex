@@ -1058,6 +1058,9 @@ ForeverFlip.classicWindow(function()
                         return -- Shift-click: the item's link into the chat line
                     end
                 end
+                if mouse == "RightButton" and t.rightClick and t.rightClick(self) then
+                    return
+                end
                 if F.historyClick(self, mouse) then
                     return
                 end

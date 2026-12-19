@@ -180,6 +180,7 @@ function F.selectInterface()
         order = true,
         perDayText = true,
         placeTab = true,
+        popup = true,
         quoteWhy = true,
         rateSource = true,
         refreshKeys = true,
@@ -199,6 +200,8 @@ function F.selectInterface()
         updateDisenchantButton = true,
         verdictReason = true,
         warningLines = true,
+        confirmAdvisorDelete = true,
+        advisorRightClick = true,
     }
     for k in pairs(UI) do
         if not keep[k] then

@@ -139,7 +139,7 @@ ForeverFlip.classicWindow(function()
     end
 
     -- The Best column of the Sell page: where one unit brings the most, and how much.
-    local BEST = { vendor = "Vendor", auction = "AH", disenchant = "Disenchant" }
+    local BEST = { vendor = "Vendor", auction = "AH", disenchant = "Disenchant", craft = "Craft" }
     local bestReason = UI.common.bestReason
 
     function UI.bestLines(w)
@@ -166,6 +166,12 @@ ForeverFlip.classicWindow(function()
                 L("disenchanting brings %s more than selling it."),
                 U.money(math.max(0, (q.disenchant or 0) - math.max(vendor or 0, auction or 0)))
             )
+        elseif w.name == "craft" then
+            verdict = string.format(
+                L("crafting %s brings %s each, more than selling it."),
+                tostring(q.craftName or "the product"),
+                U.money(q.craft or 0)
+            )
         elseif q.guess then
             verdict = L("not decided: the auction house price is only a guess until the listings are read.")
         else
@@ -177,7 +183,16 @@ ForeverFlip.classicWindow(function()
         local head = { gold("Best") .. " " .. verdict }
         -- Both routes pay: the reason is the verdict's (F.Market.routeVerdict), unless the player chose.
         local verdictOf = not w.chosen and w.routes and w.routes.verdict
-        local reason = verdictOf and UI.verdictReason(verdictOf, w.routes) or bestReason(w, q, vendor, auction)
+        local reason
+        if w.name == "craft" then
+            reason = string.format(
+                L("crafting %s is worth %s each, more than selling it."),
+                tostring(q.craftName or "the product"),
+                U.money(q.craft or 0)
+            )
+        else
+            reason = verdictOf and UI.verdictReason(verdictOf, w.routes) or bestReason(w, q, vendor, auction)
+        end
         if reason then
             head[2] = gold("Why") .. " " .. reason
         end

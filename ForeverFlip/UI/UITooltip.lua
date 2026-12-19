@@ -573,30 +573,17 @@ end
 -- instead of its usual one (nil when it has none). At most `limit` of them.
 function UI.craftRoutes(id, limit, now)
     local history = F.Data.market(F.db, F.Engine.scope()).history
-    local unit = F.Crafting.materialCost(history, id)
     now = now or F.Engine.clock()
     local list = {}
-    for _, row in ipairs(F.Crafting.profits()) do
-        if row.learned and not row.missing then
-            local value = F.Market.craftValue(row, id, unit)
-            if value and value > 0 then
-                local lowValue
-                local low = row.out and lowestOf(history, row.out, now)
-                if low then
-                    local atLow = { value = F.Market.net(low, row.n or 1), cost = row.cost, reagents = row.reagents }
-                    lowValue = F.Market.craftValue(atLow, id, unit)
-                end
-                list[#list + 1] = { value = value, name = row.name, low = lowValue }
-            end
+    for _, route in ipairs(F.Crafting.materialRoutes(id, limit)) do
+        local row = route.row
+        local lowValue
+        local low = row.out and lowestOf(history, row.out, now)
+        if low then
+            local atLow = { value = F.Market.net(low, row.n or 1), cost = row.cost, reagents = row.reagents }
+            lowValue = F.Market.craftValue(atLow, id, route.unit)
         end
-    end
-    if #list > 1 then
-        table.sort(list, function(a, b)
-            return a.value > b.value
-        end)
-    end
-    for i = #list, (limit or #list) + 1, -1 do
-        list[i] = nil
+        list[#list + 1] = { value = route.value, name = route.name, low = lowValue }
     end
     return list
 end

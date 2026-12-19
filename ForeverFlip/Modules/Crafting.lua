@@ -547,6 +547,10 @@ function C.profits(countUnlearned)
     local history = F.Data.market(F.db, F.Engine.scope()).history
     local hide = F.db.settings.hideUnlearned and true or false
     local want = not hide or countUnlearned and true or false
+    local recipeCount = 0
+    for _ in pairs(recipes()) do
+        recipeCount = recipeCount + 1
+    end
     local kept = C.kept
     if
         kept
@@ -555,6 +559,7 @@ function C.profits(countUnlearned)
         and kept.count == want
         and kept.hide == hide
         and kept.owner == F.Engine.owner()
+        and kept.recipeCount == recipeCount
         and now - kept.at >= 0
         and now - kept.at < 5
     then
@@ -568,10 +573,62 @@ function C.profits(countUnlearned)
         unlearned = unlearned,
         hide = hide,
         owner = F.Engine.owner(),
+        recipeCount = recipeCount,
         at = now,
         rows = rows,
     }
     return rows
+end
+
+-- The best learned recipe that can use `id` as a material. The tooltip and Selling use this
+-- value as the material's alternative exit, so both pages make the same choice when crafting is
+-- worth more than selling the item. Keep the recipe row with the result because the tooltip also
+-- needs its output to show the lower current auction price.
+function C.materialRoutes(id, limit)
+    if not id then
+        return {}
+    end
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local rows = C.profits()
+    C.materialCache = C.materialCache or {}
+    local kept = C.materialCache[id]
+    local function limited(list)
+        if not limit or limit >= #list then
+            return list
+        end
+        local out = {}
+        for i = 1, math.max(0, limit) do
+            out[i] = list[i]
+        end
+        return out
+    end
+    if kept and kept.rows == rows and kept.history == history and kept.version == F.Engine.version then
+        return limited(kept.routes)
+    end
+    local unit = C.materialCost(history, id)
+    if not U.finite(unit) then
+        return {}
+    end
+    local list = {}
+    for _, row in ipairs(C.profits()) do
+        if row.learned and not row.missing then
+            local value = F.Market.craftValue(row, id, unit)
+            if value and value > 0 then
+                list[#list + 1] = { value = value, name = row.name, row = row, unit = unit }
+            end
+        end
+    end
+    if #list > 1 then
+        table.sort(list, function(a, b)
+            return a.value > b.value
+        end)
+    end
+    C.materialCache[id] = { rows = rows, history = history, version = F.Engine.version, routes = list }
+    return limited(list)
+end
+
+function C.materialRoute(id)
+    return C.materialRoutes(id, 1)[1]
 end
 
 function C.computeProfits(countUnlearned, now, history)

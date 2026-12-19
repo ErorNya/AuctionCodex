@@ -19,6 +19,24 @@ class InvoiceTests(unittest.TestCase):
         local e=c.journal[#c.journal];assert(e.kind=='sell' and e.amount==28500 and e.profit==8500,e.amount)
         assert(c.rates['linen bag'].sold==1)''')
 
+    def test_seller_invoice_is_booked_when_the_mail_is_read_before_it_is_taken(self):
+        run(MAIL + '''F.Data.addPosition(c,'i:30','Linen Bag',1,20000,'flip',29900,now-3600)
+        inbox={{sender='Auction House',subject='Auction successful: Linen Bag',money=28500,
+          invoice={kind='seller',item='Linen Bag',bid=30000,cut=1500,count=1}}}
+        fire('MAIL_SHOW');fire('MAIL_INBOX_UPDATE')
+        assert(not c.positions['i:30'],'stock sold from the visible invoice')
+        local e=c.journal[#c.journal];assert(e.kind=='sell' and e.amount==28500 and e.profit==8500,e.amount)
+        assert(c.rates['linen bag'].sold==1 and not inbox[1].taken,'the mail remains available')''')
+
+    def test_a_failed_visible_invoice_booking_is_retried(self):
+        run(MAIL + '''F.Data.addPosition(c,'i:30','Linen Bag',1,20000,'flip',29900,now-3600)
+        inbox={{sender='Auction House',subject='Auction successful: Linen Bag',money=28500,
+          invoice={kind='seller',item='Linen Bag',bid=30000,cut=1500,count=1}}}
+        local real=F.Trade.onInvoice;F.Trade.onInvoice=function() error('temporary invoice failure') end
+        fire('MAIL_SHOW');fire('MAIL_INBOX_UPDATE');assert(#c.journal==0,'failed booking is not marked done')
+        F.Trade.onInvoice=real;fire('MAIL_INBOX_UPDATE')
+        assert(#c.journal==1 and c.journal[1].kind=='sell','invoice retried')''')
+
     def test_invoice_does_not_book_twice_after_the_auction_list(self):
         run(MAIL + '''F.Data.addPosition(c,'i:30','Linen Bag',1,20000,'flip',29900,now-3600)
         c.listings={{key='i:30',name='Linen Bag',qty=1,price=30000,at=now,ids={7},open=1,auctions=1}}

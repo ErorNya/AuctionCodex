@@ -455,7 +455,7 @@ function UI.common.saleRoutes(w, q, vendor)
             lines[#lines + 1] = detail(how)
         end
     end
-    local order = { "auction", "vendor", "disenchant" }
+    local order = { "auction", "vendor", "disenchant", "craft" }
     for i, id in ipairs(order) do
         if id == w.name then
             table.remove(order, i)
@@ -495,11 +495,17 @@ function UI.common.saleRoutes(w, q, vendor)
             else
                 route("vendor", L("does not buy it"))
             end
-        elseif q.disenchant and q.disenchant > 0 then
+        elseif id == "disenchant" and q.disenchant and q.disenchant > 0 then
             route(
                 "disenchant",
                 string.format(L("about %s in materials"), U.money(q.disenchant)),
                 L("the expected materials at their current prices")
+            )
+        elseif id == "craft" and q.craft and q.craft > 0 then
+            route(
+                "craft",
+                string.format(L("brings %s each"), U.money(q.craft)),
+                q.craftName and string.format(L("make %s"), tostring(q.craftName)) or nil
             )
         end
     end
@@ -530,6 +536,12 @@ function UI.bestLines(w)
             L("disenchanting brings %s more than selling it."),
             U.money(math.max(0, (q.disenchant or 0) - math.max(vendor or 0, auction or 0)))
         )
+    elseif w.name == "craft" then
+        verdict = string.format(
+            L("crafting %s brings %s each, more than selling it."),
+            tostring(q.craftName or "the product"),
+            U.money(q.craft or 0)
+        )
     elseif q.guess then
         verdict = L("not decided: the auction house price is only a guess until the listings are read.")
     else
@@ -538,7 +550,13 @@ function UI.bestLines(w)
     local head = { gold("Best") .. " " .. verdict }
     -- Both routes pay: the reason is the verdict's (F.Market.routeVerdict), unless the player chose.
     local reason
-    if w.chosen then
+    if w.name == "craft" then
+        reason = string.format(
+            L("crafting %s is worth %s each, more than selling it."),
+            tostring(q.craftName or "the product"),
+            U.money(q.craft or 0)
+        )
+    elseif w.chosen then
         reason = L("your choice")
     elseif w.strategy and F.STRATEGY[w.strategy] then
         reason = string.format(L("Bought for %s. You can change the sale method."), L(F.STRATEGY[w.strategy].label))

@@ -812,10 +812,11 @@ holds is removed. Gear is evaluated for every known ending of the item ID.
   as their units reach the bags ([Merchant offers](#merchant-offers)).
 - **Journal:** buy, post, sell, vendor, expired, cancel and return entries, the latest 500. Daily totals of it
   (`Data.daily`, 60 days) feed Analytics, so a busy week is not cut short by the 500-entry limit.
-- **Invoices** (`Mail.record`, `Trade.onInvoice`). Every auction mail is read once, when its money or
-  items are taken. That happens through the Take auction mail button, or through the game's
-  `TakeInboxMoney`, `AutoLootMailItem` and `TakeInboxItem`, which are hooked. The content is
-  snapshotted at `MAIL_INBOX_UPDATE`, so a mail is never read twice.
+- **Invoices** (`Mail.record`, `Trade.onInvoice`). Seller invoices are read and booked as soon as the
+  mailbox exposes them, before their gold is taken. Buyer, expired and cancelled mails wait for the
+  money or items to be taken. Taking them happens through the Take auction mail button, or through
+  the game's `TakeInboxMoney`, `AutoLootMailItem` and `TakeInboxItem`, which are hooked. The content
+  is snapshotted at `MAIL_INBOX_UPDATE`, so a mail is never read twice.
   - **Seller invoice** (`GetInboxInvoiceInfo`): the sale price, the cut and the units.
     - The units are booked against an open listing of the item if one exists.
     - If no listing of the item was posted through Forever Flip in the last 3 days, the units are

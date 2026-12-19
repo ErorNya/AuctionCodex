@@ -771,6 +771,11 @@ Crafting no longer uses a separate Advisor queue. Enter the number of **Products
 press **Buy materials** there. Levelling has the same in-place action for the whole plan. Selling
 settings apply globally to all items.
 
+Imported site plans and their item sections can be removed from Advisor one at a time. Right-click
+the plan header or an item row and confirm **Remove**. This hides the row locally and survives Sync
+refreshes. Right-click a `site` row in Stock review to hide that stale stock entry. These actions do
+not delete prices, sales or journal history, and they do not change the plan on the website.
+
 ## Settings
 
 - **Interface** controls appearance, opening behaviour and one window scale. **Pixel Perfect**
@@ -968,13 +973,13 @@ won items, and expired or cancelled items.
 - It stops when the mailbox closes, your bags are full or no auction mail is left, and prints a
   summary in chat.
 
-Every auction mail is also read for the books, whether you take it with this button, with the game's
-own mailbox or with another mail addon:
+Every auction mail is read for the books as it appears in the mailbox, whether you take it with this
+button, with the game's own mailbox or with another mail addon:
 
-- **Sale invoices** give the real sale price and cut. A sale not booked yet (for example, an item you
-  posted with the game's own Sell tab) is booked against your stock.
-- **Expired and cancelled mails** count against the item's sale rate.
-- **Won and outbid mails** settle [bids](#bids).
+- **Sale invoices** give the real sale price and cut. They are booked as soon as the invoice is visible,
+  including an item you posted with the game's own Sell tab.
+- **Expired and cancelled mails** count against the item's sale rate when their items are taken.
+- **Won and outbid mails** settle [bids](#bids) when their money or items are taken.
 - **The cut** of each auction house is learned from the invoices.
 
 ### Merchant

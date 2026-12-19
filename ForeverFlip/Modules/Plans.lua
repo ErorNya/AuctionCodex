@@ -14,6 +14,39 @@ F.Plans = P
 local builtFrom, index -- the ForeverFlipPlans table indexed: scope -> item ID -> { plan, row }
 local boughtOf -- "plan:item" -> units bought for the plan, from every character's journal
 
+local function hidden()
+    local db = F.db
+    if not db then
+        return { plans = {}, items = {}, stock = {} }
+    end
+    if type(db.advisorHidden) ~= "table" then
+        db.advisorHidden = {}
+    end
+    local h = db.advisorHidden
+    h.plans = type(h.plans) == "table" and h.plans or {}
+    h.items = type(h.items) == "table" and h.items or {}
+    h.stock = type(h.stock) == "table" and h.stock or {}
+    return h
+end
+
+local function planKey(plan)
+    if type(plan) ~= "table" or plan.id == nil or type(plan.scope) ~= "string" then
+        return nil
+    end
+    return plan.scope .. "\31" .. tostring(plan.id)
+end
+
+local function itemKey(plan, item)
+    local key = planKey(plan)
+    local id = type(item) == "table" and tonumber(item.item) or tonumber(item)
+    return key and id and key .. "\31" .. tostring(id) or nil
+end
+
+local function stockKey(scope, item)
+    local id = tonumber(item)
+    return type(scope) == "string" and id and scope .. "\31" .. tostring(id) or nil
+end
+
 local function source()
     local t = _G.ForeverFlipPlans
     return type(t) == "table" and type(t.plans) == "table" and t or nil
@@ -21,7 +54,76 @@ end
 
 -- The journal changed (a purchase for a plan): what is left to buy is counted again.
 function P.changed()
-    boughtOf = nil
+    builtFrom, index, boughtOf = nil, nil, nil
+end
+
+function P.isHidden(plan, row)
+    local h = hidden()
+    if not plan then
+        return false
+    end
+    local key = planKey(plan)
+    if key and h.plans[key] then
+        return true
+    end
+    local item = row and itemKey(plan, row)
+    return item and h.items[item] or false
+end
+
+function P.items(plan)
+    local out, h = {}, hidden()
+    if type(plan) ~= "table" or type(plan.items) ~= "table" or P.isHidden(plan) then
+        return out
+    end
+    for _, row in ipairs(plan.items) do
+        local key = itemKey(plan, row)
+        if type(row) == "table" and key and not h.items[key] then
+            out[#out + 1] = row
+        end
+    end
+    return out
+end
+
+function P.removePlan(plan)
+    local key = planKey(plan)
+    if not key then
+        return false
+    end
+    local h = hidden()
+    if h.plans[key] then
+        return false
+    end
+    h.plans[key] = true
+    P.changed()
+    return true
+end
+
+function P.removeItem(plan, row)
+    local key = itemKey(plan, row)
+    if not key then
+        return false
+    end
+    local h = hidden()
+    if h.plans[planKey(plan)] or h.items[key] then
+        return false
+    end
+    h.items[key] = true
+    P.changed()
+    return true
+end
+
+function P.removeStock(scope, item)
+    local key = stockKey(scope, item)
+    if not key then
+        return false
+    end
+    local h = hidden()
+    if h.stock[key] then
+        return false
+    end
+    h.stock[key] = true
+    P.changed()
+    return true
 end
 
 -- The site's plans at one auction house (its scope, as F.Engine.scope gives it), or all of them.
@@ -33,8 +135,11 @@ function P.list(scope)
             and type(p.items) == "table"
             and type(p.scope) == "string"
             and (scope == nil or F.Engine.siteScope(p.scope) == scope)
+            and not P.isHidden(p)
         then
-            out[#out + 1] = p
+            if #P.items(p) > 0 then
+                out[#out + 1] = p
+            end
         end
     end
     return out
@@ -48,7 +153,7 @@ local function plans()
             local scope = F.Engine.siteScope(p.scope)
             local byItem = index[scope] or {}
             index[scope] = byItem
-            for _, row in ipairs(p.items) do
+            for _, row in ipairs(P.items(p)) do
                 local id = type(row) == "table" and tonumber(row.item)
                 if id and not byItem[id] then
                     byItem[id] = { plan = p, row = row }
@@ -132,8 +237,15 @@ function P.held(scope)
     for _, row in ipairs(t and type(t.sells) == "table" and t.sells or {}) do
         local item = type(row) == "table" and tonumber(row.item)
         local held = item and tonumber(row.held)
-        if held and held > 0 and type(row.scope) == "string" and F.Engine.siteScope(row.scope) == scope then
+        if
+            held
+            and held > 0
+            and type(row.scope) == "string"
+            and F.Engine.siteScope(row.scope) == scope
+            and not hidden().stock[stockKey(row.scope, item)]
+        then
             out[#out + 1] = {
+                scope = row.scope,
                 item = item,
                 held = math.floor(held),
                 cost = math.max(0, tonumber(row.cost) or 0),

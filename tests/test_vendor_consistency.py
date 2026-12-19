@@ -17,8 +17,36 @@ history[key]={scan={at=now,market=28}}
 T.prices[key]={rows={{unit=27,qty=100}},at=now}
 '''
 
+CRAFTED_MATERIAL = '''local F=ForeverFlip;local T,UI=F.Trade,F.UI
+F.db.settings.autoScan=false;F.db.settings.sniper=false;F.db.settings.autoVerify=false
+F.db.settings.vendorMargin=0
+addItem(10,'Linen Cloth',100,'commodity');addItem(50,'Bolt of Linen Cloth',100,'commodity')
+putBag(0,1,10,15)
+for i=1,3 do addAuction(10,60,5);addAuction(50,900,5) end
+C_TradeSkillUI={
+  GetAllRecipeIDs=function() return {2963} end,
+  GetRecipeSchematic=function() return {name='Bolt of Linen Cloth',outputItemID=50,quantityMin=1,
+    reagentSlotSchematics={{required=true,quantityRequired=2,reagents={{itemID=10}}}}} end,
+}
+fullScan();fire('TRADE_SKILL_SHOW')
+'''
+
 
 class VendorConsistencyTests(unittest.TestCase):
+    def test_selling_and_the_tooltip_choose_crafting_over_a_vendor(self):
+        run(CRAFTED_MATERIAL + '''
+        assert(T.sellWay('c:10',10)=='craft')
+        UI.show('sell');UI.sellSelected=F.AH.bagItems()[1];UI.refreshSell()
+        local row=UI.sellTable.rows[1]
+        assert(row.cols[2]:GetText():find('Craft',1,true) and row.cols[2]:GetText():find('Bolt of Linen Cloth',1,true),row.cols[2]:GetText())
+        assert(#T.vendorSellList()==0,'the merchant list must not sell a material whose recipe pays more')
+        for _, item in ipairs(T.toPostAll()) do assert(item.key ~= 'c:10','the material must stay for crafting') end
+        tooltipLines={};GameTooltip.itemLink=link(10)
+        for _,fn in ipairs(tooltipCalls) do fn(GameTooltip) end
+        local tip=table.concat(tooltipLines,' | '):gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')
+        assert(tip:find('Recommendation = Craft: Bolt of Linen Cloth',1,true),tip)
+        ''')
+
     def test_tooltip_best_column_and_merchant_agree_below_the_floor(self):
         run(WOOL + '''UI.show('sell');UI.sellSelected=F.AH.bagItems()[1];UI.refreshSell()
         local row

@@ -195,6 +195,8 @@ local function fillRows(t, list, fill)
         local e = list[i]
         if e then
             r.key, r.link, r.historyID = nil, nil, nil
+            r.advisorPlan, r.advisorItem = nil, nil
+            r.advisorStockScope, r.advisorStockItem, r.advisorStockName = nil, nil, nil
             fill(r, e)
             if r.selected then
                 r.selected:Hide()
@@ -239,6 +241,22 @@ function UI.createAdvisor(p)
     end
     -- A plan row names what it is made of.
     UI.advisorTables.plan.rowTooltip = function(row)
+        if row.advisorPlan then
+            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+            GameTooltip:SetText(row.name:GetText() or "", 1, 1, 1)
+            GameTooltip:AddLine(
+                L(
+                    row.advisorItem and "Right-click to remove this section from Advisor."
+                        or "Right-click to remove this plan from Advisor."
+                ),
+                0.7,
+                0.7,
+                0.7,
+                true
+            )
+            UI.tipShow(GameTooltip)
+            return true
+        end
         if row.action == "header" then
             return true
         end
@@ -256,6 +274,18 @@ function UI.createAdvisor(p)
         if #items > 5 then
             GameTooltip:AddLine(string.format(L("and %d more"), #items - 5), 0.7, 0.7, 0.7)
         end
+        UI.tipShow(GameTooltip)
+        return true
+    end
+    UI.advisorTables.plan.rightClick = UI.advisorRightClick
+    UI.advisorTables.positions.rightClick = UI.advisorRightClick
+    UI.advisorTables.positions.rowTooltip = function(row)
+        if not row.advisorStockScope then
+            return false
+        end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetText(row.name:GetText() or "", 1, 1, 1)
+        GameTooltip:AddLine(L("Right-click to remove this stock row from Advisor."), 0.7, 0.7, 0.7, true)
         UI.tipShow(GameTooltip)
         return true
     end
@@ -437,7 +467,7 @@ function refresh.plan(t)
     -- The site's plans for this auction house (F.Plans), with what is left to buy of each item.
     for _, p in ipairs(plans) do
         rows[#rows + 1] = { id = "siteplan", plan = p }
-        for _, row in ipairs(p.items) do
+        for _, row in ipairs(F.Plans.items(p)) do
             if tonumber(row.item) then
                 rows[#rows + 1] = { id = "siteitem", plan = p, row = row, left = F.Plans.left(p, row) }
             end
@@ -446,6 +476,7 @@ function refresh.plan(t)
     fillRows(t, advisorRows(t, rows), function(r, a)
         r.icon:SetTexture(nil)
         r.action, r.fastKey, r.items = a.id, nil, a.items
+        r.advisorPlan, r.advisorItem = a.plan, a.row
         if a.id == "header" then
             -- These deals are counted in days and return, not in minutes: their own column names.
             r.name:SetText(UI.C.gold .. L("Best buys for your gold") .. "|r")
@@ -540,6 +571,7 @@ function refresh.positions(t)
     fillRows(t, list, function(r, e)
         local item = U.parseKey(e.key)
         r.key, r.stockKey = e.key, e.key
+        r.advisorStockScope, r.advisorStockItem, r.advisorStockName = e.siteScope, e.siteItem, e.name
         r.icon:SetTexture(item and icon(item.id) or 134400)
         r.name:SetText(nameOf(e.key, nil, e.name))
         if e.site then

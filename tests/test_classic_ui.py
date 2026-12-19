@@ -629,3 +629,23 @@ class ClassicUI(unittest.TestCase):
             assert((UI.advisorText:GetText() or '') == '')
         """)
         clean(lua)
+
+    def test_classic_advisor_can_remove_a_site_section(self):
+        lua = classic()
+        lua.execute('''
+            ForeverFlipPlans={generated=now,plans={{id=77,title='Classic plan',state='active',scope=F.Engine.scope(),
+                items={{item=10,action='buy_and_sell',quantity=2,max=100,target=120}}}}}
+            StaticPopupDialogs={};local asked
+            StaticPopup_Show=function(name) asked=name end
+            UI.show('advisor:plan');UI.refresh()
+            local item
+            for _,r in ipairs(UI.advisorTables.plan.rows) do
+                if r:IsShown() and r.action=='siteitem' then item=r end
+            end
+            assert(item,'site section is shown')
+            item.scripts.OnClick(item,'RightButton')
+            assert(asked=='FOREVERFLIP_ADVISOR_DELETE','section asks first')
+            StaticPopupDialogs[asked].OnAccept();UI.refresh()
+            assert(#F.Plans.list(F.Engine.scope())==0,'section is hidden')
+        ''')
+        clean(lua)

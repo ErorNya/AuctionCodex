@@ -7,6 +7,19 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Advisor can forget one imported plan or one of its sections.** Right-click a site plan or item
+  row, confirm Remove, and the local hide stays through Sync refreshes. Site stock rows can be hidden
+  the same way, without resetting prices or journal history.
+- **A visible sale invoice is booked before its gold is taken.** Reading auction mail now records the
+  exact sale amount and cut, so using the game's mailbox buttons cannot leave the sale and its stock
+  open until another visit. A temporary read or booking error stays retryable and is reported in the
+  Errors log.
+- **Selling agrees with the item tooltip when crafting is the most valuable route.** Learned recipes
+  now provide the same material value to both views, so Selling names the recipe and the merchant
+  list leaves the material for crafting.
+
 ## [3.6.0-beta.4] - 2026-12-19
 
 ### Fixed
