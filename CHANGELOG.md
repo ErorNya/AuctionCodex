@@ -47,6 +47,10 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Journal and Analytics history saved by 3.4 comes back.** 3.4 kept a character under realm and first
+  name; the beta uses the full name and could leave the old journal, stock and gold behind, so the
+  pages stayed blank. At login the old record now joins the current one, once; records 3.4 wrote after
+  a downgrade join it too.
 - **A preset changes the deals listed, even on an older scan.** Deals that no longer meet the new limits
   are held back and come back under looser ones; a new scan is needed for deals the scan's own limits
   left out.

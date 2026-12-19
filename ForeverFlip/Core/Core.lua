@@ -304,7 +304,7 @@ local function playerIdentity()
     return label, guid
 end
 
-function E.owner()
+local function resolveOwner()
     local realm = E.realmName()
     local label, guid = playerIdentity()
     local base = realm .. "-" .. label
@@ -336,37 +336,6 @@ function E.owner()
                 return known.owner
             end
         end
-    end
-    -- An older file may only have realm-first-name.  Preserve that history under the richer key
-    -- once, while recording that the migration could not verify a surname or GUID beforehand.
-    local first = label:match("^[^%s]+") or label
-    local legacy = realm .. "-" .. first
-    if
-        base ~= legacy
-        and not db.characterIdentity[base]
-        and not db.characterIdentity[legacy]
-        and db.chars[legacy]
-        and not db.chars[base]
-    then
-        db.identityCollisions[#db.identityCollisions + 1] = {
-            at = E.clock(),
-            base = legacy,
-            current = guid,
-            owner = base,
-            kind = "legacy_owner_migration",
-        }
-        if F.Log and F.Log.add then
-            F.Log.add(
-                "error",
-                string.format(
-                    F.Locale.text("Legacy character record %s was moved to %s; verify its identity."),
-                    legacy,
-                    base
-                )
-            )
-        end
-        db.chars[base] = db.chars[legacy]
-        db.chars[legacy] = nil
     end
     local record = db.characterIdentity[base]
     if type(record) ~= "table" then
@@ -403,6 +372,57 @@ function E.owner()
                 )
             )
         end
+    end
+    return owner
+end
+
+-- Up to 3.4 a character was saved under realm and first name. Its history joins the record under
+-- the owner key used now, even when that record already exists: a beta that made it first left the
+-- old journal, stock and gold behind, and the Analytics page blank. A legacy key that a GUID ties
+-- to another character stays where it is.
+local function adoptLegacy(db, owner)
+    local realm = E.realmName()
+    local label, guid = playerIdentity()
+    local first = label:match("^[^%s]+") or label
+    local legacy = realm .. "-" .. first
+    -- A second character of the same full name (owner~GUID) never takes the first one's history.
+    if legacy == owner or owner:find("~", 1, true) then
+        return
+    end
+    local legacyIdentity = db.characterIdentity[legacy]
+    if
+        not (db.chars[legacy] or type(db.gold) == "table" and db.gold[legacy])
+        or type(legacyIdentity) == "table" and legacyIdentity.guid and legacyIdentity.guid ~= guid
+    then
+        return
+    end
+    db.identityCollisions[#db.identityCollisions + 1] = {
+        at = E.clock(),
+        base = legacy,
+        current = guid,
+        owner = owner,
+        kind = "legacy_owner_migration",
+    }
+    F.Data.mergeOwner(db, legacy, owner)
+    db.characterIdentity[legacy] = nil
+    if F.Log and F.Log.add then
+        F.Log.add(
+            "info",
+            string.format(
+                F.Locale.text("Legacy character record %s was moved to %s; verify its identity."),
+                legacy,
+                owner
+            ),
+            { chat = true }
+        )
+    end
+end
+
+function E.owner()
+    local owner = resolveOwner()
+    local db = F.db
+    if db and owner and type(db.chars) == "table" then
+        adoptLegacy(db, owner)
     end
     return owner
 end

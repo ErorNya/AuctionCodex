@@ -965,6 +965,53 @@ local function move(t, renames, found)
     end
 end
 
+-- Joins everything a character saved under the owner key `from` into `to`: its records (journal,
+-- invoices and listings in time order, item totals and stock added up, daily totals and the rest
+-- kept where only one has them) and its gold by day. Up to 3.4 a character was saved under realm
+-- and first name; WoW Forever also gives a surname, and the record kept under the full name was
+-- empty when a beta had made it before the old one moved over. Returns whether there was anything.
+local OWNER_ADDED = { stats = true, positions = true }
+function D.mergeOwner(db, from, to)
+    if from == to then
+        return false
+    end
+    local moved = false
+    for _, name in ipairs({ "chars", "gold" }) do
+        local t = db[name]
+        local old = type(t) == "table" and t[from]
+        if type(old) == "table" then
+            moved = true
+            t[from] = nil
+            local have = t[to]
+            if type(have) ~= "table" then
+                t[to] = old
+            else
+                local added = {}
+                if name == "chars" then
+                    for field in pairs(OWNER_ADDED) do
+                        added[field], old[field] = old[field], nil
+                    end
+                end
+                fill(have, old)
+                for field, records in pairs(added) do
+                    if type(records) == "table" then
+                        have[field] = type(have[field]) == "table" and have[field] or {}
+                        local mine = have[field]
+                        for key, record in pairs(records) do
+                            if type(mine[key]) == "table" and type(record) == "table" then
+                                combine(mine[key], record)
+                            elseif mine[key] == nil then
+                                mine[key] = record
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return moved
+end
+
 -- Every table key and string value that is one of the old item keys gets the new one.
 local function rekey(t, renames)
     local found = {}
