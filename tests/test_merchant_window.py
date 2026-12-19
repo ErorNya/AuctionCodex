@@ -169,6 +169,25 @@ class MerchantWindowTests(unittest.TestCase):
         assert(scale == 1 and #points == 1 and points[1][4] == 16 and points[1][5] == -116,
             'on screen: ' .. tostring(points[1] and points[1][4]))''')
 
+    def test_game_window_gives_the_tabs_back_their_width(self):
+        run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+        local scale = 1
+        function MerchantFrame:SetScale(s) scale = s end
+        function MerchantFrame:GetScale() return scale end
+        local widths = {}
+        for i = 1, 2 do
+            local tab = CreateFrame('Button', 'MerchantFrameTab' .. i, MerchantFrame)
+            widths[i] = 90 + i
+            function tab:GetWidth() return widths[i] end
+            function tab:SetWidth(w) widths[i] = w end
+        end
+        addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        -- the game sizes a tab to its caption while the frame is shrunk
+        widths[1] = 14186
+        UI.merchantWin.game:Click()
+        assert(widths[1] == 91 and widths[2] == 92, 'tab widths: ' .. widths[1] .. ' ' .. widths[2])''')
+
     def test_game_window_keeps_a_frame_the_player_sees(self):
         run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
         local points = {}

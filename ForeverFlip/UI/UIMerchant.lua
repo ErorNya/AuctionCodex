@@ -306,6 +306,39 @@ end
 
 -- The game's frame out of sight, or back as it was. Only the widget API: alpha, scale, mouse, anchor.
 local nativeHidden, nativeScale, nativeAlpha, nativeMouse, nativePoints
+-- The game sizes the merchant's tabs to their captions. Measured while the frame was shrunk, a
+-- caption reads a thousand times too wide: MerchantFrameTab1 came back 14,186 pixels wide, a bar
+-- across the screen. The widths read before shrinking go back with the size.
+local nativeTabs
+local function tabFrames()
+    local tabs = {}
+    for i = 1, 4 do
+        local tab = _G["MerchantFrameTab" .. i]
+        if tab and tab.GetWidth and tab.SetWidth then
+            tabs[#tabs + 1] = tab
+        end
+    end
+    return tabs
+end
+local function readTabs()
+    local widths = {}
+    for _, tab in ipairs(tabFrames()) do
+        local ok, width = pcall(tab.GetWidth, tab)
+        if ok and type(width) == "number" and width > 0 and width < 1000 then
+            widths[tab] = width
+        end
+    end
+    return widths
+end
+local function restoreTabs(widths)
+    for _, tab in ipairs(tabFrames()) do
+        local ok, width = pcall(tab.GetWidth, tab)
+        local saved = widths and widths[tab]
+        if ok and type(width) == "number" and width >= 1000 then
+            pcall(tab.SetWidth, tab, saved or 115)
+        end
+    end
+end
 -- The game's panel layout anchors its frames with offsets divided by their scale. Laid out again
 -- while the frame was shrunk, its offsets grew a thousandfold and Game window showed it far off
 -- screen. The anchor read before shrinking goes back with the size.
@@ -388,6 +421,7 @@ local function hideNative(hide)
                 nativeMouse = m:IsMouseEnabled() ~= false
             end
             nativePoints = readPoints(m)
+            nativeTabs = readTabs()
             nativeHidden = true
         end
         m:SetAlpha(0)
@@ -403,6 +437,8 @@ local function hideNative(hide)
         m:SetAlpha(nativeAlpha and nativeAlpha >= 0.5 and nativeAlpha or 1)
         restorePoints(m, nativePoints)
         nativePoints = nil
+        restoreTabs(nativeTabs)
+        nativeTabs = nil
         if m.EnableMouse then
             pcall(m.EnableMouse, m, nativeMouse)
         end
