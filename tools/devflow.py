@@ -47,7 +47,7 @@ Settings (environment variables or `git config`):
                               there too, commits, tags and pushes it with the addon
     FF_NO_PUSH=1             commit without pushing
     FF_NO_INSTALL=1          commit without installing into the game
-    FF_BACKUPS / ff.backups where install keeps its copies (default: ..\\backups); before it
+    FF_BACKUPS / ff.backups where install keeps its copies (default: D:\\Projects\\ForeverFlip Back); before it
                               replaces files it copies the installed addon and the Forever Flip
                               SavedVariables into auto-install-<time>, and keeps the last 5
 """

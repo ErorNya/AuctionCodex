@@ -6,6 +6,12 @@ local F = ForeverFlip
 
 F.CHANGES = {
     {
+        version = "3.6.0-beta.4",
+        lines = {
+            "Forever Flip works with ElvUI and EllesmereUI again: pages and Settings no longer stay blank.",
+        },
+    },
+    {
         version = "3.6.0-beta.3",
         lines = {
             "Journal and Analytics history saved by 3.4 comes back after the update.",

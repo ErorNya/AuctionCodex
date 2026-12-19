@@ -776,6 +776,7 @@ T.uk = {
     ["the site's sales"] = "продажами на сайті",
     ["how its listings fall"] = "зменшенням його лотів",
     ["similar items"] = "схожими предметами",
+    ["Forever Flip works with ElvUI and EllesmereUI again: pages and Settings no longer stay blank."] = "Forever Flip знову працює з ElvUI та EllesmereUI: сторінки й налаштування більше не порожні.",
     ["Journal and Analytics history saved by 3.4 comes back after the update."] = "Історія журналу та аналітики, збережена у 3.4, повертається після оновлення.",
     ["A preset changes the deals listed, even on an older scan."] = "Пресет змінює список угод навіть для старішого скану.",
     ["Est./day and Sure show for gear and rarely sold items, marked with ~."] = "Est./day і Sure показуються для спорядження та рідко проданих предметів, з позначкою ~.",
