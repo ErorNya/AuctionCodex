@@ -343,12 +343,12 @@ none.
 Take every unit priced below the vendor sell price, within budget. Profit is
 `qty × vendor price − cost`. There is no auction cut, no deposit and no waiting: the units are sold
 to any merchant right away. Every unit must meet the per-unit profit floor. The whole deal must
-also meet **Total profit per deal** and **Minimum return, %** under **Settings → Limits**. These default to 10 silver and 5% of cost. The **Below vendor** count
+also meet **Total profit per deal** and **Minimum return, %** under **Settings → Presets → Vendor limits**. These default to 10 silver and 5% of cost. The **Below vendor** count
 includes items that miss these thresholds. **Settings → Developer** shows the rejection counts.
 
 The vendor price is the game's item data, the same figure as the game's own Sell Price line: of 115
 items sold by hand and read back from the buyback list, 113 were paid exactly that, and the other two
-were worn gear. For deals it is less the safety margin (Settings → Limits) if you set one (0% by default; 20% removed
+were worn gear. For deals it is less the safety margin (Settings → Trading → Vendor safeguards) if you set one (0% by default; 20% removed
 nearly all vendor deals). When a merchant pays a different price for a non-gear item (buyback list),
 that price is used for it from then on; gear keeps the item data's price, since worn gear pays less.
 With **Cheap units left for other buyers** set, the priciest of the cheap units are not bought.

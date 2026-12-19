@@ -264,7 +264,8 @@ The Key Bindings window has five bindings (also set on **Settings → Keys**):
 A reset can qualify for one speculative unit before there are measured sales. Resale needs
 evidence of demand. **To vendor** checks profit per unit, total profit and return separately.
 See **Settings → Developer** for the rejection counts. **Settings → Deals** controls review
-rows. Use **Settings → Limits** to inspect your vendor thresholds.
+rows. Check the minimum profit and return under **Settings → Presets → Vendor limits**.
+The vendor price margin is under **Settings → Trading → Vendor safeguards**.
 
 ### The Buy button stays grey
 

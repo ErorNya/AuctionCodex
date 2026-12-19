@@ -12,6 +12,34 @@ RUNTIME_VERSION = re.compile(r'^F\.version\s*=\s*"([^"]+)"', re.M)
 
 
 class DocumentationTests(unittest.TestCase):
+    def test_settings_reference_matches_the_shipped_menu_and_presets(self):
+        from test_addon import runtime
+
+        addon = runtime().globals().ForeverFlip
+        ui = addon.UI
+        guide = (ROOT / "docs/user-guide.md").read_text(encoding="utf-8")
+        pages = ui.groupOf("settings").pages
+        labels = [pages[i][2] for i in range(1, len(pages) + 1)]
+        self.assertIn("| **Settings** | " + " · ".join(labels) + " |", guide)
+
+        saved = (ROOT / "docs/saved-data.md").read_text(encoding="utf-8")
+        fields = saved.split("## `settings`", 1)[1].split("\n## ", 1)[0]
+        for key in addon.Data.DEFAULTS:
+            with self.subTest(field=key):
+                self.assertIn(f"| `{key}` |", fields)
+
+        def money(copper):
+            return f"{copper // 100}s" if copper >= 100 and copper % 100 == 0 else f"{copper}c"
+
+        for i in range(1, len(ui.PRESET_ORDER) + 1):
+            name = ui.PRESET_ORDER[i]
+            p = ui.PRESETS[name]
+            with self.subTest(preset=name):
+                row = [ui.PRESET_LABELS[name], f"{p.minROI:.0%}", money(p.minProfit),
+                       money(p.vendorMinProfit), money(p.vendorMinDeal), f"{p.vendorMinROI:.0%}",
+                       f"{p.spendShare:.0%}", f"{p.itemShare:.0%}", money(p.alertMinProfit)]
+                self.assertIn("| " + " | ".join(row) + " |", guide)
+
     def test_release_and_runtime_versions_match_documentation(self):
         toc = (ROOT / "ForeverFlip/ForeverFlip.toc").read_text(encoding="utf-8")
         util = (ROOT / "ForeverFlip/Core/Util.lua").read_text(encoding="utf-8")

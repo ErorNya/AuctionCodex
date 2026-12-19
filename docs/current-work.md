@@ -68,6 +68,10 @@ hour-of-day price profiles (`hp`) in the linked pack. Public packs have no hourl
 
 ## Checks for 0x36
 
+- **Known tooltip limitations.** `UISettings.lua` stores `tooltipCompact`, but `UITooltip.lua`
+  never reads it. The character mode buttons call optional `F.Tooltip` methods that the
+  shipped addon does not define. Test these separately from the working Shift and line
+  switches when implementing them. See the [player workaround](user-guide.md#item-tooltips).
 - Open the merchant's **Game window** after moving the panels. The frame should return at its
   normal size, with prices and both tabs visible.
 - In Crafting and Levelling, change quantities, price allowance and order. Stop and resume.
@@ -100,8 +104,9 @@ the checks still open on the current client.
   Latin clients.
 - Every page follows the model: the side menu lists groups with counts, a group's pages are chips, tiles
   sit on top, Sure has a bar, the chart has History 24 H / 7 D / 30 D and the best times to buy and sell.
-  Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has nine pages,
-  including Developer for scan timing, deal diagnostics and trace controls.
+  Sell has the Quick / Patient switch and gold, silver and copper boxes. Modern has
+  [ten Settings pages](user-guide.md#settings), including Developer for scan timings,
+  deal diagnostics and trace controls. `test_settings_merged.py` opens each one.
 - Simple mode is the model's small window. The merchant has a window of our own (`UI/UIMerchant.lua`);
   the game's merchant frame waits off screen at its normal size.
 - The game's category list and column headers are restyled through post-hooks, at the maintainer's

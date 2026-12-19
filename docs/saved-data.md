@@ -75,7 +75,12 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 
 ## `settings`
 
-| Field | Default | Meaning |
+These are the fallback values for missing fields in an existing profile. With no saved file,
+`Data.open` first applies the [Careful preset](user-guide.md#trading-presets) and enables
+the sniper. Upgrading preserves existing limits. Each of the five presets writes eight fields,
+including the alert minimum and both thresholds for the whole vendor deal.
+
+| Field | Fallback | Meaning |
 |---|---|---|
 | `language` | `nil` | `"en"`, `"uk"` or `nil` (follow the game client). |
 | `vendorMinProfit` | `10` | Minimum profit of a vendor deal, per unit. |
@@ -87,12 +92,17 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `itemShare` | `0.3` | Share of the gold one item may hold (stock plus the new resale). |
 | `duration` | `0` | On Forever, `1` = 2 h, `2` = 8 h, `3` = 24 h, `0` = automatic. |
 | `autoScan` | `false` | Automatic full scan every 15 minutes; enabled in Settings. |
-| `sniper` | `false` | Sniper on; enabled in Settings. |
+| `sniper` | `false` | Watch for deals between scans. A fresh install sets this to `true`. |
 | `autoVerify` | `false` | Check discovered deals in the background; enabled in Settings. |
 | `reviewLeads` | `true` | Show review rows on Resale and To vendor. |
-| `alerts` | `true` | Sound and screen alerts. |
-| `alertMinProfit` | `50` | Smallest profit that raises an alert. |
+| `alerts` | `true` | Show the deal banner. When disabled, notices stay in Forever Flip chat. |
+| `alertSound` | `true` | Play the deal sound and flash the taskbar icon when the banner is enabled. |
+| `alertPosition` | `"BOTTOM"` | Banner position. Also accepts `"LEFT"`, `"TOP"` or `"RIGHT"`. |
+| `alertDuration` | `4` | Banner duration in seconds. The menu offers 2, 4 and 8. |
+| `alertMinProfit` | `50` | Minimum profit in copper for a deal notice in chat or on screen. |
 | `tooltipPrices` | `true` | Price lines in item tooltips. |
+| `tooltipShift` | `false` | Require Shift for the addon's item tooltip lines. |
+| `tooltipCompact` | `false` | Saved compact preference. The 0x36 tooltip renderer ignores it. |
 | `undercutPercent` | `0` | Undercut below the cheapest other seller; `0` = one legal price step. |
 | `minPricePercent` | `0` | Floor as a share of the usual price; `0` = off. |
 | `maxPricePercent` | `2` | A cheapest seller above this share of the usual price is ignored. |
@@ -119,6 +129,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `soundOutbid` | `true` | Play a sound when outbid. |
 | `uiScalePercent` | `100` | Manual zoom relative to the fitted window, set under Settings → Interface. |
 | `pixelPerfect` | `false` | Match physical pixels when the window fits. Retains the saved manual scale. |
+| `windowEdgeDock` | `true` | Allow the main window to extend beyond the screen edge. Right-click its header to restore it. |
 | `classicUI` | `false` | Use Classic 3.5 after the next UI reload. |
 | `materialPricePad` | `0` | Buy materials price allowance as a fraction of the plan price. Choices are `0`, `0.1` and `0.25`. |
 | `materialOrder` | `"list"` | Buy materials in plan order, cheapest first (`"cheap"`) or dearest first (`"dear"`). |
@@ -135,9 +146,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `trace` | enabled unless `false` | Collect bounded trace records. `/ff trace on` enables; `/ff trace off` disables. |
 | `dev` | off unless `true` | Include detailed actions, events, pages and frame timings in the trace. `/ff dev` toggles this mode. |
 
-The table lists the defaults used for missing settings. A new profile applies the **Careful**
-preset and enables the sniper. An upgrade preserves the user's trading limits. The Balanced
-and Aggressive presets also change the minimum total vendor profit and return when selected.
+The [tooltip controls](user-guide.md#item-tooltips) also save optional switches for individual
+lines. `tooltipHeading`, `tooltipSelling`, `tooltipTimes`, `tooltipRecommendation`, `tooltipDemand`,
+`tooltipReferences`, `tooltipChart`, `tooltipStock` and `tooltipWarnings` default to visible when absent.
 
 ## `markets[scope]`
 
@@ -208,7 +219,8 @@ cancellation or sale can remove an ID explicitly via `removed[tostring(auctionID
 Incremental cleanup runs at most once an hour and discards expired rows and removals older than
 48 hours. A new complete reply replaces these removal records.
 
-After logout or `/reload`, linked Sync uploads active buyouts only when the site's listing alerts
+Public Sync 0xAD has no site account and uploads neither private listings nor journals.
+After logout or `/reload`, the linked maintainer build uploads active buyouts only when the site's listing alerts
 are enabled. It sends a pseudonymous character number, numeric item and auction identifiers,
 the house, prices, quantities and snapshot metadata. Character and seller names stay local.
 The site ignores older revisions and drops expired rows. Sync retries unacknowledged snapshots

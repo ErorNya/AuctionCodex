@@ -10,10 +10,14 @@
 
 ## What counts as a security problem
 
-- The **Forever Flip Sync** helper (`ForeverFlipSync.exe`, [its repository](https://github.com/ErorNya/ForeverFlipSync)) leaking or misusing your GitHub
-  token; writing outside the game's `Interface/AddOns`, `%APPDATA%\ForeverFlipSync`, its own
-  executable (when you accept its update) and its own startup entry (**Start with Windows**); or
-  running anything it downloads other than that update, checked against the SHA-256 GitHub publishes.
+- The **Forever Flip Sync** helper ([source](https://github.com/ErorNya/ForeverFlipSync)) leaking
+  or misusing your GitHub token, uploading scans without permission or sending private journals
+  or listings from the public edition.
+- Sync writing outside the selected installation, the game's `Interface/AddOns`, its
+  [profile](docs/community.md#installation-and-profiles) or a destination you explicitly chose.
+  Expected Windows changes include the Full installation shortcut and optional **Start in tray
+  with Windows** entry. Report unexpected execution of downloaded files or updates that skip
+  verification against the digest GitHub publishes.
 - The community data pipeline ([ForeverFlip-Data](https://github.com/ErorNya/ForeverFlip-Data))
   accepting a scan it should refuse, or letting an upload change other players' data.
 - The addon sending your data anywhere except the addon messages you chose (guild, group, whisper,
@@ -35,6 +39,8 @@ week. Once a fix is released, the advisory is published, with credit to you if y
 
 - Download Forever Flip only from the
   [releases page](https://github.com/ErorNya/ForeverFlip/releases) and compare the SHA-256 GitHub
-  shows there.
+  shows there. **Sync 0xAD for v3.6.0 is unsigned.** Windows cannot verify the publisher.
+  Check `Get-FileHash .\ForeverFlipSync.exe -Algorithm SHA256` before launch. If the values
+  differ, do not run the file. Report the download URL and the two hashes privately.
 - The Sync helper needs a GitHub sign-in only to upload scans (see
   [community scans](docs/community.md#contributing-your-scans)). Downloading community data needs none. Never give your token to anyone.

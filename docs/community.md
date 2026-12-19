@@ -36,7 +36,10 @@ data adds everyone's history and keeps the full scans.
 
 ### Open the desktop helper
 
-1. Start **ForeverFlipSync.exe**. The Windows build opens a small window, without a console.
+1. Download **ForeverFlipSync.exe** from the [addon release](https://github.com/ErorNya/ForeverFlip/releases/latest).
+   **Sync 0xAD is unsigned.** Before running it, compare the PowerShell result of
+   `Get-FileHash .\ForeverFlipSync.exe -Algorithm SHA256` with the EXE digest on the release
+   page. If they differ, stop. Start the verified file to open the desktop window.
 2. Check **Game**. The helper remembers your selection. It looks at running clients,
    Windows installation records and common folders on local drives; it does not recursively scan
    every drive. If several clients are found, choose the one you play.
@@ -66,15 +69,31 @@ The summary below shows each source's last result and the status of your own upl
 
 ### Site prices
 
-1. Log in with Forever Flip enabled and use `/reload` so Sync can find your character's market.
+1. Log in to WoW with Forever Flip enabled and use `/reload` so Sync can find your character's market.
 2. In **Auction prices**, click **Get 7 day prices [Beta]**. Check **Price download** for the
    result. To turn off automatic checks, clear **Get 7-day prices automatically** in Settings.
 3. Restart WoW when Sync first creates `ForeverFlip_Official`. Use `/reload` for later downloads.
 
-Public Sync 0xAD gets up to seven daily prices per item from the site, including today in UTC.
+Public Sync 0xAD gets up to seven daily prices per item, counting the snapshot's UTC date.
+The button, automatic checks and `--site-prices` use the same feed. Sync rejects longer or
+hourly history, including in the neutral house, and keeps the previous file on failure.
 It needs no account. GitHub sign-in is for sharing scans. The public helper has no site sign-in,
 private journal upload or linked plans. **30 D** in the addon changes the chart range. Your
 own scans and existing history can cover more than one week.
+
+### Installation and profiles
+
+Run the EXE directly or choose **Settings → Install Sync…** to install a copy. Both installation
+modes keep the public seven-day limit. Quit Sync from the tray before starting the new copy.
+
+| Mode | Profile folder to back up | Windows integration |
+|---|---|---|
+| Standalone or Full installation | `%APPDATA%\ForeverFlipSync` | Optional startup. Full installation also includes an uninstaller and, when available, a Start menu shortcut. |
+| Portable | `data` beside the installed EXE | No startup switch or shortcut. Move the entire folder, including its portable marker. |
+
+Keep the profile private. It contains settings, sync state and any saved sign-in. Switching
+modes leaves the previous profile in place. See the [Sync installation guide](https://github.com/ErorNya/ForeverFlipSync/blob/main/README.md)
+for the installer commands and uninstall steps.
 
 ### Tray and startup
 
@@ -82,7 +101,7 @@ own scans and existing history can cover more than one week.
 notification area while the helper keeps syncing. Click the tray icon to open the window again.
 Right-click it for **Sync now** and **Quit**.
 
-**Settings → Start in tray with Windows** (off by default) adds the helper to your own
+Outside Portable mode, **Settings → Start in tray with Windows** (off by default) adds the helper to your own
 startup list (the `ForeverFlipSync` value in `HKCU\...\CurrentVersion\Run`, no admin rights).
 At sign-in it starts with `--tray`: only the tray icon shows, and syncing goes on as usual. The
 switch shows that entry, so turning it off in Task Manager's Startup tab turns it off here too.
@@ -126,10 +145,10 @@ afresh. The release zip holds the `ForeverFlip` folder only; Sync refuses a zip 
 
 Before installing, the helper checks the download against the SHA-256 GitHub publishes for it,
 that the archive holds only the `ForeverFlip` folder, and that its TOC has the release's version.
-The installed folder is replaced in one step and kept as a zip in
-`%APPDATA%\ForeverFlipSync\addon-backups` (the last two versions); if the swap fails, the old
-folder is put back. Your saved data (`WTF/.../SavedVariables`) is never touched. After an update,
-type `/reload` in game, or restart the game when the helper says that files were added or removed.
+Sync keeps the two most recent backup ZIPs per game in the [profile folder](#installation-and-profiles).
+Look in `addon-backups` for the first game and `profiles/<id>/addon-backups` for additional games.
+If the swap fails, the old folder is restored. Back up `WTF/.../SavedVariables` separately.
+Restart WoW after upgrading to 0x36 or whenever files were added or removed.
 A folder that is a developer's checkout (a link or a `.git` folder inside) is never replaced.
 
 ### Contributing your scans
@@ -143,7 +162,7 @@ A folder that is a developer's checkout (a link or a `.git` folder inside) is ne
    needs a GitHub account at least seven days old. The app may only create gists of your account
    (the upload) and issues in the community data repository (the note that points to it); it
    cannot touch your other repositories. The helper keeps the sign-in encrypted for your Windows
-   user (DPAPI) in `%APPDATA%\ForeverFlipSync`; **Sign out** removes it. To revoke the access on
+   user (DPAPI) in the [profile folder](#installation-and-profiles). **Sign out** removes it. To revoke the access on
    GitHub too, see **Settings → Applications → Authorized GitHub Apps**. In a console, `--login` and `--logout` do
    the same.
 3. **Share my full scans publicly** turns on when you sign in through the helper. Each new scan is
@@ -164,8 +183,7 @@ A failed upload is not acknowledged as sent. Completed uploads are saved immedia
 later download fails, and invalid scans are tracked separately from successful uploads. A sharing
 failure does not prevent an independent attempt to download community prices.
 
-The helper keeps configuration and state in `%APPDATA%\ForeverFlipSync`. Uploads are public: the
-issue and archived file identify the GitHub account, realm and faction. The sharing checkbox is
+Uploads are public. The issue and archived file identify the GitHub account, realm and faction. The sharing checkbox is
 remembered and applies to command-line runs too, unless an explicit command-line override is used.
 
 ### Command-line options
@@ -178,6 +196,9 @@ remembered and applies to command-line runs too, unless an explicit command-line
 | `--download-only` | Never upload, regardless of the saved sharing setting |
 | `--site-prices` | Fetch up to seven days of site prices for detected Forever markets and exit |
 | `--setup` | Choose a portable or full installation. Both keep the public seven-day limit. |
+| `--install portable` / `--install full` | Install the packaged app offline. Supply `--destination <folder>` outside the running copy's folder. |
+| `--tray` | Start hidden in the notification area. |
+| `--export-licenses <new_folder>` | Write software and dependency notices to a new folder offline. |
 | `--upload` | Enable sharing explicitly for this run |
 | `--paused` | Open the window with automatic sync paused |
 | `--update-addon` | Install a newer Forever Flip release (if any), then exit |
@@ -186,10 +207,11 @@ remembered and applies to command-line runs too, unless an explicit command-line
 | `--logout` | Remove the helper's GitHub sign-in, then exit |
 | `--game <path>` | Forever or Retail client folder, parent installation folder, executable or addon subfolder |
 | `--repo <owner/name>` | Another community data repository |
-| `--interval <seconds>` | Console check interval, default 60 seconds |
+| `--interval <seconds>` | Console check interval, default 60 seconds, minimum 5 |
 
-For example, `ForeverFlipSync.exe --console --upload --once` sends eligible scans and downloads
-prices once; `--console --download-only` only receives prices. An invalid explicit game path is
+Use `ForeverFlipSync.exe --once --download-only` for one pass without uploads.
+Use `ForeverFlipSync.exe --site-prices` on its own for site prices only.
+`--upload`, `--download-only` and `--site-prices` are mutually exclusive. An invalid explicit game path is
 reported instead of silently selecting a different installation.
 
 `config.json` accepts `game`, `repo`, `upload`, `automatic` and the legacy `token` setting. Use
@@ -197,7 +219,8 @@ GitHub CLI sign-in or an environment credential rather than putting a new secret
 
 ### Build and diagnose the helper
 
-In the Sync repository on Windows, install PyInstaller and run `python tools/build_sync_helper.py`. The build bundles any
+In the Sync repository on Windows, run `python -m pip install -r requirements-helper.txt`
+then `python tools/build_sync_helper.py --edition public`. The build bundles any
 SSL runtime resource required by the active Python distribution, then runs the frozen executable's
 TLS-verification and GUI smoke check. HTTPS certificate and hostname checks remain enabled.
 The release workflow uses the same builder.
@@ -226,9 +249,10 @@ Classic or other clients are refused.
 
 - **Uploaded:** the full scan exactly as the addon read it. One line per auction gives the item,
   stack size, buyout, bids, time-left band, whether it was your own auction (when the server tells),
-  the item kind and, for gear, the full name. Nothing else from your saved data is read or uploaded.
+  the item kind and, for gear, the full name. Sync also reads local saves to identify your
+  markets. Your private trading journal and character names are excluded from community uploads.
 - **In the archive:** each full scan is kept unchanged in the release of its day. The format is
-  described in the [data repository](https://github.com/ErorNya/ForeverFlip-Data#-full-scan-format-ffr-gz-ffr1).
+  described in the [data repository](https://github.com/ErorNya/ForeverFlip-Data/blob/main/README.md#full-scan-format-ffrgz-ffr1).
 - **In the addon:** the summaries are merged like scans shared in game (see
   [How it works](how-it-works.md#sharing-scans)):
   - more days of history;
@@ -255,7 +279,7 @@ layers make a changed scan useless instead.
 2. **The upload cannot change on the way.** The issue carries the SHA-256 of the file and the gist
    must belong to the issue's author. The archive keeps the bytes that were checked, and
    `registry/scans.jsonl` records their SHA-256.
-3. **Confirmation by another player.** A scan is published in the summaries only after a scan of
+3. **Confirmation by another player.** For a regular uploader, a scan enters the summaries only after a scan of
    another uploader of the same auction house, taken within 3 hours, shares at least half of its
    auctions. Even then only the items whose prices agree with that scan are published (usual prices
    within 25%, or the cheap lots that set the price are listed in both). An invented cheap lot is in
@@ -267,7 +291,7 @@ layers make a changed scan useless instead.
    compared items out of line is not published at all (*disputed*). Prices cannot be pushed far by
    a few scans, however well they agree with each other.
 5. **Uploader rules** (`registry/uploaders.json` in the data repository):
-   - accounts younger than 7 days cannot upload;
+   - a regular uploader needs a GitHub account at least 7 days old. Trusted accounts skip the age check.
    - at most 48 uploads a day per account, and not two scans of one house less than 10 minutes apart;
    - the same file once;
    - the maintainer can ban an account or mark it trusted; scans of trusted accounts are published
