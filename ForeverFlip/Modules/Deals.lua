@@ -1679,6 +1679,71 @@ function D.addFound(keys, price, now, anyEnding)
     return best.key
 end
 
+-- Whether a route of a listed deal still meets the player's limits (Market.thresholds `t`), as a
+-- scan tests them while it builds the list. Other routes have rules of their own and pass.
+function D.meetsLimits(route, t)
+    local mode = route.mode
+    if mode == "vendor" then
+        local qty = route.qty or 0
+        if qty <= 0 or not U.finite(route.cost) or not U.finite(route.vendor) then
+            return true
+        end
+        local unit = route.cost / qty
+        local gain = route.vendor - unit
+        return gain >= math.max(1, t.vendorMinProfit)
+            and gain * qty >= t.vendorMinDeal
+            and (unit <= 0 or gain / unit >= t.vendorMinROI)
+    elseif mode == "flip" or mode == "median" then
+        if not U.finite(route.profit) or not U.finite(route.cost) or route.cost <= 0 then
+            return true
+        end
+        return route.profit >= t.minProfit and route.profit / route.cost >= t.minROI
+    end
+    return true
+end
+
+-- A preset or a changed limit once the scan's lots are no longer in memory (a scan over five
+-- minutes old, or one restored after /reload): its deals cannot be priced again, so the ones that
+-- no longer meet the limits are held back, and held ones that meet them again come back. Held deals
+-- belong to one scan of one house.
+D.heldByLimits = { deals = {} }
+function D.applyLimits()
+    local last = F.Scan.last
+    local held = D.heldByLimits
+    if held.scope ~= D.scope or held.at ~= (last and last.at) then
+        held.scope, held.at, held.deals = D.scope, last and last.at, {}
+    end
+    local t = F.Market.thresholds(settings())
+    local function meets(d)
+        for route in D.eachRoute(d) do
+            if D.meetsLimits(route, t) then
+                return true
+            end
+        end
+        return false
+    end
+    local changed = false
+    for i = #D.list, 1, -1 do
+        local d = D.list[i]
+        if not meets(d) then
+            held.deals[d.key] = d
+            table.remove(D.list, i)
+            changed = true
+        end
+    end
+    for key, d in pairs(held.deals) do
+        if meets(d) and not D.get(key, "all") then
+            held.deals[key] = nil
+            D.add(d, D.scope)
+            changed = true
+        end
+    end
+    if changed then
+        F.Engine.changed()
+    end
+    return changed
+end
+
 function D.remove(key)
     for i, d in ipairs(D.list) do
         if d.key == key then

@@ -1011,6 +1011,10 @@ function A.plan()
         end
     end
     add("buy", dealGold, deals * 0.2, deals, bought)
+    if out[#out] and out[#out].id == "buy" then
+        -- Deals counts the leads to review with them; only the deals themselves can be bought.
+        out[#out].reviews = F.Deals.appendReviews("all")
+    end
     local post, postGold, posts = 0, nil, {}
     local counts = {} -- the bags read once, not once per item
     for _, b in ipairs(F.AH.bagItems()) do

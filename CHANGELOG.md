@@ -47,6 +47,11 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **A preset changes the deals listed, even on an older scan.** Deals that no longer meet the new limits
+  are held back and come back under looser ones; a new scan is needed for deals the scan's own limits
+  left out.
+- **Advisor's Plan says how many leads still need a review**, so its count of deals to buy adds up with
+  the Deals page.
 - **Game window on the merchant shows the merchant's own window again.** It used to hide ours and show
   nothing, because the game had moved its window far off screen while ours covered it.
 - **Buy materials no longer stops when the planned price is gone.** It says the current price and buys at

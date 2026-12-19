@@ -1448,6 +1448,9 @@ function S.onSettings(keepVendor)
         end
     end
     F.Engine.changed()
+    if not fresh then
+        F.Deals.applyLimits()
+    end
     if fresh then
         scheduleReprice(last, true)
     elseif S.job and S.job.state == "finishing" then

@@ -487,7 +487,10 @@ function refresh.plan(t)
             r.cols[3]:SetText(returnText(b.gain / b.cost))
         else
             UI.theme.asset(r.icon, ACTION_ICON[a.id] or "guide-coins")
-            r.name:SetText("|cff76c74d" .. string.format(L(ACTION[a.id]), a.count) .. "|r")
+            local label = (a.reviews or 0) > 0
+                    and string.format(L("Buy the deals found (%d, %d more to review)"), a.count, a.reviews)
+                or string.format(L(ACTION[a.id]), a.count)
+            r.name:SetText("|cff76c74d" .. label .. "|r")
             r.cols[1]:SetText(a.gold and signed(a.gold) or "-")
             r.cols[2]:SetText(a.minutes < 1 and "<1" or string.format("%.0f", a.minutes))
             r.cols[3]:SetText(a.gold and money(a.gold / a.minutes) or "-")

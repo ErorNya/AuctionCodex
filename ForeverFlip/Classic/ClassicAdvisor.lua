@@ -358,7 +358,11 @@ ForeverFlip.classicWindow(function()
                 r.cols[3]:SetText(returnText(b.gain / b.cost))
             else
                 r.icon:SetTexture(ACTION_ICON[a.id])
-                r.name:SetText(string.format(L(ACTION[a.id]), a.count))
+                r.name:SetText(
+                    (a.reviews or 0) > 0
+                            and string.format(L("Buy the deals found (%d, %d more to review)"), a.count, a.reviews)
+                        or string.format(L(ACTION[a.id]), a.count)
+                )
                 r.cols[1]:SetText(a.gold and signed(a.gold) or "-")
                 r.cols[2]:SetText(a.minutes < 1 and "<1" or string.format("%.0f", a.minutes))
                 r.cols[3]:SetText(a.gold and money(a.gold / a.minutes) or "-")

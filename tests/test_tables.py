@@ -216,7 +216,10 @@ class TableTests(unittest.TestCase):
         s.allHideWeak=true
         assert(not UI.matchesAll(a,now) and UI.matchesAll(b,now))
         UI.resetSettings()
-        assert(#UI.dealsForView("all")==3 and flip:GetChecked())
+        -- Careful's limits hold back what no longer meets them; the rest stays listed.
+        local held=0
+        for _ in pairs(D.heldByLimits.deals) do held=held+1 end
+        assert(#UI.dealsForView("all")+held==3 and flip:GetChecked())
         """)
 
     def test_market_order_is_separate_from_deal_sort_and_respects_header_clicks(self):

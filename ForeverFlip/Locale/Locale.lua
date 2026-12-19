@@ -776,6 +776,7 @@ T.uk = {
     ["the site's sales"] = "продажами на сайті",
     ["how its listings fall"] = "зменшенням його лотів",
     ["similar items"] = "схожими предметами",
+    ["Buy the deals found (%d, %d more to review)"] = "Купити знайдені угоди (%d, ще %d на перевірку)",
     ["site"] = "сайт",
     ["the scans"] = "сканами",
     ["from the hourly prices"] = "за погодинними цінами",
