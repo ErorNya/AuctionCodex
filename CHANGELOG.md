@@ -21,6 +21,9 @@ All notable changes are listed here. The format follows
 - **Tooltips no longer show a box instead of an arrow.** Price war reads "Sure 49% (was 98%)", and
   settings paths use "Settings > Limits", because the game's font has no arrow.
 - **Where your gold is spaces its four amounts evenly** across the bar.
+- **Game window shows the merchant's own window again.** When the game placed that window after
+  Forever Flip had opened, it came back far off screen and the button seemed only to close ours.
+  It now returns to the game's usual spot when its saved place is missing or off screen.
 
 - **Advisor can forget one imported plan or one of its sections.** Right-click a site plan or item
   row, confirm Remove, and the local hide stays through Sync refreshes. Site stock rows can be hidden

@@ -327,13 +327,48 @@ local function readPoints(m)
     end
     return points
 end
+-- Where the game's panel layout puts a left-hand panel such as the merchant's.
+local PANEL_SPOT = { "TOPLEFT", nil, "TOPLEFT", 16, -116 }
+-- An anchor taken while the frame was shrunk has offsets a thousand times too large: no screen is
+-- 5000 pixels away, so such an anchor is not the one the player saw.
+local function sanePoints(points)
+    for _, p in ipairs(points or {}) do
+        if math.abs(p[4] or 0) > 5000 or math.abs(p[5] or 0) > 5000 then
+            return nil
+        end
+    end
+    return points
+end
+-- The frame's edges against the screen's: false only when they are known to lie outside it.
+local function onScreen(m)
+    local left, top = m.GetLeft and m:GetLeft(), m.GetTop and m:GetTop()
+    local width, height =
+        UIParent and UIParent.GetWidth and UIParent:GetWidth(), UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    if type(left) ~= "number" or type(top) ~= "number" or type(width) ~= "number" or type(height) ~= "number" then
+        return true
+    end
+    return left > -100 and left < width - 50 and top > 50 and top < height + 100
+end
 local function restorePoints(m, points)
-    if not points or not m.ClearAllPoints or not m.SetPoint then
+    if not m.ClearAllPoints or not m.SetPoint then
         return
     end
-    pcall(m.ClearAllPoints, m)
-    for _, p in ipairs(points) do
-        pcall(m.SetPoint, m, p[1], p[2] or UIParent, p[3] or p[1], p[4], p[5])
+    -- The anchor read when the merchant opened can be missing (the layout had not run yet) or
+    -- already shrunk: Game window then hid our window and showed the game's far off screen.
+    points = sanePoints(points)
+    if points then
+        pcall(m.ClearAllPoints, m)
+        for _, p in ipairs(points) do
+            pcall(m.SetPoint, m, p[1], p[2] or UIParent, p[3] or p[1], p[4], p[5])
+        end
+    end
+    local current = sanePoints(readPoints(m))
+    if not points and current and onScreen(m) then
+        return
+    end
+    if not current or not onScreen(m) then
+        pcall(m.ClearAllPoints, m)
+        pcall(m.SetPoint, m, PANEL_SPOT[1], UIParent, PANEL_SPOT[3], PANEL_SPOT[4], PANEL_SPOT[5])
     end
 end
 local function hideNative(hide)

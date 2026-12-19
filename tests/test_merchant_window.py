@@ -153,6 +153,35 @@ class MerchantWindowTests(unittest.TestCase):
         assert(scale == 1 and #points == 1 and points[1][4] == 16 and points[1][5] == -116,
             'back on screen: ' .. tostring(points[1] and points[1][4]))''')
 
+    def test_game_window_brings_the_frame_on_screen_when_the_layout_ran_after_it_opened(self):
+        run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+        local scale, points = 1, {} -- the merchant event came before the panel layout anchored it
+        function MerchantFrame:SetScale(s) scale = s end
+        function MerchantFrame:GetScale() return scale end
+        function MerchantFrame:GetNumPoints() return #points end
+        function MerchantFrame:GetPoint(i) return unpack(points[i]) end
+        function MerchantFrame:ClearAllPoints() points = {} end
+        function MerchantFrame:SetPoint(p, rel, rp, x, y) points[#points + 1] = { p, rel, rp, x, y } end
+        addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        points = { { 'TOPLEFT', UIParent, 'TOPLEFT', 16 / scale, -116 / scale } }
+        UI.merchantWin.game:Click()
+        assert(scale == 1 and #points == 1 and points[1][4] == 16 and points[1][5] == -116,
+            'on screen: ' .. tostring(points[1] and points[1][4]))''')
+
+    def test_game_window_keeps_a_frame_the_player_sees(self):
+        run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+        local points = {}
+        function MerchantFrame:GetNumPoints() return #points end
+        function MerchantFrame:GetPoint(i) return unpack(points[i]) end
+        function MerchantFrame:ClearAllPoints() points = {} end
+        function MerchantFrame:SetPoint(p, rel, rp, x, y) points[#points + 1] = { p, rel, rp, x, y } end
+        addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        points = { { 'TOPLEFT', UIParent, 'TOPLEFT', 300, -200 } } -- moved by another addon
+        UI.merchantWin.game:Click()
+        assert(points[1][4] == 300 and points[1][5] == -200, 'left where it was')''')
+
     def test_a_click_buys_the_amount_set_and_rows_say_what_you_hold(self):
         run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
         addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
