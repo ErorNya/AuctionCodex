@@ -18,6 +18,9 @@ All notable changes are listed here. The format follows
   bags already hold the plan, or for a recipe that does not pay right now. A greyed button says why
   when you hover it: the auction house is closed, another purchase is running, or the recipe is not
   learned or has a material without a price.
+- **Buy and sell times name two hours instead of a quarter of the day.** With the site's prices,
+  Buy on, Sell on and the tooltip's best times read like "3 AM - 5 AM", from the item's price at
+  each hour over the last two weeks. Without them the six-hour blocks stay.
 - **Buy on and Sell on follow the Buy time chart.** When the site's pattern knows only the weekday,
   the panel names the chart's cheapest and dearest hours instead of Any time.
 - **An empty Sales chart explains Est./day.** When no sale was counted in the range, the chart says

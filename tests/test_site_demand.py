@@ -333,3 +333,35 @@ class SiteDemand(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SiteHourProfile(unittest.TestCase):
+    def test_the_site_profile_names_two_hour_windows_in_local_time(self):
+        out = run(SITE + '''
+        local f = {}
+        for hour = 0, 23 do f[#f+1] = S.enc(hour == 3 and 800 or hour == 4 and 820 or hour == 15 and 1200 or hour == 16 and 1180 or 1000) end
+        ForeverFlipShared.scans[1]=text.."//fc.2s.k.k/hp.7."..table.concat(f, ".").."/0.2s"
+        ForeverFlipShared.revisions[scope]='af.01'
+        assert(F.Raw.importCommunity()==1)
+        assert(h.hp and h.hp.n == 7 and h.hp.f[3] == 0.8, 'the profile is kept')
+        local w = M.hourWindow(h, now)
+        local day = math.floor(now / 86400) * 86400
+        assert(w.low.utc == 3 and w.low.from == date('*t', day + 3 * 3600).hour)
+        assert(w.high.utc == 15 and w.high.to == (w.high.from + 2) % 24)
+        local timing = M.timing(h, now)
+        assert(timing.ready and timing.low.utc == 3 and timing.high.utc == 15 and timing.spread > 0.4)
+        local name = UI.slotName(timing.low)
+        assert(name:find(' - ', 1, true) and (name:find('AM', 1, true) or name:find('PM', 1, true)), name)
+        h.hp.at = now - 4 * 86400
+        assert(not M.hourWindow(h, now), 'an old profile is not used')
+        return name
+        ''')
+        self.assertRegex(out, r"^\d{1,2} [AP]M - \d{1,2} [AP]M$")
+
+    def test_a_malformed_profile_is_ignored(self):
+        run(SITE + '''
+        ForeverFlipShared.scans[1]=text.."//hp.7.1.2.3/0.2s"
+        ForeverFlipShared.revisions[scope]='ag.01'
+        assert(F.Raw.importCommunity()==1)
+        assert(not rawget(h, 'hp') and not M.hourWindow(h, now))
+        ''')

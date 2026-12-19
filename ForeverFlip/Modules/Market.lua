@@ -565,7 +565,54 @@ local function pattern(t, now)
     return result
 end
 
-function M.timing(h, now)
+-- The cheapest and dearest two hours of the day in the player's clock, from the site's two-week
+-- profile (h.hp: price by UTC hour as a factor of the item's average). Six-hour blocks such as
+-- "6 PM - 12 AM" were too wide to act on. Nil without a profile, or when it is older than 3 days.
+M.HOUR_WINDOW = 2
+function M.hourWindow(h, now)
+    local hp = type(h) == "table" and h.hp
+    if type(hp) ~= "table" or type(hp.f) ~= "table" or not U.finite(hp.n) or hp.n < 5 then
+        return nil
+    end
+    if U.finite(hp.at) and U.finite(now) and now - hp.at > 3 * 86400 then
+        return nil
+    end
+    local day = math.floor((now or 0) / 86400) * 86400
+    local best, worst
+    for start = 0, 23 do
+        local sum, n = 0, 0
+        for i = 0, M.HOUR_WINDOW - 1 do
+            local f = hp.f[(start + i) % 24]
+            if U.finite(f) and f > 0 then
+                sum, n = sum + f, n + 1
+            end
+        end
+        if n == M.HOUR_WINDOW then
+            local f = sum / n
+            if not best or f < best.f then
+                best = { f = f, utc = start }
+            end
+            if not worst or f > worst.f then
+                worst = { f = f, utc = start }
+            end
+        end
+    end
+    if not best or worst.f / best.f < 1.01 then
+        return nil
+    end
+    local function clock(slot)
+        local t = date("*t", day + slot.utc * 3600)
+        slot.from = t.hour
+        slot.to = (t.hour + M.HOUR_WINDOW) % 24
+        local _, part = timingSlot(day + slot.utc * 3600)
+        slot.p = part
+        return slot
+    end
+    local current = hp.f[math.floor((now or 0) / 3600) % 24]
+    return { low = clock(best), high = clock(worst), days = hp.n, now = U.finite(current) and current or 1 }
+end
+
+local function partTiming(h, now)
     local t = type(h) == "table" and h.t
     local measured
     if
@@ -589,6 +636,26 @@ function M.timing(h, now)
     return measured or { ready = false }
 end
 
+-- The six-hour pattern of the scans and the site, with the two-hour window of the site's profile
+-- in place of its cheapest and dearest parts when there is one. The model stays for Best time to
+-- post, which still weighs the parts of the day.
+function M.timing(h, now)
+    local result = partTiming(h, now)
+    local window = M.hourWindow(h, now)
+    if not window then
+        return result
+    end
+    local out = {}
+    for k, v in pairs(result) do
+        out[k] = v
+    end
+    out.ready, out.flat, out.preliminary, out.hours = true, nil, nil, window.days
+    out.low, out.high = window.low, window.high
+    out.spread = window.high.f / window.low.f - 1
+    out.now = window.now
+    return out
+end
+
 -- Best time to post: the part of the day (1 night, 2 morning, 3 day, 4 evening, local time) when
 -- the item has asked the most, and among equals when the fewest were listed; and the dearest
 -- weekday. { part, price (factor), listed (factor, or nil), day (1 Sunday), dayPrice }, or nil
@@ -599,6 +666,9 @@ function M.postTime(h, now)
         return nil, timing.flat
     end
     local t = timing.model
+    if type(t) ~= "table" or type(t.p) ~= "table" then
+        return nil, timing.flat
+    end
     if timing.preliminary then
         local high = timing.high
         return { part = high.p, day = high.w, price = t.p[high.p], dayPrice = t.w[high.w], preliminary = true }

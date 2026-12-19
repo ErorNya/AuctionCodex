@@ -307,7 +307,14 @@ local STRATEGY_HEADERS = { "Profit", "Sold", "Return", "Per day" }
 -- look like a calendar appointment even though the model only knows the time
 -- of day.  Keep the labels explicit and use the familiar AM/PM clock.
 local TIME_PARTS = { "12 AM - 6 AM", "6 AM - 12 PM", "12 PM - 6 PM", "6 PM - 12 AM" }
+local function hourName(hour)
+    local h = hour % 12 == 0 and 12 or hour % 12
+    return h .. (hour < 12 and " AM" or " PM")
+end
 local function slotName(s)
+    if s and s.from and s.to then
+        return hourName(s.from) .. " - " .. hourName(s.to)
+    end
     local period = s and s.p and L(TIME_PARTS[s.p]) or L("Any time")
     return (s and s.preliminary and "~" or "") .. period
 end

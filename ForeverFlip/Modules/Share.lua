@@ -187,7 +187,7 @@ end
 -- place: cutting it into records made about 5 KB of garbage an item, 200 MB at a login.
 local function dayRecords(text, noSales, site, since)
     local days, chart, hours = {}, nil, nil
-    local forecast, soldHours, soldDays
+    local forecast, soldHours, soldDays, profile
     text = text or ""
     local newDays, newHours = since and since.days, since and since.hours
     local split = site and text:find("//", 1, true)
@@ -211,6 +211,19 @@ local function dayRecords(text, noSales, site, since)
                         and tenths <= 1e7
                     then
                         forecast = { perDay = rate / 1e4, sure = chance / 1e6, hours = tenths / 10 }
+                    end
+                end
+            elseif o == "hp" then
+                -- The site's price by UTC hour of day over two weeks: days, then 24 factors x1000.
+                local fields = {}
+                for field in text:sub(pos + 3, after - 1):gmatch("[^%.]+") do
+                    fields[#fields + 1] = S.dec(field)
+                end
+                if #fields == 25 and U.finite(fields[1]) and fields[1] > 0 then
+                    profile = { n = fields[1], f = {} }
+                    for hour = 0, 23 do
+                        local v = fields[hour + 2]
+                        profile.f[hour] = U.finite(v) and v > 0 and v <= 1e4 and v / 1000 or nil
                     end
                 end
             elseif o == "sh" and not noSales then
@@ -268,7 +281,7 @@ local function dayRecords(text, noSales, site, since)
         end
         pos = after + 1
     end
-    return days, chart, hours, forecast, soldHours, soldDays
+    return days, chart, hours, forecast, soldHours, soldDays, profile
 end
 
 -- A frame budget: true once `ms` milliseconds (or `count` steps without a timer) are used.
@@ -604,11 +617,11 @@ function S.mergeSome(ctx, done)
         end
         local current = trusted(it.m) and { m = it.m, min = trusted(it.min) and it.min or nil, n = units(it.n) }
         local records = it.days
-        local chart, hours, forecast, soldHours, soldDays
+        local chart, hours, forecast, soldHours, soldDays, profile
         if it.siteHistory then
             -- An item the history lacks gets the whole month, not just the new days.
             local since = type(history[it.key]) == "table" and ctx.siteSince or nil
-            records, chart, hours, forecast, soldHours, soldDays =
+            records, chart, hours, forecast, soldHours, soldDays, profile =
                 dayRecords(it.siteHistory, snap.oldSales, true, since)
         end
         local days = {}
@@ -634,6 +647,10 @@ function S.mergeSome(ctx, done)
             if type(h) ~= "table" then
                 h = {}
                 history[it.key] = h
+            end
+            if profile then
+                profile.at = snap.at
+                h.hp = profile
             end
             local soldBefore = snap.site and not soldHours and not ctx.refresh and siteSoldOn(h, day)
             if current then
