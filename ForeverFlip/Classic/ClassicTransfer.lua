@@ -215,7 +215,7 @@ ForeverFlip.classicWindow(function()
             state.totals:SetText("")
             state.help:SetText("")
         else
-            state.route:SetText(houseOf(plan.from) .. "  →  " .. houseOf(plan.to))
+            state.route:SetText(houseOf(plan.from) .. "  >  " .. houseOf(plan.to))
             state.totals:SetText(ageOnly(plan.from) .. "  •  " .. ageOnly(plan.to))
             local here = F.Engine.scope()
             local summary = trip and L("Trip under way.")

@@ -731,7 +731,7 @@ function UI.bestTooltip(cell, w, name)
     end
     -- Only a price lowered by the safety margin is a guess, as the Sell page's * says.
     if vendor and how == "estimate" then
-        GameTooltip:AddLine(L("Vendor price after the safety margin in Settings → Limits."), 1, 0.82, 0, true)
+        GameTooltip:AddLine(L("Vendor price after the safety margin in Settings > Limits."), 1, 0.82, 0, true)
     end
     if q.belowFloor then
         GameTooltip:AddLine(

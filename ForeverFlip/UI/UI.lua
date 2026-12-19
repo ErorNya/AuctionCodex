@@ -442,7 +442,7 @@ local MESSAGES = {
     not_number = "A box did not hold a number and kept its old value; the others were saved.",
     confirm = "The game asks for a confirmation: press Post again.",
     cancelled = "Auction cancelled. The item comes back by mail; the deposit is lost.",
-    spend_limit = "You reached the spending limit for this visit. See Settings → Limits.",
+    spend_limit = "You reached the spending limit for this visit. See Settings > Limits.",
     no_deal = "No deal to buy right now.",
     review_only = "Review only",
     run_done = "Buy first: nothing left to buy. Sell the items at any merchant (Sell all there).",
@@ -3500,9 +3500,7 @@ end
 
 function UI.noMedianText(stats)
     if F.Deals.medianOff() then
-        return L(
-            "Market reset is off. Set both Per day and % of gold above zero in Settings → Limits → Market reset."
-        )
+        return L("Market reset is off. Set both Per day and % of gold above zero in Settings > Limits > Market reset.")
     end
     local lines = {}
     stats = stats or {}

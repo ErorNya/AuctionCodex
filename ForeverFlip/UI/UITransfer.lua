@@ -319,7 +319,7 @@ function UI.refreshTransfer()
         state.totals:SetText("")
         state.help:SetText("")
     else
-        local route = houseOf(plan.from) .. "   →   " .. houseOf(plan.to)
+        local route = houseOf(plan.from) .. "   >   " .. houseOf(plan.to)
         local extra = trip and L("Trip under way.")
             or plan.slots == 1 and L("1 bag slot")
             or string.format(L("%d bag slots"), plan.slots)

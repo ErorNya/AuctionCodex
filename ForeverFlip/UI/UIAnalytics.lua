@@ -973,8 +973,21 @@ function UI.refreshOverview(r, days, portfolio)
             line = L(short[i]) .. "  " .. UI.C.white .. amount .. "|r"
         end
         key.text:SetText(line)
+        -- Square, its 6 px gap, then the text: the width this key takes in the legend.
+        key.width = 14 + (UI.textWidth(key.text, line) or room)
+    end
+    -- Equal gaps between the four keys across the bar's width, because fixed quarters left a wide
+    -- hole after Gold and none after the long On the auction house line.
+    local used = 0
+    for _, key in ipairs(o.goldKeys) do
+        used = used + key.width
+    end
+    local spacing = math.max(16, (legendRoom - used) / math.max(1, #o.goldKeys - 1))
+    local cursor = 0
+    for _, key in ipairs(o.goldKeys) do
         key.square:ClearAllPoints()
-        key.square:SetPoint("TOPLEFT", o.goldTrack, "TOPLEFT", (i - 1) * slot, -27.1)
+        key.square:SetPoint("TOPLEFT", o.goldTrack, "TOPLEFT", math.floor(cursor + 0.5), -27.1)
+        cursor = cursor + key.width + spacing
     end
     local items = {}
     for _, item in ipairs(r.selectedItems or r.items or {}) do
@@ -1388,7 +1401,7 @@ function UI.refreshAnalytics()
                 or L("%s of stock unsold for 3+ days: repost it or sell to a merchant.")
             return string.format(hint, UI.compactMoney(r.stale, level))
         elseif r.sales == 0 and r.buys == 0 then
-            return L("Open Deals → green Sure → Check price → Buy.")
+            return L("Open Deals > green Sure > Check price > Buy.")
         elseif r.profit < 0 then
             return L("You are losing money: buy only deals with a green Sure, and skip the red ones.")
         end

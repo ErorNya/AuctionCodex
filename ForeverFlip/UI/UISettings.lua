@@ -642,7 +642,7 @@ local function presetStrip(p)
         hint(
             b,
             UI.PRESET_LABELS[name],
-            "Apply the profile and hide deals below its limits. You can show them under Settings → Deals."
+            "Apply the profile and hide deals below its limits. You can show them under Settings > Deals."
         )
     end
     function UI.refreshPreset()

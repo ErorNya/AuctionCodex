@@ -9,6 +9,19 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **The Buy materials window fits on screen.** A long Levelling plan, such as 14 materials for
+  Enchanting, scrolls inside the window instead of running past its bottom edge, and the title sits
+  beside its icon again.
+- **A greyed Buy materials button says why.** Hover it to see whether the auction house is closed,
+  another purchase is running, or your bags already hold every material of the plan.
+- **Buy on and Sell on follow the Buy time chart.** When the site's pattern knows only the weekday,
+  the panel names the chart's cheapest and dearest hours instead of Any time.
+- **An empty Sales chart explains Est./day.** When no sale was counted in the range, the chart says
+  that Est./day is an estimate from listings and the site.
+- **Tooltips no longer show a box instead of an arrow.** Price war reads "Sure 49% (was 98%)", and
+  settings paths use "Settings > Limits", because the game's font has no arrow.
+- **Where your gold is spaces its four amounts evenly** across the bar.
+
 - **Advisor can forget one imported plan or one of its sections.** Right-click a site plan or item
   row, confirm Remove, and the local hide stays through Sync refreshes. Site stock rows can be hidden
   the same way, without resetting prices or journal history.

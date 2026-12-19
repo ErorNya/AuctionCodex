@@ -110,7 +110,7 @@ function UI.purchaseRisk(d, op, h, now)
     )
     local change, before, current = m.dayChange(h, now)
     local day = change
-            and string.format(L("Market in 24 h %+.1f%% (%s → %s)"), change * 100, U.money(before), U.money(current))
+            and string.format(L("Market in 24 h %+.1f%% (%s to %s)"), change * 100, U.money(before), U.money(current))
         or L("24 h change unknown. The price forecast is uncertain.")
     if change and change <= m.WARN_DROP - 1 then
         return detail, UI.C.bad .. day .. "|r", true
@@ -1453,6 +1453,12 @@ function UI.buildInsight(p, bottom)
                         and view.h
                         and view.unit == 3600
                         and L("No hourly sales yet: they come with the site's hourly updates.")
+                    -- Est./day can come from listings that went away or the site's estimate,
+                    -- not from counted sales: say so, or the empty chart reads as a bug.
+                    or mode == "sales" and view.h and type(view.estimate) == "number" and string.format(
+                        L("No recorded sales in this range. Est./day %s is an estimate, not counted sales."),
+                        string.format("~%.1f", view.estimate)
+                    )
                     or mode == "sales" and view.h and L("No recorded sales in this range.")
                     or view.emptyText
                     or view.site and view.unit == 3600 and L("No hourly prices in the last 24 hours.")
@@ -2574,7 +2580,7 @@ function UI.warNote(sure, parts)
         return nil
     end
     if U.finite(sure) and U.finite(parts.beforeWar) and UI.pct(sure) < UI.pct(parts.beforeWar) then
-        return string.format(L("Price war  ·  Sure %d%% → %d%%"), UI.pct(parts.beforeWar), UI.pct(sure))
+        return string.format(L("Price war  ·  Sure %d%% (was %d%%)"), UI.pct(sure), UI.pct(parts.beforeWar))
     end
     return L("Price war")
 end
@@ -3393,7 +3399,7 @@ function UI.dealDetail(d, estimate, h, now)
             )
         end
         if d.vendorHow == "estimate" then
-            lines[#lines + 1] = L("The vendor price includes the safety margin in Settings → Limits.")
+            lines[#lines + 1] = L("The vendor price includes the safety margin in Settings > Limits.")
         end
         if d.refused then
             lines[#lines + 1] = L("A merchant has refused this item before: check that it can be sold before buying.")
@@ -3553,8 +3559,12 @@ function UI.insightFacts(view, h, now, qty, perDay, vendor, points, rateSource)
         return (v < 0 and "−" or "+") .. string.format("%.1f%%", math.abs(v * 100))
     end
     if timing and timing.ready and UI.slotName then
-        setMetric(1, UI.slotName(timing.low), gap(timing.low.f))
-        setMetric(2, UI.slotName(timing.high), gap(timing.high.f))
+        -- A site pattern can know only the weekday: its slot then has no time of day and read
+        -- "Any time" beside a Buy time chart with a clear low and high. The chart's own hours win.
+        local low = not timing.low.p and observed and observed.low or timing.low
+        local high = not timing.high.p and observed and observed.high or timing.high
+        setMetric(1, UI.slotName(low), gap(low.f))
+        setMetric(2, UI.slotName(high), gap(high.f))
     elseif timing and timing.flat then
         setMetric(1, L("No clear pattern"))
         setMetric(2, L("No clear pattern"))
@@ -3591,7 +3601,7 @@ function UI.fillInsight(view, o, h, now)
     if not view then
         return
     end
-    view.siteDemand, view.salesHistory = nil, h
+    view.siteDemand, view.salesHistory, view.estimate = nil, h, false
     local value = view.metrics[3]
     local white = UI.theme.rgb.white
     value:SetTextColor(white[1], white[2], white[3])
@@ -3711,6 +3721,7 @@ function UI.fillInsight(view, o, h, now)
         value:SetTextColor(tint[1], tint[2], tint[3])
     end
     UI.insightFacts(view, h, now, o.qty, perDay, o.vendor, points, UI.rateSource(sale, true))
+    view.estimate = not o.vendor and U.finite(perDay) and perDay > 0 and perDay or false
     view.paintView()
 end
 
