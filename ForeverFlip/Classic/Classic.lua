@@ -116,6 +116,7 @@ function F.selectInterface()
         TIP_PAIR_GAP = true,
         -- The same code serves both windows: these read only shared state and helpers.
         common = true,
+        slotName = true, -- the cheapest and dearest hours, as the Modern window names them
         applyPreset = true,
         buyState = true,
         selectDeal = true,

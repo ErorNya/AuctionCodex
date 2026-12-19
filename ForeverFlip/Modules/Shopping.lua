@@ -279,26 +279,14 @@ function S.waiting(key, now, e)
     if p.perDay and p.day == math.floor(now / 86400) and (p.today or 0) >= p.perDay then
         return "today"
     end
-    if p.from and p.to then
-        local h = hourOf(now)
-        local inside
-        if p.from < p.to then
-            inside = h >= p.from and h < p.to
-        else
-            inside = h >= p.from or h < p.to
-        end
-        if not inside then
-            return "hours", p.from
-        end
+    if p.from and p.to and not F.Market.inHours(hourOf(now), p.from, p.to) then
+        return "hours", p.from
     end
     if p.best then
         local h = F.db and F.Data.market(F.db, F.Engine.scope()).history[key]
         local t = h and F.Market.timing(h, now)
-        if t and t.ready and t.low and t.low.p then
-            local _, part = F.Market.slot(now)
-            if part ~= t.low.p then
-                return "best", t.low.p
-            end
+        if t and t.ready and t.low and t.low.p and not F.Market.inSlot(t.low, now) then
+            return "best", t.low.p
         end
     end
     return nil

@@ -378,6 +378,23 @@ local function timingSlot(now)
 end
 M.slot = timingSlot
 
+-- Whether `hour` (0-23) is in [from, to), a span that may run past midnight.
+function M.inHours(hour, from, to)
+    if from < to then
+        return hour >= from and hour < to
+    end
+    return hour >= from or hour < to
+end
+
+-- Whether `now` falls in a timing slot: its hour window when it has one, else its part of the day.
+function M.inSlot(slot, now)
+    if slot.from and slot.to then
+        return M.inHours(date("*t", now).hour, slot.from, slot.to)
+    end
+    local _, part = timingSlot(now)
+    return part == slot.p
+end
+
 local function addTimingSample(values, counts, i, ratio)
     local n = math.min((counts[i] or 0) + 1, 20)
     local old = values[i] or 1
@@ -649,7 +666,7 @@ function M.timing(h, now)
     for k, v in pairs(result) do
         out[k] = v
     end
-    out.ready, out.flat, out.preliminary, out.hours = true, nil, nil, window.days
+    out.ready, out.flat, out.preliminary = true, nil, nil
     out.low, out.high = window.low, window.high
     out.spread = window.high.f / window.low.f - 1
     out.now = window.now
@@ -659,16 +676,14 @@ end
 -- Best time to post: the part of the day (1 night, 2 morning, 3 day, 4 evening, local time) when
 -- the item has asked the most, and among equals when the fewest were listed; and the dearest
 -- weekday. { part, price (factor), listed (factor, or nil), day (1 Sunday), dayPrice }, or nil
--- while the pattern is not known (M.timing).
+-- while the pattern is not known. It reads the six-hour pattern alone: the site's hour profile has
+-- no model of the parts of the day to weigh.
 function M.postTime(h, now)
-    local timing = M.timing(h, now)
+    local timing = partTiming(h, now)
     if not timing.ready then
         return nil, timing.flat
     end
     local t = timing.model
-    if type(t) ~= "table" or type(t.p) ~= "table" then
-        return nil, timing.flat
-    end
     if timing.preliminary then
         local high = timing.high
         return { part = high.p, day = high.w, price = t.p[high.p], dayPrice = t.w[high.w], preliminary = true }

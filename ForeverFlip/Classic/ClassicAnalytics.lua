@@ -174,12 +174,7 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    local TIME_PARTS = { "12 AM - 6 AM", "6 AM - 12 PM", "12 PM - 6 PM", "6 PM - 12 AM" }
-    local function slotName(s)
-        local period = s and s.p and L(TIME_PARTS[s.p]) or L("Any time")
-        return (s and s.preliminary and "~" or "") .. period
-    end
-    UI.slotName = slotName
+    local slotName = UI.slotName -- UIAnalytics.lua, loaded first
 
     function UI.createAnalytics(p)
         UI.analyticsDays, UI.marketView = 7, "gaps"

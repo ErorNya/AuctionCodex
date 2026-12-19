@@ -249,6 +249,35 @@ local function caption(parent, size, color)
     return fs
 end
 
+-- A material as the player set it: its amount, its price limit with the allowance, or nil when
+-- switched off or set to zero.
+local function adjusted(w, item)
+    if w.skip[item.key] then
+        return nil
+    end
+    local qty = w.amount[item.key] or item.qty
+    if not qty or qty <= 0 then
+        return nil
+    end
+    local copy = {}
+    for k, v in pairs(item) do
+        copy[k] = v
+    end
+    local unit = item.max or item.unit
+    copy.qty = qty
+    copy.max = unit and math.floor(unit * (1 + w.pad) + 0.5) or nil
+    local planned = item.total or item.cost or unit and unit * item.qty
+    copy.total = planned and item.qty > 0 and math.floor(planned / item.qty * qty * (1 + w.pad) + 0.5) or nil
+    copy.cost = nil
+    return copy
+end
+
+-- A row's Total: the run's own figure while it runs, else the material as the player set it.
+local function rowTotal(w, item)
+    local copy = w.runItems and item or adjusted(w, item)
+    return copy and copy.total and U.money(copy.total) or "—"
+end
+
 local function materialRow(w, i)
     local theme, colors = UI.theme, UI.theme and UI.theme.rgb
     local r = CreateFrame("Frame", nil, w, theme and nil or "InsetFrameTemplate")
@@ -292,6 +321,7 @@ local function materialRow(w, i)
         if user and item then
             local n = tonumber(self:GetText())
             w.amount[item.key] = n and math.floor(n) or 0
+            r.total:SetText(rowTotal(w, item))
             w.paintTotals()
         end
     end)
@@ -303,29 +333,6 @@ local function materialRow(w, i)
     r.status:SetJustifyH("RIGHT")
     r.status:SetWidth(80)
     return r
-end
-
--- A material as the player set it: its amount, its price limit with the allowance, or nil when
--- switched off or set to zero.
-local function adjusted(w, item)
-    if w.skip[item.key] then
-        return nil
-    end
-    local qty = w.amount[item.key] or item.qty
-    if not qty or qty <= 0 then
-        return nil
-    end
-    local copy = {}
-    for k, v in pairs(item) do
-        copy[k] = v
-    end
-    local unit = item.max or item.unit
-    copy.qty = qty
-    copy.max = unit and math.floor(unit * (1 + w.pad) + 0.5) or nil
-    local planned = item.total or item.cost or unit and unit * item.qty
-    copy.total = planned and item.qty > 0 and math.floor(planned / item.qty * qty * (1 + w.pad) + 0.5) or nil
-    copy.cost = nil
-    return copy
 end
 
 local function applyChoices(w, list)
@@ -366,6 +373,11 @@ local function ensureMaterialPopup()
     w:SetClampedToScreen(true)
     w.running, w.completed, w.positioned = false, false, false
     w.skip, w.amount, w.items, w.offset, w.visible = {}, {}, {}, 0, 0
+    -- The plan stays in w.items; a run's own list, while it runs and once it completes.
+    w.runItems = false
+    function w.rowList()
+        return w.runItems or w.items
+    end
     w.pad, w.order = popupSettings()
     if theme then
         theme.panel(w, colors.panel, colors.line)
@@ -493,10 +505,14 @@ local function ensureMaterialPopup()
         end
         w.orderSeg.select(value)
     end)
-    w.orderSeg.buttons[1]:SetPoint("RIGHT", w.orderSeg.buttons[2], "LEFT", -4, 0)
-    w.orderSeg.buttons[2]:ClearAllPoints()
-    w.orderSeg.buttons[2]:SetPoint("RIGHT", w.orderSeg.buttons[3], "LEFT", -4, 0)
-    w.orderSeg.buttons[3]:SetPoint("RIGHT", w.optionsBox, "RIGHT", 0, 0)
+    -- Right-aligned: drop segmented's left-to-right points first, or the buttons anchor in a circle.
+    local orderButtons = w.orderSeg.buttons
+    for _, b in ipairs(orderButtons) do
+        b:ClearAllPoints()
+    end
+    orderButtons[3]:SetPoint("RIGHT", w.optionsBox, "RIGHT", 0, 0)
+    orderButtons[2]:SetPoint("RIGHT", orderButtons[3], "LEFT", -4, 0)
+    orderButtons[1]:SetPoint("RIGHT", orderButtons[2], "LEFT", -4, 0)
     w.orderLabel = caption(w.optionsBox, 11, colors and colors.muted)
     w.orderLabel:SetPoint("RIGHT", w.orderSeg.buttons[1], "LEFT", -10, 0)
     w.orderLabel:SetText(UI.theme and UI.theme.caps(L("Buy order")) or L("Buy order"))
@@ -536,7 +552,7 @@ local function ensureMaterialPopup()
     w.listAnchor = CreateFrame("Frame", nil, w)
     w.listAnchor:SetSize(1, 1)
     local function scrollTo(offset)
-        local most = math.max(0, #w.items - w.visible)
+        local most = math.max(0, #w.rowList() - w.visible)
         w.offset = math.max(0, math.min(most, math.floor(offset or 0)))
         w.paintRows()
     end
@@ -593,7 +609,8 @@ local function ensureMaterialPopup()
     w.statusOf = false
 
     function w.paintTotals()
-        local chosen = applyChoices(w, w.items)
+        -- A running or completed list already carries the chosen amounts and limits.
+        local chosen = w.runItems or applyChoices(w, w.items)
         local total = 0
         for _, item in ipairs(chosen) do
             total = total + (item.total or 0)
@@ -618,18 +635,19 @@ local function ensureMaterialPopup()
     end
 
     function w.paintRows()
-        local most = math.max(0, #w.items - w.visible)
+        local list, run = w.rowList(), w.runItems
+        local most = math.max(0, #list - w.visible)
         w.offset = math.max(0, math.min(most, w.offset))
         local busy = w.running or w.completed
         for i, r in ipairs(w.rows) do
             local index = w.offset + i
-            local item = i <= w.visible and w.items[index]
+            local item = i <= w.visible and list[index]
             r.item = item or false
             if item then
                 local on = not w.skip[item.key]
-                -- A running list already carries the chosen limits.
-                local copy = not busy and adjusted(w, item) or item
-                local unit = copy.max or item.max or item.unit
+                -- A run's list already carries the chosen limits.
+                local copy = not run and adjusted(w, item)
+                local unit = copy and copy.max or item.max or item.unit
                 r.icon:SetTexture(icon(item.id))
                 r.icon:SetDesaturated(not on)
                 r.name:SetText(item.name or U.itemInfo(item.id) or string.format(L("Item %d"), item.id))
@@ -639,21 +657,21 @@ local function ensureMaterialPopup()
                         .. (w.product and ("  ·  " .. string.format(L("for %s"), w.product)) or "")
                 )
                 r.have:SetText(tostring(F.Crafting.have and F.Crafting.have(item.id) or 0))
-                local amount = w.amount[item.key] or item.qty
+                local amount = not run and w.amount[item.key] or item.qty
                 if r.qty:GetText() ~= tostring(amount) then
                     r.qty:SetText(tostring(amount))
                 end
                 r.qty:SetEnabled(on and not busy)
                 r.pick:SetChecked(on)
                 r.pick:SetEnabled(not busy)
-                r.total:SetText(on and copy.total and U.money(copy.total) or "—")
+                r.total:SetText(rowTotal(w, item))
                 r.status:SetText(w.statusOf and w.statusOf(index, item) or "")
                 r:Show()
             else
                 r:Hide()
             end
         end
-        w.bar.update(w.offset, #w.items, w.visible)
+        w.bar.update(w.offset, #list, w.visible)
         w.paintTotals()
     end
     return w
@@ -716,6 +734,7 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
     w.title:SetText(options.title or L("Buy materials"))
     w.subtitle:SetText(options.subtitle or L("Review the materials, limits and total before buying."))
     w.items, w.visible, w.product = rows, visible, options.product or false
+    w.runItems = false
     w.pad, w.order = popupSettings()
     w.padSeg.select(w.pad)
     w.orderSeg.select(w.order)
@@ -787,8 +806,9 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
         local stepping = false
         if run and run.owner == w.owner then
             w.running, w.completed = true, false
-            w.items, w.skip, w.amount = run.items, {}, {}
-            w.visible = math.min(#w.items, MATERIAL_ROWS)
+            -- The run's list for the rows; the plan's own rows and the player's switches and amounts
+            -- stay for Buy materials after a Stop.
+            w.runItems = run.items
             local current = run.items[run.i]
             local label, enabled = L("Buy materials"), false
             if current then
@@ -839,7 +859,9 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
             end
             stepping = true
         elseif w.running then
-            w.running = false
+            -- Stopped: back to the plan as the player set it, which Buy materials applies.
+            w.running, w.statusOf = false, false
+            w.runItems = false
             w.confirm:SetText(L("Buy materials"))
         else
             w.confirm:SetText(L("Buy materials"))

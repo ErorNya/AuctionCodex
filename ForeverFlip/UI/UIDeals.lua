@@ -616,6 +616,7 @@ function UI.buildInsight(p, bottom)
                         or timing.preliminary and L(
                             "~ is a preliminary estimate. Weekdays use completed UTC days. Local time bands use the last 24 hours. Your own scans take priority in matching slots."
                         )
+                        or timing.low and timing.low.from and L("Site history · two-week price by hour of day")
                         or L("Based on scans at different times of the week.")
                     GameTooltip:AddLine(note, 0.9, 0.9, 0.9, true)
                     UI.tipShow(GameTooltip)

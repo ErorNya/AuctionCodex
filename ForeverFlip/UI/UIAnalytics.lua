@@ -307,13 +307,14 @@ local STRATEGY_HEADERS = { "Profit", "Sold", "Return", "Per day" }
 -- look like a calendar appointment even though the model only knows the time
 -- of day.  Keep the labels explicit and use the familiar AM/PM clock.
 local TIME_PARTS = { "12 AM - 6 AM", "6 AM - 12 PM", "12 PM - 6 PM", "6 PM - 12 AM" }
+-- An hour in the AM/PM clock of TIME_PARTS; Locale.lua gives Ukrainian the 24-hour one.
 local function hourName(hour)
     local h = hour % 12 == 0 and 12 or hour % 12
-    return h .. (hour < 12 and " AM" or " PM")
+    return L(h .. (hour < 12 and " AM" or " PM"))
 end
 local function slotName(s)
     if s and s.from and s.to then
-        return hourName(s.from) .. " - " .. hourName(s.to)
+        return string.format(L("%s - %s"), hourName(s.from % 24), hourName(s.to % 24))
     end
     local period = s and s.p and L(TIME_PARTS[s.p]) or L("Any time")
     return (s and s.preliminary and "~" or "") .. period

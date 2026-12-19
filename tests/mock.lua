@@ -145,6 +145,45 @@ end
 function methods:IsEnabled()
     return self.enabled
 end
+-- Anchors, as far as the game refuses them: a region anchored to one that depends on it raises
+-- "Cannot anchor to a region dependent on it". The Buy materials window shipped with such a
+-- circle and stayed blank in the game while every test passed.
+local function dependsOn(region, target, seen)
+    if region == target then
+        return true
+    end
+    seen = seen or {}
+    if type(region) ~= "table" or seen[region] then
+        return false
+    end
+    seen[region] = true
+    for _, rel in ipairs(rawget(region, "anchors") or {}) do
+        if dependsOn(rel, target, seen) then
+            return true
+        end
+    end
+    return false
+end
+local function anchor(self, rel)
+    if type(rel) ~= "table" or rawget(rel, "scripts") == nil then
+        return
+    end
+    if dependsOn(rel, self) then
+        error("Action[SetPoint] failed because[Cannot anchor to a region dependent on it]", 3)
+    end
+    local list = rawget(self, "anchors") or {}
+    list[#list + 1] = rel
+    rawset(self, "anchors", list)
+end
+function methods:SetPoint(_, rel)
+    anchor(self, rel)
+end
+function methods:SetAllPoints(rel)
+    anchor(self, rel)
+end
+function methods:ClearAllPoints()
+    rawset(self, "anchors", nil)
+end
 function methods:SetChecked(v)
     self.checked = v
 end
