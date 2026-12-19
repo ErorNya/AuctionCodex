@@ -6,6 +6,17 @@ local F = ForeverFlip
 
 F.CHANGES = {
     {
+        version = "3.6.0",
+        lines = {
+            "Choose Modern or Classic 3.5 and set your spending limits during setup.",
+            "Compare prices over 24 hours, 7 days or 30 days.",
+            "Buy materials lets you pick amounts, order and a price limit.",
+            "The Journal records a sale as soon as you see the invoice.",
+            "The auction window opens again with ElvUI or EllesmereUI.",
+            "Sync 0xAD can get seven days of prices without a sign-in.",
+        },
+    },
+    {
         version = "3.6.0-beta.4",
         lines = {
             "Forever Flip works with ElvUI and EllesmereUI again: pages and Settings no longer stay blank.",
@@ -46,13 +57,17 @@ F.CHANGES = {
 -- The notes newer than `seen` (a version string, nil: only the newest), at most `most` releases.
 function F.changesSince(seen, most)
     local out = {}
+    local prerelease = F.version:find("-", 1, true)
     for _, entry in ipairs(F.CHANGES) do
         if entry.version == seen or #out >= (most or 2) then
             break
         end
-        out[#out + 1] = entry
-        if not seen then
-            break
+        -- Stable notes already cover the betas since the last stable release.
+        if prerelease or not entry.version:find("-", 1, true) then
+            out[#out + 1] = entry
+            if not seen then
+                break
+            end
         end
     end
     return out

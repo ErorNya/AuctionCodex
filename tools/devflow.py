@@ -17,6 +17,8 @@ Other commands:
     python tools/devflow.py install   copy ForeverFlip/ into Interface/AddOns of WoW Forever and of
                                       Retail (each one that is found)
     python tools/devflow.py push      push main when it is ahead of GitHub
+    python tools/devflow.py prepare X.Y.Z  set the three local build versions for testing, keeping
+                                      the release notes under Unreleased and the stable links live
 
     python tools/devflow.py release X.Y.Z [-m text] [--yes] [--no-ci]  a release in one step: commits
                                       what is pending (documentation too) with the -m message,
@@ -421,6 +423,44 @@ def version_key(version: str) -> tuple:
     return (int(major), int(minor), int(patch), 0 if pre else 1, parts)
 
 
+def write_versions(version: str) -> None:
+    """Check all three files before writing any of them. StyLua requires LF on Windows too."""
+    updates = {}
+    for path, pattern, line in (
+        (TOC, r"^## Version:.*$", f"## Version: {version}"),
+        (UTIL, r'^F\.version = ".*"$', f'F.version = "{version}"'),
+        (SYNC, r'^VERSION = ".*"$', f'VERSION = "{version}"'),
+    ):
+        text = path.read_text(encoding="utf-8")
+        changed, count = re.subn(pattern, line, text, flags=re.M)
+        if count != 1:
+            raise ValueError(f"expected one version in {path}, found {count}")
+        if changed != text:
+            updates[path] = changed
+    for path, text in updates.items():
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def prepare(version: str) -> int:
+    """Prepare a local candidate without a commit, install, tag or push."""
+    try:
+        if not SEMVER.fullmatch(version) or version_key(version) < version_key(current_version()):
+            raise ValueError("give the current version or a newer one")
+        log = CHANGELOG.read_text(encoding="utf-8")
+        if not unreleased(log) or version_key(version) <= version_key(released_before(log, "0.0.0")):
+            raise ValueError("write Unreleased notes for a version newer than the last release")
+        notes = (ADDON / "Data" / "Changes.lua").read_text(encoding="utf-8")
+        first = re.search(r'^\s*version = "([^"]+)"', notes, re.M)
+        if not first or first[1] != version:
+            raise ValueError(f"add {version} first in Data/Changes.lua and translate its lines")
+        write_versions(version)
+    except (OSError, ValueError) as error:
+        say(f"prepare stopped: {error}")
+        return 2
+    say(f"local addon and Sync versions set to {version}. Notes remain under Unreleased.")
+    return 0
+
+
 # The places in the guides that name a version, each a pattern whose groups are the version.
 # A version written anywhere else in the text counts for nothing: the old check asked only whether
 # the version was somewhere in a file, and a sentence about a fix passed for an outdated release link.
@@ -664,15 +704,11 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
             return 1
 
     day = datetime.date.today().isoformat()
-    TOC.write_text(re.sub(r"^## Version:.*$", f"## Version: {version}", TOC.read_text(encoding="utf-8"),
-                          count=1, flags=re.M), encoding="utf-8", newline="\n")
-    # newline="\n": the repository keeps LF, and Python on Windows would write CRLF, which StyLua refuses
-    UTIL.write_text(re.sub(r'^F\.version = ".*"$', f'F.version = "{version}"',
-                           UTIL.read_text(encoding="utf-8"), count=1, flags=re.M), encoding="utf-8",
-                    newline="\n")
-    # The Sync helper is built from the same tag; it had kept 2.1.0-beta.2 through 3.1.0.
-    SYNC.write_text(re.sub(r'^VERSION = ".*"$', f'VERSION = "{version}"', SYNC.read_text(encoding="utf-8"),
-                           count=1, flags=re.M), encoding="utf-8", newline="\n")
+    try:
+        write_versions(version)
+    except (OSError, ValueError) as error:
+        say(f"release stopped: {error}")
+        return 1
     CHANGELOG.write_text(stamp_changelog(changelog, version, released_before(changelog, previous), day), encoding="utf-8",
                          newline="\n")
     set_doc_versions(version)
@@ -757,7 +793,7 @@ def release_sync(version: str) -> bool:
 
 
 COMMANDS = {"check": check, "test": run_tests, "commit": commit, "install": install, "push": push,
-            "publish": publish, "release": release}
+            "publish": publish, "prepare": prepare, "release": release}
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -774,6 +810,8 @@ if __name__ == "__main__":
         sys.exit(run_tests(word, verbose="-v" in args))
     if command == "commit":
         sys.exit(commit(" ".join(args)))
+    if command == "prepare":
+        sys.exit(prepare(args[0] if len(args) == 1 else ""))
     if command == "release":
         text = ""
         if "-m" in args and args.index("-m") + 1 < len(args):

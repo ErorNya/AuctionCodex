@@ -10,7 +10,7 @@ ForeverFlip/            the addon, exactly as it is installed in Interface/AddOn
   ForeverFlip.toc       metadata and load order
   Bindings.xml          key bindings (loaded by the game automatically)
   Core/                 the base: Util, Compat, Log, Data, Raw, Report, and Core (the wiring, loaded last)
-  Data/                 generated game tables (suffixes, never-disenchantable, merchant supplies, recipes)
+  Data/                 generated game tables and hand-written welcome notes in Changes.lua
   Locale/               Locale.lua, the Ukrainian translation
   Modules/              the maths and the services: Market, AH, Scan, Deals, Trade, ...
   UI/                   the window, its pages and the tooltip
@@ -19,7 +19,8 @@ tests/                  automated tests (Python + lupa running Lua 5.1)
   mock.lua              simulated WoW client and WoW Forever auction house
   test_*.py             test suites
 tools/                  developer tools (Python)
-  devflow.py            checks before a commit, install into the game and push after it, releases
+  devflow.py            local version preparation, commit hooks, installation and publication
+  preview_release.py    offline preview of release notes and the bilingual Discord card
   build.py              checks and packages a release archive into dist/ (with LICENSE, README, CHANGELOG)
   release_notes.py      the release notes of one version, from CHANGELOG.md (used by CI)
   catalog_stage.py      prepares the zip for CurseForge, Wago and WoWInterface (used by CI)
@@ -50,7 +51,7 @@ namespace, here written as `F`.
 | `Locale.lua` | `F.Locale` | English is the code text; Ukrainian translation table; language selection. |
 | `Log.lua` | `F.Log` | Messages in the Forever Flip chat tab, and the **trace** (`Log.trace`, `Log.stat`, `Log.action`): searches, checks, slow frames and actions with their times and reasons, kept in `ForeverFlipData.trace` / `traceStats` / `traceSlow` (`/ff trace`). DEV mode (`settings.dev`, `/ff dev`) also traces every click, check box, page and event. |
 | `Market.lua` | `F.Market` | **Pure maths:** price histogram, usual price, sales between scans, demand, time-of-week pattern, deposit, cut, break-even, deal evaluation, the Sure maths (`saleChances`, `expectedSold`; `Trade` keeps the names as aliases). Calls no game API and no game-facing module: what it needs from them (item kind, vendor price, deposit, sale rate, durations, disenchant value, clock) comes through `M.env`, which `Core` sets with `M.use` (`Engine.wireMarket`). Unwired, it answers with defaults. |
-| `Data.lua` | `F.Data` | SavedVariables layout and defaults; schema version and ordered migrations (`D.MIGRATIONS`, run in `Data.open`); per-market and per-character tables; positions, journal, item statistics. |
+| `Data.lua` | `F.Data` | SavedVariables layout, ordered migrations in `Data.open`, positions, journal and item statistics. At logout `D.fitSave` packs day records and rounds history estimates while counting Lua constants. |
 | `Shopping.lua` | `F.Shopping` | Shopping list, ignored items, shopping deals. Looks an item up by link, ID or name, the last through an auction house search. |
 | `AH.lua` | `F.AH` | **The only file that calls the auction house API** (`C_AuctionHouse`: full scan, browse and key queries, exact searches, buying, bidding, posting, deposits, own auctions; bags; item data). It also notes every auction house request, whoever sent it (`AH.hookRequests`, secure hooks), so a refused full scan can be told from a request of another add-on. Everything else goes through it. |
 | `Scan.lua` | `F.Scan` | Full scan job: request, paced reading, grouping, lot sequences, evaluation, sales tracking, history update, save and restore, hot list. |

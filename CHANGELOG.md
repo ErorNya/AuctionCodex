@@ -7,53 +7,70 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-Updating from 3.4: close the game, install, then start it again. A /reload does not load the new
-files. Your journal, stock and price history move over on the first login. Per-item posting rules and
-the craft queue are gone, as announced in 0x36b. Do not go back to 3.4 afterwards: it cannot read
-the new layout and shows an empty history, although the data stays in the file and returns when you
-update again.
+**Forever Flip 0x36 + Sync 0xAD** brings the changes since 0x34 to the stable channel.
+[Compare the two releases](https://github.com/ErorNya/ForeverFlip/compare/v3.4.0...v3.6.0).
+
+### Upgrading from 0x34 or a beta
+
+1. Exit WoW and quit Sync from the tray. Back up the addon folder and each account's
+   `WTF/Account/<ACCOUNT>/SavedVariables/` folder. If you use Sync, back up its profile too.
+2. Update **ForeverFlipSync.exe** first if you use it. Replace `Interface/AddOns/ForeverFlip`
+   with the folder from **ForeverFlip-3.6.0.zip** or let Sync install it. Leave **Beta versions**
+   off for stable releases.
+3. Start WoW again. A full restart loads the new files. Check `/ff diag` for `3.6.0`.
+
+Your journal, stock and price history move over on the first login. Posting limits now apply to
+all items. Per-item posting rules and the craft queue have been removed. Keep your backup because
+0x34 cannot read the new history layout. [Upgrade and recovery](docs/saved-data.md#upgrading-from-0x34).
+
+### Added
+
+- **Choose Modern or Classic 3.5 and set your spending limits on the first visit.** Simple mode
+  puts buying, selling and your auctions in a smaller window. Expert mode shows all strategies.
+  Open other auction addons under More. You can return to the game's window for one visit.
+- **Compare prices over 24 hours, 7 days or 30 days.** Right-click an item to see its history
+  and order book. Gaps stay blank. Buy on and Sell on use two-hour windows when an hourly
+  profile is available. The Sales chart explains when Est./day comes from an estimate.
+- **Buy materials for a recipe or a whole levelling plan.** Check your bags, pick quantities,
+  skip materials and set the buying order. Pay up to allows the planned price, 10% more or
+  25% more. Check the total against your gold before buying. Each purchase needs your click.
+- **Compare auction houses before you travel.** Between houses counts the selling house's cut
+  and demand. Accept a route to keep those items for the destination.
+- **Review purchases across characters.** Switch the Journal and Analytics between this character
+  and the realm. Ctrl-click or Shift-click rows to total them. Review Auctionator lists before
+  import. Ignore a seller to skip their offers when buying.
+- **Sync can fetch a week of site prices without an account.** Under Auction prices, choose
+  Get 7 day prices [Beta]. The public helper downloads up to seven daily prices per item.
+  GitHub community scans and your own history stay separate. [How to update prices](docs/community.md#site-prices).
+
+### Changed
+
+- **Check all checks the leading offers first.** Large lists get a price check and a closer
+  look at the top ten offers. Shift-click to check every listing. Buying still checks the exact
+  lots. Click a deal banner to open that deal.
+- **A tilde marks estimated demand.** Est./day and Sure can use similar items and changes in
+  stock when sales are scarce. A missing sale on the chart stays missing.
+- **Choose a portable or a full installation of Sync.** Both install the same public helper.
+  Portable keeps settings beside the app. A full installation uses your Windows profile.
+  Sync shows download progress, remembers the result and explains failed GitHub sign-ins.
 
 ### Fixed
 
-- **Installing over a running game asks for a restart instead of failing.** The game reads an addon's
-  file list only at start, so a /reload after installing ran without the new files and every page
-  broke. Forever Flip now says so once in chat and in a window, starts nothing else, and leaves your
-  saved data as it was. `/ff` repeats the message.
-- **A new Buy materials window for Crafting and Levelling.** Each material has a switch to leave it
-  out and a Buy field for the amount, beside what your bags already hold. Pay up to lets a purchase
-  go 10% or 25% over the planned price, Buy order picks plan order, cheapest or dearest first, and
-  both are remembered. Crafting adds steps of 1 and 10 for the products. The footer adds up what is
-  switched on against your gold. A long plan scrolls inside the window.
-- **Buy materials opens for any learned recipe with prices.** You can buy for more crafts when your
-  bags already hold the plan, or for a recipe that does not pay right now. A greyed button says why
-  when you hover it: the auction house is closed, another purchase is running, or the recipe is not
-  learned or has a material without a price.
-- **Buy and sell times name two hours instead of a quarter of the day.** With the site's prices,
-  Buy on, Sell on and the tooltip's best times read like "3 AM - 5 AM", from the item's price at
-  each hour over the last two weeks. Without them the six-hour blocks stay.
-- **Buy on and Sell on follow the Buy time chart.** When the site's pattern knows only the weekday,
-  the panel names the chart's cheapest and dearest hours instead of Any time.
-- **An empty Sales chart explains Est./day.** When no sale was counted in the range, the chart says
-  that Est./day is an estimate from listings and the site.
-- **Tooltips no longer show a box instead of an arrow.** Price war reads "Sure 49% (was 98%)", and
-  settings paths use "Settings > Limits", because the game's font has no arrow.
-- **Where your gold is spaces its four amounts evenly** across the bar.
-- **Game window shows the merchant's own window again.** When the game placed that window after
-  Forever Flip had opened, it came back far off screen and the button seemed only to close ours.
-  It now returns to the game's usual spot when its saved place is missing or off screen. While
-  Forever Flip's window is in front, the game's own waits off screen at its normal size instead of
-  being shrunk, so its Merchant and Buyback tabs and item prices come back as the game drew them.
-
-- **Advisor can forget one imported plan or one of its sections.** Right-click a site plan or item
-  row, confirm Remove, and the local hide stays through Sync refreshes. Site stock rows can be hidden
-  the same way, without resetting prices or journal history.
-- **A visible sale invoice is booked before its gold is taken.** Reading auction mail now records the
-  exact sale amount and cut, so using the game's mailbox buttons cannot leave the sale and its stock
-  open until another visit. A temporary read or booking error stays retryable and is reported in the
-  Errors log.
-- **Selling agrees with the item tooltip when crafting is the most valuable route.** Learned recipes
-  now provide the same material value to both views, so Selling names the recipe and the merchant
-  list leaves the material for crafting.
+- **Installing while WoW is running asks for a restart.** If the game loaded an older file list,
+  Forever Flip stops before changing saved data. Type `/ff` to see the message again.
+- **Sale invoices count once, even if you take the gold with the game's buttons.** The Journal
+  books the sale amount and auction cut as soon as the invoice is visible.
+- **The merchant window comes back with readable tabs and prices.** Game window restores
+  Merchant and Buyback on screen. Selling and the item tooltip agree when a learned recipe
+  makes a material worth keeping.
+- **The auction window opens with ElvUI or EllesmereUI.** Pages and Settings load even when
+  another addon styles the text fields.
+- **Stop keeps your material choices.** Long lists scroll inside the window. Hover over a
+  disabled Buy materials button to see what the recipe or plan still needs.
+- **Advisor remembers removed site plans and stock entries.** If you already have imported
+  plans, right-click a plan or item and confirm Remove. Your prices and journal stay intact.
+- **Large price histories take less time to save.** At logout the addon now rounds estimates
+  and counts the values in one pass. The limits on saved data stay the same.
 
 ## [3.6.0-beta.4] - 2026-12-19
 

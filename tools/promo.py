@@ -18,7 +18,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from version_names import brand  # noqa: E402
+from version_names import brand, sync_brand  # noqa: E402
 from release_notes import render  # noqa: E402
 
 REPO = "ErorNya/ForeverFlip"
@@ -42,11 +42,11 @@ def headlines(notes: str) -> dict:
 
 def post(changelog: str, version: str, channel: str, repository: str = REPO) -> str:
     news = headlines(render(changelog, version, repository))
-    name = brand(version)  # as players see it: 3.4.0 is 0x34
+    title = f"Forever Flip {brand(version)} + Sync {sync_brand(version)}"
     release = f"https://github.com/{repository}/releases/tag/v{version}"
     added, fixed = news.get("Added", []), news.get("Fixed", [])
     if channel == "reddit":
-        lines = [f"# Forever Flip {name}: a free auction-house flipping addon for WoW Forever", "",
+        lines = [f"# {title}", "",
                  "Forever Flip scans the auction house and shows, before you buy, what a flip should earn "
                  "after the cut (Profit), how many sell a day (Est./day) and how likely it sells at that "
                  "price (Sure). Free, standalone, no TSM needed.", ""]
@@ -58,12 +58,12 @@ def post(changelog: str, version: str, channel: str, repository: str = REPO) -> 
         lines += [f"Download and full notes: {release}", "",
                   "Feedback and numbers from your server are welcome in the comments or on GitHub Discussions."]
     elif channel == "discord":
-        lines = [f"**Forever Flip {name} is out**"] + [f"• {h}" for h in added[:4]]
+        lines = [f"**{title}**"] + [f"• {h}" for h in added[:4]]
         if fixed:
             lines.append(f"…and {len(fixed)} fix{'' if len(fixed) == 1 else 'es'}.")
         lines += [release, "Share your scans with Forever Flip Sync: every player makes the community prices better."]
     elif channel == "telegram":
-        lines = [f"Forever Flip {name} — безкоштовний аддон для перепродажу на аукціоні WoW Forever", "",
+        lines = [title, "",
                  "Ще до покупки показує прибуток після комісії, скільки продається за день і наскільки "
                  "ймовірно продасться за цією ціною. Працює сам, без TSM.", ""]
         if added:

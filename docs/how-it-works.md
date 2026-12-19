@@ -183,6 +183,10 @@ data exists (below), it is used instead of the level method.
 
 ### Demand from Sync
 
+Public Sync uses up to seven daily prices per item from the site. The sales estimate can also
+use a summary of changes in listed units. A 30-day chart can include older scans already on
+your computer. The linked maintainer build can also import hourly prices and sales.
+
 Sync adds observations of **listed units** from the website. A decrease may be a purchase,
 cancellation or expiry. New listings can hide purchases. After at least two observed hours,
 the addon uses the following estimate in units per day (`Deals.communityRate`).
@@ -206,7 +210,8 @@ This measures how fast the market could absorb the units. Other sellers may be a
   A site observation older than three hours cannot supplement a fresh local measurement.
 - **Est./day** marks a site estimate with `~` in orange. Estimates over three hours old appear
   in grey. Hover over **Sells in** to check the source and age of a website observation.
-  Website movement alone gives no **Sure** score, confirmed sale price or permission to buy.
+  When local evidence is thin, a site estimate can also contribute to **Sure**. The tilde
+  identifies an estimate. Only a live check can confirm the listing for purchase.
 
 ### Sales calibration on 14 December 2026
 

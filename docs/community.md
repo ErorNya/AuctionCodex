@@ -60,13 +60,23 @@ while the helper works. Reading the game's saved file takes under a second: only
 shared are not parsed again.
 
 Only one copy runs at a time. Starting it again shows the open window. **Auction prices** lists
-each auction house with hourly prices from the website and community scans from GitHub.
+each auction house with seven-day site prices and community scans from GitHub.
 The summary below shows each source's last result and the status of your own uploads.
 **Discord** at the bottom and **Community Discord** in the tray open the community server.
 
-Under **Data sources → Website**, choose **Sign in** for hourly prices, up to 30 days of history
-and trade plans. A regular sync also sends your private journal and any listings you enable on
-the site. **Auction prices → Get site prices** downloads website prices and history only.
+### Site prices
+
+1. Log in with Forever Flip enabled and use `/reload` so Sync can find your character's market.
+2. In **Auction prices**, click **Get 7 day prices [Beta]**. Check **Price download** for the
+   result. To turn off automatic checks, clear **Get 7-day prices automatically** in Settings.
+3. Restart WoW when Sync first creates `ForeverFlip_Official`. Use `/reload` for later downloads.
+
+Public Sync 0xAD gets up to seven daily prices per item from the site, including today in UTC.
+It needs no account. GitHub sign-in is for sharing scans. The public helper has no site sign-in,
+private journal upload or linked plans. **30 D** in the addon changes the chart range. Your
+own scans and existing history can cover more than one week.
+
+### Tray and startup
 
 **Settings → Keep in tray on close** is on by default. Closing the window hides it in the
 notification area while the helper keeps syncing. Click the tray icon to open the window again.
@@ -87,10 +97,10 @@ it into Sync's `foreverflip_sync.py`, and the build stops when it differs from t
 
 Download **ForeverFlipSync.exe** from the
 [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest), alongside the addon ZIP.
-The window shows its version as a short name (3.4.0 is **0xAB**). When a newer helper is available,
+The window shows its version as a short name (3.6.0 is **0xAD**). When a newer helper is available,
 choose **Download** next to **Sync app** under **GitHub updates**. The helper checks the file against
 the SHA-256 GitHub publishes and runs the new build on the next start. Your game choice, sign-in and sharing
-preferences remain in the helper's folder under `%APPDATA%`.
+preferences remain under `%APPDATA%\ForeverFlipSync` or in the portable copy's `data` folder.
 
 The helper can update the addon and publish the available release version through the shared-data
 addon; the game itself cannot query GitHub. **Show activity** shows upload submissions and the
@@ -166,6 +176,8 @@ remembered and applies to command-line runs too, unless an explicit command-line
 | `--console` | Use the console instead of the window |
 | `--once` | Run one sync and exit; a failure returns a nonzero exit code |
 | `--download-only` | Never upload, regardless of the saved sharing setting |
+| `--site-prices` | Fetch up to seven days of site prices for detected Forever markets and exit |
+| `--setup` | Choose a portable or full installation. Both keep the public seven-day limit. |
 | `--upload` | Enable sharing explicitly for this run |
 | `--paused` | Open the window with automatic sync paused |
 | `--update-addon` | Install a newer Forever Flip release (if any), then exit |

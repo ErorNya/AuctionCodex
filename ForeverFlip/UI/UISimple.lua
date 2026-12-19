@@ -364,7 +364,7 @@ local function welcomeNotes(w, page, span, section, body)
         end
         local entries = F.changesSince and F.changesSince(mode == "update" and F.db.seenVersion or nil, 2) or {}
         for n, entry in ipairs(entries) do
-            add(section, string.format(L("What's new in %s"), entry.version), 0, n > 1 and 14 or 0)
+            add(section, string.format(L("What's new in %s"), U.brand(entry.version)), 0, n > 1 and 14 or 0)
             for _, item in ipairs(entry.lines) do
                 add(body, "•  " .. L(item), 0, 7)
             end
@@ -710,7 +710,7 @@ local function buildWelcome()
     th.panel(rail, c.plate, c.line)
     local version = welcomeText(rail, th.text("ForeverFlipWelcomeVersion", 11, c.dim), nil, "LEFT")
     version:SetPoint("BOTTOMLEFT", rail, "BOTTOMLEFT", 14, 12)
-    version:SetText(U.name .. " " .. tostring(F.version))
+    version:SetText(U.name .. " " .. U.brand(F.version))
     w.stepButtons = {}
     for i, step in ipairs(WELCOME_STEPS) do
         local b = CreateFrame("Button", nil, rail)
@@ -793,8 +793,7 @@ function UI.showWelcome(mode)
     w.choice = {}
     local update = mode == "update"
     w.hello.heading:SetText(
-        update and string.format(L("Forever Flip is updated to %s"), tostring(F.version))
-            or L("Welcome to Forever Flip")
+        update and string.format(L("Forever Flip is updated to %s"), U.brand(F.version)) or L("Welcome to Forever Flip")
     )
     w.hello.lead:SetText(
         update and L("Here is what changed. Next walks through the setup again, if you like.")

@@ -9,7 +9,7 @@ names = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(names)
 
 NAMES = (('3.4.0', '0x34', '0xAB'), ('3.5.0', '0x35', '0xAC'), ('3.4.1', '0x34.1', '0xAB.1'),
-         ('3.6.0-beta.1', '0x36b', '0xADb'), ('4.0.0-beta.2', '0x40b2', '0xAHb2'),
+         ('3.6.0', '0x36', '0xAD'), ('3.6.0-beta.1', '0x36b', '0xADb'), ('4.0.0-beta.2', '0x40b2', '0xAHb2'),
          ('3.5.0-beta.1', '0x35b', '0xACb'), ('9.9.0', '0x99', '0xCO'), ('3.3.0', '3.3.0', '3.3.0'))
 
 

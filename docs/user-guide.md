@@ -30,10 +30,13 @@ how the numbers are calculated, read [How it works](how-it-works.md).
 
 ## Version names
 
-Players see short version names: addon **0x34** and Forever Flip Sync **0xAB** are release 3.4.0,
-the current stable release. A trailing **b** marks a beta: the beta being tested now is addon
-**0x36b2** with Sync **0xADb2**, both 3.6.0-beta.2. Files, tags and the TOC keep the numbers
-(`ForeverFlip-3.4.0.zip`, `v3.4.0`). `/ff diag` shows the version the game loaded.
+**Forever Flip 0x36 + Sync 0xAD** is release `3.6.0`. The archive is `ForeverFlip-3.6.0.zip`,
+the Windows app is `ForeverFlipSync.exe` and both source tags are `v3.6.0`. A **b** marks a beta.
+Check the number the game loaded with `/ff diag`.
+
+If you are [upgrading from 0x34](saved-data.md#upgrading-from-0x34), close WoW and Sync, back up
+your files, update Sync first if you use it, then replace the addon folder. Start WoW again.
+If you see a restart message after `/reload`, the game still has the previous file list.
 
 ## The Forever Flip tab
 
@@ -156,12 +159,11 @@ On other pages, Check all checks shopping entries, bids, bag items, your auction
 materials and products. Crafting uses those prices for five minutes. Some searches receive no
 answer if you are the only seller. The status shows progress and the number left unanswered.
 
-In Sync, choose **Data sources → Website → Sign in**, then **Auction prices → Get site prices**.
-The **Website** column shows prices from the site and **GitHub** shows community scans.
-After the first website download, restart WoW so it discovers the price addon.
-For later downloads, use `/reload`. Sync reads the local WoW account folders to identify the
-regions and game modes you play. The addon uses the matching market for the current character.
-Each website pack can include up to 30 days of daily prices and 24 hours of hourly prices.
+In public Sync, choose **Auction prices → Get 7 day prices [Beta]**. No sign-in is needed.
+**7-day prices** and **GitHub** show site and community data separately.
+Restart WoW after the first download so it discovers the price addon. Use `/reload` for later
+downloads. Sync detects your characters' markets, including the matching neutral auction house.
+The [public site download](community.md#site-prices) covers up to seven dates per item.
 **Site · 7/30 days** means the site has prices for seven dates in the selected 30-day window.
 Choose **7 D** for the last week or **24 H** for hourly prices. Local scans take priority where
 the times overlap. An empty stretch means there was no recorded price for those dates.
@@ -661,18 +663,24 @@ the last day.
 If a material has no price yet, the row shows `?`: it needs a full scan or a merchant that sells it.
 If auxForever is installed, its prices fill in materials Forever Flip has not seen.
 
-Select a learned recipe and enter the number of **Products**. **Buy materials** checks the
-missing supplies at the auction house. Click **Buy** for each material. For commodities, check the
-quoted total and click **Confirm purchase**. If the quantity exceeds **Can make**, the addon shows
-the material cost and asks before starting. The shopping list and its spending rules stay unchanged.
+Select a learned recipe and enter the number of **Products**. **Buy materials** also opens for
+a recipe that loses gold. Hover over a disabled button to see which requirement is missing.
+
+1. Compare what you have in your bags with the **Buy** amount. Change the quantity or turn off
+   materials you intend to get elsewhere. Raise **Products** if your bags already cover the plan.
+2. Set **Pay up to** to the plan price, **+10%** or **+25%**. Set **Buy order** to plan order,
+   cheapest first or dearest first. The window remembers both choices.
+3. Check the total against your gold. Click **Buy** for each material. If the quote changes,
+   check the new price and quantity. For commodities, review the total and click **Confirm purchase**.
+   **Stop** keeps your quantities and switches. The shopping list stays unchanged.
 
 ## Levelling a profession
 
 In **Deals → Levelling**, choose the profession, a route (cheapest, balanced or fastest) and a
 target skill, then **Plan**. It lists what to craft for each stretch of skill, what to learn on the
 way and what the materials cost at today's prices. **Materials** shows what you need.
-**Buy materials** checks the missing supplies for the whole plan and lets you buy each one
-on this page. Crafts are averages. The number in brackets is enough 49 times in 50.
+**Buy materials** opens the same [purchase window](#crafting) for the whole plan.
+Crafts are averages. The number in brackets is enough 49 times in 50.
 Scan the auction house first.
 
 ## Journal and profit
@@ -771,7 +779,7 @@ Crafting no longer uses a separate Advisor queue. Enter the number of **Products
 press **Buy materials** there. Levelling has the same in-place action for the whole plan. Selling
 settings apply globally to all items.
 
-Imported site plans and their item sections can be removed from Advisor one at a time. Right-click
+If you already have plans from an account-enabled build, remove them one at a time. Right-click
 the plan header or an item row and confirm **Remove**. This hides the row locally and survives Sync
 refreshes. Right-click a `site` row in Stock review to hide that stale stock entry. These actions do
 not delete prices, sales or journal history, and they do not change the plan on the website.
@@ -984,10 +992,10 @@ button, with the game's own mailbox or with another mail addon:
 
 ### Merchant
 
-At a merchant, Forever Flip adds a **Forever Flip** tab beside Merchant and Buyback, and one button
-on the Merchant tab:
+In Modern, the merchant opens in a window with **Merchant**, **Buyback** and **Forever Flip** tabs.
+Use **Game window** to see the game's own merchant window. Click **Forever Flip** to return.
 
-- **Sell to vendor (N): total** (top of the Merchant tab) sells, in one click, everything a merchant
+- **Sell to vendor** sells, in one click, everything a merchant
   pays the most for: every bag item whose **Best** on Selling → My items is **Vendor**, and the
   stock bought as vendor deals (never at a loss; those sales are booked in the journal). Left out:
   **Hidden** items, items without an auction price yet, stock bought

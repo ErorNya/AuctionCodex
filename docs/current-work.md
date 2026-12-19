@@ -1,16 +1,28 @@
 # Current development status
 
-Updated 18 December 2026. The round-by-round notes of 10–12 December are in Git history (b6e3b0f).
+Updated 19 December 2026.
 
 ## Releases
 
-The latest stable release is [Forever Flip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)
-(3.4.0, Sync 0xAB), on GitHub, CurseForge, Wago and WoWInterface.
+The latest stable release is [Forever Flip 0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0).
+The TOC and `Core/Util.lua` both declare `3.6.0`, as does Sync's `VERSION`.
 
-The TOC and `Core/Util.lua` both declare `3.6.0-beta.2`, as does Sync's `VERSION`.
-This is the local candidate for **0x36b2 with Sync 0xADb2**. It ships the rename to Forever Flip
-and `ForeverFlipSync.exe`. Its [release notes](../CHANGELOG.md#unreleased) stay under Unreleased
-until publication. Both repositories use the same version tag when the maintainer approves release.
+**Forever Flip 0x36 + Sync 0xAD** is the stable pair for `v3.6.0`. The two downloads are
+`ForeverFlip-3.6.0.zip` and the public `ForeverFlipSync.exe`. The [changelog](../CHANGELOG.md)
+covers the changes since 0x34. The [English and Ukrainian announcement](../.github/announcements/3.6.0.md)
+uses the same names as the welcome page and the Windows app.
+
+- [Upgrade from 0x34](saved-data.md#upgrading-from-0x34) with the game closed. Confirm the
+  journal, stock and price history after the first login. The old craft queue and per-item
+  posting rules are removed by migrations 9 and 11.
+- Public Sync downloads **seven daily slots** per item from `/api/sync/free`. Its weekly limit
+  applies to site downloads. Local scans still populate the 24 H, 7 D and 30 D charts.
+  The private account, journal, listings, plans and hourly packs require the maintainer build.
+- The [release procedure](../CONTRIBUTING.md#releasing) keeps the public release links on
+  the published version while the local package is being tested. Verify both repositories'
+  CI and Windows signing before tagging. Stable builds require SignPath or Azure.
+- [In-game checks](testing.md#in-game-checklist) remain open until tested on the live client.
+  Record the build, language, layout, test IDs and any skipped steps with each run.
 
 ## December plan and integration checks
 
@@ -25,48 +37,26 @@ Use the [in-game checklist](testing.md) with a fresh start of the updated Foreve
 | C1–C2 | In the site checkout, `test_reports.py` exercises the private Sync path and deliveries to a local outbox. Upgrade the account service and worker before Sync, following `site/DEPLOYMENT.md`. |
 | C3–C4 | The site tests Discord sign-in with a simulated provider. Public guides cover six professions on three houses. Missing fees or prices leave a labelled subtotal. |
 
-Community price summaries still flow through the data repository. The account service receives
-private journal entries and opted-in listings directly from Sync. Auctionator and TSM stay local.
+Community price summaries still flow through the data repository. Only the maintainer build
+can send private journal entries and opted-in listings to the account service. Auctionator and TSM stay local.
 
-The 18 December cleanup round is implemented in the four working repositories. The current issue pass
-also combines the 30-day positive daily sales history with local and site demand evidence, fixes sales
-chart slot aggregation, colours estimated Sure values consistently in Modern and Classic tooltips and
-tables, adds selling-house Est./day and Sure to Classic Between houses, and places compact scan ages
-under both route labels. Sync now reports upload/download progress, preserves newer companion site
-snapshots, and exposes automatic site-price downloads by default with an explicit opt-out. The capital
-scan audit adds bounded legacy recovery, replicate-count reuse, cached vendor and item-kind lookups,
-link reuse during deferred recovery, linear gear filtering, and a wire-compatible batched raw hash.
-Check All keeps its bulk precheck and verified/provisional separation. The audit and measured harness
-results are recorded in [scan-optimization-audit.md](scan-optimization-audit.md).
-The Modern and Classic
-renders were compared across the main pages, and the 3.6.0-beta.2 archive contains every TOC path.
-The follow-up cleanup shares the remaining safe Classic advisor, analytics and tooltip helpers, extracts
-Classic status, simple-mode rows/actions, journal event lines, analytics chart drawing, crafting rows
-and selection, settings numeric fields and compact Bids/My bids/Undercuts table setup into local helpers, and keeps the LuaLS adapter signatures
-honest, and makes the site's and Studio's text and external-delivery failures observable. The addon
-suite passes 2,390 tests, Sync passes 347, the site passes 305 Python and 82 Node tests, and
-Studio passes 20. StyLua, pyflakes, the package checks, and the temporary slop analyzers pass.
-The verified package is `ForeverFlip-3.6.0-beta.2.zip`, 165 entries, SHA-256
-`D4903826EBF5BB7B51E536033B5AF35F9ECED7A6B22760DCBBB7BD97292E2998`.
-The temporary PyPI and GitHub analyzers and luacheck were run without adding project dependencies.
+The [scan audit](scan-optimization-audit.md) records the changes to full scans, recovery,
+lookup costs and Check all. Your own scans, shared scans and the site have separate histories.
+FF3 keeps the daily records and supports optional forecasts (`fc`), hourly sales (`sh`) and
+hour-of-day price profiles (`hp`) in the linked pack. Public packs have no hourly section.
 
-## 19 December issue round
+## Checks for 0x36
 
-- Merchant: Game window restores the game frame's anchor. The panel layout had re-anchored it with
-  offsets divided by the 0.001 scale, so it came back far off screen.
-- Buy materials: when the planned price is gone the run warns, shows the current price and buys at it on
-  the next click; fewer units than planned are bought as listed (`request.partial`).
-- Est./day and Sure: a last fallback, `Deals.churnEstimate`, uses the falls of an item's daily listed
-  count (`Market.listingFalls`) times the share of falls that were sales on low-volume commodities
-  (`Deals.churnShare`, 0.5 without 20 of them). On the real data 177 of 179 resale deals now have both.
-- Sales chart 24 H: the deployed site sends no `sh` records yet, so the import adds the growth of
-  today's units sold between site updates as that hour's sales (`Market.ringAdd`). Deploying the
-  site's estimates build gives the real hourly records.
-- Undercuts: without scan pairs the plan prices its options on `Trade.estimatedDemand` (the Est./day
-  above, kept wide) and rivals' answers on hourly price cuts (`Market.hourlyCuts`).
-- Advisor → Stock review also lists the stock the site's journal counts for the account: the site feed
-  sends `sells`, Sync writes them into `Plans.lua`, `Plans.held` reads them. Needs the site deployed.
-- Classic Settings → Display: window size, language and interface each on their own row.
+- Open the merchant's **Game window** after moving the panels. The frame should return at its
+  normal size, with prices and both tabs visible.
+- In Crafting and Levelling, change quantities, price allowance and order. Stop and resume.
+  Compare the confirmed quantity and cost with the Journal.
+- Check **Est./day**, **Sure** and Sales separately. The chart can be empty even when the
+  price panel shows estimated demand. A two-hour price window requires an hourly profile.
+- Compare a visible sale invoice with the Journal before and after collecting the money.
+  Check that a material worth more in a learned recipe stays out of the merchant sale.
+- For a linked build only, compare Advisor stock with the site's journal. Removing an imported
+  plan or row should survive a refresh and leave the site and local prices intact.
 
 ## UI verification
 
@@ -92,12 +82,12 @@ the checks still open on the current client.
   Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has eight pages,
   including Developer for scan timing, deal diagnostics and trace controls.
 - Simple mode is the model's small window. The merchant has a window of our own (`UI/UIMerchant.lua`);
-  the game's merchant frame stays open behind it, see-through.
+  the game's merchant frame waits off screen at its normal size.
 - The game's category list and column headers are restyled through post-hooks, at the maintainer's
   choice and risk: watch for "blocked action" or "interface action failed" after a buy or a post.
 
 Decided with the maintainer: the merchant window has no border and no game window shows beside it; count
-badges keep cut corners; 24 H / 7 D / 30 D stand to the left of the chart, 7 D chosen first; the bag view
+badges keep cut corners; 24 H / 7 D / 30 D stand to the left of the chart, the history window starts on 30 D; the bag view
 in the Studio is a Studio helper and does not go into the addon.
 
 The item tooltip layout, the Sync window layout, and the hidden legacy Sell at / Check Sure / Reset
@@ -127,7 +117,7 @@ Check in game after a full restart (new pictures and fonts):
   equipment, the data under "EU Normal", and Ignore item ([in-game checks](testing.md#in-game-checklist)).
 - The Advisor: every page fits in both languages, Plan's rows lead to their pages, the sniper's count after
   10 minutes, Rivals after Check prices, the Warehouse counting a bank tab once, Crafting → Buy materials,
-  the login report and a group rule on My items. The holidays need `C_Calendar` on WoW Forever.
+  the login report and the global limits on My items. The holidays need `C_Calendar` on WoW Forever.
 - Full scan, Quick scan, Check all and a paused quick scan on Selling; login and `/reload` without freezes.
 - The ForeverTrading audit (checks T33–T36), the Goldwright audit (T37–T44), simple mode, the welcome page
   and Between houses (T45, T46).
@@ -139,15 +129,8 @@ Check in game after a full restart (new pictures and fonts):
   client restriction flags at send and reply separately from blocked addon actions. A question mark
   means the client did not supply a readable value.
 
-The source pass has been installed into the configured WoW Forever client after the read-only saved
-data check passed. The automated addon suite passes 2,441 tests in 207 modules. Site and Sync suites
-pass 314 and 350 tests. Live checks that need the game server remain open, including one real Full
-Scan, Quick Scan and Check All with `/ff trace`, a purchase confirmation, a bid, a post, and the
-protected actions in the native merchant and auction frames.
-
-The site pack now keeps the original FF3 daily records and adds optional `fc` forecast and `sh`
-hourly-sale records in the hourly tail. Older FF3 packs remain readable. Sync requests the optional
-records with `estimates=1`; an older deployed site or Sync still works with the legacy fields.
+Live checks include Full scan, Quick scan and Check all with `/ff trace`, a purchase confirmation,
+a bid, a post and the protected actions in the game's merchant and auction frames.
 
 ## Facts to keep in mind
 

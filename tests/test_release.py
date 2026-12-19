@@ -104,6 +104,34 @@ class ReleaseCommandTests(unittest.TestCase):
         self.addCleanup(variables.stop)
         os.environ.pop('FF_NO_PUSH', None)
 
+    def test_prepare_checks_the_notes_and_all_files_before_changing_only_local_versions(self):
+        flow = tool('devflow')
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            flow.ADDON = root
+            (root / 'Data').mkdir()
+            notes = root / 'Data/Changes.lua'
+            notes.write_text('    version = "3.0.0",\n')
+            flow.TOC, flow.UTIL = root / 'a.toc', root / 'Util.lua'
+            flow.SYNC, flow.CHANGELOG = root / 'sync.py', root / 'CHANGELOG.md'
+            flow.TOC.write_text('## Version: 3.0.0\n')
+            flow.UTIL.write_text('F.version = "3.0.0"\n')
+            flow.SYNC.write_text('missing\n')
+            flow.CHANGELOG.write_text(self.TEXT)
+            with patch.object(flow.subprocess, 'run', side_effect=AssertionError('unexpected process')):
+                self.assertEqual(flow.prepare('3.1.0'), 2)
+                notes.write_text('    version = "3.1.0",\n')
+                self.assertEqual(flow.prepare('3.1.0'), 2)
+                self.assertEqual(flow.current_version(), '3.0.0')
+                self.assertIn('3.0.0', flow.UTIL.read_text())
+                flow.SYNC.write_text('VERSION = "3.0.0"\n')
+                self.assertEqual(flow.prepare('3.1.0'), 0)
+                self.assertEqual(flow.prepare('3.1.0'), 0)
+                self.assertEqual(flow.prepare('3.0.0'), 2)
+            for path in (flow.TOC, flow.UTIL, flow.SYNC):
+                self.assertIn(b'3.1.0', path.read_bytes())
+            self.assertEqual(flow.CHANGELOG.read_text(), self.TEXT)
+
     def test_the_unreleased_notes_become_the_version_and_the_links_follow(self):
         flow = tool('devflow')
         self.assertEqual(flow.unreleased(self.TEXT), '### Fixed\n\n- A fix.')

@@ -53,10 +53,15 @@ the Retail one only.
 
 ## With every release
 
+Use **Forever Flip 0x36 + Sync 0xAD** as the title for `v3.6.0`. Before the tag,
+`python tools/preview_release.py --version 3.6.0` previews the GitHub notes and bilingual Discord
+card. The release workflow posts that card once. Use the commands below for other channels
+after the dated section is in the changelog.
+
 ```powershell
-python tools\promo.py post --version 3.4.0 --channel reddit
-python tools\promo.py post --version 3.4.0 --channel discord
-python tools\promo.py post --version 3.4.0 --channel telegram
+python tools\promo.py post --version 3.6.0 --channel reddit
+python tools\promo.py post --version 3.6.0 --channel discord
+python tools\promo.py post --version 3.6.0 --channel telegram
 ```
 
 The drafts come from the changelog's bold headlines; read and edit before posting by hand. The

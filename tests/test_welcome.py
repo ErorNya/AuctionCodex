@@ -19,12 +19,27 @@ class WelcomeTests(unittest.TestCase):
         fire('AUCTION_HOUSE_SHOW')
         local w = UI.welcomeFrame
         assert(w and w:IsShown() and w.step == 1, 'the notes open after an update')
-        assert(w.noteLines[1]:GetText():find(F.version, 1, true), w.noteLines[1]:GetText())
+        local name = F.Util.brand(F.version)
+        assert(w.noteLines[1]:GetText():find(name, 1, true), w.noteLines[1]:GetText())
+        assert(w.hello.heading:GetText():find(name, 1, true), w.hello.heading:GetText())
         w.skip:Click()
         assert(not w:IsShown() and F.db.seenVersion == F.version)
         fire('AUCTION_HOUSE_CLOSED')
         fire('AUCTION_HOUSE_SHOW')
         assert(not w:IsShown(), 'once')""")
+
+    def test_stable_notes_cover_the_betas_and_stop_at_the_last_seen_version(self):
+        run(SETUP + """local F = ForeverFlip
+        F.version = '3.6.0'
+        F.CHANGES = {{version=F.version}, {version='3.6.0-beta.4'}, {version='3.4.0'}}
+        assert(#F.changesSince('3.4.0') == 1)
+        assert(#F.changesSince('3.6.0-beta.4') == 1)
+        assert(#F.changesSince(F.version) == 0)
+        assert(F.changesSince('3.3.0')[2].version == '3.4.0')
+        assert(#F.changesSince(nil) == 1)
+        F.version = '3.6.0-beta.5'
+        F.CHANGES[1].version = F.version
+        assert(F.changesSince('3.4.0')[2].version == '3.6.0-beta.4')""")
 
     def test_setup_steps_apply_presets_limits_and_helpers(self):
         run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI

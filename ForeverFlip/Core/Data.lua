@@ -587,41 +587,56 @@ end
 D.SAVE_LIMIT = 200000
 D.SAVE_TARGET = 180000
 
-local function round4(x)
-    if x == math.floor(x) or not U.finite(x) or x == 0 then
+-- These walks visit every field of a large save at logout. Most numbers are already integers.
+local valueType, nextField, floor = type, next, math.floor
+local function roundFraction(x)
+    if not U.finite(x) then
         return x
     end
-    local f = 10 ^ (3 - math.floor(math.log10(math.abs(x))))
-    return math.floor(x * f + 0.5) / f
+    local f = 10 ^ (3 - floor(math.log10(math.abs(x))))
+    return floor(x * f + 0.5) / f
 end
-D.round4 = round4
-
-local function roundTree(t, depth)
-    for k, v in pairs(t) do
-        if type(v) == "number" then
-            local r = round4(v)
-            if r ~= v then
-                t[k] = r
-            end
-        elseif type(v) == "table" and depth < 6 then
-            roundTree(v, depth + 1)
-        end
-    end
+function D.round4(x)
+    return x == floor(x) and x or roundFraction(x)
 end
 
 -- Calls add(value) for every constant the saved file of `t` would hold: string and number values,
 -- and keys except the positions 1..#t of a list (written without a key).
-local function constants(t, add, depth)
+-- Only fitSave supplies the market history tables. Round an item's estimates as we count them,
+-- down to six levels below the item. Prices outside history and read-only counts stay exact.
+local function constants(t, add, depth, histories, itemDepth)
+    if itemDepth == 0 and valueType(t.days) == "table" then
+        -- Pack while the item is in hand, before counting the keys its daily rows will keep.
+        for _, d in ipairs(t.days) do
+            if valueType(d) == "table" and d[1] == nil then
+                U.dayPack(d)
+            end
+        end
+    end
+    local childDepth
+    if itemDepth and itemDepth < 6 then
+        childDepth = itemDepth + 1
+    elseif histories and histories[t] then
+        childDepth = 0
+        histories = nil
+    end
     local n = #t
-    for k, v in pairs(t) do
-        if type(k) ~= "number" or k < 1 or k > n or k ~= math.floor(k) then
+    for k, v in nextField, t do
+        if n == 0 or valueType(k) ~= "number" or k < 1 or k > n or k ~= floor(k) then
             add(k)
         end
-        if type(v) == "table" then
+        local kind = valueType(v)
+        if kind == "table" then
             if depth < 30 then
-                constants(v, add, depth + 1)
+                constants(v, add, depth + 1, histories, childDepth)
             end
-        elseif type(v) == "string" or type(v) == "number" then
+        elseif kind == "number" then
+            if itemDepth and v % 1 ~= 0 then
+                v = roundFraction(v)
+                t[k] = v
+            end
+            add(v)
+        elseif kind == "string" then
             add(v)
         end
     end
@@ -658,32 +673,24 @@ function D.fitSave(db, raw, limit, target)
     if type(db) ~= "table" or type(db.markets) ~= "table" then
         return 0, 0
     end
+    local histories = {}
     for _, m in pairs(db.markets) do
         if type(m) == "table" and type(m.history) == "table" then
-            for _, h in pairs(m.history) do
-                if type(h) == "table" then
-                    roundTree(h, 0)
-                    if type(h.days) == "table" then
-                        for _, d in ipairs(h.days) do
-                            if type(d) == "table" then
-                                U.dayPack(d)
-                            end
-                        end
-                    end
-                end
-            end
+            histories[m.history] = true
         end
     end
     -- How often each constant is used: an item's constants leave the file only with their last use.
     local uses, n = {}, 0
     local function add(v)
         local c = uses[v]
-        if not c then
+        if c then
+            uses[v] = c + 1
+        else
             n = n + 1
+            uses[v] = 1
         end
-        uses[v] = (c or 0) + 1
     end
-    constants(db, add, 0)
+    constants(db, add, 0, histories)
     if type(raw) == "table" then
         constants(raw, add, 0)
     end

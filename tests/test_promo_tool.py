@@ -53,6 +53,11 @@ class PromoToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.promo.post(CHANGELOG, '9.0.0', 'fax', 'o/r')
 
+    def test_stable_announcement_titles_match_the_paired_download(self):
+        for channel in self.promo.CHANNELS:
+            text = self.promo.post(CHANGELOG.replace('9.0.0', '3.6.0'), '3.6.0', channel)
+            self.assertEqual(text.splitlines()[0].strip('#* '), 'Forever Flip 0x36 + Sync 0xAD')
+
     def test_the_discord_draft_counts_one_fix_in_the_singular(self):
         self.assertIn('…and 1 fix.', self.promo.post(CHANGELOG, '9.0.0', 'discord', 'o/r'))
 

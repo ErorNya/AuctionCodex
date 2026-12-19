@@ -43,8 +43,8 @@
 - **Choose your interface.** In **Settings → Interface**, select **Modern** or **Classic 3.5**
   and reload to apply the style to all windows. To switch back from Classic, use **Settings → Display**.
 - **Compare prices over time.** Price history and the buy and sell timing panels offer 24 hourly
-  slots, 7 days or 30 days. Gaps mean no observation. Sync can add website prices for your
-  characters' markets, including neutral auctions. GitHub supplies community scans separately.
+  slots, 7 days or 30 days. Gaps mean no observation. Public Sync adds up to seven daily prices
+  per item from the site, including neutral auctions. Your scans can cover a longer period.
 - **Free and on its own.** No subscription, no desktop app required, no other addon needed.
 - **Tells you what a deal is worth before you buy.** Profit after the auction cut and deposits,
   how many sell a day (**Est./day**) and the chance it sells at your price (**Sure**), learned from
@@ -121,7 +121,8 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
   other auction houses, rivals and every character's stock.
 - **Disenchant deals** for enchanters.
 - **Bids** on auctions about to end.
-- **Crafting:** what is worth crafting, priced from your recipes, auction and merchant prices.
+- **Crafting and Levelling.** Price a recipe or plan, check your bags and choose which materials
+  to buy, how many and in what order. Set **Pay up to** before confirming purchases.
 - **Live check:** nothing can be bought until an exact search confirms the deal in the last 5 minutes.
 - **Alerts:** a sound, a screen message and a green mark in the game's Buy tab.
 
@@ -132,10 +133,6 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
 - **Post next bought / Post all:** all available units across bag stacks, one click per item, at the right price and the selected duration
   (24 hours by default, or **Auto**).
 - **Cancel undercut:** cancels undercut auctions one by one, only when the repost still pays.
-- **Offline alerts:** link Sync to your site account and enable private listing tracking in
-  **Profile → Alert channels**. After logout or `/reload`, Sync sends active buyouts to your
-  account. The site checks fresh Blizzard snapshots and can notify you by verified email or
-  Discord webhook. You can also request a separate weekly market and journal email.
 - **One-click chores:** take all auction mail, sell all vendor deals at a merchant.
 
 **Accounting and analytics**
@@ -167,36 +164,40 @@ or the [journal in Ukrainian](.github/assets/screenshots/journal-uk.png).
 
 ## Installation
 
-1. Download `ForeverFlip-<version>.zip` from the [latest release](https://github.com/ErorNya/ForeverFlip/releases/latest).
-2. Close the game and Sync. Back up the addon folders and each account's
-   `WTF/Account/<ACCOUNT>/SavedVariables/` directory.
-3. Replace the `ForeverFlip` folder under `Interface/AddOns/` with the one from the archive.
-   Start the game afresh so it loads the new files. Your settings, scans and trade history stay
-   in `ForeverFlip.lua` under SavedVariables.
-4. Optional:
-   - bind keys under **Key Bindings → AddOns → Forever Flip**;
-   - open each profession window once, so the Crafting page knows your recipes.
+**Current stable release: [0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)**.
+See the [changelog](CHANGELOG.md) for what changed in each version.
 
-> [!NOTE]
-> **Current stable release: [0x34](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.4.0)** (8 December 2026),
-> shown as **0x34** in game; Forever Flip Sync is **0xAB**.
-> The new **Advisor** says what to do next with your gold. The shopping list takes any item by name,
-> ID or Shift-click, and the sniper can skip equipment. WoW Forever clients with no realm name keep
-> one price history and share scans again. Login and `/reload` are faster, and Sync is smoother, runs
-> once and links the community Discord.
-> See the [0x34 changelog](CHANGELOG.md#340---2026-12-08).
+### Forever Flip 0x36 + Sync 0xAD
+
+The two files share version `3.6.0`. The Windows app is optional.
+
+1. Download the addon ZIP and, if you use it, `ForeverFlipSync.exe` from the same
+   [release](https://github.com/ErorNya/ForeverFlip/releases/latest).
+2. Exit WoW and quit Sync from the tray. Back up `Interface/AddOns/ForeverFlip` and each account's
+   `WTF/Account/<ACCOUNT>/SavedVariables/` folder. Keep a copy of your Sync profile too.
+3. Update Sync first if you use it. Let Sync install the addon or replace the `ForeverFlip` folder
+   under `Interface/AddOns/` with the one from the archive. Start WoW again so it reads the new files.
+4. Open the auction house to choose a layout, trading profile and limits. Open each profession
+   once to load your recipes. Set shortcuts under **Key Bindings → AddOns → Forever Flip**.
+
+> [!IMPORTANT]
+> **Upgrading from 0x34 to 0x36** keeps your journal, stock and price history. Posting limits
+> now apply to all items. The craft queue and per-item posting rules are gone. Keep your
+> [backup](docs/saved-data.md#upgrading-from-0x34) because 0x34 cannot read the new history layout.
+> If you installed while playing, exit the game completely. A `/reload` alone misses the new files.
 
 > [!TIP]
 > To update, replace the `ForeverFlip` folder or let the
 > [Forever Flip Sync helper](docs/community.md#addon-updates-and-beta-testing) do it: it installs new
 > releases by itself, and new betas too if you tick **Beta versions**. Your data lives in
 > `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`; Forever Flip Sync keeps its own settings
-> in `%APPDATA%\ForeverFlipSync`.
+> in `%APPDATA%\ForeverFlipSync` or the portable copy's `data` folder.
+> [Get seven days of site prices](docs/community.md#site-prices) without signing in.
 
 | Requirement | |
 |---|---|
-| Game | WoW Forever 1.60.1 (Interface `16001`); Retail 12.0.5 (Interface `120105`) is capability-adapted, with in-game verification still recommended |
-| Dependencies | LibStub, [LibAHTab](https://www.curseforge.com/wow/addons/libahtab), CallbackHandler and LibDataBroker are bundled. The optional Forever Flip Sync desktop helper is Windows-oriented and has its own release/build version |
+| Game | WoW Forever 1.60.1 (Interface `16001`). Retail 12.0.5 (`120105`) still needs in-game verification. |
+| Dependencies | LibStub, [LibAHTab](https://www.curseforge.com/wow/addons/libahtab), CallbackHandler and LibDataBroker are bundled. The optional Windows helper shares the addon's version number. |
 | Optional | [auxForever](https://github.com/TylerHampton/aux-forever) prices fill in materials Forever Flip has not seen yet |
 | Works next to | Auctionator, TradeSkillMaster and other auction addons |
 

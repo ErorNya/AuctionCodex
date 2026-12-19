@@ -109,41 +109,66 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
 ## Releasing
 
-Configure [Windows signing](#windows-signing) before pushing any release tag.
-To rehearse a prepared version, put the English and Ukrainian highlights under
-`## EN` and `## UA` in `.github/announcements/<version>.md`. Run
-`python tools/preview_release.py --check` from the addon repository or omit
-`--check` to see the full notes and card. This preview simulates the changelog
-update in memory. It never writes a tag or sends the announcement. The actual
-release must include the dated changelog section in the tagged commit.
+### Prepare a local build
 
-1. Write the notes under `## [Unreleased]` in `CHANGELOG.md`, and add to the
-   [in-game checks](docs/testing.md#in-game-checklist) what is new.
-2. Go through those checks in the game.
-3. Run the release command with the new version:
+For **Forever Flip 0x36 + Sync 0xAD**, use `3.6.0` for both builds. Start with the two
+repositories side by side. Write the changes since the last stable release under
+`## [Unreleased]` in `CHANGELOG.md`. Put the new version first in
+`ForeverFlip/Data/Changes.lua`, translate each line in `ForeverFlip/Locale/Locale.lua` and add
+the English and Ukrainian highlights under `## EN` and `## UA` in
+`.github/announcements/3.6.0.md`.
+
+Use separate Python 3.12 environments because the two `requirements-dev.txt` files pin
+different Pillow versions. Start in the addon checkout with its environment active.
+
+```powershell
+python tools/devflow.py prepare 3.6.0
+python tools/preview_release.py --version 3.6.0 --check
+stylua --check ForeverFlip
+python -m pyflakes tools tests
+python tools/build.py --output dist
+```
+
+In the Sync checkout on Windows, activate its environment and check the public build.
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pyflakes (Get-ChildItem -Name *.py) tests tools
+python -m unittest discover -s tests -p "test_*.py"
+python tools/build_sync_helper.py --edition public --output dist
+```
+
+`prepare` writes the TOC, `Core/Util.lua` and Sync's `VERSION` locally. Keep
+`docs/current-work.md` in sync with those numbers. Leave the stable links on the published
+tag until release. Preview stamps the changelog in memory. Omit `--check` to inspect the card.
+Neither command installs, commits, tags, pushes or sends a message.
+
+### Publish an approved version
+
+1. Complete the [in-game checks](docs/testing.md#in-game-checklist). Check
+   [Windows signing](#windows-signing) **before** tagging. A stable tag requires
+   `SYNC_SIGNING=signpath` or `azure` with that provider configured.
+2. Commit the matching Sync changes first. Push the tested branch and verify CI for both
+   repositories. The release command requires a clean Sync checkout.
+3. From the addon repository, run the release command with the approved version:
 
    ```bash
-   python tools/devflow.py release 1.2.3
+   python tools/devflow.py release 3.6.0
    ```
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
    pending (documentation too) with the `-m "text"` message, writes the version into
    `ForeverFlip/ForeverFlip.toc`, `ForeverFlip/Core/Util.lua`, Sync's `foreverflip_sync.py` and the
    documents that name the current version, turns the `Unreleased` notes into
-   a `## [1.2.3] - YYYY-MM-DD` section with its compare link, checks that the package builds,
-   commits `Release 1.2.3` (the hooks test, install and push `main`), tags `v1.2.3`, commits and
+   a `## [3.6.0] - YYYY-MM-DD` section with its compare link, checks that the package builds,
+   commits `Release 3.6.0` (the hooks test, install and push `main`), tags `v3.6.0`, commits and
    tags the same version in the Sync repository and pushes it, then pushes the addon tag (the release
    workflow builds the exe from Sync at that tag). It stops before changing anything when the version is older than the current one, the
    tag exists in either repository, the notes are empty, the Sync checkout is missing or has
    uncommitted changes, or GitHub has commits this copy lacks.
 
-By hand, the same is: the version in the TOC, `Core/Util.lua` and Sync's
-`foreverflip_sync.py` (the build fails if they differ), the changelog heading, a commit in each
-repository, `git tag v1.2.3` in each, then push Sync's `main` and tag first and the addon's tag last.
-
-For a beta, set the version to `x.y.z-beta.N` in the same three files, give it its own dated changelog
-section and tag `vx.y.z-beta.N`. The workflow publishes it as a pre-release, using that exact
-section and links to the checklist at that tag. Only older betas without their own section fall
+For a beta, use `x.y.z-beta.N` for both commands. The workflow publishes a pre-release using the
+matching changelog section and links to the checklist at that tag. Only older betas without their own section fall
 back to the `x.y.z` notes. Empty or missing notes stop publication. Set the version back to
 `x.y.z` for the stable release itself.
 
@@ -159,7 +184,7 @@ python tools/build.py            # tests, checks and dist/ForeverFlip-x.y.z.zip
 python tools/build.py --skip-tests
 ```
 
-Players see short names instead of the numbers: the addon's 3.4.0 is **0x34**, Sync's is **0xAB**
+Players see **Forever Flip 0x36 + Sync 0xAD** for version 3.6.0
 (`F.Util.brand`, `addon_update.brand` and `sync_brand`). The release title shows both; files, tags
 and the TOC keep the numbers.
 

@@ -58,6 +58,28 @@ end
 
 
 class SaveLimitTests(unittest.TestCase):
+    def test_only_item_estimates_are_rounded_and_the_count_matches_the_packed_save(self):
+        lua = runtime()
+        lua.execute(WRITE)
+        lua.execute(r'''
+        local D, fraction = ForeverFlip.Data, 1.23456789
+        local day = {m=23, min=20, lm=23, lmin=20}
+        local h = {days={day}, sales={rate=fraction}}
+        local level = h
+        for i=1,6 do level.child={}; level=level.child end
+        level.rate, level.child = fraction, {rate=fraction}
+        local market = {history={["c:1"]=h}, rate=fraction}
+        local db, raw = {markets={home=market}, settings={ratio=fraction}}, {unit=fraction}
+        D.countConstants(db, raw)
+        assert(h.sales.rate == fraction and not day[1], 'counting alone must leave the save intact')
+        local n, dropped = D.fitSave(db, raw)
+        assert(dropped == 0 and n == D.countConstants(db, raw))
+        assert(day[1] == 2 and not day.lm and not day.lmin)
+        assert(h.sales.rate == 1.235 and level.rate == 1.235 and level.child.rate == fraction)
+        assert(db.settings.ratio == fraction and market.rate == fraction and raw.unit == fraction)
+        assert(loads(savedText(db, raw)))
+        ''')
+
     def test_optional_chart_points_are_discarded_before_item_history(self):
         lua = runtime()
         lua.execute('''

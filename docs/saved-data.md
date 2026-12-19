@@ -4,8 +4,20 @@ Forever Flip stores settings and accounting in `ForeverFlipData`, and raw scans 
 `WTF/Account/<ACCOUNT>/SavedVariables/ForeverFlip.lua`. The game writes this file at logout and on
 `/reload`.
 
-To reset the addon completely, delete that file while the game is closed. To reset only one
-character's trade records, delete its entry under `chars`.
+## Upgrading from 0x34
+
+Exit WoW before copying or restoring data. Keep the old addon folder and a copy of each account's
+`SavedVariables` folder together. The addon's own update backup covers its files only.
+
+Start WoW with 0x36 and check your journal, stock and price history on each character. Selling uses
+global limits. Per-item posting rules, posting groups and the craft queue are removed on migration.
+You can buy materials directly from Crafting and Levelling.
+
+Going back to 0x34 with a newer save can make the history look empty. Return to 0x36 to read it.
+If you must restore an older backup, first copy your current files somewhere safe, then restore the
+matching addon and save together with WoW closed. Trades since the backup will be absent from it.
+
+## File format
 
 All money values are in **copper**. All times are Unix timestamps in seconds (`time()`).
 
@@ -13,7 +25,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | number | How many of `Data.MIGRATIONS` have run (`8`). Migration 8 consolidates window scaling, opens Forever Flip first and checks for a legacy chat tab once. A file from a newer Forever Flip is left as it is. |
+| `schemaVersion` | number | Number of completed migrations (`11`). Migration 9 removes per-item posting rules and groups, 10 records character identity and 11 removes the craft queue. A file from a newer schema is left as it is. |
 | `salesModel` | number | Sales-estimation model (`4`). Older derived sales/flow/pending values and daily sold counts are reset once; prices, positions and journals are retained. |
 | `vendorMarginReset` | boolean | The one-time default vendor-margin migration has run. |
 | `settings` | table | User settings, see below. |
@@ -49,6 +61,7 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `gearEndings`, `gearPending`, `gearLocale`, `gearSeeded` | table, table, string, boolean | The ending numbers of gear names learned from lots (`gearLocale` = the client language of the names), pairs waiting for the next login to rekey saved tables, and whether `itemKeys` was already read for them. |
 | `trip` | table, while a trip is under way | `{ direction = "out" \| "back", from, to, at, items = { [key] = { name, qty, bought, max, sell, net } } }` (Between houses). |
 | `carried` | table | `carried[key]` = the auction house scope stock of a trip was bought for; cleared when the trip ends. |
+| `characterIdentity`, `identityCollisions` | tables | Character GUID and full name for older owner keys, plus records of names shared by different characters. |
 | `introSeen` | boolean | The welcome page of the first opening was shown. |
 | `seenVersion` | string | The version whose notes the welcome window last showed; another version opens it on what is new. |
 | `trace` | array of strings | Diagnostic timeline from `Log.trace` (last 2,000 entries, with short repeated events coalesced). Turn off with `/ff trace off`. |
@@ -106,6 +119,9 @@ All money values are in **copper**. All times are Unix timestamps in seconds (`t
 | `soundOutbid` | `true` | Play a sound when outbid. |
 | `uiScalePercent` | `100` | Manual zoom relative to the fitted window, set under Settings → Interface. |
 | `pixelPerfect` | `false` | Match physical pixels when the window fits. Retains the saved manual scale. |
+| `classicUI` | `false` | Use Classic 3.5 after the next UI reload. |
+| `materialPricePad` | `0` | Buy materials price allowance as a fraction of the plan price. Choices are `0`, `0.1` and `0.25`. |
+| `materialOrder` | `"list"` | Buy materials in plan order, cheapest first (`"cheap"`) or dearest first (`"dear"`). |
 | `minimapButton` | `nil` | Minimap button on or off; `nil` shows it only where the client has no add-on compartment. |
 | `mode` | `"expert"` | The current mode, expert or simple. |
 | `openSimple` | `nil` | Open the small window alongside Forever Flip Buy. |
@@ -175,12 +191,11 @@ Sync. TSM is an optional input to the offline calibration tool only.
 | `awaitMail` | Per-item quantities already booked as purchases, awaiting matching buyer invoices so stock is not counted twice (kept 31 days, the life of auction mail). |
 | `invoices` | The latest 200 sale invoices `{ at, item, qty, net, cut }`. |
 | `rates` | `rates[lower-case item name]` = `{ sold, failed }` posts, from auction mail. |
-| `profile` | `{ at, class, level, faction, profs = { { line, rank, max }, ... } }`, saved on entering the world and when a profession window is read. A client that answers no professions keeps the last list. Sync sends it to a linked site. |
+| `profile` | `{ at, class, level, faction, profs = { { line, rank, max }, ... } }`, saved on entering the world and when a profession window is read. A client that answers no professions keeps the last list. Only a linked maintainer build sends it to the site. |
 | `recipes` | `recipes[recipeID]` = `{ name, out = itemID, n = units made, r = { { itemID, count }, ... } }`, read from profession windows. |
 | `stock` | Advisor: the character's `{ bags = { [itemID] = units }, bank = {...}, mail = {...}, at }` (the bank and the mailbox as seen last time they were open). |
 | `reposts` | Cancelled auctions whose items are still to come back: `reposts[key] = { at, name, base = units in the bags, ids }` (kept 30 days). |
 | `activity` | Advisor: seconds at the auction house by day, kept 30 days. |
-| `craftQueue` | Advisor: `craftQueue[recipeID]` = crafts still to make. |
 | `lastSeen` | Advisor: the time of the last logout, for the report after the next visit to the mailbox. |
 | `bids` | `bids[auctionID]` = open bid `{ key, name, qty, amount, value, at }`; a bid first seen in the game's own window may also keep `id` and `link` until its key is known, and `missed` marks a bid the game's bids list never showed. |
 
