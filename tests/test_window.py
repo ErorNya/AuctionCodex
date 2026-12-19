@@ -336,7 +336,7 @@ class WindowTests(unittest.TestCase):
             UI.setUIScale(85)
             UI.merchant(true)
             local m = UI.merchantWin
-            assert(m.frame.zoom == .85 and m.frame:IsShown() and native == .001)
+            assert(m.frame.zoom == .85 and m.frame:IsShown() and native == .87)
             m.game:Click()
             assert(native == .87 and m.back:IsShown())
             UI.showText('Export', 'hello')
@@ -344,7 +344,7 @@ class WindowTests(unittest.TestCase):
             UI.setUIScale(120)
             assert(m.frame.zoom == 1.2 and UI.exportFrame.zoom == 1.2 and native == .87)
             m.back:Click()
-            assert(m.frame.zoom == 1.2 and m.frame:IsShown() and native == .001)
+            assert(m.frame.zoom == 1.2 and m.frame:IsShown() and native == .87)
             ph = 600
             assert(m.frame.events.DISPLAY_SIZE_CHANGED and m.frame.events.UI_SCALE_CHANGED)
             m.frame:GetScript('OnEvent')(m.frame, 'DISPLAY_SIZE_CHANGED')

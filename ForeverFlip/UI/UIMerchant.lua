@@ -305,7 +305,7 @@ local function th()
 end
 
 -- The game's frame out of sight, or back as it was. Only the widget API: alpha, scale, mouse, anchor.
-local nativeHidden, nativeScale, nativeAlpha, nativeMouse, nativePoints
+local nativeHidden, nativeAlpha, nativeMouse, nativePoints
 -- The game sizes the merchant's tabs to their captions. Measured while the frame was shrunk, a
 -- caption reads a thousand times too wide: MerchantFrameTab1 came back 14,186 pixels wide, a bar
 -- across the screen. The widths read before shrinking go back with the size.
@@ -404,37 +404,67 @@ local function restorePoints(m, points)
         pcall(m.SetPoint, m, PANEL_SPOT[1], UIParent, PANEL_SPOT[3], PANEL_SPOT[4], PANEL_SPOT[5])
     end
 end
+-- Out of sight without shrinking: fully transparent, its mouse off, parked off the left edge of the
+-- screen at its own size. A shrunk frame (scale 0.001) had the game measure its tab captions and
+-- price lines a thousand times too wide, so Game window showed a bar across the screen, tabs on
+-- top of each other and no prices. The panel layout puts the frame back on screen when another
+-- panel opens; the hook parks it again while ours is in front.
+local nativeClamped, parking, parkHooked
+local function park(m)
+    parking = true
+    pcall(m.ClearAllPoints, m)
+    pcall(m.SetPoint, m, "TOPRIGHT", UIParent, "TOPLEFT", -4000, 0)
+    parking = false
+end
 local function hideNative(hide)
     local m = MerchantFrame
     -- Retail frames may be userdata while the test harness uses tables.  The
     -- widget methods are the contract we need, so do not reject a real frame
     -- solely because of its Lua type.
-    if not m or not m.SetAlpha or not m.SetScale then
+    if not m or not m.SetAlpha then
         return
     end
     if hide then
         if not nativeHidden then
-            nativeScale = tonumber((m.GetScale and m:GetScale())) or 1
             nativeAlpha = tonumber((m.GetAlpha and m:GetAlpha())) or 1
             nativeMouse = true
             if m.IsMouseEnabled then
                 nativeMouse = m:IsMouseEnabled() ~= false
             end
+            nativeClamped = m.IsClampedToScreen and m:IsClampedToScreen() and true or false
             nativePoints = readPoints(m)
             nativeTabs = readTabs()
             nativeHidden = true
         end
+        if not parkHooked and hooksecurefunc and type(_G.UpdateUIPanelPositions) == "function" then
+            parkHooked = true
+            pcall(hooksecurefunc, "UpdateUIPanelPositions", function()
+                local frame = MerchantFrame
+                if nativeHidden and not parking and frame and frame:IsShown() then
+                    park(frame)
+                end
+            end)
+        end
+        -- A frame left shrunk by an earlier version of this code gets its size back first.
+        if m.GetScale and m.SetScale and (tonumber((m:GetScale())) or 1) < 0.3 then
+            m:SetScale(1)
+        end
         m:SetAlpha(0)
-        m:SetScale(0.001)
         if m.EnableMouse then
             pcall(m.EnableMouse, m, false)
         end
+        if m.SetClampedToScreen then
+            pcall(m.SetClampedToScreen, m, false)
+        end
+        park(m)
     elseif nativeHidden then
         nativeHidden = nil
-        -- A value read while the game's frame faded in, or while it was already shrunk, would give
-        -- it back invisible: Game window then showed nothing. Only a visible size and alpha return.
-        m:SetScale(nativeScale and nativeScale >= 0.3 and nativeScale or 1)
+        -- A value read while the game's frame faded in would give it back invisible: Game window
+        -- then showed nothing. Only a visible alpha returns.
         m:SetAlpha(nativeAlpha and nativeAlpha >= 0.5 and nativeAlpha or 1)
+        if m.SetClampedToScreen then
+            pcall(m.SetClampedToScreen, m, nativeClamped)
+        end
         restorePoints(m, nativePoints)
         nativePoints = nil
         restoreTabs(nativeTabs)

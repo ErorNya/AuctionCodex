@@ -651,7 +651,7 @@ class MerchantPageTests(unittest.TestCase):
         MerchantFrame:Show(); fire('MERCHANT_SHOW')
         local MW = UI.merchantWin
         assert(MW.frame:IsShown() and MW.view == 'goods', 'every visit opens on our window')
-        assert(alpha == 0 and scale < 0.01, 'the game frame is out of sight, still shown')
+        assert(alpha == 0 and scale == 1, 'the game frame is out of sight at its size, still shown')
         assert(MW.goods[1]:IsShown(), 'the goods are listed in our window')
         UI.merchantTab:Click()
         assert(UI.merchantView:IsShown() and not MW.pages.goods:IsShown())
@@ -662,7 +662,7 @@ class MerchantPageTests(unittest.TestCase):
         assert(MW.native and not MW.frame:IsShown() and MW.back:IsShown() and closed==0)
         MW.back:Click()
         assert(MW.frame:IsShown() and MW.view=='codex' and not MW.back:IsShown())
-        assert(alpha==0 and scale<0.01 and closed==0)
+        assert(alpha==0 and scale==1 and closed==0)
         MW.game:Click()
         fire('MERCHANT_CLOSED'); MerchantFrame:Hide()
         assert(not MW.frame:IsShown() and not MW.back:IsShown() and alpha == 1 and scale == 1 and closed == 0)
