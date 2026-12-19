@@ -94,6 +94,12 @@ function F.selectInterface()
         materialRunCurrent = true,
         stopMaterialRun = true,
         craftStartRun = true,
+        -- The material confirmation window is created by UIShopping and is
+        -- shared by Modern and Classic. Keep its entry point when Classic
+        -- trims the Modern-only UI functions.
+        showMaterialPopup = true,
+        refreshMaterialPopup = true,
+        closeControl = true,
         -- Keep the shared item action so Classic detail panes can open the
         -- same shopping rule without sending the player through another tab.
         shopLink = true,

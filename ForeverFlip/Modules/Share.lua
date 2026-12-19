@@ -672,7 +672,10 @@ function S.mergeSome(ctx, done)
                 h.siteSoldDays = F.Market.ringMerge(h.siteSoldDays, day, soldDays, F.Market.MONTH_KEPT)
             end
             if soldHours then
-                h.siteSoldHours = F.Market.ringMerge(nil, math.floor(snap.at / 3600), soldHours, F.Market.HOURS_KEPT)
+                -- Website packs can be incremental.  Keep the hours already
+                -- imported and merge the new offsets into that ring.
+                h.siteSoldHours =
+                    F.Market.ringMerge(h.siteSoldHours, math.floor(snap.at / 3600), soldHours, F.Market.HOURS_KEPT)
             elseif soldBefore then
                 -- A site without hourly sale records still sends today's units sold with every hourly
                 -- update: the growth since the last update are the sales of this hour.

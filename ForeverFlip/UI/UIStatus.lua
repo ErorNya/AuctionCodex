@@ -464,6 +464,9 @@ function UI.refresh()
     if UI.refreshSimple then
         UI.refreshSimple()
     end
+    if UI.refreshMaterialPopup then
+        UI.refreshMaterialPopup()
+    end
     F.Log.uiTime("trading", phase, UI.section)
     local f = UI.frame
     if not f then
@@ -776,8 +779,7 @@ end
 function UI.referenceText(key, h, now)
     return table.concat(referenceLines(key, h, now), "\n")
 end
-local DAY_PARTS = { "at night (0-6)", "in the morning (6-12)", "in the day (12-18)", "in the evening (18-24)" }
-local WEEKDAYS = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
+local TIME_PARTS = { "12 AM - 6 AM", "6 AM - 12 PM", "12 PM - 6 PM", "6 PM - 12 AM" }
 
 function UI.postTimeText(h, now)
     local best, flat = F.Market.postTime(h, now)
@@ -790,21 +792,19 @@ function UI.postTimeText(h, now)
         return string.format("%+d%%", math.floor((factor - 1) * 100 + 0.5))
     end
     if best.preliminary then
-        local day = best.day and L(WEEKDAYS[best.day]) or ""
-        local part = best.part and L(DAY_PARTS[best.part]) or ""
-        local time = day .. (best.day and best.part and " " or "") .. part
+        local time = best.part and L(TIME_PARTS[best.part]) or L("Any time")
         local change = percent((best.price or 1) * (best.dayPrice or 1))
         return L("Best time to post") .. ": " .. time .. " (" .. change .. ") · " .. L("Site estimate")
     end
     local line = L("Best time to post")
         .. ": "
-        .. L(DAY_PARTS[best.part])
+        .. L(TIME_PARTS[best.part])
         .. ", "
         .. string.format(L("price %s"), percent(best.price))
     if best.listed then
         line = line .. ", " .. string.format(L("listed %s"), percent(best.listed))
     end
-    return line .. "; " .. string.format(L("dearest day: %s (%s)"), L(WEEKDAYS[best.day]), percent(best.dayPrice))
+    return line .. "; " .. string.format(L("dearest time: %s (%s)"), L(TIME_PARTS[best.part]), percent(best.dayPrice))
 end
 
 -- Price, units at that price and cumulative units share the same columns across all levels.

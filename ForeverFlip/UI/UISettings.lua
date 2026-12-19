@@ -639,7 +639,11 @@ local function presetStrip(p)
             F.Engine.input()
             UI.applyPreset(name)
         end)
-        hint(b, UI.PRESET_LABELS[name], "Apply the eight thresholds below immediately. Other settings stay unchanged.")
+        hint(
+            b,
+            UI.PRESET_LABELS[name],
+            "Apply the profile and hide deals below its limits. You can show them under Settings → Deals."
+        )
     end
     function UI.refreshPreset()
         local active = UI.currentPreset()
@@ -1769,7 +1773,7 @@ function UI.createGeneralSettings(p, safety, presets, parent)
         { "vendorMinROI", "Minimum return, %", "percent", 1, "Minimum return on the entire vendor deal" },
     }
     local scan = block(p, "Scanning", 1, 4)
-    local checks = block(p, "Checks and buying", 1, 4)
+    local checks = block(p, "Checks and buying", 1, 5)
     local strategies = block(p, "Strategies in All", 2, 5)
     local profit = block(p, "All filters", 2, 3, 60)
     presetStrip(presets)
@@ -1833,6 +1837,13 @@ function UI.createGeneralSettings(p, safety, presets, parent)
         "Show leads for review",
         "Separate rows in Resale and To vendor. Check the price before a deal can qualify. Review rows cannot be bought.",
         "Show unconfirmed resale and vendor opportunities"
+    )
+    option(
+        checks,
+        "profileLimits",
+        "Only deals within profile limits",
+        "Selecting a profile hides offers below its profit and return limits. Turn this off to review them.",
+        "Filter the lists and counts together"
     )
     pageLink(checks, "Profit and budget", "settings:presets", "Presets")
     pageLink(checks, "Posting and safeguards", "settings:safety", "Trading")
@@ -1967,6 +1978,8 @@ function UI.createGeneralSettings(p, safety, presets, parent)
         end
     end)
     UI.presetTrading = button(bar, "Trading", 125, function()
+        -- The profile strip is on Presets.  This shortcut opens the detailed
+        -- trading safeguards and limits that sit beside the profiles.
         UI.show("settings:safety")
     end)
     UI.presetTrading:SetPoint("RIGHT", UI.saveButton, "LEFT", -8, 0)
@@ -2037,11 +2050,17 @@ function UI.applyPreset(name)
             vendor = vendor or key:match("^vendor") ~= nil
         end
     end
-    if changed then
-        F.Scan.onSettings(not vendor)
+    local strict = F.db.settings.profileLimits
+    F.db.settings.profileLimits = true
+    if changed or not strict then
+        -- Re-evaluate the current scan immediately.  Switching a Trading
+        -- profile changes which already-seen deals are safe, so the table
+        -- should change without making the player scan the house again.
+        F.Scan.onSettings(not vendor, true)
     end
     UI.loadSettings(preset)
     F.Engine.notify("saved")
+    UI.refresh()
 end
 
 function UI.loadSettings(only)

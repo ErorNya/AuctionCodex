@@ -1928,16 +1928,8 @@ function UI.createDeals(p)
     function UI.dealView()
         return UI.filter == "vendor" and UI.vendorTable or UI.dealTable
     end
-    -- Measured resale column spans. As on All, leave room for the scrollbar
-    -- in the final column. The name expands into whatever space is left.
-    local resaleWidths = { 0, 74.3, 100.7, 118.3, 106.8, 118.3, 110.8, 102.6 }
-    -- Moving between the tables: the one in view shows, the other hides.
+    -- All, Resale and Market reset share the same columns and hit targets.
     function UI.showDealTable()
-        if UI.filter == "flip" then
-            UI.dealTable.columnWidths(resaleWidths)
-        elseif UI.dealTable.activeWidths == resaleWidths then
-            UI.dealTable.columnWidths(nil)
-        end
         for _, t in pairs(UI.dealTables) do
             t.show(t == UI.dealView())
         end
@@ -3750,7 +3742,7 @@ local allSwitch = {
 local function matchesRoute(d, now, score)
     local s = F.db.settings
     local route = F.Deals.routeOf(d)
-    if s[allSwitch[route]] == false then
+    if s[allSwitch[route]] == false or not F.Deals.profileAllows(d) then
         return false
     end
     local cap = tonumber(s.allMaxGold) or 0
@@ -3782,7 +3774,13 @@ function UI.allRoute(d, now, score, ignoreSelection)
             return route
         end
     end
-    if not ignoreSelection and UI.section == "deals" and UI.filter == "all" and d.key == UI.selected then
+    if
+        not ignoreSelection
+        and F.Deals.profileAllows(d)
+        and UI.section == "deals"
+        and UI.filter == "all"
+        and d.key == UI.selected
+    then
         return d
     end
 end
@@ -3825,7 +3823,11 @@ end
 function UI.dealCount(filter, score, firstOnly)
     local now, count, checked = F.Engine.clock(), 0, 0
     for _, d in ipairs(F.Deals.list) do
-        if F.Deals.route(d, filter) and (filter ~= "all" or UI.allRoute(d, now, score)) then
+        local route = F.Deals.route(d, filter)
+        if
+            route
+            and (filter == "all" and UI.allRoute(d, now, score) or filter ~= "all" and F.Deals.profileAllows(route))
+        then
             if firstOnly then
                 return 1
             end

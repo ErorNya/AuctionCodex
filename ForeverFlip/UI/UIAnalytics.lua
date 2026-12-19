@@ -303,12 +303,13 @@ local MARKET_HEADERS = { "Usual price", "Cheapest", "Change", "Sells/day" }
 local RESULT_HEADERS = { "Profit", "Earned", "Sold", "Return" }
 local STRATEGY_HEADERS = { "Profit", "Sold", "Return", "Per day" }
 
-local DAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
-local PARTS = { "night", "morning", "day", "evening" }
+-- Timing is measured in six-hour buckets.  Showing a weekday made the result
+-- look like a calendar appointment even though the model only knows the time
+-- of day.  Keep the labels explicit and use the familiar AM/PM clock.
+local TIME_PARTS = { "12 AM - 6 AM", "6 AM - 12 PM", "12 PM - 6 PM", "6 PM - 12 AM" }
 local function slotName(s)
-    local day = s.w and L(DAYS[s.w]) or ""
-    local period = s.p and L(PARTS[s.p]) or ""
-    return (s.preliminary and "~" or "") .. day .. (s.w and s.p and " " or "") .. period
+    local period = s and s.p and L(TIME_PARTS[s.p]) or L("Any time")
+    return (s and s.preliminary and "~" or "") .. period
 end
 UI.slotName = slotName
 

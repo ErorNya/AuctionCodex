@@ -25,7 +25,9 @@ function UI.closeControl(window)
     close:SetScript("OnClick", function()
         window:Hide()
     end)
-    UI.theme.closeButton(close)
+    if UI.theme and UI.theme.closeButton then
+        UI.theme.closeButton(close)
+    end
     return close
 end
 

@@ -1021,6 +1021,20 @@ local function finish(j, done)
             stats.reasons[reason] = (stats.reasons[reason] or 0) + 1
         end
         local cheap = g.rows[1] and g.rows[1].unit
+        -- Keep only potential opportunities after the live listing cache expires.
+        -- This index is never used for posting or for a verified purchase.
+        if
+            complete
+            and (
+                deal
+                or j.reviews.vendor[key]
+                or j.reviews.flip[key]
+                or j.reviews.disenchant[key]
+                or cheap and (vendor and cheap < vendor or value and cheap < value or not vendorKnown)
+            )
+        then
+            j.profileGroups[key] = g
+        end
         local near = deal ~= nil
             or (cheap and vendor and cheap < vendor * 1.25)
             or (cheap and value and cheap < value * 0.7 and g.units >= 3)
@@ -1368,6 +1382,7 @@ local function beginFinish(j, now)
     -- data changes from leaking into later scans.
     j.vendorPrices, j.vendorKnown = {}, {}
     j.reviews = F.Deals.reviewIndex()
+    j.profileGroups = {}
     j.stats = {
         items = 0,
         vendorKnown = 0,
@@ -1411,7 +1426,7 @@ end
 
 -- A money gain can make leads affordable without another server scan. Reuse only the short-lived
 -- local rows, in slices; live-verified results and items already bought from this scan stay intact.
-local function scheduleReprice(last, settingsChanged)
+local function scheduleReprice(last, settingsChanged, forceOld)
     local listed = {}
     for _, d in ipairs(F.Deals.list) do
         listed[d.key] = d
@@ -1421,15 +1436,20 @@ local function scheduleReprice(last, settingsChanged)
         last = last,
         listed = listed,
         settingsChanged = settingsChanged or previous and previous.last == last and previous.settingsChanged,
+        forceOld = forceOld or previous and previous.last == last and previous.forceOld,
     }
 end
 
-function S.onSettings(keepVendor)
+function S.onSettings(keepVendor, forceOld)
     local last = S.last
     if F.Trade.op and F.Trade.op.route and not (keepVendor and F.Trade.op.route == "vendor") then
         F.Trade.cancel()
     end
-    local fresh = not S.job and last and last.groups and last.scope == F.Engine.scope() and clock() - last.at <= 300
+    local loaded = not S.job
+        and last
+        and last.scope == F.Engine.scope()
+        and (last.groups or forceOld and last.profileGroups)
+    local fresh = loaded and clock() - last.at <= 300
     for _, d in ipairs(F.Deals.list) do
         for route in F.Deals.eachRoute(d) do
             if not (keepVendor and route.mode == "vendor") then
@@ -1448,11 +1468,13 @@ function S.onSettings(keepVendor)
         end
     end
     F.Engine.changed()
-    if not fresh then
+    if not loaded or not fresh and not forceOld then
         F.Deals.applyLimits()
     end
-    if fresh then
-        scheduleReprice(last, true)
+    if fresh or forceOld and loaded then
+        -- Preset changes must immediately update the visible Deals table from
+        -- the loaded scan.  No new auction-house scan is needed.
+        scheduleReprice(last, true, forceOld)
     elseif S.job and S.job.state == "finishing" then
         S.job.limitsChanged = true
     end
@@ -1477,7 +1499,13 @@ local function reprice()
         return
     end
     local last = work.last
-    if last ~= S.last or not last.groups or last.scope ~= F.Engine.scope() or clock() - last.at > 300 then
+    local groups = work.forceOld and last.profileGroups or last.groups
+    if
+        last ~= S.last
+        or not groups
+        or last.scope ~= F.Engine.scope()
+        or not work.forceOld and clock() - last.at > 300
+    then
         S.repricing = nil
         return
     end
@@ -1485,7 +1513,7 @@ local function reprice()
     local done = budget(2, 100)
     local slice = { why = {} }
     while true do
-        local key, group = next(last.groups, work.cursor)
+        local key, group = next(groups, work.cursor)
         if not key then
             S.repricing = nil
             if last.reviews then
@@ -2055,7 +2083,9 @@ function S.step()
     if last and clock() - (last.at or 0) > 300 then
         -- Both posting-price reuse and money-gain repricing expire after five minutes.
         last.groups, last.checkedGroups, last.waitGear = nil, nil, nil
-        S.repricing = nil
+        if S.repricing and not S.repricing.forceOld then
+            S.repricing = nil
+        end
     end
     local j = S.job
     if not j then
@@ -2224,6 +2254,7 @@ function S.step()
             -- Every item's cheapest lots, for 5 minutes: they stand for a price search of an item
             -- to post (T.scanPrice).
             groups = j.groups,
+            profileGroups = j.profileGroups,
             -- The scan named the sellers: the player's own lots, if any, were told apart and left
             -- out of `listed`.
             ownersKnown = j.named == true,
@@ -2239,7 +2270,7 @@ function S.step()
         F.Log.action("scan.end.deals", F.Deals.replace, j.deals, j.scope, j.unread)
         trackDeposits(S.last)
         if j.limitsChanged then
-            scheduleReprice(S.last, true)
+            scheduleReprice(S.last, true, true)
         end
         F.Log.action("scan.end.bids", F.Bids.finish, j, F.Data.market(F.db, j.scope).history)
         -- The scan is put into the saved data on logout and when another house opens (S.save), not

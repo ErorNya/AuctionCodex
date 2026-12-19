@@ -100,12 +100,36 @@ function UI.createTransfer(p)
     end)
     state.take = UI.strategyAction(bar, "Take this trip", function()
         if F.Transfer.start(state.direction) then
+            local wanted = F.Transfer.wanted()
+            if wanted[1] then
+                -- Stay on the trip page and check the first lot immediately.
+                -- The same button becomes Buy or Confirm when the quote is
+                -- ready, so taking a trip is an active purchase flow.
+                state.purchase = wanted[1]
+                F.Trade.checkSelection(state.purchase)
+            end
             UI.refresh()
         end
     end)
     state.take:SetPoint("RIGHT", bar, "RIGHT", -7, 0)
     state.swap:SetPoint("RIGHT", state.take, "LEFT", -9, 0)
     state.check = button(bar, "Check prices", 130, function()
+        if state.purchase then
+            local key, T = state.purchase, F.Trade
+            local op = T.op
+            if op and T.matchesQuote(key, "shop") and op.state == "quoted" then
+                T.confirmClick()
+            else
+                local d = F.Deals.forPurchase(key, "shop")
+                if d and T.readyToBuy(d) then
+                    T.buy(key, "shop")
+                elseif not F.Deals.pending(key) and not T.busy() then
+                    T.checkSelection(key)
+                end
+            end
+            UI.refresh()
+            return
+        end
         local rank = {}
         for i, e in ipairs(state.table.sorted or {}) do
             if e.key and not rank[e.key] then
@@ -186,6 +210,15 @@ end
 function UI.refreshTransfer()
     local list, plan = lines()
     local trip = F.Transfer.trip()
+    if trip then
+        local wanted = F.Transfer.wanted()
+        local current = state.purchase and trip.items[state.purchase]
+        if not current or current.bought >= current.qty then
+            state.purchase = wanted[1]
+        end
+    else
+        state.purchase = nil
+    end
     local t = state.table
     local width = math.floor((state.area:GetWidth() or 0) + 0.5)
     width = width >= 700 and width - 18 or 894
@@ -257,7 +290,28 @@ function UI.refreshTransfer()
     state.swap:SetShown(not trip and plan ~= nil)
     state.cancel:SetShown(trip ~= nil)
     state.check:SetShown(trip ~= nil)
-    state.check:SetEnabled(#F.Transfer.wanted() > 0 and F.AH.isOpen())
+    local Trade = F.Trade
+    local op = Trade.op
+    local purchase = state.purchase and F.Deals.forPurchase(state.purchase, "shop")
+    local matching = op and state.purchase and Trade.matchesQuote(state.purchase, "shop")
+    if trip and state.purchase then
+        if matching and op.state == "quoted" then
+            state.check:SetText(L("Confirm") .. " " .. U.tradeMoney(op.cost))
+        elseif matching and op.state == "quote" then
+            state.check:SetText(L("Asking the price..."))
+        elseif purchase and Trade.readyToBuy(purchase) then
+            state.check:SetText(L("Buy"))
+        elseif F.Deals.pending(state.purchase) then
+            state.check:SetText(L("Checking..."))
+        else
+            state.check:SetText(L("Check price"))
+        end
+    else
+        state.check:SetText(L("Check prices"))
+    end
+    state.check:SetEnabled(
+        #F.Transfer.wanted() > 0 and F.AH.isOpen() and (not Trade.busy() or matching and op.state == "quoted")
+    )
     state.take:SetShown(not trip)
     state.take:SetEnabled(#list > 0)
     if not plan then
@@ -280,7 +334,7 @@ function UI.refreshTransfer()
         elseif not trip then
             help = L("Take this trip: its items become shopping deals at the house you buy in.")
         elseif here == trip.from then
-            help = L("Buy here: Check prices, then buy the deals on the shopping list. Then walk to the other house.")
+            help = L("Buy here: the next trip lot is checked and bought from this page. Then walk to the other house.")
         elseif here == trip.to then
             help = L("You are at the selling house: post from Selling.")
         else

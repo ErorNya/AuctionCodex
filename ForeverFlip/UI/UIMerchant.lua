@@ -338,7 +338,10 @@ local function restorePoints(m, points)
 end
 local function hideNative(hide)
     local m = MerchantFrame
-    if type(m) ~= "table" then
+    -- Retail frames may be userdata while the test harness uses tables.  The
+    -- widget methods are the contract we need, so do not reject a real frame
+    -- solely because of its Lua type.
+    if not m or not m.SetAlpha or not m.SetScale then
         return
     end
     if hide then
@@ -710,7 +713,10 @@ local function buildWindow()
     local W = UI.win
     local win = CreateFrame("Frame", "ForeverFlipMerchant", UIParent)
     MW.frame = win
-    win:SetFrameStrata("MEDIUM")
+    -- Keep the replacement above the native merchant frame.  The native frame
+    -- is faded and shrunk while this one is open, but some clients still draw
+    -- its chrome on the medium strata for one frame after MERCHANT_SHOW.
+    win:SetFrameStrata("DIALOG")
     if win.SetToplevel then
         win:SetToplevel(true)
     end
@@ -1233,6 +1239,9 @@ function UI.merchant(open)
         hideNative(true)
         MW.view = "goods"
         MW.frame:Show()
+        if MW.frame.Raise then
+            MW.frame:Raise()
+        end
         for k, page in pairs(MW.pages) do
             page:SetShown(k == "goods")
         end

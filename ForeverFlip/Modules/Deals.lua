@@ -1801,6 +1801,14 @@ local function reviewRows(mode)
     return last.reviews[mode]
 end
 
+-- Review rows are kept for manual inspection even when a profile hides them.
+function D.profileAllows(d)
+    if not settings().profileLimits or not d then
+        return true
+    end
+    return D.meetsLimits(d, settings())
+end
+
 local function reviewAllowed(d)
     return d and d.review and not F.Shopping.blocked(d.key) and not U.otherLanguage(d.key) and F.Sellers.allowed(d)
 end
@@ -1858,7 +1866,7 @@ function D.review(key, mode)
         for _, route in ipairs(D.REVIEW_MODES) do
             local rows = reviewRows(route)
             local lead = rows and rows[key]
-            if reviewAllowed(lead) and (not filter or filter(lead, clock(), nil, true)) then
+            if reviewAllowed(lead) and D.profileAllows(lead) and (not filter or filter(lead, clock(), nil, true)) then
                 return lead
             end
         end
@@ -1883,7 +1891,7 @@ local function appendAllReviews(out, enabled)
     for _, mode in ipairs(D.REVIEW_MODES) do
         local rows = (not enabled or enabled(mode)) and reviewRows(mode)
         for k, d in pairs(rows or {}) do
-            if not listed[k] and reviewAllowed(d) then
+            if not listed[k] and reviewAllowed(d) and D.profileAllows(d) then
                 listed[k] = true
                 n = n + 1
                 if out then
@@ -1910,7 +1918,7 @@ function D.appendReviews(mode, out, enabled)
         end
     end
     for k, d in pairs(rows) do
-        if not busy[k] and reviewAllowed(d) then
+        if not busy[k] and reviewAllowed(d) and D.profileAllows(d) then
             n = n + 1
             if out then
                 out[#out + 1] = mode == "vendor" and approvedVendor(k) or d
@@ -1926,7 +1934,7 @@ function D.visible(filter)
         -- Deals of the last scan stay listed until the next one; buying checks them first. A lot
         -- that pays both ways is listed on the Resale and the To vendor page, each with its route.
         local shown = D.route(d, filter)
-        if shown then
+        if shown and (filter == "all" or D.profileAllows(shown)) then
             out[#out + 1] = shown
         end
     end
@@ -3841,6 +3849,10 @@ local function invalidateScanRows(key, id)
         F.Engine.changed()
     end
     local group = last.groups and last.groups[key]
+    if last.profileGroups and last.profileGroups[key] then
+        local old = last.profileGroups[key]
+        last.profileGroups[key] = { key = key, kind = old.kind, id = old.id, rows = {} }
+    end
     if group then
         last.checkedGroups = last.checkedGroups or {}
         last.checkedGroups[key] = { key = key, kind = group.kind, id = group.id, rows = {} }
@@ -5187,7 +5199,9 @@ function D.verifyCallback(k, rows, complete, callback)
         F.Sellers.observeLow(k, rows, scope, now)
         F.Shopping.observe(k, rows, scope, now)
         local last = F.Scan.last
-        local tracked = last and last.groups and last.groups[k] and last.scope == scope
+        local tracked = last
+            and last.scope == scope
+            and (last.groups and last.groups[k] or last.profileGroups and last.profileGroups[k])
         if not rows[1] then
             invalidateScanRows(k)
             if not callback then
@@ -5217,8 +5231,13 @@ function D.verifyCallback(k, rows, complete, callback)
                 link = g.link,
                 rows = F.Sellers.prefix(rows, g.kind, 41),
             }
-            last.checkedGroups = last.checkedGroups or {}
-            last.checkedGroups[k] = checked
+            if last.groups then
+                last.checkedGroups = last.checkedGroups or {}
+                last.checkedGroups[k] = checked
+            end
+            if last.profileGroups then
+                last.profileGroups[k] = checked
+            end
         end
         local reviews = last and last.scope == scope and last.reviews
         if last and last.scope == scope and last.restoreReviews then

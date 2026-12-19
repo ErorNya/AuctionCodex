@@ -174,12 +174,10 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    local DAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
-    local PARTS = { "night", "morning", "day", "evening" }
+    local TIME_PARTS = { "12 AM - 6 AM", "6 AM - 12 PM", "12 PM - 6 PM", "6 PM - 12 AM" }
     local function slotName(s)
-        local day = s.w and L(DAYS[s.w]) or ""
-        local period = s.p and L(PARTS[s.p]) or ""
-        return (s.preliminary and "~" or "") .. day .. (s.w and s.p and " " or "") .. period
+        local period = s and s.p and L(TIME_PARTS[s.p]) or L("Any time")
+        return (s and s.preliminary and "~" or "") .. period
     end
     UI.slotName = slotName
 

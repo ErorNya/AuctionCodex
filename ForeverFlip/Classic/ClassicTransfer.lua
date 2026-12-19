@@ -22,7 +22,7 @@ ForeverFlip.classicWindow(function()
 
     -- Between houses ----------------------------------------------------------------------------------
     local ROWS = 11
-    local state = { direction = "out" }
+    local state = { direction = "out", purchase = nil }
     UI.transferState = state
 
     function UI.createTransfer(p)
@@ -74,11 +74,35 @@ ForeverFlip.classicWindow(function()
         state.help = bar.text
         state.take = button(bar, "Take this trip", 140, function()
             if F.Transfer.start(state.direction) then
+                -- Taking a trip starts the purchase flow on this page.  Keep the
+                -- first lot selected so the next click checks or buys it here
+                -- instead of sending the player to Shopping.
+                local wanted = F.Transfer.wanted()
+                state.purchase = wanted[1]
+                if state.purchase then
+                    F.Trade.checkSelection(state.purchase)
+                end
                 UI.refresh()
             end
         end)
         state.take:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 6)
         state.check = button(bar, "Check prices", 130, function()
+            local key, T = state.purchase, F.Trade
+            local op = key and T.op
+            if key then
+                if op and T.matchesQuote(key, "shop") and op.state == "quoted" then
+                    T.confirmClick()
+                else
+                    local d = F.Deals.forPurchase(key, "shop")
+                    if d and T.readyToBuy(d) then
+                        T.buy(key, "shop")
+                    elseif not F.Deals.pending(key) and not T.busy() then
+                        T.checkSelection(key)
+                    end
+                end
+                UI.refresh()
+                return
+            end
             F.Deals.startBatch("shop", F.Transfer.wanted(), true)
             UI.show("shop")
         end)
@@ -122,6 +146,15 @@ ForeverFlip.classicWindow(function()
     function UI.refreshTransfer()
         local list, plan = lines()
         local trip = F.Transfer.trip()
+        if trip then
+            local wanted = F.Transfer.wanted()
+            local current = state.purchase and trip.items[state.purchase]
+            if not current or current.bought >= current.qty then
+                state.purchase = wanted[1]
+            end
+        else
+            state.purchase = nil
+        end
         local t = state.table
         local shown = t.sort(list, function(e, column)
             local perDay, sure = F.Deals.houseSales(plan and plan.to, e.key, e.sell, F.Engine.clock())
@@ -153,7 +186,28 @@ ForeverFlip.classicWindow(function()
         state.swap:SetShown(not trip)
         state.cancel:SetShown(trip ~= nil)
         state.check:SetShown(trip ~= nil)
-        state.check:SetEnabled(#F.Transfer.wanted() > 0 and F.AH.isOpen())
+        local T = F.Trade
+        local op = T.op
+        local purchase = state.purchase and F.Deals.forPurchase(state.purchase, "shop")
+        local matching = op and state.purchase and T.matchesQuote(state.purchase, "shop")
+        if trip and state.purchase then
+            if matching and op.state == "quoted" then
+                state.check:SetText(L("Confirm") .. " " .. U.tradeMoney(op.cost))
+            elseif matching and op.state == "quote" then
+                state.check:SetText(L("Asking the price..."))
+            elseif purchase and T.readyToBuy(purchase) then
+                state.check:SetText(L("Buy"))
+            elseif F.Deals.pending(state.purchase) then
+                state.check:SetText(L("Checking..."))
+            else
+                state.check:SetText(L("Check price"))
+            end
+        else
+            state.check:SetText(L("Check prices"))
+        end
+        state.check:SetEnabled(
+            #F.Transfer.wanted() > 0 and F.AH.isOpen() and (not T.busy() or matching and op.state == "quoted")
+        )
         state.take:SetShown(not trip)
         state.take:SetEnabled(#list > 0)
         if not plan then
@@ -176,7 +230,7 @@ ForeverFlip.classicWindow(function()
                 help = L("Take this trip: its items become shopping deals at the house you buy in.")
             elseif here == trip.from then
                 help =
-                    L("Buy here: Check prices, then buy the deals on the shopping list. Then walk to the other house.")
+                    L("Buy here: the next trip lot is checked and bought from this page. Then walk to the other house.")
             elseif here == trip.to then
                 help = L("You are at the selling house: post from Selling.")
             else

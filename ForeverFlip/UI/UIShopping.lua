@@ -183,6 +183,305 @@ local function clearRun()
 end
 UI.common.clearMaterialRun = clearRun
 
+-- A compact confirmation window shared by Crafting and Levelling.  It keeps
+-- the purchase plan visible before any auction-house request is sent.
+local materialPopup
+local function ensureMaterialPopup()
+    if materialPopup then
+        return materialPopup
+    end
+    local theme, colors = UI.theme, UI.theme and UI.theme.rgb
+    local w = CreateFrame("Frame", "ForeverFlipMaterialPlan", UIParent, theme and nil or "InsetFrameTemplate")
+    materialPopup = w
+    UI.materialPopup = w
+    w:SetFrameStrata("DIALOG")
+    w:EnableMouse(true)
+    w:SetClampedToScreen(true)
+    w.running = false
+    w.completed = false
+    if theme then
+        theme.panel(w, colors.panel, colors.line)
+    end
+    w.title = text(w, "GameFontHighlight")
+    if theme then
+        w.title:SetFontObject(theme.strong("ForeverFlipMaterialTitle", 16, colors.white))
+    else
+        w.title:SetTextColor(1, 0.82, 0)
+    end
+    w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -16)
+    w.title:SetPoint("RIGHT", w, "RIGHT", -58, 0)
+    w.subtitle = text(w, "GameFontHighlightSmall")
+    if theme then
+        w.subtitle:SetFontObject(theme.text("ForeverFlipMaterialSubtitle", 11, colors.muted))
+    else
+        w.subtitle:SetTextColor(0.7, 0.7, 0.7)
+    end
+    w.subtitle:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -7)
+    w.subtitle:SetPoint("RIGHT", w, "RIGHT", -20, 0)
+    w.rows = {}
+    w.close = UI.closeControl(w)
+    w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -12)
+    w.cancel = button(w, "Cancel", 120, function()
+        w.running, w.completed = false, false
+        if UI.materialRun and UI.materialRun.owner == w.owner then
+            UI.stopMaterialRun()
+        end
+        w:Hide()
+    end)
+    w.confirm = button(w, "Buy materials", 170, function()
+        if w.running then
+            UI.materialRunStep(w.owner)
+        elseif w.onConfirm then
+            w.onConfirm()
+        end
+        if UI.materialRun and UI.materialRun.owner == w.owner then
+            w.running, w.completed = true, false
+        end
+        if w.syncRun then
+            w.syncRun()
+        end
+    end)
+    if theme then
+        theme.variant(w.confirm, "primary", true)
+    end
+    w.quantityBox = CreateFrame("Frame", nil, w, theme and nil or "InsetFrameTemplate")
+    if theme then
+        theme.surface(w.quantityBox, colors.panel2, colors.line)
+    end
+    w.quantityBox:SetHeight(34)
+    w.quantityLabel = text(w.quantityBox, "GameFontHighlightSmall")
+    if theme then
+        w.quantityLabel:SetFontObject(theme.text("ForeverFlipMaterialQuantity", 11, colors.muted))
+    else
+        w.quantityLabel:SetTextColor(0.7, 0.7, 0.7)
+    end
+    w.quantity = edit(w.quantityBox, 70)
+    w.quantity:SetNumeric(true)
+    w.quantity:SetMaxLetters(5)
+    w.quantity:SetJustifyH("RIGHT")
+    w.quantity:SetScript("OnTextChanged", function(_, user)
+        if user and w.onQuantity then
+            w.onQuantity(tonumber(w.quantity:GetText()))
+        end
+    end)
+    w.close:SetScript("OnClick", function()
+        w.running, w.completed = false, false
+        if UI.materialRun and UI.materialRun.owner == w.owner then
+            UI.stopMaterialRun()
+        end
+        w:Hide()
+    end)
+    return w
+end
+
+local function paintMaterialPopup(owner, items, options, onConfirm)
+    local w = ensureMaterialPopup()
+    local theme, colors = UI.theme, UI.theme and UI.theme.rgb
+    options = options or {}
+    local rows = {}
+    for _, item in ipairs(items or {}) do
+        if item and item.id and item.qty and item.qty > 0 then
+            rows[#rows + 1] = item
+        end
+    end
+    local rowHeight = 48
+    local head = options.quantity ~= nil and 136 or 96
+    local foot = 58
+    local height = math.min(620, head + math.max(1, #rows) * rowHeight + foot)
+    local width = 590
+    w:SetSize(width, height)
+    if UI.scaleWindow then
+        UI.scaleWindow(w, width, height)
+    end
+    w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    w.title:SetText(options.title or L("Buy materials"))
+    w.subtitle:SetText(options.subtitle or L("Review the materials, limits and total before buying."))
+    w.quantityBox:SetShown(options.quantity ~= nil)
+    if options.quantity ~= nil then
+        w.quantityLabel:SetText(L("Products"))
+        w.quantityBox:ClearAllPoints()
+        w.quantityBox:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -74)
+        w.quantityBox:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -74)
+        w.quantityLabel:SetPoint("LEFT", w.quantityBox, "LEFT", 12, 0)
+        w.quantity:SetText(tostring(options.quantity))
+        w.quantity:SetPoint("RIGHT", w.quantityBox, "RIGHT", -10, 0)
+    end
+    for i, item in ipairs(rows) do
+        local r = w.rows[i]
+        if not r then
+            r = CreateFrame("Frame", nil, w, theme and nil or "InsetFrameTemplate")
+            w.rows[i] = r
+            if theme then
+                theme.surface(r, i % 2 == 0 and colors.panel2 or colors.panel, colors.hair)
+            end
+            r.icon = r:CreateTexture(nil, "ARTWORK")
+            r.icon:SetSize(34, 34)
+            r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
+            r.name = text(r, "GameFontHighlight")
+            if theme then
+                r.name:SetFontObject(theme.strong("ForeverFlipMaterialRow", 12, colors.white))
+            end
+            r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, -1)
+            r.name:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+            r.detail = text(r, "GameFontHighlightSmall")
+            if theme then
+                r.detail:SetFontObject(theme.text("ForeverFlipMaterialRowDetail", 11, colors.muted))
+            else
+                r.detail:SetTextColor(0.7, 0.7, 0.7)
+            end
+            r.detail:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 1)
+            r.detail:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+            r.status = text(r, "GameFontHighlightSmall")
+            if theme then
+                r.status:SetFontObject(theme.text("ForeverFlipMaterialRowStatus", 10, colors.info))
+            else
+                r.status:SetTextColor(0.55, 0.75, 1)
+            end
+            r.status:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+            r.status:SetJustifyH("RIGHT")
+            r.status:SetWordWrap(false)
+            r.detail:SetPoint("RIGHT", r.status, "LEFT", -8, 0)
+        end
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", w, "TOPLEFT", 24, -head - (i - 1) * rowHeight)
+        r:SetPoint("TOPRIGHT", w, "TOPRIGHT", -24, -head - (i - 1) * rowHeight)
+        r:SetHeight(rowHeight - 4)
+        r.icon:SetTexture(icon(item.id))
+        r.name:SetText(item.name or U.itemInfo(item.id) or string.format(L("Item %d"), item.id))
+        local unit = item.max or item.unit
+        local total = item.total or item.cost or unit and unit * item.qty
+        local detail = string.format(
+            L("Buy %d  ·  %s each  ·  %s total"),
+            item.qty,
+            unit and U.money(unit) or "?",
+            total and U.money(total) or "?"
+        )
+        if options.product then
+            detail = detail .. "  ·  " .. string.format(L("for %s"), options.product)
+        end
+        r.detail:SetText(detail)
+        r.status:SetText("")
+        r:Show()
+    end
+    for i = #rows + 1, #w.rows do
+        w.rows[i]:Hide()
+    end
+    w.cancel:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 16)
+    w.confirm:SetPoint("RIGHT", w.cancel, "LEFT", -8, 0)
+    w.onConfirm = onConfirm
+    w.onQuantity = options.onQuantity
+    w.owner = owner
+    w.items = rows
+    if not UI.materialRun or UI.materialRun.owner ~= owner then
+        w.running, w.completed = false, false
+        w.quantity:SetEnabled(true)
+    end
+    w.currentOptions = options
+    w.updateItems = function(nextItems, nextOptions)
+        nextOptions = nextOptions or {}
+        local merged = {}
+        for key, value in pairs(w.currentOptions or {}) do
+            merged[key] = value
+        end
+        for key, value in pairs(nextOptions) do
+            merged[key] = value
+        end
+        -- Keep the same callbacks and the current quantity editor while the
+        -- material rows are repainted after a quantity change.
+        merged.onConfirm = nil
+        local quantity = w.quantity:GetText()
+        local updated = paintMaterialPopup(owner, nextItems, merged, onConfirm)
+        if merged.quantity ~= nil and quantity ~= "" then
+            updated.quantity:SetText(quantity)
+        end
+        return updated
+    end
+    w.syncRun = function()
+        if not w:IsShown() then
+            return
+        end
+        local run = UI.materialRun
+        if run and run.owner == w.owner then
+            w.running, w.completed = true, false
+            w.items = run.items
+            local current = run.items[run.i]
+            local label, enabled = L("Buy materials"), false
+            if current then
+                if current.request then
+                    label = L("Checking...")
+                elseif current.op then
+                    label = current.op.state == "quoted" and L("Confirm purchase")
+                        or current.op.state == "quote" and L("Asking the price...")
+                        or L("Buying…")
+                    enabled = current.op.state == "quoted"
+                elseif current.failed then
+                    label, enabled = L("Check price"), true
+                elseif current.deal then
+                    label, enabled = string.format(L("Buy %s (%d/%d)"), current.name, run.i, #run.items), true
+                else
+                    label, enabled = L("Check price"), true
+                end
+            else
+                w.completed = true
+                label = L("Completed")
+            end
+            w.confirm:SetText(label)
+            w.quantity:SetEnabled(not w.running)
+            w.confirm:SetEnabled(
+                (
+                    (enabled and F.AH.isOpen() and not F.Trade.busy())
+                    or current and current.op and current.op.state == "quoted"
+                )
+                        and true
+                    or false
+            )
+            for i, row in ipairs(w.rows) do
+                local item = w.items[i]
+                if item then
+                    local state = i < run.i and "✓"
+                        or i > run.i and L("queued")
+                        or item.request and L("Checking...")
+                        or item.op and (item.op.state == "quoted" and L("Confirm purchase") or L("Buying…"))
+                        or item.failed and L("Check price")
+                        or item.deal and L("ready")
+                        or L("queued")
+                    row.status:SetText(state)
+                end
+            end
+        elseif w.completed then
+            w.completed = true
+            w.quantity:SetEnabled(false)
+            w.confirm:SetText(L("Completed"))
+            w.confirm:SetEnabled(false)
+            for _, row in ipairs(w.rows) do
+                row.status:SetText("✓")
+            end
+        elseif w.running then
+            w.running = false
+            w.quantity:SetEnabled(true)
+            w.confirm:SetText(L("Buy materials"))
+            w.confirm:SetEnabled(false)
+        end
+    end
+    w:Show()
+    w.syncRun()
+    return w
+end
+
+function UI.showMaterialPopup(owner, items, options, onConfirm)
+    if not items or not items[1] then
+        F.Engine.notify("craft_nothing")
+        return nil
+    end
+    return paintMaterialPopup(owner, items, options, onConfirm)
+end
+
+function UI.refreshMaterialPopup()
+    if materialPopup and materialPopup:IsShown() and materialPopup.syncRun then
+        materialPopup.syncRun()
+    end
+end
+
 local function checkMaterial(run, it, qty)
     local D = F.Deals
     local item = U.parseKey(it.key)
@@ -310,7 +609,15 @@ function UI.materialRunCurrent(owner)
         end
         run.i = run.i + 1
     end
+    local completedOwner = run.owner
     clearRun()
+    if materialPopup and materialPopup.owner == completedOwner then
+        materialPopup.running = false
+        materialPopup.completed = true
+        if materialPopup.syncRun then
+            materialPopup.syncRun()
+        end
+    end
     F.Engine.notify("materials_bought")
     return nil
 end

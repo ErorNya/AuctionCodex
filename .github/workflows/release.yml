@@ -69,7 +69,7 @@ jobs:
         run: python -m unittest discover -s tests -p "test_*.py"
 
       - name: Build ForeverFlipSync.exe
-        run: python sync/tools/build_sync_helper.py --output dist
+        run: python sync/tools/build_sync_helper.py --edition public --output dist
 
       - name: Record the tested unsigned build
         id: hash
