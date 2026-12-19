@@ -1369,7 +1369,23 @@ function UI.buildInsight(p, bottom)
         end
         local points, unit, from, to
         if UI.dealChartView == "sales" then
-            points, unit, from, to = F.Market.salesPoints(view.salesHistory or view.h, view.now or 0, UI.dealChartRange)
+            -- A display-only history can be made from Auctionator lows. Prefer the original
+            -- history for demand, but fall back to the display table when a page supplied only
+            -- one of them. This keeps the Sales tab populated on every insight card that has the
+            -- same item's scan data.
+            local sources = {}
+            if view.salesHistory then
+                sources[#sources + 1] = view.salesHistory
+            end
+            if view.h ~= view.salesHistory then
+                sources[#sources + 1] = view.h
+            end
+            for i, source in ipairs(sources) do
+                points, unit, from, to = F.Market.salesPoints(source, view.now or 0, UI.dealChartRange)
+                if #points > 0 or i == #sources then
+                    break
+                end
+            end
         else
             points, unit, from, to = F.Market.rangePrices(view.h, view.now or 0, UI.dealChartRange, view.site)
         end
@@ -2755,9 +2771,14 @@ local function priceCell(cell, price, prefix)
     prefix = prefix or ""
     cell:SetText(prefix .. U.exactMoney(price, true))
     if U.finite(price) and cell.IsTruncated and cell:IsTruncated() then
-        cell:SetText(prefix .. U.shortMoney(price))
+        -- Keep the table's coin/letter preference when the exact three-part value is too wide.
+        -- `shortMoney` is deliberately text-only, which made only AVG each lose its currency
+        -- icons while the neighbouring price cells still showed them.
+        cell:SetText(prefix .. U.tableMoney(price))
         if cell:IsTruncated() then
-            cell:SetText("~" .. UI.compactMoney(price, 3))
+            -- The last resort remains compact, but keeps the approximation marker supplied by
+            -- the caller instead of replacing it with a second marker.
+            cell:SetText((prefix ~= "" and prefix or "~") .. UI.compactMoney(price, 3))
         end
     end
 end
@@ -3476,9 +3497,57 @@ end
 -- The stat card's four facts, as the model's facts(): the part of the week an item is cheapest in
 -- (to buy) and dearest in (to sell), how long `qty` of it takes to sell at `perDay`, and how far
 -- its price swung around its median in the 14 days of `points`.
+local function observedTiming(view, h, now)
+    if not h or not F.Market.rangePrices or not F.Market.slot then
+        return
+    end
+    local range = UI.dealChartRange or "week"
+    local points, unit = F.Market.rangePrices(h, now, range, view and view.site)
+    local low, high, distinct = nil, nil, false
+    for _, point in ipairs(points or {}) do
+        if U.finite(point.v) and point.v > 0 then
+            if not low or point.v < low.v then
+                low = point
+            end
+            if not high or point.v > high.v then
+                high = point
+            end
+        end
+    end
+    if not low or not high or low.v >= high.v then
+        return
+    end
+    for _, point in ipairs(points) do
+        if U.finite(point.v) and point.v > 0 and point.v ~= low.v and point.v ~= high.v then
+            distinct = true
+            break
+        end
+    end
+    -- Two different observations are enough for a useful observed timing. The explicit check
+    -- keeps a pair of duplicate points from turning an otherwise flat range into a forecast.
+    if not distinct and low.d == high.d then
+        return
+    end
+    local stats = F.Market.priceStats(points)
+    if not stats or not U.finite(stats.median) or stats.median <= 0 then
+        return
+    end
+    local _, lowPart = F.Market.slot(low.d * unit)
+    local _, highPart = F.Market.slot(high.d * unit)
+    if not lowPart or not highPart then
+        return
+    end
+    return {
+        low = { p = lowPart, f = low.v / stats.median, observed = true },
+        high = { p = highPart, f = high.v / stats.median, observed = true },
+        observed = true,
+    }
+end
+
 function UI.insightFacts(view, h, now, qty, perDay, vendor, points, rateSource)
     local setMetric = view.setMetric
     local timing = h and F.Market.timing(h, now)
+    local observed = observedTiming(view, view and view.h or h, now)
     view.timing = timing
     local function gap(f)
         local v = (f or 1) - 1
@@ -3490,6 +3559,9 @@ function UI.insightFacts(view, h, now, qty, perDay, vendor, points, rateSource)
     elseif timing and timing.flat then
         setMetric(1, L("No clear pattern"))
         setMetric(2, L("No clear pattern"))
+    elseif observed and UI.slotName then
+        setMetric(1, UI.slotName(observed.low), gap(observed.low.f))
+        setMetric(2, UI.slotName(observed.high), gap(observed.high.f))
     else
         setMetric(1, "—")
         setMetric(2, "—")

@@ -488,6 +488,23 @@ class WindowTests(unittest.TestCase):
         """)
         self.assertEqual(out, "TOPLEFT TOPLEFT 120 -201")
 
+    def test_dragging_the_material_plan_saves_the_place(self):
+        out = run("""
+            local F = ForeverFlip
+            addItem(10, 'Simple Wood', 0, 'commodity')
+            local plan = F.UI.showMaterialPopup('craft', {
+                { key = 'c:10', id = 10, qty = 5, max = 100, total = 500, name = 'Simple Wood' },
+            }, { quantity = 1, title = 'Buy materials' }, function() end)
+            assert(plan and plan.header and plan:IsShown())
+            function plan:GetPoint() return 'TOPLEFT', UIParent, 'TOPLEFT', 135.6, -244.4 end
+            plan.header.scripts.OnDragStart(plan.header)
+            plan.header.scripts.OnDragStop(plan.header)
+            local p = F.db.settings.materialPopupPos
+            assert(p and p[3] == 136 and p[4] == -244)
+            return table.concat(p, ' ')
+        """)
+        self.assertEqual(out, "TOPLEFT TOPLEFT 136 -244")
+
     def test_edge_dock_setting_controls_clamping_after_recovery(self):
         run(HOUSE + """
             local W = F.UI.win

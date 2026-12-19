@@ -195,12 +195,49 @@ local function ensureMaterialPopup()
     materialPopup = w
     UI.materialPopup = w
     w:SetFrameStrata("DIALOG")
+    if w.SetToplevel then
+        w:SetToplevel(true)
+    end
+    w:SetMovable(true)
     w:EnableMouse(true)
     w:SetClampedToScreen(true)
     w.running = false
     w.completed = false
+    w.positioned = false
     if theme then
         theme.panel(w, colors.panel, colors.line)
+        -- Use the same branded shell and violet rule as the main Forever Flip window.
+        theme.box(w, "BACKGROUND", -8, "window")
+    end
+    w.header = CreateFrame("Frame", nil, w)
+    w.header:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -8)
+    w.header:SetPoint("TOPRIGHT", w, "TOPRIGHT", -52, -8)
+    w.header:SetHeight(52)
+    w.header:EnableMouse(true)
+    w.header:RegisterForDrag("LeftButton")
+    w.header:SetScript("OnDragStart", function()
+        w:StartMoving()
+    end)
+    w.header:SetScript("OnDragStop", function()
+        w:StopMovingOrSizing()
+        w.positioned = true
+        local point, _, relPoint, x, y = w:GetPoint(1)
+        if point and x and y and F.db and F.db.settings then
+            F.db.settings.materialPopupPos = { point, relPoint or point, math.floor(x + 0.5), math.floor(y + 0.5) }
+        end
+    end)
+    local headerRule = theme and theme.rect(w.header, "ARTWORK", 0, colors.blue, 0.9)
+    if headerRule and headerRule.SetPoint then
+        headerRule:SetPoint("BOTTOMLEFT", w.header, "BOTTOMLEFT", 4, 0)
+        headerRule:SetPoint("BOTTOMRIGHT", w.header, "BOTTOMRIGHT", -4, 0)
+        headerRule:SetHeight(1)
+        w.headerRule = headerRule
+    end
+    w.headerIcon = w.header:CreateTexture(nil, "ARTWORK")
+    w.headerIcon:SetSize(22, 22)
+    if theme then
+        theme.asset(w.headerIcon, "icon-shopping-bag", 22, 22)
+        w.headerIcon:SetVertexColor(colors.blue[1], colors.blue[2], colors.blue[3])
     end
     w.title = text(w, "GameFontHighlight")
     if theme then
@@ -208,16 +245,16 @@ local function ensureMaterialPopup()
     else
         w.title:SetTextColor(1, 0.82, 0)
     end
-    w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -16)
-    w.title:SetPoint("RIGHT", w, "RIGHT", -58, 0)
+    w.title:SetPoint("TOPLEFT", w.headerIcon, "TOPRIGHT", 10, 1)
+    w.title:SetPoint("RIGHT", w.header, "RIGHT", -6, 0)
     w.subtitle = text(w, "GameFontHighlightSmall")
     if theme then
         w.subtitle:SetFontObject(theme.text("ForeverFlipMaterialSubtitle", 11, colors.muted))
     else
         w.subtitle:SetTextColor(0.7, 0.7, 0.7)
     end
-    w.subtitle:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -7)
-    w.subtitle:SetPoint("RIGHT", w, "RIGHT", -20, 0)
+    w.subtitle:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -5)
+    w.subtitle:SetPoint("RIGHT", w.header, "RIGHT", -6, 0)
     w.rows = {}
     w.close = UI.closeControl(w)
     w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -12)
@@ -264,6 +301,12 @@ local function ensureMaterialPopup()
             w.onQuantity(tonumber(w.quantity:GetText()))
         end
     end)
+    w.quantityIcon = w.quantityBox:CreateTexture(nil, "ARTWORK")
+    w.quantityIcon:SetSize(16, 16)
+    if theme then
+        theme.asset(w.quantityIcon, "icon-package", 16, 16)
+        w.quantityIcon:SetVertexColor(colors.word[1], colors.word[2], colors.word[3])
+    end
     w.close:SetScript("OnClick", function()
         w.running, w.completed = false, false
         if UI.materialRun and UI.materialRun.owner == w.owner then
@@ -285,24 +328,35 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
         end
     end
     local rowHeight = 48
-    local head = options.quantity ~= nil and 136 or 96
-    local foot = 58
+    local head = options.quantity ~= nil and 142 or 102
+    local foot = 66
     local height = math.min(620, head + math.max(1, #rows) * rowHeight + foot)
     local width = 590
     w:SetSize(width, height)
     if UI.scaleWindow then
         UI.scaleWindow(w, width, height)
     end
-    w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    if not w.positioned then
+        local at = F.db and F.db.settings and F.db.settings.materialPopupPos
+        if type(at) == "table" and type(at[3]) == "number" and type(at[4]) == "number" then
+            w:ClearAllPoints()
+            w:SetPoint(at[1] or "CENTER", UIParent, at[2] or at[1] or "CENTER", at[3], at[4])
+            w.positioned = true
+        else
+            w:ClearAllPoints()
+            w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        end
+    end
     w.title:SetText(options.title or L("Buy materials"))
     w.subtitle:SetText(options.subtitle or L("Review the materials, limits and total before buying."))
     w.quantityBox:SetShown(options.quantity ~= nil)
     if options.quantity ~= nil then
         w.quantityLabel:SetText(L("Products"))
         w.quantityBox:ClearAllPoints()
-        w.quantityBox:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -74)
-        w.quantityBox:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -74)
-        w.quantityLabel:SetPoint("LEFT", w.quantityBox, "LEFT", 12, 0)
+        w.quantityBox:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -80)
+        w.quantityBox:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -80)
+        w.quantityIcon:SetPoint("LEFT", w.quantityBox, "LEFT", 12, 0)
+        w.quantityLabel:SetPoint("LEFT", w.quantityIcon, "RIGHT", 8, 0)
         w.quantity:SetText(tostring(options.quantity))
         w.quantity:SetPoint("RIGHT", w.quantityBox, "RIGHT", -10, 0)
     end
@@ -313,6 +367,13 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
             w.rows[i] = r
             if theme then
                 theme.surface(r, i % 2 == 0 and colors.panel2 or colors.panel, colors.hair)
+            end
+            local accent = theme and theme.rect(r, "ARTWORK", 0, colors.blue, 0.65)
+            if accent and accent.SetPoint then
+                r.accent = accent
+                accent:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -1)
+                accent:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 1)
+                accent:SetWidth(2)
             end
             r.icon = r:CreateTexture(nil, "ARTWORK")
             r.icon:SetSize(34, 34)
@@ -361,11 +422,29 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
         end
         r.detail:SetText(detail)
         r.status:SetText("")
+        if r.accent and type(r.accent) ~= "function" and r.accent.SetColorTexture then
+            local color = options.accent or colors.blue
+            r.accent:SetColorTexture(color[1], color[2], color[3], 0.72)
+        end
         r:Show()
     end
     for i = #rows + 1, #w.rows do
         w.rows[i]:Hide()
     end
+    if not w.footerRule or type(w.footerRule) == "function" or not w.footerRule.SetPoint then
+        local footerRule = theme and theme.rect(w, "ARTWORK", 0, colors.line, 0.9)
+        if footerRule and footerRule.SetPoint then
+            w.footerRule = footerRule
+        end
+    end
+    if w.footerRule and type(w.footerRule) ~= "function" and w.footerRule.SetPoint then
+        w.footerRule:ClearAllPoints()
+        w.footerRule:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 20, foot - 4)
+        w.footerRule:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, foot - 4)
+        w.footerRule:SetHeight(1)
+    end
+    w.cancel:SetHeight(32)
+    w.confirm:SetHeight(32)
     w.cancel:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 16)
     w.confirm:SetPoint("RIGHT", w.cancel, "LEFT", -8, 0)
     w.onConfirm = onConfirm
