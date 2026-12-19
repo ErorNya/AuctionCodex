@@ -111,19 +111,22 @@ If you add a game API call, add a fake for it to `mock.lua`, based on behaviour 
 
 ### Prepare a local build
 
-For **Forever Flip 0x36 + Sync 0xAD**, use `3.6.0` for both builds. Start with the two
-repositories side by side. Write the changes since the last stable release under
+**Forever Flip 0x36 + Sync 0xAD** is already tagged `v3.6.0`. Use the next version
+approved by the maintainer for both builds. Start with the two repositories side by
+side. Write the changes since the last stable release under
 `## [Unreleased]` in `CHANGELOG.md`. Put the new version first in
 `ForeverFlip/Data/Changes.lua`, translate each line in `ForeverFlip/Locale/Locale.lua` and add
 the English and Ukrainian highlights under `## EN` and `## UA` in
-`.github/announcements/3.6.0.md`.
+`.github/announcements/<version>.md`. The [0x36 announcement](.github/announcements/3.6.0.md)
+shows the format.
 
 Use separate Python 3.12 environments because the two `requirements-dev.txt` files pin
 different Pillow versions. Start in the addon checkout with its environment active.
 
 ```powershell
-python tools/devflow.py prepare 3.6.0
-python tools/preview_release.py --version 3.6.0 --check
+$version = Read-Host "Approved version without the v prefix"
+python tools/devflow.py prepare $version
+python tools/preview_release.py --version $version --check
 stylua --check ForeverFlip
 python -m pyflakes tools tests
 python tools/build.py --output dist
@@ -151,18 +154,19 @@ Neither command installs, commits, tags, pushes or sends a message.
    [one-time exception for v3.6.0](#unsigned-sync-0xad) has ended.
 2. Commit the matching Sync changes first. Push the tested branch and verify CI for both
    repositories. The release command requires a clean Sync checkout.
-3. From the addon repository, run the release command with the approved version:
+3. From the addon repository, run the release command with the same approved version.
 
-   ```bash
-   python tools/devflow.py release 3.6.0
+   ```powershell
+   $version = Read-Host "Approved version without the v prefix"
+   python tools/devflow.py release $version
    ```
 
    It says what it will do and asks you to type the version again. Then it commits whatever is
    pending (documentation too) with the `-m "text"` message, writes the version into
    `ForeverFlip/ForeverFlip.toc`, `ForeverFlip/Core/Util.lua`, Sync's `foreverflip_sync.py` and the
    documents that name the current version, turns the `Unreleased` notes into
-   a `## [3.6.0] - YYYY-MM-DD` section with its compare link, checks that the package builds,
-   commits `Release 3.6.0` (the hooks test, install and push `main`), tags `v3.6.0`, commits and
+   a `## [X.Y.Z] - YYYY-MM-DD` section with its compare link, checks that the package builds,
+   commits `Release X.Y.Z` (the hooks test, install and push `main`), tags `vX.Y.Z`, commits and
    tags the same version in the Sync repository and pushes it, then pushes the addon tag (the release
    workflow builds the exe from Sync at that tag). It stops before changing anything when the version is older than the current one, the
    tag exists in either repository, the notes are empty, the Sync checkout is missing or has
