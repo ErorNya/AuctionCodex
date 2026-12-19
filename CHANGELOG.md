@@ -7,6 +7,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-19
+
 **Forever Flip 0x36 + Sync 0xAD** brings the changes since 0x34 to the stable channel.
 [Compare the two releases](https://github.com/ErorNya/ForeverFlip/compare/v3.4.0...v3.6.0).
 
@@ -2679,7 +2681,8 @@ First public release.
 - English and Ukrainian interface.
 - Slash commands `/ff`, `/ff diag`, `/ff rescan`, `/ff lang`.
 
-[Unreleased]: ../../compare/v3.6.0-beta.4...HEAD
+[Unreleased]: ../../compare/v3.6.0...HEAD
+[3.6.0]: ../../compare/v3.6.0-beta.4...v3.6.0
 [3.6.0-beta.4]: ../../compare/v3.6.0-beta.3...v3.6.0-beta.4
 [3.6.0-beta.3]: ../../compare/v3.6.0-beta.2...v3.6.0-beta.3
 [3.6.0-beta.2]: ../../compare/v3.6.0-beta.1...v3.6.0-beta.2
