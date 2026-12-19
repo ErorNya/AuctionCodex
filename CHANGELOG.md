@@ -9,6 +9,9 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- **Sync: Get 7 day prices [Beta].** The released Sync has a button under Auction prices that installs
+  seven days of the site's prices for your auction houses, with no account and no visit to the site.
+  Use /reload in game afterwards. Site sign-in is not part of the released Sync for now.
 - **A setup window on the first visit to the auction house, and what is new after each update.**
   Five steps: the release notes, the look (Modern or Classic 3.5, simple or expert mode, window
   size), a trading preset, spending limits and helpers (sniper, deal banner, sound, tooltip prices,
