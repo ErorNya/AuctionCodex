@@ -7,8 +7,18 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+Updating from 3.4: close the game, install, then start it again. A /reload does not load the new
+files. Your journal, stock and price history move over on the first login. Per-item posting rules and
+the craft queue are gone, as announced in 0x36b. Do not go back to 3.4 afterwards: it cannot read
+the new layout and shows an empty history, although the data stays in the file and returns when you
+update again.
+
 ### Fixed
 
+- **Installing over a running game asks for a restart instead of failing.** The game reads an addon's
+  file list only at start, so a /reload after installing ran without the new files and every page
+  broke. Forever Flip now says so once in chat and in a window, starts nothing else, and leaves your
+  saved data as it was. `/ff` repeats the message.
 - **A new Buy materials window for Crafting and Levelling.** Each material has a switch to leave it
   out and a Buy field for the amount, beside what your bags already hold. Pay up to lets a purchase
   go 10% or 25% over the planned price, Buy order picks plan order, cheapest or dearest first, and

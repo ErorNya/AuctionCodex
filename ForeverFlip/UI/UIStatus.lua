@@ -684,7 +684,8 @@ end
 -- display range can be longer, using the full history rings for the chart.
 local HISTORY_DAYS = F.Scan.DAYS
 local theme = UI.theme
-local rgb = theme.rgb
+-- UITheme.lua is a file 3.4 did not have: half-loaded, this one still loads and the restart message shows.
+local rgb = theme and theme.rgb or {}
 local HISTORY_WIDTH, HISTORY_HEIGHT = 798, 704
 local BOOK_ROWS, BOOK_WIDTH, ROW_HEIGHT = 18, 268, 26
 

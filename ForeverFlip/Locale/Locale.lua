@@ -2466,6 +2466,7 @@ T.uk = {
     ["Another auction house action is running. Wait for it to end."] = "Триває інша дія на аукціоні. Дочекайтеся її завершення.",
     ["Nothing to buy: your bags already hold every material of this plan."] = "Нічого купувати: у сумках уже є всі матеріали цього плану.",
     ["Nothing to buy for this plan."] = "Для цього плану нічого купувати.",
+    ["Forever Flip %s was installed while the game ran %s. Exit the game and start it again: /reload does not load the new files. Your saved data is not touched."] = "Forever Flip %s встановлено, коли гра працювала з %s. Вийдіть із гри й запустіть її знову: /reload не завантажує нові файли. Ваші збережені дані не змінено.",
     ["%d of %d materials  ·  up to %s"] = "%d з %d матеріалів  ·  до %s",
     ["Buy order"] = "Порядок купівлі",
     ["Pay up to"] = "Платити до",

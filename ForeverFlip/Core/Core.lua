@@ -733,8 +733,54 @@ local function browseFailed()
     end
 end
 
+-- The Version line of the TOC the game read at start. The game reads an addon's file list only when
+-- it starts: installed over a running game, /reload runs the new files of the old list and misses
+-- the new ones (3.4 had 40 fewer), and every page then failed with a Lua error.
+local function tocVersion()
+    local get = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    if type(get) ~= "function" then
+        return nil
+    end
+    local ok, version = pcall(get, "ForeverFlip", "Version")
+    return ok and type(version) == "string" and version ~= "" and version or nil
+end
+
+-- One message instead of a stream of errors. F.db stays unset, so no event runs and the client writes
+-- the saved data back at logout exactly as it read it.
+local function staleFiles(listed)
+    local L = F.Locale and F.Locale.text or function(s)
+        return s
+    end
+    local text = string.format(
+        L(
+            "Forever Flip %s was installed while the game ran %s. Exit the game and start it again: /reload does not load the new files. Your saved data is not touched."
+        ),
+        tostring(F.version),
+        listed
+    )
+    if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff5a4f" .. text .. "|r")
+    end
+    if StaticPopupDialogs and StaticPopup_Show then
+        StaticPopupDialogs.FOREVERFLIP_RESTART = {
+            text = text,
+            button1 = OKAY or "OK",
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+        }
+        pcall(StaticPopup_Show, "FOREVERFLIP_RESTART")
+    end
+end
+
 local function addonLoaded(addon)
     if addon == "ForeverFlip" then
+        local listed = tocVersion()
+        if listed and F.version and listed ~= F.version then
+            E.staleFiles = listed
+            staleFiles(listed)
+            return
+        end
         -- The client may fail to read the saved file (other Forever addons report it). Starting
         -- empty would overwrite the real file at logout, so the player is asked first.
         E.noSavedData = type(ForeverFlipData) ~= "table"
@@ -1819,5 +1865,9 @@ for _, name in ipairs({ "keyBuy", "keyBuyNext", "keyPost", "keyCancel", "keyScan
 end
 local slash = SlashCmdList.FOREVERFLIP
 SlashCmdList.FOREVERFLIP = function(msg, ...)
+    if E.staleFiles then
+        staleFiles(E.staleFiles)
+        return
+    end
     return F.Log.action("slash /ff " .. tostring(msg), slash, msg, ...)
 end

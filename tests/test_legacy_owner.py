@@ -54,3 +54,43 @@ class LegacyOwner(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaleFileList(unittest.TestCase):
+    def test_installing_over_a_running_game_asks_for_a_restart_and_leaves_the_save(self):
+        from test_addon import HERE, load_lua, toc_files
+        import lupa.lua51 as lupa
+        lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+        load_lua(lua, HERE / "mock.lua")
+        lua.execute("""
+            C_AddOns = { GetAddOnMetadata = function(name, field) return '3.4.0' end }
+            said = {}
+            DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) said[#said + 1] = text end }
+            ForeverFlipData = { schemaVersion = 5, chars = { ['Realm-Me'] = { journal = { { at = 1 } } } } }
+            saved = ForeverFlipData
+        """)
+        for path in toc_files():
+            load_lua(lua, path)
+        out = lua.execute("""
+            fire('ADDON_LOADED', 'ForeverFlip'); fire('PLAYER_LOGIN'); fire('AUCTION_HOUSE_SHOW'); fire('PLAYER_LOGOUT')
+            assert(not ForeverFlip.db, 'nothing starts')
+            assert(ForeverFlipData == saved and saved.schemaVersion == 5 and #saved.chars['Realm-Me'].journal == 1,
+                'the save is written back as it was read')
+            local n = #said
+            SlashCmdList.FOREVERFLIP('')
+            assert(#said == n + 1, '/ff repeats the message')
+            return said[1]
+        """)
+        self.assertIn("3.4.0", out)
+        self.assertIn("Exit the game", out)
+
+    def test_a_matching_file_list_starts_normally(self):
+        from test_addon import HERE, load_lua, toc_files
+        import lupa.lua51 as lupa
+        lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+        load_lua(lua, HERE / "mock.lua")
+        for path in toc_files():
+            load_lua(lua, path)
+        lua.execute("C_AddOns = { GetAddOnMetadata = function() return ForeverFlip.version end }")
+        lua.execute("fire('ADDON_LOADED', 'ForeverFlip')")
+        self.assertTrue(lua.eval("ForeverFlip.db ~= nil"))
