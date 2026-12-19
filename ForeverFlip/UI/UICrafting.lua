@@ -186,18 +186,14 @@ function UI.common.craftSelection(s)
         UI.craftCountRecipe = nil
         UI.craftCount:SetText("")
     end
-    local products = tonumber(UI.craftCount:GetText()) or 0
-    local canCraft = products > 0 and s and s.learned ~= false and plan and plan.crafts > 0
-    local needsItems = false
-    if canCraft then
-        for _, mat in ipairs(plan.materials) do
-            if (mat.buy > 0 and mat.key and mat.maxPrice) or mat.make > 0 then
-                needsItems = true
-                break
-            end
-        end
-    end
-    return plan, needsItems or s and s.learned ~= false and not s.missing and products > (F.Crafting.canMake(s) or 0)
+    -- Buy materials opens the review for any learned recipe with prices: the player sets how many
+    -- to make there. It was greyed when the bags held the plan or the plan did not pay, so neither
+    -- more products nor a single unprofitable craft could be bought.
+    local why = not s and "Select a recipe first."
+        or s.learned == false and "You have not learned this recipe."
+        or s.missing and "A material of this recipe has no price yet."
+        or nil
+    return plan, why == nil, why
 end
 
 function UI.craftStartRun()
@@ -211,7 +207,12 @@ function UI.craftStartRun()
     end
     local crafts, products = requestedCrafts(s)
     if not crafts then
-        return
+        -- A plan that does not pay holds 0 products: start the review at one craft.
+        UI.craftCount:SetText(tostring(math.max(1, s.n or 1)))
+        crafts, products = requestedCrafts(s)
+        if not crafts then
+            return
+        end
     end
     local scope = F.Engine.scope()
     local canMake = F.Crafting.canMake(s) or 0
@@ -267,7 +268,7 @@ function UI.craftStartRun()
                     end
                 end
             end,
-        }, function()
+        }, function(apply)
             local newCrafts, newProducts = requestedCrafts(UI.craftSelected)
             local current = newCrafts and F.Crafting.plan(s.id, UI.craftSelected, newCrafts, { force = true })
             if
@@ -279,7 +280,7 @@ function UI.craftStartRun()
                 F.Engine.notify(L("The materials changed. Check the plan again."))
                 return
             end
-            UI.startMaterialRun("craft", F.Crafting.materialOrder(current))
+            UI.startMaterialRun("craft", apply(F.Crafting.materialOrder(current)))
             UI.refresh()
         end)
     end
@@ -411,7 +412,7 @@ function UI.refreshCrafting()
     )
     UI.craftHideButton.fitWidth() -- the count and the Ukrainian label must stay inside the button
     local s = UI.craftSelected
-    local plan, needsItems = UI.common.craftSelection(s)
+    local plan, canStart, why = UI.common.craftSelection(s)
     UI.craftPlanText.set(s and UI.craftPlanLines(s, plan) or {}, s and ("plan" .. s.id) or "")
     if s then
         UI.craftDetail.setIcon(s.out)
@@ -436,7 +437,7 @@ function UI.refreshCrafting()
                 .. (plan and plan.output and string.format(L("  ·  Output %d"), plan.output) or "")
         )
     end
-    UI.common.materialButton("craft", UI.craftShop, UI.craftStop, needsItems)
+    UI.common.materialButton("craft", UI.craftShop, UI.craftStop, canStart, why)
 end
 
 -- A recipe row's hover, in the look of Forever Flip's item tooltips: the recipe, the Forever Flip

@@ -144,7 +144,7 @@ ForeverFlip.classicWindow(function()
     end
 
     local function refreshCraftSelection(s)
-        local plan, canStart = UI.common.craftSelection(s)
+        local plan, canStart, why = UI.common.craftSelection(s)
         if UI.craftProfOpen then
             local professions = F.Crafting.professions()
             local lines = { L("Learned professions") }
@@ -191,7 +191,7 @@ ForeverFlip.classicWindow(function()
                 L("Material prices: the cheapest of the auction house, a merchant and your own recipes.")
             )
         end
-        UI.common.materialButton("craft", UI.craftShop, UI.craftStop, canStart)
+        UI.common.materialButton("craft", UI.craftShop, UI.craftStop, canStart, why)
     end
 
     function UI.refreshCrafting()

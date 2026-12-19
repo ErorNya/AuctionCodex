@@ -183,10 +183,71 @@ local function clearRun()
 end
 UI.common.clearMaterialRun = clearRun
 
--- A compact confirmation window shared by Crafting and Levelling.  It keeps
--- the purchase plan visible before any auction-house request is sent.
+-- The Buy materials window of Crafting and Levelling, in the main window's look. The player reviews
+-- every material before any auction-house request: which to buy (a switch per row), how many (the
+-- Buy field), how far over the planned price a purchase may go, and in what order. The products
+-- field of Crafting rebuilds the plan. Nothing is bought until Buy materials, and each purchase
+-- still waits for its own Confirm purchase.
 local materialPopup
 local MATERIAL_ROWS = 8
+local ROW_H = 44
+local PADS = { { 0, "Plan price" }, { 0.1, "+10%" }, { 0.25, "+25%" } }
+local ORDERS = { { "list", "Plan order" }, { "cheap", "Cheapest first" }, { "dear", "Dearest first" } }
+
+local function popupSettings()
+    local s = F.db and F.db.settings or {}
+    local pad, order = tonumber(s.materialPricePad) or 0, s.materialOrder
+    local okPad, okOrder = false, false
+    for _, p in ipairs(PADS) do
+        okPad = okPad or p[1] == pad
+    end
+    for _, o in ipairs(ORDERS) do
+        okOrder = okOrder or o[1] == order
+    end
+    return okPad and pad or 0, okOrder and order or "list"
+end
+
+-- A choice of a few buttons, the chosen one drawn as the active tab.
+local function segmented(parent, choices, width, onPick)
+    local seg = { buttons = {} }
+    for i, choice in ipairs(choices) do
+        local b = button(parent, choice[2], width, function()
+            onPick(choice[1])
+        end)
+        b:SetHeight(24)
+        b.value = choice[1]
+        if i > 1 then
+            b:SetPoint("LEFT", seg.buttons[i - 1], "RIGHT", 4, 0)
+        end
+        seg.buttons[i] = b
+    end
+    function seg.select(value)
+        for _, b in ipairs(seg.buttons) do
+            local on = b.value == value
+            if UI.theme and UI.theme.variant then
+                UI.theme.variant(b, on and "tab-active" or "chip")
+            end
+            b.ffOn = on
+        end
+    end
+    return seg
+end
+
+local function switch(parent)
+    local box = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    box:SetSize(40, 20)
+    UI.skin("check", box)
+    return box
+end
+
+local function caption(parent, size, color)
+    local fs = text(parent, "GameFontHighlightSmall")
+    if UI.theme then
+        fs:SetFontObject(UI.theme.text("ForeverFlipMaterial" .. size .. tostring(color), size, color))
+    end
+    fs:SetWordWrap(false)
+    return fs
+end
 
 local function materialRow(w, i)
     local theme, colors = UI.theme, UI.theme and UI.theme.rgb
@@ -194,62 +255,98 @@ local function materialRow(w, i)
     if theme then
         theme.surface(r, i % 2 == 0 and colors.panel2 or colors.panel, colors.hair)
     end
-    local accent = theme and theme.rect(r, "ARTWORK", 0, colors.blue, 0.65)
-    if accent and accent.SetPoint then
-        r.accent = accent
-        accent:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -1)
-        accent:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 1)
-        accent:SetWidth(2)
-    end
+    r.pick = switch(r)
+    r.pick:SetPoint("LEFT", r, "LEFT", 8, 0)
+    r.pick:SetScript("OnClick", function(self)
+        local item = r.item
+        if item then
+            w.skip[item.key] = not self:GetChecked() or nil
+            w.paintRows()
+        end
+    end)
     r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(34, 34)
-    r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
+    r.icon:SetSize(30, 30)
+    r.icon:SetPoint("LEFT", r.pick, "RIGHT", 8, 0)
     r.name = text(r, "GameFontHighlight")
     if theme then
         r.name:SetFontObject(theme.strong("ForeverFlipMaterialRow", 12, colors.white))
     end
     r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, -1)
+    r.name:SetPoint("RIGHT", r, "LEFT", 300, 0)
+    r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
-    r.status = text(r, "GameFontHighlightSmall")
-    if theme then
-        r.status:SetFontObject(theme.text("ForeverFlipMaterialRowStatus", 10, colors.info))
-    else
-        r.status:SetTextColor(0.55, 0.75, 1)
-    end
+    r.detail = caption(r, 11, colors and colors.muted)
+    r.detail:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 1)
+    r.detail:SetPoint("RIGHT", r, "LEFT", 300, 0)
+    r.detail:SetJustifyH("LEFT")
+    r.have = caption(r, 12, colors and colors.soft)
+    r.have:SetPoint("RIGHT", r, "LEFT", 350, 0)
+    r.have:SetJustifyH("RIGHT")
+    r.qty = edit(r, 52)
+    r.qty:SetNumeric(true)
+    r.qty:SetMaxLetters(5)
+    r.qty:SetJustifyH("RIGHT")
+    r.qty:SetPoint("RIGHT", r, "LEFT", 420, 0)
+    r.qty:SetScript("OnTextChanged", function(self, user)
+        local item = r.item
+        if user and item then
+            local n = tonumber(self:GetText())
+            w.amount[item.key] = n and math.floor(n) or 0
+            w.paintTotals()
+        end
+    end)
+    r.total = caption(r, 12, colors and colors.white)
+    r.total:SetPoint("RIGHT", r, "RIGHT", -96, 0)
+    r.total:SetJustifyH("RIGHT")
+    r.status = caption(r, 10, colors and colors.info)
     r.status:SetPoint("RIGHT", r, "RIGHT", -10, 0)
     r.status:SetJustifyH("RIGHT")
-    r.status:SetWordWrap(false)
-    r.name:SetPoint("RIGHT", r.status, "LEFT", -8, 0)
-    r.detail = text(r, "GameFontHighlightSmall")
-    if theme then
-        r.detail:SetFontObject(theme.text("ForeverFlipMaterialRowDetail", 11, colors.muted))
-    else
-        r.detail:SetTextColor(0.7, 0.7, 0.7)
-    end
-    r.detail:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 10, 1)
-    r.detail:SetPoint("RIGHT", r.status, "LEFT", -8, 0)
-    r.detail:SetWordWrap(false)
+    r.status:SetWidth(80)
     return r
 end
 
-local function fillMaterialRow(r, item, product, color)
-    r.icon:SetTexture(icon(item.id))
-    r.name:SetText(item.name or U.itemInfo(item.id) or string.format(L("Item %d"), item.id))
+-- A material as the player set it: its amount, its price limit with the allowance, or nil when
+-- switched off or set to zero.
+local function adjusted(w, item)
+    if w.skip[item.key] then
+        return nil
+    end
+    local qty = w.amount[item.key] or item.qty
+    if not qty or qty <= 0 then
+        return nil
+    end
+    local copy = {}
+    for k, v in pairs(item) do
+        copy[k] = v
+    end
     local unit = item.max or item.unit
-    local total = item.total or item.cost or unit and unit * item.qty
-    local detail = string.format(
-        L("Buy %d  ·  %s each  ·  %s total"),
-        item.qty,
-        unit and U.money(unit) or "?",
-        total and U.money(total) or "?"
-    )
-    if product then
-        detail = detail .. "  ·  " .. string.format(L("for %s"), product)
+    copy.qty = qty
+    copy.max = unit and math.floor(unit * (1 + w.pad) + 0.5) or nil
+    local planned = item.total or item.cost or unit and unit * item.qty
+    copy.total = planned and item.qty > 0 and math.floor(planned / item.qty * qty * (1 + w.pad) + 0.5) or nil
+    copy.cost = nil
+    return copy
+end
+
+local function applyChoices(w, list)
+    local out = {}
+    for _, item in ipairs(list or {}) do
+        local copy = item and item.key and adjusted(w, item)
+        if copy then
+            out[#out + 1] = copy
+        end
     end
-    r.detail:SetText(detail)
-    if color and r.accent and type(r.accent) ~= "function" and r.accent.SetColorTexture then
-        r.accent:SetColorTexture(color[1], color[2], color[3], 0.72)
+    if w.order ~= "list" then
+        local dear = w.order == "dear"
+        table.sort(out, function(a, b)
+            local x, y = a.total or 0, b.total or 0
+            if x == y then
+                return (a.id or 0) < (b.id or 0)
+            end
+            return dear and x > y or not dear and x < y
+        end)
     end
+    return out
 end
 
 local function ensureMaterialPopup()
@@ -267,18 +364,19 @@ local function ensureMaterialPopup()
     w:SetMovable(true)
     w:EnableMouse(true)
     w:SetClampedToScreen(true)
-    w.running = false
-    w.completed = false
-    w.positioned = false
+    w.running, w.completed, w.positioned = false, false, false
+    w.skip, w.amount, w.items, w.offset, w.visible = {}, {}, {}, 0, 0
+    w.pad, w.order = popupSettings()
     if theme then
         theme.panel(w, colors.panel, colors.line)
-        -- Use the same branded shell and violet rule as the main Forever Flip window.
         theme.box(w, "BACKGROUND", -8, "window")
     end
+
+    -- Header: icon, title, the plan in one line, close. Dragging it moves the window.
     w.header = CreateFrame("Frame", nil, w)
     w.header:SetPoint("TOPLEFT", w, "TOPLEFT", 12, -8)
     w.header:SetPoint("TOPRIGHT", w, "TOPRIGHT", -52, -8)
-    w.header:SetHeight(52)
+    w.header:SetHeight(50)
     w.header:EnableMouse(true)
     w.header:RegisterForDrag("LeftButton")
     w.header:SetScript("OnDragStart", function()
@@ -292,16 +390,14 @@ local function ensureMaterialPopup()
             F.db.settings.materialPopupPos = { point, relPoint or point, math.floor(x + 0.5), math.floor(y + 0.5) }
         end
     end)
-    local headerRule = theme and theme.rect(w.header, "ARTWORK", 0, colors.blue, 0.9)
-    if headerRule and headerRule.SetPoint then
-        headerRule:SetPoint("BOTTOMLEFT", w.header, "BOTTOMLEFT", 4, 0)
-        headerRule:SetPoint("BOTTOMRIGHT", w.header, "BOTTOMRIGHT", -4, 0)
-        headerRule:SetHeight(1)
-        w.headerRule = headerRule
+    local rule = theme and theme.rect(w.header, "ARTWORK", 0, colors.blue, 0.9)
+    if rule and rule.SetPoint then
+        rule:SetPoint("BOTTOMLEFT", w.header, "BOTTOMLEFT", 4, 0)
+        rule:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -16, -58)
+        rule:SetHeight(1)
     end
     w.headerIcon = w.header:CreateTexture(nil, "ARTWORK")
     w.headerIcon:SetSize(22, 22)
-    -- Without a point the icon sat at the window's centre and pushed the title into the corner.
     w.headerIcon:SetPoint("TOPLEFT", w.header, "TOPLEFT", 8, -6)
     if theme then
         theme.asset(w.headerIcon, "icon-shopping-bag", 22, 22)
@@ -317,30 +413,135 @@ local function ensureMaterialPopup()
     w.title:SetPoint("RIGHT", w.header, "RIGHT", -6, 0)
     w.title:SetJustifyH("LEFT")
     w.title:SetWordWrap(false)
-    w.subtitle = text(w, "GameFontHighlightSmall")
-    if theme then
-        w.subtitle:SetFontObject(theme.text("ForeverFlipMaterialSubtitle", 11, colors.muted))
-    else
-        w.subtitle:SetTextColor(0.7, 0.7, 0.7)
-    end
+    w.subtitle = caption(w, 11, colors and colors.muted)
     w.subtitle:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -5)
     w.subtitle:SetPoint("RIGHT", w.header, "RIGHT", -6, 0)
     w.subtitle:SetJustifyH("LEFT")
-    w.subtitle:SetWordWrap(false)
-    w.rows, w.offset = {}, 0
-    -- The list shows MATERIAL_ROWS rows and scrolls the rest with the addon's own bar, because a
-    -- long Levelling plan (14 materials for Enchanting) ran past the window's bottom edge.
+    w.close = UI.closeControl(w)
+    w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -12)
+
+    -- Products (Crafting): the field and steps of 1 and 10.
+    w.quantityBox = CreateFrame("Frame", nil, w, theme and nil or "InsetFrameTemplate")
+    if theme then
+        theme.surface(w.quantityBox, colors.panel2, colors.line)
+    end
+    w.quantityBox:SetHeight(34)
+    w.quantityIcon = w.quantityBox:CreateTexture(nil, "ARTWORK")
+    w.quantityIcon:SetSize(16, 16)
+    w.quantityIcon:SetPoint("LEFT", w.quantityBox, "LEFT", 12, 0)
+    if theme then
+        theme.asset(w.quantityIcon, "icon-package", 16, 16)
+        w.quantityIcon:SetVertexColor(colors.word[1], colors.word[2], colors.word[3])
+    end
+    w.quantityLabel = caption(w.quantityBox, 11, colors and colors.muted)
+    w.quantityLabel:SetPoint("LEFT", w.quantityIcon, "RIGHT", 8, 0)
+    w.quantity = edit(w.quantityBox, 64)
+    w.quantity:SetNumeric(true)
+    w.quantity:SetMaxLetters(5)
+    w.quantity:SetJustifyH("CENTER")
+    w.quantity:SetScript("OnTextChanged", function(_, user)
+        if user and w.onQuantity then
+            w.onQuantity(tonumber(w.quantity:GetText()))
+        end
+    end)
+    local function step(by)
+        if w.running then
+            return
+        end
+        local n = math.max(1, (tonumber(w.quantity:GetText()) or 0) + by)
+        w.quantity:SetText(tostring(n))
+        if w.onQuantity then
+            w.onQuantity(n)
+        end
+    end
+    w.steps = {}
+    local anchor
+    for i, by in ipairs({ 10, 1, -1, -10 }) do
+        local b = button(w.quantityBox, by > 0 and ("+" .. by) or tostring(by), 40, function()
+            step(by)
+        end)
+        b:SetHeight(24)
+        if anchor then
+            b:SetPoint("RIGHT", anchor, "LEFT", i == 3 and -78 or -4, 0)
+        else
+            b:SetPoint("RIGHT", w.quantityBox, "RIGHT", -8, 0)
+        end
+        anchor = b
+        w.steps[by] = b
+    end
+    w.quantity:SetPoint("RIGHT", w.steps[1], "LEFT", -7, 0)
+
+    -- Options: how far over the planned price, and in what order.
+    w.optionsBox = CreateFrame("Frame", nil, w)
+    w.optionsBox:SetHeight(28)
+    w.padLabel = caption(w.optionsBox, 11, colors and colors.muted)
+    w.padLabel:SetPoint("LEFT", w.optionsBox, "LEFT", 0, 0)
+    w.padLabel:SetText(UI.theme and UI.theme.caps(L("Pay up to")) or L("Pay up to"))
+    w.padSeg = segmented(w.optionsBox, PADS, 70, function(value)
+        w.pad = value
+        if F.db and F.db.settings then
+            F.db.settings.materialPricePad = value
+        end
+        w.padSeg.select(value)
+        w.paintRows()
+    end)
+    w.padSeg.buttons[1]:SetPoint("LEFT", w.padLabel, "RIGHT", 10, 0)
+    w.orderSeg = segmented(w.optionsBox, ORDERS, 92, function(value)
+        w.order = value
+        if F.db and F.db.settings then
+            F.db.settings.materialOrder = value
+        end
+        w.orderSeg.select(value)
+    end)
+    w.orderSeg.buttons[1]:SetPoint("RIGHT", w.orderSeg.buttons[2], "LEFT", -4, 0)
+    w.orderSeg.buttons[2]:ClearAllPoints()
+    w.orderSeg.buttons[2]:SetPoint("RIGHT", w.orderSeg.buttons[3], "LEFT", -4, 0)
+    w.orderSeg.buttons[3]:SetPoint("RIGHT", w.optionsBox, "RIGHT", 0, 0)
+    w.orderLabel = caption(w.optionsBox, 11, colors and colors.muted)
+    w.orderLabel:SetPoint("RIGHT", w.orderSeg.buttons[1], "LEFT", -10, 0)
+    w.orderLabel:SetText(UI.theme and UI.theme.caps(L("Buy order")) or L("Buy order"))
+
+    -- The list's head: the switch that turns every row on or off, and the column names.
+    w.listHead = CreateFrame("Frame", nil, w)
+    w.listHead:SetHeight(26)
+    if theme then
+        theme.surface(w.listHead, colors.head, colors.line)
+    end
+    w.all = switch(w.listHead)
+    w.all:SetPoint("LEFT", w.listHead, "LEFT", 8, 0)
+    w.all:SetScript("OnClick", function(self)
+        local on = self:GetChecked() and true or false
+        for _, item in ipairs(w.items) do
+            w.skip[item.key] = not on or nil
+        end
+        w.paintRows()
+    end)
+    local function head(label, x, justify)
+        local fs = caption(w.listHead, 10, colors and colors.muted)
+        fs:SetText(UI.theme and UI.theme.caps(L(label)) or L(label))
+        fs:SetJustifyH(justify)
+        if justify == "LEFT" then
+            fs:SetPoint("LEFT", w.listHead, "LEFT", x, 0)
+        else
+            fs:SetPoint("RIGHT", w.listHead, "LEFT", x, 0)
+        end
+        return fs
+    end
+    head("Material", 104, "LEFT")
+    head("Have", 350, "RIGHT")
+    head("Buy", 420, "RIGHT")
+    w.totalHead = head("Total", 0, "RIGHT")
+
+    -- The rows scroll with the addon's own bar and the mouse wheel.
     w.listAnchor = CreateFrame("Frame", nil, w)
     w.listAnchor:SetSize(1, 1)
     local function scrollTo(offset)
-        local most = math.max(0, #(w.items or {}) - (w.visible or 0))
+        local most = math.max(0, #w.items - w.visible)
         w.offset = math.max(0, math.min(most, math.floor(offset or 0)))
-        if w.paintRows then
-            w.paintRows()
-        end
+        w.paintRows()
     end
     local function wheel(_, delta)
-        scrollTo((w.offset or 0) - (delta or 0))
+        scrollTo(w.offset - (delta or 0))
     end
     w.scrollTo = scrollTo
     w.bar = UI.scrollBar(w, w.listAnchor, 100, scrollTo, wheel)
@@ -349,8 +550,16 @@ local function ensureMaterialPopup()
         w:EnableMouseWheel(true)
     end
     w:SetScript("OnMouseWheel", wheel)
-    w.close = UI.closeControl(w)
-    w.close:SetPoint("TOPRIGHT", w, "TOPRIGHT", -12, -12)
+    w.rows = {}
+    w.emptyNote = caption(w, 12, colors and colors.muted)
+    w.emptyNote:SetWordWrap(true)
+    w.emptyNote:SetJustifyH("LEFT")
+
+    -- Footer: what the switches add up to against the gold in the bags, then the actions.
+    w.summary = caption(w, 12, colors and colors.white)
+    w.summary:SetJustifyH("LEFT")
+    w.wallet = caption(w, 11, colors and colors.muted)
+    w.wallet:SetJustifyH("LEFT")
     w.cancel = button(w, "Cancel", 120, function()
         w.running, w.completed = false, false
         if UI.materialRun and UI.materialRun.owner == w.owner then
@@ -362,43 +571,17 @@ local function ensureMaterialPopup()
         if w.running then
             UI.materialRunStep(w.owner)
         elseif w.onConfirm then
-            w.onConfirm()
+            w.onConfirm(function(list)
+                return applyChoices(w, list)
+            end)
         end
         if UI.materialRun and UI.materialRun.owner == w.owner then
             w.running, w.completed = true, false
         end
-        if w.syncRun then
-            w.syncRun()
-        end
+        w.syncRun()
     end)
     if theme then
         theme.variant(w.confirm, "primary", true)
-    end
-    w.quantityBox = CreateFrame("Frame", nil, w, theme and nil or "InsetFrameTemplate")
-    if theme then
-        theme.surface(w.quantityBox, colors.panel2, colors.line)
-    end
-    w.quantityBox:SetHeight(34)
-    w.quantityLabel = text(w.quantityBox, "GameFontHighlightSmall")
-    if theme then
-        w.quantityLabel:SetFontObject(theme.text("ForeverFlipMaterialQuantity", 11, colors.muted))
-    else
-        w.quantityLabel:SetTextColor(0.7, 0.7, 0.7)
-    end
-    w.quantity = edit(w.quantityBox, 70)
-    w.quantity:SetNumeric(true)
-    w.quantity:SetMaxLetters(5)
-    w.quantity:SetJustifyH("RIGHT")
-    w.quantity:SetScript("OnTextChanged", function(_, user)
-        if user and w.onQuantity then
-            w.onQuantity(tonumber(w.quantity:GetText()))
-        end
-    end)
-    w.quantityIcon = w.quantityBox:CreateTexture(nil, "ARTWORK")
-    w.quantityIcon:SetSize(16, 16)
-    if theme then
-        theme.asset(w.quantityIcon, "icon-package", 16, 16)
-        w.quantityIcon:SetVertexColor(colors.word[1], colors.word[2], colors.word[3])
     end
     w.close:SetScript("OnClick", function()
         w.running, w.completed = false, false
@@ -407,76 +590,63 @@ local function ensureMaterialPopup()
         end
         w:Hide()
     end)
-    return w
-end
+    w.statusOf = false
 
-local function paintMaterialPopup(owner, items, options, onConfirm)
-    local w = ensureMaterialPopup()
-    local theme, colors = UI.theme, UI.theme and UI.theme.rgb
-    options = options or {}
-    local rows = {}
-    for _, item in ipairs(items or {}) do
-        if item and item.id and item.qty and item.qty > 0 then
-            rows[#rows + 1] = item
+    function w.paintTotals()
+        local chosen = applyChoices(w, w.items)
+        local total = 0
+        for _, item in ipairs(chosen) do
+            total = total + (item.total or 0)
+        end
+        local gold = GetMoney and GetMoney() or 0
+        w.summary:SetText(
+            string.format(L("%d of %d materials  ·  up to %s"), #chosen, #w.items, U.money(math.floor(total + 0.5)))
+        )
+        local short = total > gold
+        w.wallet:SetText(
+            (short and UI.C.bad or "")
+                .. string.format(L("Your gold: %s"), U.money(gold))
+                .. (short and ("  ·  " .. L("not enough for all of it")) or "")
+                .. (short and "|r" or "")
+        )
+        w.chosen = #chosen
+        local every = #chosen == #w.items and #w.items > 0
+        w.all:SetChecked(every)
+        if not w.running and not w.completed then
+            w.confirm:SetEnabled(#chosen > 0 and F.AH.isOpen() and not F.Trade.busy() or false)
         end
     end
-    local rowHeight = 48
-    local head = options.quantity ~= nil and 142 or 102
-    local foot = 66
-    local visible = math.min(#rows, MATERIAL_ROWS)
-    local listHeight = math.max(1, visible) * rowHeight
-    local height = head + listHeight + foot
-    local width = 590
-    w:SetSize(width, height)
-    if UI.scaleWindow then
-        UI.scaleWindow(w, width, height)
-    end
-    if not w.positioned then
-        local at = F.db and F.db.settings and F.db.settings.materialPopupPos
-        if type(at) == "table" and type(at[3]) == "number" and type(at[4]) == "number" then
-            w:ClearAllPoints()
-            w:SetPoint(at[1] or "CENTER", UIParent, at[2] or at[1] or "CENTER", at[3], at[4])
-            w.positioned = true
-        else
-            w:ClearAllPoints()
-            w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        end
-    end
-    w.title:SetText(options.title or L("Buy materials"))
-    w.subtitle:SetText(options.subtitle or L("Review the materials, limits and total before buying."))
-    w.quantityBox:SetShown(options.quantity ~= nil)
-    if options.quantity ~= nil then
-        w.quantityLabel:SetText(L("Products"))
-        w.quantityBox:ClearAllPoints()
-        w.quantityBox:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -80)
-        w.quantityBox:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -80)
-        w.quantityIcon:SetPoint("LEFT", w.quantityBox, "LEFT", 12, 0)
-        w.quantityLabel:SetPoint("LEFT", w.quantityIcon, "RIGHT", 8, 0)
-        w.quantity:SetText(tostring(options.quantity))
-        w.quantity:SetPoint("RIGHT", w.quantityBox, "RIGHT", -10, 0)
-    end
-    w.items, w.visible, w.product = rows, visible, options.product or false
-    w.accentColor = options.accent or colors and colors.blue or false
-    w.listAnchor:ClearAllPoints()
-    w.listAnchor:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -30, -head)
-    w.bar.resize(listHeight)
-    for i = #w.rows + 1, visible do
-        w.rows[i] = materialRow(w, i)
-    end
-    for i, r in ipairs(w.rows) do
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", w, "TOPLEFT", 24, -head - (i - 1) * rowHeight)
-        r:SetPoint("TOPRIGHT", w, "TOPRIGHT", -36, -head - (i - 1) * rowHeight)
-        r:SetHeight(rowHeight - 4)
-    end
-    w.paintRows = function()
+
+    function w.paintRows()
         local most = math.max(0, #w.items - w.visible)
-        w.offset = math.max(0, math.min(most, w.offset or 0))
+        w.offset = math.max(0, math.min(most, w.offset))
+        local busy = w.running or w.completed
         for i, r in ipairs(w.rows) do
             local index = w.offset + i
             local item = i <= w.visible and w.items[index]
+            r.item = item or false
             if item then
-                fillMaterialRow(r, item, w.product, w.accentColor)
+                local on = not w.skip[item.key]
+                -- A running list already carries the chosen limits.
+                local copy = not busy and adjusted(w, item) or item
+                local unit = copy.max or item.max or item.unit
+                r.icon:SetTexture(icon(item.id))
+                r.icon:SetDesaturated(not on)
+                r.name:SetText(item.name or U.itemInfo(item.id) or string.format(L("Item %d"), item.id))
+                r.name:SetAlpha(on and 1 or 0.45)
+                r.detail:SetText(
+                    string.format(L("%s each"), unit and U.money(unit) or "?")
+                        .. (w.product and ("  ·  " .. string.format(L("for %s"), w.product)) or "")
+                )
+                r.have:SetText(tostring(F.Crafting.have and F.Crafting.have(item.id) or 0))
+                local amount = w.amount[item.key] or item.qty
+                if r.qty:GetText() ~= tostring(amount) then
+                    r.qty:SetText(tostring(amount))
+                end
+                r.qty:SetEnabled(on and not busy)
+                r.pick:SetChecked(on)
+                r.pick:SetEnabled(not busy)
+                r.total:SetText(on and copy.total and U.money(copy.total) or "—")
                 r.status:SetText(w.statusOf and w.statusOf(index, item) or "")
                 r:Show()
             else
@@ -484,28 +654,109 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
             end
         end
         w.bar.update(w.offset, #w.items, w.visible)
+        w.paintTotals()
     end
-    w.offset = 0
-    w.statusOf = false
-    w.paintRows()
-    if not w.footerRule or type(w.footerRule) == "function" or not w.footerRule.SetPoint then
-        local footerRule = theme and theme.rect(w, "ARTWORK", 0, colors.line, 0.9)
-        if footerRule and footerRule.SetPoint then
-            w.footerRule = footerRule
+    return w
+end
+
+local function paintMaterialPopup(owner, items, options, onConfirm)
+    local w = ensureMaterialPopup()
+    options = options or {}
+    local rows = {}
+    for _, item in ipairs(items or {}) do
+        if item and item.id and item.key and item.qty and item.qty > 0 then
+            rows[#rows + 1] = item
         end
     end
-    if w.footerRule and type(w.footerRule) ~= "function" and w.footerRule.SetPoint then
-        w.footerRule:ClearAllPoints()
-        w.footerRule:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 20, foot - 4)
-        w.footerRule:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, foot - 4)
-        w.footerRule:SetHeight(1)
+    if w.owner ~= owner or w.planKey ~= (options.title or "") then
+        -- Another plan: its own switches and amounts.
+        w.skip, w.amount = {}, {}
     end
+    w.planKey = options.title or ""
+    w.amount = {}
+    local hasQuantity = options.quantity ~= nil
+    local top = 66
+    w.quantityBox:SetShown(hasQuantity)
+    if hasQuantity then
+        w.quantityBox:ClearAllPoints()
+        w.quantityBox:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -top)
+        w.quantityBox:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -top)
+        w.quantityLabel:SetText(L("Products"))
+        w.quantity:SetText(tostring(options.quantity))
+        top = top + 42
+    end
+    w.optionsBox:ClearAllPoints()
+    w.optionsBox:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -top)
+    w.optionsBox:SetPoint("TOPRIGHT", w, "TOPRIGHT", -20, -top)
+    top = top + 36
+    w.listHead:ClearAllPoints()
+    w.listHead:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -top)
+    w.listHead:SetPoint("TOPRIGHT", w, "TOPRIGHT", -34, -top)
+    w.totalHead:ClearAllPoints()
+    w.totalHead:SetPoint("RIGHT", w.listHead, "RIGHT", -96, 0)
+    top = top + 30
+    local visible = math.min(#rows, MATERIAL_ROWS)
+    local listHeight = math.max(1, visible) * ROW_H
+    local foot = 78
+    local width, height = 660, top + listHeight + foot
+    w:SetSize(width, height)
+    if UI.scaleWindow then
+        UI.scaleWindow(w, width, height)
+    end
+    if not w.positioned then
+        local at = F.db and F.db.settings and F.db.settings.materialPopupPos
+        w:ClearAllPoints()
+        if type(at) == "table" and type(at[3]) == "number" and type(at[4]) == "number" then
+            w:SetPoint(at[1] or "CENTER", UIParent, at[2] or at[1] or "CENTER", at[3], at[4])
+            w.positioned = true
+        else
+            w:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        end
+    end
+    w.title:SetText(options.title or L("Buy materials"))
+    w.subtitle:SetText(options.subtitle or L("Review the materials, limits and total before buying."))
+    w.items, w.visible, w.product = rows, visible, options.product or false
+    w.pad, w.order = popupSettings()
+    w.padSeg.select(w.pad)
+    w.orderSeg.select(w.order)
+    w.listAnchor:ClearAllPoints()
+    w.listAnchor:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -26, -top)
+    w.bar.resize(listHeight)
+    for i = #w.rows + 1, visible do
+        w.rows[i] = materialRow(w, i)
+    end
+    for i, r in ipairs(w.rows) do
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", w, "TOPLEFT", 20, -top - (i - 1) * ROW_H)
+        r:SetPoint("TOPRIGHT", w, "TOPRIGHT", -34, -top - (i - 1) * ROW_H)
+        r:SetHeight(ROW_H - 4)
+    end
+    w.emptyNote:ClearAllPoints()
+    w.emptyNote:SetPoint("TOPLEFT", w, "TOPLEFT", 28, -top - 12)
+    w.emptyNote:SetPoint("RIGHT", w, "RIGHT", -28, 0)
+    w.emptyNote:SetText(
+        #rows == 0
+                and string.format(
+                    L("Your bags already hold every material for %d products. Raise the number to buy for more."),
+                    tonumber(options.quantity) or 0
+                )
+            or ""
+    )
+    w.emptyNote:SetShown(#rows == 0)
+    w.summary:ClearAllPoints()
+    w.summary:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 24, 40)
+    w.summary:SetPoint("RIGHT", w.confirm, "LEFT", -12, 0)
+    w.wallet:ClearAllPoints()
+    w.wallet:SetPoint("TOPLEFT", w.summary, "BOTTOMLEFT", 0, -5)
+    w.wallet:SetPoint("RIGHT", w.confirm, "LEFT", -12, 0)
     w.cancel:SetHeight(32)
     w.confirm:SetHeight(32)
-    w.cancel:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 16)
+    w.cancel:ClearAllPoints()
+    w.cancel:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 20)
+    w.confirm:ClearAllPoints()
     w.confirm:SetPoint("RIGHT", w.cancel, "LEFT", -8, 0)
     w.onConfirm = onConfirm
-    w.onQuantity = options.onQuantity
+    w.onQuantity = options.onQuantity or false
     w.owner = owner
     if not UI.materialRun or UI.materialRun.owner ~= owner then
         w.running, w.completed = false, false
@@ -513,17 +764,13 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
     end
     w.currentOptions = options
     w.updateItems = function(nextItems, nextOptions)
-        nextOptions = nextOptions or {}
         local merged = {}
         for key, value in pairs(w.currentOptions or {}) do
             merged[key] = value
         end
-        for key, value in pairs(nextOptions) do
+        for key, value in pairs(nextOptions or {}) do
             merged[key] = value
         end
-        -- Keep the same callbacks and the current quantity editor while the
-        -- material rows are repainted after a quantity change.
-        merged.onConfirm = nil
         local quantity = w.quantity:GetText()
         local updated = paintMaterialPopup(owner, nextItems, merged, onConfirm)
         if merged.quantity ~= nil and quantity ~= "" then
@@ -531,14 +778,17 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
         end
         return updated
     end
+    w.offset, w.statusOf = 0, false
     w.syncRun = function()
         if not w:IsShown() then
             return
         end
         local run = UI.materialRun
+        local stepping = false
         if run and run.owner == w.owner then
             w.running, w.completed = true, false
-            w.items = run.items
+            w.items, w.skip, w.amount = run.items, {}, {}
+            w.visible = math.min(#w.items, MATERIAL_ROWS)
             local current = run.items[run.i]
             local label, enabled = L("Buy materials"), false
             if current then
@@ -561,13 +811,9 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
                 label = L("Completed")
             end
             w.confirm:SetText(label)
-            w.quantity:SetEnabled(not w.running)
             w.confirm:SetEnabled(
-                (
-                    (enabled and F.AH.isOpen() and not F.Trade.busy())
-                    or current and current.op and current.op.state == "quoted"
-                )
-                        and true
+                (enabled and F.AH.isOpen() and not F.Trade.busy())
+                    or (current and current.op and current.op.state == "quoted")
                     or false
             )
             w.statusOf = function(index, item)
@@ -579,33 +825,40 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
                     or item.deal and L("ready")
                     or L("queued")
             end
-            -- Keep the material being bought in view while the run moves down the list.
             if run.i > w.offset + w.visible then
                 w.offset = run.i - w.visible
             elseif run.i <= w.offset then
                 w.offset = math.max(0, run.i - 1)
             end
-            w.paintRows()
+            stepping = true
         elseif w.completed then
-            w.completed = true
-            w.quantity:SetEnabled(false)
             w.confirm:SetText(L("Completed"))
             w.confirm:SetEnabled(false)
             w.statusOf = function()
                 return L("bought")
             end
-            w.paintRows()
+            stepping = true
         elseif w.running then
             w.running = false
-            w.quantity:SetEnabled(true)
             w.confirm:SetText(L("Buy materials"))
-            w.confirm:SetEnabled(false)
         else
-            -- A popup can be opened again after Stop or after a completed run. Re-enable its
-            -- initial action instead of leaving the disabled state from the previous run behind.
-            w.quantity:SetEnabled(true)
             w.confirm:SetText(L("Buy materials"))
-            w.confirm:SetEnabled(F.AH.isOpen() and not F.Trade.busy())
+        end
+        local busy = w.running or w.completed
+        w.quantity:SetEnabled(not busy)
+        for _, b in pairs(w.steps) do
+            b:SetEnabled(not busy)
+        end
+        for _, seg in ipairs({ w.padSeg, w.orderSeg }) do
+            for _, b in ipairs(seg.buttons) do
+                b:SetEnabled(not busy)
+            end
+        end
+        w.all:SetEnabled(not busy)
+        w.paintRows()
+        if stepping then
+            -- paintTotals leaves the run's own button state alone.
+            return
         end
     end
     w:Show()
@@ -614,7 +867,9 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
 end
 
 function UI.showMaterialPopup(owner, items, options, onConfirm)
-    if not items or not items[1] then
+    -- With a products field the review opens even when the bags hold everything: raising the
+    -- number is how the player buys for more crafts.
+    if not items or not items[1] and not (options and options.quantity ~= nil) then
         F.Engine.notify("craft_nothing")
         return nil
     end
@@ -805,7 +1060,7 @@ function UI.materialRunStep(owner)
     UI.refresh()
 end
 
-function UI.common.materialButton(owner, button, stop, canStart)
+function UI.common.materialButton(owner, button, stop, canStart, reason)
     local it, run = UI.materialRunCurrent(owner)
     local label = L("Buy materials")
     if it then
@@ -834,7 +1089,8 @@ function UI.common.materialButton(owner, button, stop, canStart)
     if not enabled and not it then
         why = not F.AH.isOpen() and "Open the auction house to buy materials."
             or F.Trade.busy() and "Another auction house action is running. Wait for it to end."
-            or "Nothing to buy: your bags already hold every material of this plan."
+            or reason
+            or "Nothing to buy for this plan."
     end
     button.ffDisabledWhy = why
     if not button.ffWhyHooked then

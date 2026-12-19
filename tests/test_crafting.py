@@ -484,7 +484,7 @@ class CraftPlanTests(unittest.TestCase):
         UI.craftTable.rows[1]:Click()
         local summary=UI.craftPlanText.full()
         assert(summary:find('0 crafts') and summary:find('Linen Cloth') and summary:find('cheapest materials'),summary)
-        assert(not UI.craftShop:IsEnabled(), 'nothing pays and no products were asked for')
+        assert(UI.craftShop:IsEnabled(), 'a plan that does not pay can still be reviewed and bought')
         UI.craftCount:SetText('4'); UI.refreshCrafting()
         assert(UI.craftShop:IsEnabled(), 'more products than pay can still be bought, after a question')
         UI.craftShop:Click()
@@ -506,13 +506,16 @@ class CraftPlanTests(unittest.TestCase):
         assert(not UI.craftShop:IsEnabled())
         """)
 
-    def test_all_materials_held_leaves_nothing_to_buy(self):
+    def test_all_materials_held_still_lets_the_player_buy_for_more(self):
         run(self.PLAN + """
         putBag(0,1,10,250)
         local UI=F.UI
         UI.show('crafting')
         UI.craftTable.rows[1]:Click()
-        assert(not UI.craftShop:IsEnabled())
+        assert(UI.craftShop:IsEnabled(), 'the review opens to raise the number')
+        UI.craftShop:Click()
+        local popup = UI.materialPopup
+        assert(popup and popup:IsShown() and #popup.items == 0 and not popup.confirm:IsEnabled())
         """)
 
     def test_the_page_shows_the_plan(self):

@@ -9,11 +9,15 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
-- **The Buy materials window fits on screen.** A long Levelling plan, such as 14 materials for
-  Enchanting, scrolls inside the window instead of running past its bottom edge, and the title sits
-  beside its icon again.
-- **A greyed Buy materials button says why.** Hover it to see whether the auction house is closed,
-  another purchase is running, or your bags already hold every material of the plan.
+- **A new Buy materials window for Crafting and Levelling.** Each material has a switch to leave it
+  out and a Buy field for the amount, beside what your bags already hold. Pay up to lets a purchase
+  go 10% or 25% over the planned price, Buy order picks plan order, cheapest or dearest first, and
+  both are remembered. Crafting adds steps of 1 and 10 for the products. The footer adds up what is
+  switched on against your gold. A long plan scrolls inside the window.
+- **Buy materials opens for any learned recipe with prices.** You can buy for more crafts when your
+  bags already hold the plan, or for a recipe that does not pay right now. A greyed button says why
+  when you hover it: the auction house is closed, another purchase is running, or the recipe is not
+  learned or has a material without a price.
 - **Buy on and Sell on follow the Buy time chart.** When the site's pattern knows only the weekday,
   the panel names the chart's cheapest and dearest hours instead of Any time.
 - **An empty Sales chart explains Est./day.** When no sale was counted in the range, the chart says

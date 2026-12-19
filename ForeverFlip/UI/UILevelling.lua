@@ -94,8 +94,8 @@ function UI.common.buyLevelMaterials()
         #items,
         U.money(math.floor(materialCost + 0.5))
     )
-    UI.showMaterialPopup("level", items, { title = title, subtitle = subtitle, product = plan.to }, function()
-        UI.startMaterialRun("level", items)
+    UI.showMaterialPopup("level", items, { title = title, subtitle = subtitle, product = plan.to }, function(apply)
+        UI.startMaterialRun("level", apply(items))
         UI.refresh()
     end)
 end
@@ -514,7 +514,11 @@ function UI.refreshLevelling()
         end
     end
     UI.levelView:SetEnabled(#rows > 0)
-    local running = UI.common.materialButton("level", UI.levelShop, UI.levelStop, canShop)
+    local why = not plan and "Choose a skill range first."
+        or need == 0 and "Nothing to buy: your bags already hold every material of this plan."
+        or missing and "A material of this plan has no auction price yet."
+        or nil
+    local running = UI.common.materialButton("level", UI.levelShop, UI.levelStop, canShop, why)
     UI.levelPlan:SetShown(not running)
     state.summary(#rows, plan and total, plan and plan.training, plan and plan.vendorBack)
     local first = rows[1]

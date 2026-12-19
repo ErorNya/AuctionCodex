@@ -45,6 +45,27 @@ class MaterialPopupTests(unittest.TestCase):
             assert(shown == 2)
         """)
 
+    def test_switches_amounts_allowance_and_order_shape_the_run(self):
+        out = run(ITEMS + """
+            F.AH.isOpen = function() return true end
+            local got
+            local w = F.UI.showMaterialPopup('level', { items[1], items[2], items[3] }, {}, function(apply)
+                got = apply({ items[1], items[2], items[3] })
+            end)
+            w.rows[2].pick:SetChecked(false); w.rows[2].pick.scripts.OnClick(w.rows[2].pick)
+            w.rows[3].qty:SetText('7'); w.rows[3].qty.scripts.OnTextChanged(w.rows[3].qty, true)
+            w.padSeg.buttons[3]:Click()
+            w.orderSeg.buttons[3]:Click()
+            assert(w.summary:GetText():find('2 of 3', 1, true), w.summary:GetText())
+            w.confirm:Click()
+            assert(#got == 2, 'the switched-off material stays out')
+            assert(got[1].id == 103 and got[1].qty == 7 and got[1].max == 13, 'dearest first, 7 at +25%')
+            assert(got[2].id == 101 and got[2].qty == 1 and got[2].max == 13)
+            assert(F.db.settings.materialPricePad == 0.25 and F.db.settings.materialOrder == 'dear', 'remembered')
+            return got[1].total
+        """)
+        self.assertEqual(out, 88)
+
     def test_a_greyed_buy_materials_says_why(self):
         run("""
             local F = ForeverFlip
@@ -56,7 +77,9 @@ class MaterialPopupTests(unittest.TestCase):
             assert(button.ffDisabledWhy == 'Open the auction house to buy materials.')
             F.AH.isOpen = function() return true end
             UI.common.materialButton('craft', button, stop, false)
-            assert(button.ffDisabledWhy:find('Nothing to buy', 1, true))
+            assert(button.ffDisabledWhy == 'Nothing to buy for this plan.')
+            UI.common.materialButton('craft', button, stop, false, 'You have not learned this recipe.')
+            assert(button.ffDisabledWhy == 'You have not learned this recipe.')
             UI.common.materialButton('craft', button, stop, true)
             assert(button:IsEnabled() and not rawget(button, 'ffDisabledWhy'))
         """)
