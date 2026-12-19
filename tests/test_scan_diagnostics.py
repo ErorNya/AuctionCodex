@@ -110,11 +110,11 @@ class ExpectedProfitTests(unittest.TestCase):
         UI.show('deals:median')
         UI.kpis.tiles[4].set=function(_,text) v=text end
         UI.refreshDeals()
-        assert(v==F.Util.tileMoney(-67),v)
+        assert(v==F.Util.tileMoney(0),v)
         UI.show('analytics')
         UI.analyticsKpis.tiles[4].set=function(_,text) v=text end
         UI.refreshAnalytics()
-        assert(v==F.Util.tileMoney(-67),v)
+        assert(v==F.Util.tileMoney(0),v)
         """)
 
     def test_expected_tooltips_explain_loss_and_keep_the_overview_link(self):
@@ -156,7 +156,8 @@ class ExpectedProfitTests(unittest.TestCase):
         F.Deals.list=list
         UI.analyticsTiles({profit=0})
         local tile=UI.analyticsKpis.tiles[4]
-        assert(tile.value:GetText()==F.Util.tileMoney(-25))
+        assert(tile.value:GetText()==F.Util.tileMoney(42))
+        assert(UI.dealTotals(list,now,false).expected==-25)
         assert(tile.note:find('2 of 3',1,true) and tile.note:find('without an estimate',1,true),tile.note)
         assert(tile.note:find(UI.signed(42),1,true) and tile.note:find(UI.signed(-67),1,true),tile.note)
         local totals=UI.dealTotals({vendor},now,true)

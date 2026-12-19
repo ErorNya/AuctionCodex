@@ -342,6 +342,17 @@ class ConfirmTests(unittest.TestCase):
 
 
 class RecountTests(unittest.TestCase):
+    def test_recount_retries_are_throttled_by_the_profiler_clock(self):
+        run(BASE + '''
+        addItem(40, 'Bolt of Silk Cloth', 5000, 'item'); items[40].cached = false; F.db.vendor[40] = nil
+        local calls, profile = 0, 0
+        F.Data.recount = function() calls = calls + 1; return false end
+        debugprofilestop = function() return profile end
+        c.recount = nil
+        T.recount(); profile = 10; T.recount(); assert(calls == 1, calls)
+        profile = 60; T.recount(); assert(calls == 2, calls)
+        debugprofilestop = nil''')
+
     def test_the_recount_waits_for_merchant_prices_by_time(self):
         run(BASE + '''addItem(40, 'Bolt of Silk Cloth', 5000, 'item'); items[40].cached = false; F.db.vendor[40] = nil
         F.db.settings.duration = 3 -- 24 h chosen (the default is Auto, which counts 8 h here)

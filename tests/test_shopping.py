@@ -17,6 +17,47 @@ local Sh,D,T=F.Shopping,F.Deals,F.Trade
 
 
 class ShoppingTests(unittest.TestCase):
+    def test_bad_quantity_or_invalid_budget_never_widens_a_saved_rule(self):
+        run(SHOP + """local UI = F.UI
+        Sh.add('c:10', 100, 4, 'Linen Cloth')
+        Sh.setPlan('c:10', {budget=1400, perDay=1})
+        UI.show('shop')
+        UI.shopItem:SetText(link(10))
+        UI.shopMax:SetText('3s')
+        for _,value in ipairs({'0','-1','1.5','many'}) do
+            UI.shopQty:SetText(value)
+            UI.shopAdd:Click()
+            local saved = Sh.saved('c:10')
+            assert(saved.qty==4 and saved.max==100)
+        end
+        UI.selectShopping('c:10')
+        UI.shopPlanButton:Click()
+        local f = UI.shopPlanner
+        f.budget:SetText('12g typo')
+        f.save:Click()
+        assert(f:IsShown() and Sh.saved('c:10').plan.budget==1400)
+        f.budget:SetText('1g')
+        f.from:SetText('22')
+        f.save:Click()
+        assert(f:IsShown() and Sh.saved('c:10').plan.budget==1400)
+        f.to:SetText('0')
+        f.save:Click()
+        assert(not f:IsShown() and Sh.saved('c:10').plan.to==0)
+        """)
+
+    def test_lookup_reply_keeps_the_next_item_draft(self):
+        run(SHOP + """local UI = F.UI
+        UI.show('shop')
+        local done
+        Sh.find = function(text, callback) done = callback end
+        UI.shopItem:SetText('Linen Cloth')
+        UI.shopAdd:Click()
+        UI.shopItem:SetText('Linen Bag')
+        done('c:10','Linen Cloth')
+        assert(Sh.saved('c:10').qty==20 and UI.shopItem:GetText()=='Linen Bag')
+        assert(not UI.shopSelected)
+        """)
+
     def test_selected_list_rule_checks_and_buys_its_own_route(self):
         run(SHOP + """local UI=F.UI
         Sh.add('c:10',90,20,'Linen Cloth')

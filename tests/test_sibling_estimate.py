@@ -39,13 +39,13 @@ class SiblingEstimateTests(unittest.TestCase):
         D.siblingCache = {}
         assert(D.siblingEstimate('g:503:lonely', now) == nil, 'nothing alike: nothing')''')
 
-    def test_the_deals_page_shows_it_greyed_with_a_tilde(self):
+    def test_the_deals_page_shows_an_estimate_with_a_status_colour_and_tilde(self):
         run(BASE + r'''local d = { key = 'g:500:sword of the eagle', mode = 'flip', strategy = 'median', qty = 1, exit = 25000 }
         F.Deals.sure = function() return nil end
         local s, approx = UI.dealSure(d, now)
         assert(s == 0.6 and approx)
         local text = UI.dealSureText(d, now)
-        assert(text:find('~60%', 1, true) and text:find(UI.C.dim, 1, true), text)''')
+        assert(text:find('~60%', 1, true) and text:find(UI.C.warn, 1, true), text)''')
 
 
 class TooltipTests(unittest.TestCase):
@@ -88,7 +88,7 @@ class MyItemsSureTests(unittest.TestCase):
         F.Deals.siblingEstimate = function() return { sure = 0.5, perDay = 1, n = 2 } end
         UI.refresh()
         local text = row('i:30').cols[5]:GetText()
-        assert(text:find('~50%', 1, true) and text:find(UI.C.dim, 1, true), text)''')
+        assert(text:find('~50%', 1, true) and text:find(UI.C.warn, 1, true), text)''')
 
 if __name__ == '__main__':
     unittest.main()

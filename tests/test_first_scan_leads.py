@@ -1,7 +1,7 @@
 """First-scan opportunities stay out of automatic checks, quotes and spending."""
 
 import unittest
-from test_addon import run
+from test_addon import run, runtime
 
 
 COLD = """
@@ -22,6 +22,27 @@ local k='c:500'
 
 
 class FirstScanLeadTests(unittest.TestCase):
+    def test_clicking_a_review_row_updates_queued_check_and_result_without_a_timer(self):
+        for route in ("vendor", "flip"):
+            with self.subTest(route=route):
+                runtime().execute(COLD + """
+                local mode = ...
+                UI.show('deals:' .. mode)
+                local row = UI.dealView().rows[1]
+                throttleReady = false
+                row:Click()
+                assert(UI.selected == k and row.selected:IsVisible() and UI.status:GetText() == 'queued')
+                throttleReady = true
+                F.Engine.update(.01)
+                F.Engine.update(.01)
+                assert(UI.status:GetText() == 'checking...' and D.pending(k))
+                answer()
+                F.Engine.update(.01)
+                assert(not D.pending(k) and D.review(k, mode).checkedAt)
+                assert(UI.status:GetText() ~= 'checking...' and UI.buyButton:GetText() == 'Review only')
+                assert(not T.op and not UI.buyButton:IsEnabled() and not lastCall('StartCommoditiesPurchase'))
+                """, route)
+
     def test_explicit_vendor_approval_requires_a_second_exact_check_and_a_separate_buy_click(self):
         run(COLD + """
         UI.show('deals:vendor')

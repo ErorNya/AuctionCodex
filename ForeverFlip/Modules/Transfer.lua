@@ -70,9 +70,10 @@ function T.plan(direction, budget, slots)
         local stack = row.stack or 1
         local room = math.min(budget - plan.cost, perItem)
         local qty = math.min(math.max(1, row.carry), math.floor(room / row.buy), (slots - plan.slots) * stack)
-        local profit = math.floor(row.profit * qty)
-        if qty >= 1 and profit >= (s.minProfit or 0) then
-            local net = math.floor(row.buy + row.profit)
+        local proceeds = qty >= 1 and F.Advisor.tripNet(row, qty)
+        local profit = proceeds and proceeds - row.buy * qty
+        if profit and profit >= math.max(s.minProfit or 0, row.buy * qty * T.MIN_GAIN) then
+            local net = proceeds / qty
             local line = {
                 key = row.key,
                 name = row.name,
@@ -169,13 +170,19 @@ function T.order(key)
     }
 end
 
-function T.bought(key, qty)
+function T.bought(key, qty, paid)
     local trip = T.trip()
     local e = trip and trip.items[key]
     if not e or F.Engine.scope() ~= trip.from then
         return
     end
-    e.bought = e.bought + (qty or 1)
+    qty = qty or 1
+    if F.Util.finite(paid) and paid >= 0 and e.cost and e.qty > 0 then
+        e.unitCost = e.unitCost or e.cost / e.qty
+        e.cost = e.cost + paid - e.unitCost * qty
+        e.profit = math.floor(e.net * e.qty - e.cost + 0.5)
+    end
+    e.bought = e.bought + qty
     carried()[key] = trip.to
 end
 

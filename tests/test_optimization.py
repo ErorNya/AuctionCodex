@@ -21,6 +21,17 @@ class LotWorkTests(unittest.TestCase):
 
 
 class InputWorkTests(unittest.TestCase):
+    def test_replicate_mark_reuses_a_count_already_read_by_scan_polling(self):
+        run(SETUP + '''fullScan()
+        local F, H = ForeverFlip, C_AuctionHouse
+        local calls, original = 0, H.GetNumReplicateItems
+        H.GetNumReplicateItems = function(...) calls = calls + 1; return original(...) end
+        local mark = F.AH.replicateMark(10)
+        assert(type(mark) == 'string' and mark:find('10:', 1, true) == 1, 'the supplied count still marks the list')
+        assert(calls == 0, 'a poll with an existing count must not query it again')
+        F.AH.replicateMark()
+        assert(calls == 1, 'the compatibility form still reads the count once')''')
+
     def test_opening_the_sell_page_does_not_search_all_bag_items(self):
         run(SETUP + '''putBag(0,1,30,1); putBag(0,2,10,20)
         local F = ForeverFlip
@@ -103,6 +114,22 @@ class BrowseWorkTests(unittest.TestCase):
 
 
 class RecoveryWorkTests(unittest.TestCase):
+    def test_legacy_recovery_conversion_is_bounded_per_frame(self):
+        run(SETUP + '''local F = ForeverFlip
+        local deferred = {}; for i=1,350 do deferred[i]=i end
+        local j = {state='recovering',scope=F.Engine.scope(),recoverUntil=now+30,
+            deferred=deferred,groups={},order={},read=0,skipped=0,own=0}
+        F.Scan.job = j
+        F.AH.replicateRow = function(i)
+            return {id=10,complete=true,buyout=30000,count=1,owner='Seller',link=link(10)}
+        end
+        local saved, ticks = debugprofilestop, 0
+        debugprofilestop = function() ticks=ticks+1; return ticks end
+        F.Scan.step()
+        debugprofilestop = saved
+        assert(j.recoverRowAt and j.recoverRowAt < #deferred + 1,
+            'legacy rows were converted in one frame')''')
+
     def test_unloaded_rows_at_the_front_do_not_starve_loaded_rows_at_the_tail(self):
         run(SETUP + '''local F = ForeverFlip
         local deferred = {}; for i=1,350 do deferred[i]=i end

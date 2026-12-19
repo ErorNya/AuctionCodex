@@ -242,10 +242,30 @@ function A.review(p, key, now)
 end
 
 function A.positions(now)
-    local out = {}
+    local out, seen = {}, {}
     for key, p in pairs(char().positions) do
         if type(p) == "table" and (p.qty or 0) > 0 and not A.ownUse(p) then
             out[#out + 1] = A.review(p, key, now)
+            local item = U.parseKey(key)
+            if item then
+                seen[item.id] = true
+            end
+        end
+    end
+    -- Stock the site's journal counts for the account (other characters' purchases too), unless
+    -- this character's own records already list the item. Two expiries in a row: sell at the market.
+    for _, row in ipairs(F.Plans and F.Plans.held() or {}) do
+        if not seen[row.item] then
+            seen[row.item] = true
+            local key = F.AH.keyFor(row.item)
+            if key then
+                local e = A.review({ qty = row.held, cost = row.cost }, key, now)
+                e.site = true
+                if row.expired >= 2 and (e.verdict == "hold" or e.verdict == "slow" or e.verdict == "wait") then
+                    e.verdict = "sell_now"
+                end
+                out[#out + 1] = e
+            end
         end
     end
     table.sort(out, function(a, b)
@@ -591,13 +611,27 @@ end
 -- A neutral house asks five times the deposit of a faction's (15% cut besides). The game tells
 -- the deposit of the house in use only, so another house's is scaled from it.
 A.NEUTRAL_DEPOSIT = 5
-local function depositAt(scope, item, key, price)
-    local deposit = F.Market.unitDeposit(item.id, item.kind, nil, key, price)
+local function depositAt(scope, item, key, price, qty)
+    local deposit
+    if qty then
+        deposit = F.Market.postDeposit(item.id, item.kind, qty, F.Market.duration(key, qty, price))
+    else
+        deposit = F.Market.unitDeposit(item.id, item.kind, nil, key, price)
+    end
     local there, here = scope:match("%-Neutral$") ~= nil, F.Engine.house == "Neutral"
     if there == here then
         return deposit
     end
     return there and deposit * A.NEUTRAL_DEPOSIT or deposit / A.NEUTRAL_DEPOSIT
+end
+
+-- A small stack can pay the same minimum deposit as a large one. Recheck
+-- the trip with the actual stack after applying the wallet and bag limits.
+function A.tripNet(row, qty)
+    local item = U.parseKey(row.key)
+    local gross = row.sell * qty
+    local cut = math.floor(gross * F.Engine.cutFor(row.to) + 0.5)
+    return gross - cut - math.ceil(depositAt(row.to, item, row.key, row.sell, qty))
 end
 
 function A.compareHouses()

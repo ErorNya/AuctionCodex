@@ -141,12 +141,61 @@ function UI.buyDeal(key, mode)
     end
 end
 
+-- Opening a review is a read-only price check. Approving a vendor offer and
+-- buying it each take another click on the To vendor page.
+function UI.common.reviewClick()
+    if not UI.selected and UI.onlyReviews then
+        local first = UI.dealSorted and UI.dealSorted[1]
+        if first and first.review then
+            UI.selectDeal(first.key, true)
+        end
+        return true
+    end
+    local lead = UI.selected and F.Deals.review(UI.selected, UI.filter)
+    if lead and lead.mode == "vendor" then
+        if UI.filter == "all" then
+            UI.show("deals:vendor")
+            UI.selectDeal(lead.key, true)
+        elseif UI.filter == "vendor" and UI.classic then
+            F.Deals.approveVendorReview(lead.key)
+            UI.refresh()
+        end
+        return true
+    end
+    return false
+end
+
+function UI.common.canApprove(d)
+    return d
+        and d.review
+        and d.mode == "vendor"
+        and d.profit > 0
+        and d.checkedAt
+        and not d.provisional
+        and not d.limitsChanged
+        and not F.Trade.run
+        and not F.Trade.op
+        and F.AH.isOpen()
+        and not F.Scan.blocking()
+        and not F.Deals.pending(d.key)
+        and not F.Trade.busy()
+end
+
 -- Its label for the deal `d`, and whether a click goes through.
-function UI.buyState(d)
+function UI.buyState(d, reviewList)
+    if not d and not UI.selected and reviewList then
+        local first = UI.dealSorted and UI.dealSorted[1]
+        return L("Review the first deal"), first ~= nil and not F.Trade.busy()
+    end
     if d and d.pendingDeposit then
         return L("Loading item data…"), false
     end
     if d and d.review then
+        if d.mode == "vendor" and UI.filter == "all" then
+            return L("To vendor"), not F.Trade.busy()
+        elseif UI.classic and UI.filter == "vendor" and UI.common.canApprove(d) then
+            return L("Approve once"), true
+        end
         return L("Review only"), false
     end
     local op = F.Trade.op
@@ -274,7 +323,11 @@ function UI.shopLink(key, link, qty)
         price = merchant
     end
     UI.shopMax:SetText(price and U.plainMoney(math.ceil(price)) or "")
-    UI.layoutShopEntry()
+    -- Classic lays the three fields in its footer and has no responsive
+    -- entry layout helper. The shared action still opens the page there.
+    if UI.layoutShopEntry then
+        UI.layoutShopEntry()
+    end
     F.Trade.checkPrice(key)
 end
 
@@ -961,7 +1014,8 @@ function UI.buildInsight(p, bottom)
             local c = marked and ink.green or ink.word
             if p then
                 local fraction = span > 0 and (p.v - lo.v) / span or 0.5
-                local h = math.max(3, (height - 28) * (0.18 + 0.82 * fraction))
+                local scale = mode == "sales" and p.v / hi.v or (0.18 + 0.82 * fraction)
+                local h = math.max(3, (height - 28) * scale)
                 b.bar:SetColorTexture(c[1], c[2], c[3], marked and 0.94 or 0.56)
                 b.bar:SetSize(math.max(1, math.min(36, step * 0.76)), h)
                 b.bar:SetPoint("BOTTOM", spark, "BOTTOMLEFT", x, 12)
@@ -1225,7 +1279,7 @@ function UI.buildInsight(p, bottom)
             local external = view.unit == 86400 and view.h.externalDays and view.h.externalDays[d]
             local source = external and "Auctionator · " or p and p.site and L("Site") .. " · " or ""
             if UI.dealChartView == "sales" then
-                source = ""
+                source = p and p.site and L("Site") .. " · " or ""
             end
             local shown = p
                     and (UI.dealChartView == "sales" and string.format(L("%d units sold"), math.floor(p.v + 0.5)) or U.exactMoney(
@@ -1315,7 +1369,7 @@ function UI.buildInsight(p, bottom)
         end
         local points, unit, from, to
         if UI.dealChartView == "sales" then
-            points, unit, from, to = F.Market.salesPoints(view.h, view.now or 0, UI.dealChartRange)
+            points, unit, from, to = F.Market.salesPoints(view.salesHistory or view.h, view.now or 0, UI.dealChartRange)
         else
             points, unit, from, to = F.Market.rangePrices(view.h, view.now or 0, UI.dealChartRange, view.site)
         end
@@ -1367,13 +1421,24 @@ function UI.buildInsight(p, bottom)
         if from and to then
             local label = view.unit == 3600 and L("%d/%d h") or L("%d/%d days")
             view.coverage = string.format(label, #points, to - from + 1)
-            if view.siteLabel then
+            if mode == "sales" and #points > 0 then
+                local own, site
+                for _, point in ipairs(points) do
+                    own, site = own or not point.site, site or point.site
+                end
+                source = (site and (own and L("FF + Site") or L("Site")) or "FF") .. " · " .. view.coverage
+            elseif view.siteLabel then
                 source = view.siteLabel .. " · " .. view.coverage
             end
         end
         if #points == 0 then
             view.empty:SetText(
-                view.emptyText
+                mode == "sales"
+                        and view.h
+                        and view.unit == 3600
+                        and L("No hourly sales yet: they come with the site's hourly updates.")
+                    or mode == "sales" and view.h and L("No recorded sales in this range.")
+                    or view.emptyText
                     or view.site and view.unit == 3600 and L("No hourly prices in the last 24 hours.")
                     or view.h and L("No prices in this range yet.")
                     or L("Select an item to see its prices.")
@@ -1725,6 +1790,7 @@ local function scrollDeals(view)
         or not UI.dealSorted
         or view.sortedAt ~= F.Engine.clock()
         or view.sourceCount ~= #F.Deals.list
+        or view.total ~= #F.Deals.list
         or UI.dealPage
         or UI.revealDeal
     then
@@ -1745,6 +1811,14 @@ local function dealKpis(p)
     bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
     bar:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
     return bar
+end
+
+local function costAndProfit(tiles, cost, profit, vendor)
+    local purse = GetMoney and GetMoney() or 0
+    local share = cost > 0 and purse > 0 and string.format(L("%d%% of your gold"), math.floor(cost / purse * 100 + 0.5))
+    local roi = cost > 0 and string.format(L("return %d%%"), math.floor(profit / cost * 100 + 0.5))
+    tiles[2]:set(U.tileMoney(cost), nil, share or L("purchase cost"))
+    tiles[3]:set(U.tileMoney(profit), nil, roi or L(vendor and "based on vendor prices" or "after fees"))
 end
 
 function UI.createDeals(p)
@@ -1974,16 +2048,9 @@ function UI.createDeals(p)
     -- first click asks the price of the whole quantity, the same button then shows "Confirm" and the
     -- total, and the second click buys). UI.confirmButton stays for older key bindings, hidden.
     local function buyClick()
-        -- With only reviews on the page and none selected, the button opens the first one: its exact
-        -- price is checked, and Approve once takes this place when the check allows it.
-        if not UI.selected and UI.onlyReviews then
-            local first = UI.dealSorted and UI.dealSorted[1]
-            if first and first.key then
-                UI.selectDeal(first.key)
-            end
-            return
+        if not UI.common.reviewClick() then
+            UI.buyDeal(UI.selected)
         end
-        UI.buyDeal(UI.selected)
     end
     UI.confirmButton = button(bar, "Confirm purchase", 150, function()
         if F.Trade.matchesQuote(UI.selected) then
@@ -2468,11 +2535,12 @@ end
 -- The deal's Sure, or the one of the item's other endings when it has none (approx = true).
 function UI.dealSure(d, now)
     if d and d.review then
-        if d.mode ~= "flip" or not U.finite(d.exit) then
+        if d.mode == "vendor" then
+            return 1, false
+        elseif d.mode ~= "flip" or not U.finite(d.exit) then
             return nil, false
         end
-        local sure = F.Deals.sureOf(d.key, d.exit, F.Deals.sellQty(d), now)
-        return sure, true
+        return F.Deals.sureOf(d.key, d.exit, F.Deals.sellQty(d), now)
     end
     local sure = F.Deals.sure(d, now)
     if U.finite(sure) or not d or (d.mode ~= "flip" and d.mode ~= "median") then
@@ -2481,10 +2549,10 @@ function UI.dealSure(d, now)
     return F.Deals.sureOf(d.key, d.exit, F.Deals.sellQty(d), now)
 end
 
--- Sure as the pages show it: an approximation from other endings greyed, with "~".
+-- Sure as the pages show it: an approximation from other endings keeps the status colour and adds "~".
 local function formatDealSure(sure, approx)
     if approx then
-        return UI.C.dim .. "~" .. UI.pct(sure) .. "%|r"
+        return UI.sureEstimateText(sure)
     end
     return UI.sureText(sure)
 end
@@ -2526,11 +2594,25 @@ end
 -- Use the very same lot estimates for the total and its breakdown. A row's displayed Sure
 -- can describe one unit, whereas its stored expected profit covers the full purchase.
 function UI.dealTotals(list, now, vendor, score)
-    local t = { cost = 0, profit = 0, expected = 0, known = 0, qualified = 0, losses = 0, approximate = 0 }
+    local t = {
+        cost = 0,
+        profit = 0,
+        expected = 0,
+        -- Headline figures describe money that can be gained. Keep a separate positive
+        -- total so a loss-making review row cannot hide a profitable row beside it.
+        positiveProfit = 0,
+        positiveExpected = 0,
+        known = 0,
+        qualified = 0,
+        losses = 0,
+        approximate = 0,
+    }
     for _, d in ipairs(list) do
         if not d.review then
             local o = vendor and (d.offer or d) or d
-            t.cost, t.profit = t.cost + (o.cost or 0), t.profit + (o.profit or 0)
+            local rowCost, rowProfit = o.cost or 0, o.profit or 0
+            t.cost, t.profit = t.cost + rowCost, t.profit + rowProfit
+            t.positiveProfit = t.positiveProfit + math.max(0, rowProfit)
             t.qualified = t.qualified + 1
             t.vendor = t.vendor or vendor or d.mode == "vendor"
             t.disenchant = t.disenchant or d.mode == "disenchant"
@@ -2539,6 +2621,7 @@ function UI.dealTotals(list, now, vendor, score)
             amount = vendor and o.profit or amount
             if U.finite(amount) then
                 t.expected, t.known = t.expected + amount, t.known + 1
+                t.positiveExpected = t.positiveExpected + math.max(0, amount)
                 t.losses = t.losses + math.min(amount, 0)
                 if approx then
                     t.approximate = t.approximate + 1
@@ -2674,11 +2757,32 @@ function UI.bindDeal(row, d, offer, preview, sure, approx, perDay, sale)
     })
 end
 
-local function sellsAtText(d, history)
+-- The client's font can be wider than the one the table was laid out with.
+-- Decimal gold keeps every copper when the three coins do not fit.
+local function priceCell(cell, price, prefix)
+    prefix = prefix or ""
+    cell:SetText(prefix .. U.exactMoney(price, true))
+    if U.finite(price) and cell.IsTruncated and cell:IsTruncated() then
+        cell:SetText(prefix .. U.shortMoney(price))
+        if cell:IsTruncated() then
+            cell:SetText("~" .. UI.compactMoney(price, 3))
+        end
+    end
+end
+
+local function averageCell(cell, offer)
+    if not U.finite(offer.cost) or not offer.qty or offer.qty < 1 then
+        cell:SetText("?")
+        return
+    end
+    priceCell(cell, unitCost(offer), offer.cost % offer.qty ~= 0 and "~" or "")
+end
+
+local function sellsAtCell(cell, d, history)
     local unsure = d.mode == "vendor" and d.vendorHow == "estimate"
         or d.mode == "flip" and F.Market.saleCap(history[d.key]) == nil
     -- The mark goes in front: the sums stay aligned on the right edge.
-    return (unsure and UI.C.dim .. "*|r " or "") .. U.exactMoney(unitExit(d), true)
+    priceCell(cell, unitExit(d), unsure and UI.C.dim .. "*|r " or "")
 end
 
 -- Sure (Deals.sure) as a percentage: green from 70%, yellow from 40%, red below.
@@ -2695,6 +2799,15 @@ function UI.sureText(sure)
     local pct = UI.pct(sure)
     local color = sure >= 0.7 and UI.C.good or sure >= 0.4 and UI.C.warn or UI.C.bad
     return color .. pct .. "%|r"
+end
+
+function UI.sureEstimateText(sure)
+    if not U.finite(sure) then
+        return "-"
+    end
+    local pct = UI.pct(sure)
+    local color = sure >= 0.7 and UI.C.good or sure >= 0.4 and UI.C.warn or UI.C.bad
+    return color .. "~" .. pct .. "%|r"
 end
 
 -- Sample quality (F.Market.quality): what an Est./day or a Sure rests on. Below the
@@ -2991,7 +3104,9 @@ function UI.checkLines(c)
             U.money(c.price),
             -- Too few sales to trust: the figure is still shown, marked "?", so a new price visibly
             -- moves it.
-            unreliable and (U.finite(c.sure) and UI.sureText(c.sure) .. "?" or "-") or UI.sureText(c.sure),
+            c.approx and UI.sureEstimateText(c.sure)
+                or unreliable and (U.finite(c.sure) and UI.sureText(c.sure) .. "?" or "-")
+                or UI.sureText(c.sure),
             perDay,
             U.money(c.net)
         )
@@ -3413,7 +3528,7 @@ function UI.fillInsight(view, o, h, now)
     if not view then
         return
     end
-    view.siteDemand = nil
+    view.siteDemand, view.salesHistory = nil, h
     local value = view.metrics[3]
     local white = UI.theme.rgb.white
     value:SetTextColor(white[1], white[2], white[3])
@@ -3513,7 +3628,7 @@ function UI.fillInsight(view, o, h, now)
         end
     end
     local points = F.Market.dayPrices(h and h.days, now, 14, "m")
-    view.points, view.h, view.now = points, display, now
+    view.points, view.h, view.now = points, display or h, now
     view.emptyText = not display and L("No prices in this range yet.") or nil
     -- A bid, spending limit or crafting cost is not a resale target. Only
     -- use an explicit sale price or the item's usual market price.
@@ -3556,7 +3671,10 @@ function UI.previewMarket(view, key, price, preview, id, name)
     }, h, now)
 end
 
-function UI.strategySummary(p, labels)
+-- The strategy pages share the same four money tiles. Keep the subtitle beside each figure so a
+-- zero or an empty table still says what the figure measures. The optional `subtitles` entries are
+-- locale keys or functions of the values passed to the callable summary.
+function UI.strategySummary(p, labels, subtitles)
     local bar = UI.theme.kpis(p, {
         { "list", L(labels[1]), "blue" },
         { "wallet", L(labels[2]), "info" },
@@ -3565,13 +3683,25 @@ function UI.strategySummary(p, labels)
     }, UI.KPI_HEIGHT)
     bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
     bar:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-    return function(count, second, third, fourth)
-        bar.place()
-        bar.tiles[1]:set(tostring(count))
-        for i, amount in pairs({ [2] = second or false, [3] = third or false, [4] = fourth or false }) do
-            bar.tiles[i]:set(amount and U.tileMoney(amount) or "-")
-        end
-    end
+    -- Keep the summary callable for page refreshes while exposing its tiles to diagnostics and
+    -- focused UI tests. Lua 5.1 functions cannot carry fields, so use a callable table.
+    return setmetatable({ tiles = bar.tiles, bar = bar }, {
+        __call = function(_, count, second, third, fourth)
+            bar.place()
+            local values = { count, second, third, fourth }
+            for i = 1, 4 do
+                local amount = values[i]
+                local subtitle = subtitles and subtitles[i]
+                if type(subtitle) == "function" then
+                    subtitle = subtitle(count, second, third, fourth)
+                elseif subtitle then
+                    subtitle = L(subtitle)
+                end
+                local value = i == 1 and tostring(count) or U.tileMoney(U.finite(amount) and math.max(0, amount) or 0)
+                bar.tiles[i]:set(value, nil, subtitle or "")
+            end
+        end,
+    })
 end
 
 function UI.updateDealInsight(d, estimate, h, now, preview)
@@ -3945,9 +4075,9 @@ function UI.refreshDeals(scrolled)
                 -- too dear for the purse is still read here (the money of the click is in Cost).
                 local o = d.offer or d
                 r.cols[1]:SetText(o.qty or 0)
-                r.cols[2]:SetText(UI.averageCost(o, U.exactMoney, true))
-                r.cols[3]:SetText(sellsAtText(d, history))
-                r.cols[4]:SetText(U.exactMoney(o.cost or 0, true))
+                averageCell(r.cols[2], o)
+                sellsAtCell(r.cols[3], d, history)
+                priceCell(r.cols[4], o.cost or 0)
                 -- One unit, the difference of the two price columns; the line under the table adds
                 -- up the whole offers.
                 local gain = unitExit(d) - unitCost(o)
@@ -3959,7 +4089,7 @@ function UI.refreshDeals(scrolled)
             elseif check and check.key == d.key then
                 -- The selected resale at the price checked (blue), its figures from F.Deals.checkDeal.
                 r.cols[1]:SetText(d.qty)
-                r.cols[2]:SetText(UI.averageCost(d, U.exactMoney, true))
+                averageCell(r.cols[2], d)
                 r.cols[3]:SetText(UI.C.info .. rowMoney(check.price, U.money) .. "|r")
                 r.cols[4]:SetText(rowMoney(math.floor(check.result.profit + 0.5)))
                 r.cols[5]:SetText(estimateText(d, check.result.sale, history[d.key], check.price, now))
@@ -3968,8 +4098,8 @@ function UI.refreshDeals(scrolled)
                 UI.bindDeal(r, d, nil, check.price, check.result.sure, false, r.cols[5]:GetText(), check.result.sale)
             else
                 r.cols[1]:SetText(d.qty)
-                r.cols[2]:SetText(UI.averageCost(d, U.exactMoney, true))
-                r.cols[3]:SetText(sellsAtText(d, history))
+                averageCell(r.cols[2], d)
+                sellsAtCell(r.cols[3], d, history)
                 r.cols[4]:SetText(rowMoney(d.profit))
                 r.cols[5]:SetText(estimateText(d, estimate(d), history[d.key], d.exit, now))
                 local sure, approx = score(d)
@@ -4002,18 +4132,16 @@ function UI.refreshDeals(scrolled)
     -- The totals: the vendor page counts the whole offers on the shelf (what is on offer, not only
     -- what the purse covers), every other page the deals as its rows buy them.
     local t = UI.dealTotals(list, now, vendor, score)
-    local cost, profit, expected, known = t.cost, t.profit, t.expected, t.known
+    local cost, known = t.cost, t.known
     local qualified, reviews = t.qualified, #list - t.qualified
     UI.onlyReviews = qualified == 0 and reviews > 0
     local totals = ""
+    -- Losses remain in the rows and the breakdown under Expected.
+    local shownProfit, shownExpected = t.positiveProfit, t.positiveExpected
     if #list > 0 then
-        totals = L("  •  ") .. string.format(L("all: cost %s  •  profit %s"), U.money(cost), U.money(profit))
-        if not vendor and known > 0 and math.floor(expected) < profit then
-            totals = totals
-                .. string.format(
-                    L("  •  expected %s"),
-                    (expected < 0 and "-" or "") .. U.money(math.abs(math.floor(expected + 0.5)))
-                )
+        totals = L("  •  ") .. string.format(L("all: cost %s  •  profit %s"), U.money(cost), U.money(shownProfit))
+        if not vendor and known > 0 and math.floor(shownExpected) < shownProfit then
+            totals = totals .. string.format(L("  •  expected %s"), U.money(math.floor(shownExpected + 0.5)))
         end
     end
     UI.pageText:SetText(string.format(L("Deals: %d"), qualified) .. totals)
@@ -4031,7 +4159,6 @@ function UI.refreshDeals(scrolled)
                 end
             end
         end
-        local purse = GetMoney and GetMoney() or 0
         tiles[1].label:SetText(UI.theme.caps(L(UI.onlyReviews and "For review" or "Deals")))
         if UI.onlyReviews then
             tiles[1]:set(tostring(reviews), rgb.amber, L("No qualifying deals"))
@@ -4043,21 +4170,11 @@ function UI.refreshDeals(scrolled)
                     or string.format(L("%d checked • %d ready"), checked, ready)
             )
         end
-        tiles[2]:set(
-            U.tileMoney(cost),
-            nil,
-            (cost > 0 and purse > 0) and string.format(L("%d%% of your gold"), math.floor(cost / purse * 100 + 0.5))
-                or "—"
-        )
-        tiles[3]:set(
-            U.tileMoney(profit),
-            profit < 0 and rgb.red or nil,
-            cost > 0 and string.format(L("return %d%%"), math.floor(profit / cost * 100 + 0.5)) or "—"
-        )
-        local ev = math.floor(expected + 0.5)
+        costAndProfit(tiles, cost, shownProfit, vendor)
+        local ev = math.floor(shownExpected + 0.5)
         tiles[4]:set(
             known > 0 and U.tileMoney(ev) or "—",
-            ev < 0 and rgb.red or nil,
+            nil,
             UI.expectedCaption(t, vendor and "based on vendor prices" or "profit weighted by Sure")
         )
         local note = UI.expectedNote(t)
@@ -4217,11 +4334,7 @@ function UI.refreshDeals(scrolled)
     UI.pageHover:Hide()
     UI.confirmButton:SetEnabled(op ~= nil and op.state == "quoted" and F.Trade.matchesQuote(UI.selected))
     UI.cancelButton:SetEnabled(op ~= nil and (op.state == "quote" or op.state == "quoted"))
-    local caption, ready = UI.buyState(d)
-    if not d and UI.onlyReviews then
-        local first = UI.dealSorted and UI.dealSorted[1]
-        caption, ready = L("Review the first deal"), first ~= nil and not F.Trade.busy()
-    end
+    local caption, ready = UI.buyState(d, UI.onlyReviews)
     UI.buyButton:SetText(caption)
     UI.buyButton:SetEnabled(ready)
     local fs = UI.buyButton.GetFontString and UI.buyButton:GetFontString()
@@ -4257,14 +4370,7 @@ function UI.refreshDeals(scrolled)
     end
     local vendorReview = vendor and d and d.review
     local approve = vendorReview and d.profit > 0 and not run and not op
-    local approveReady = approve
-        and d.checkedAt
-        and not d.provisional
-        and not d.limitsChanged
-        and F.AH.isOpen()
-        and not F.Scan.blocking()
-        and not F.Deals.pending(d.key)
-        and not F.Trade.busy()
+    local approveReady = approve and UI.common.canApprove(d)
     -- A vendor review is read-only until its exact check is complete.  Hide
     -- the inactive Buy/Review-only button for that state and put the one-use
     -- approval in its primary slot once it can actually be pressed.
@@ -4352,14 +4458,14 @@ function UI.createShopPlanner(p)
         if not key then
             return
         end
-        local plan = {
-            from = f.from:GetText() ~= "" and tonumber(f.from:GetText()) or nil,
-            to = f.to:GetText() ~= "" and tonumber(f.to:GetText()) or nil,
-            best = f.bestOn or nil,
-            budget = f.budget:GetText() ~= "" and U.parseMoney(f.budget:GetText()) or nil,
-            perDay = f.perDay:GetText() ~= "" and tonumber(f.perDay:GetText()) or nil,
-        }
-        F.Shopping.setPlan(key, plan)
+        local plan = UI.common.readPlan(f.from, f.to, f.budget, f.perDay)
+        if not plan then
+            return
+        end
+        plan.best = f.bestOn or nil
+        if not F.Shopping.setPlan(key, plan) then
+            return
+        end
         UI.shopPlanOpen = nil
         F.Engine.notify("saved")
         UI.refresh()
@@ -4560,35 +4666,7 @@ function UI.createShop(p)
             end)
             return
         end
-        local max, percent = F.Shopping.parseMax(UI.shopMax:GetText() ~= "" and UI.shopMax:GetText() or "1s")
-        if not max and not percent then
-            F.Engine.notify("values")
-            return
-        end
-        local qty = tonumber(UI.shopQty:GetText()) or 20
-        F.Engine.notify("looking")
-        local function addItem(key, name, message)
-            if not key then
-                F.Engine.notify(message)
-                return
-            end
-            if not F.Shopping.add(key, max, qty, name, nil, percent) then
-                F.Engine.notify(L("Invalid price range. Check the minimum and maximum."))
-                return
-            end
-            UI.shopItem:SetText("")
-            if UI.section == "shop" and not UI.shopHidden then
-                UI.revealShopping = key
-                UI.selectShopping(key)
-            end
-            F.Engine.notify("saved")
-        end
-        local draft = UI.shopDraft
-        if draft and UI.shopItem:GetText() == draft.name then
-            addItem(draft.key, draft.name)
-        else
-            F.Shopping.find(UI.shopItem:GetText(), addItem)
-        end
+        UI.common.addShoppingRule()
     end)
     -- The selected entry (or the item in the field) on the ignore list: it never becomes a deal.
     -- Add sits beside the field it adds from (the page's one primary action), not in the footer.
@@ -4932,17 +5010,19 @@ function UI.refreshShop()
     if e then
         local max = F.Shopping.maxOf(e, shown)
         local qty = e.qty and tostring(e.qty) or L("any")
-        local limit = max and max > 0 and U.plainMoney(max):gsub(" ", "") or "-"
+        -- Coins as the rest of the card shows them; the plain form only measures the length.
+        local plain = max and max > 0 and U.plainMoney(max):gsub(" ", "") or "-"
+        local limit = max and max > 0 and U.money(max) or "-"
         local source = string.format(
             L(UI.shopSelected and "On your list · %s up to %s" or "First on the list · %s up to %s"),
             qty,
             limit
         )
-        if #limit > 6 or #qty > 4 then
+        if #plain > 6 or #qty > 4 then
             source = string.format(L("%s up to %s"), qty, limit)
         end
         if e.min then
-            source = qty .. " × " .. U.plainMoney(e.min):gsub(" ", "") .. "–" .. limit
+            source = qty .. " × " .. U.money(e.min) .. "–" .. limit
         end
         UI.fillInsight(UI.shopInsight, {
             key = shown,
@@ -4976,7 +5056,7 @@ function UI.createBids(p)
         {
             { "Name" },
             { "Qty", 60 },
-            { "Buy at", 86 },
+            { "Avg each", 86 },
             { "Sells at", 86 },
             { "Profit", 86 },
             { "Est./day", 70 },
@@ -5072,13 +5152,9 @@ local function bidOf(key)
     end
 end
 
--- One unit of a bid at the item's usual price (the price box's start), or its worth.
+-- Start the price check at the price in Sells at.
 local function bidUnitPrice(c)
-    local usual = F.Deals.sellPriceOf(c.key)
-    if U.finite(usual) and usual > 0 then
-        return U.stepDown(usual)
-    end
-    return math.floor((c.value or 0) / math.max(1, c.count or 1))
+    return F.Bids.figures(c).exit or 0
 end
 
 -- Sure, sales and profit of the selected bid sold again at `price` (one unit, as typed).
@@ -5099,83 +5175,86 @@ function UI.bidCheckResult(c, now)
     if not check or not c or check.key ~= c.key then
         return nil
     end
-    local o = F.Bids.offer(c.key)
-    return F.Deals.checkAt(c.key, check.price, c.count or 1, o and o.bid or c.bid, 0, now)
+    local row = F.Bids.figures(c)
+    local _, _, deposit = F.Market.auctionNet(c.id, c.kind, c.key, check.price, row.qty)
+    return F.Deals.checkAt(c.key, check.price, row.qty, row.cost, deposit, now)
 end
 
-function UI.refreshBids()
-    local now = F.Engine.clock()
+function UI.common.bidRows(now)
     local history = F.Data.market(F.db, F.Engine.scope()).history
-    local function count(c)
-        return math.max(1, c.count or 1)
-    end
-    local function bidOf_(c)
-        local o = F.Bids.offer(c.key)
-        return o and o.bid or c.bid or 0
-    end
-    local function profitOf(c)
-        local o = F.Bids.offer(c.key)
-        return o and o.profit or c.profit or 0
-    end
-    local rates = {}
-    local function perDay(c)
-        local e = rates[c.key]
-        if e == nil then
-            e = F.Deals.rateOf(c.key, history[c.key], math.floor((c.value or 0) / count(c)), now, count(c)) or false
-            rates[c.key] = e
+    local candidates, figures, listed = {}, {}, {}
+    local cost, profit, expected, known, checked, ready = 0, 0, 0, 0, 0, 0
+    -- One exact search returns the best current auction for this key. Several
+    -- scanned lots may point to it, but it can only be won once.
+    for _, c in ipairs(F.Bids.current()) do
+        if not listed[c.key] then
+            local row = F.Bids.figures(c)
+            listed[c.key] = row.offer
+            figures[c] = row
+            candidates[#candidates + 1] = c
         end
-        return e and e.known and e.perDay or nil
     end
-    local open = F.Bids.open()
-    local selectedBid = UI.bidSelected and bidOf(UI.bidSelected)
-    if UI.bidChecked and (not selectedBid or UI.bidChecked.key ~= selectedBid.key) then
-        UI.bidChecked = nil
+    for _, c in ipairs(candidates) do
+        local row = figures[c]
+        row.sure, row.approx = F.Bids.sure(c, now, row)
+        cost = cost + row.cost
+        profit = profit + math.max(0, row.profit)
+        if U.finite(row.sure) then
+            expected = expected + math.max(0, F.Market.expectedProfit(row.profit, row.risk, row.sure))
+            known = known + 1
+        end
+        checked = checked + (F.Bids.offers[c.key] and 1 or 0)
+        ready = ready + (row.offer and 1 or 0)
     end
-    local result = UI.bidCheckResult(selectedBid, now)
-    local worth = L(
-        "Worth: the vendor price, or the usual auction price after the cut for an item that sells. Another player can still outbid you; the money then comes back by mail."
-    )
-    if #open == 0 and not result then
-        UI.bidText:SetText(worth)
+    local function perDay(c)
+        local row = figures[c]
+        if not row.sale and row.exit then
+            row.sale = F.Deals.rateOf(c.key, history[c.key], row.exit, now, row.qty)
+        end
+        return row.sale and row.sale.known and row.sale.perDay or nil
     end
-    UI.bidLayout(#open > 0 or result)
-    local list = UI.bidTable.sort(F.Bids.current(), function(c, column)
-        if column == 7 then
-            return F.Bids.sure(c, now) or -1
+    local list = UI.bidTable.sort(candidates, function(c, column)
+        local row = figures[c]
+        if column == 6 then
+            return perDay(c) or -1
         end
         return ({
             nameOf(c.key),
-            count(c),
-            bidOf_(c) / count(c),
-            (c.value or 0) / count(c),
-            profitOf(c),
-            perDay(c) or -1,
+            row.qty,
+            row.cost / row.qty,
+            row.exit,
+            row.profit,
             nil,
-            F.Bids.offer(c.key) and 1 or F.Deals.pending(c.key) and 2 or 3,
+            row.sure or -1,
+            row.offer and 1 or F.Deals.pending(c.key) and 2 or 3,
         })[column]
     end)
-    local cost, profit, expected = 0, 0, 0
-    for _, c in ipairs(F.Bids.current()) do
-        local sure = F.Bids.sure(c, now)
-        cost, profit = cost + bidOf_(c), profit + profitOf(c)
-        expected = expected + profitOf(c) * (U.finite(sure) and sure or 1)
-    end
     for i, r in ipairs(UI.bidTable.rows) do
         local c = list[i]
         if c then
-            local o = F.Bids.offer(c.key)
-            UI.bindRowItem(r, c.key)
+            local row = figures[c]
+            local o = row.offer
+            if UI.classic then
+                r.key = c.key
+            else
+                UI.bindRowItem(r, c.key)
+            end
             r.icon:SetTexture(icon(c.id))
             local uncertain = F.Sellers.status(o or c) ~= "known"
             r.name:SetText((uncertain and UI.C.warn .. L("Seller?") .. "|r  " or "") .. nameOf(c.key))
-            r.cols[1]:SetText(count(c))
-            r.cols[2]:SetText(U.money(math.floor(bidOf_(c) / count(c) + 0.5)))
-            r.cols[3]:SetText(U.money(math.floor((c.value or 0) / count(c) + 0.5)))
-            r.cols[4]:SetText(U.money(profitOf(c)))
+            r.cols[1]:SetText(row.qty)
+            averageCell(r.cols[2], row)
+            priceCell(r.cols[3], row.exit)
+            local rowProfit = row.profit
+            local profitColor = rowProfit < 0 and UI.C.bad or UI.C.good
+            r.cols[4]:SetText(profitColor .. U.tableMoney(rowProfit) .. "|r")
             local day = perDay(c)
-            r.cols[5]:SetText(UI.dailyCell(day, rates[c.key]))
-            local sure, approx = F.Bids.sure(c, now)
-            UI.showSure(r, 6, sure, approx)
+            r.cols[5]:SetText(UI.dailyCell(day, row.sale))
+            if UI.classic then
+                r.cols[6]:SetText(row.approx and UI.sureEstimateText(row.sure) or UI.sureText(row.sure))
+            else
+                UI.showSure(r, 6, row.sure, row.approx)
+            end
             r.cols[7]:SetText(
                 o and UI.C.good .. L("ready") .. "|r"
                     or F.Deals.pending(c.key) and UI.C.gold .. L("checking...") .. "|r"
@@ -5188,10 +5267,44 @@ function UI.refreshBids()
             end
             r:Show()
         else
-            UI.bindRowItem(r)
+            if UI.classic then
+                r.key = nil
+            else
+                UI.bindRowItem(r)
+            end
             r:Hide()
         end
     end
+    if UI.bidKpis then
+        UI.bidKpis.place()
+        local tiles, n = UI.bidKpis.tiles, #candidates
+        tiles[1]:set(tostring(n), nil, string.format(L("%d checked • %d ready"), checked, ready))
+        costAndProfit(tiles, cost, profit)
+        local label = known < n and string.format(L("Sure for %d/%d deals"), known, n) or L("profit weighted by Sure")
+        tiles[4]:set(known > 0 and U.tileMoney(math.floor(expected + 0.5)) or "—", nil, label)
+    end
+    return list, figures
+end
+
+function UI.refreshBids()
+    local now = F.Engine.clock()
+    local list, figures = UI.common.bidRows(now)
+    local open = F.Bids.open()
+    local selectedBid = UI.bidSelected and bidOf(UI.bidSelected)
+    if UI.bidChecked and (not selectedBid or UI.bidChecked.key ~= selectedBid.key) then
+        UI.bidChecked = nil
+    end
+    local result = UI.bidCheckResult(selectedBid, now)
+    local worth = L(
+        "Worth: the vendor price, or the usual auction price after the cut for an item that sells. Another player can still outbid you; the money then comes back by mail."
+    )
+    if selectedBid and figures[selectedBid] then
+        worth = UI.quoteText(figures[selectedBid])
+    end
+    if #open == 0 and not result then
+        UI.bidText:SetText(worth)
+    end
+    UI.bidLayout(#open > 0 or result)
     local preview = list[1]
     for _, offer in ipairs(list) do
         if UI.bidSelected == offer.key then
@@ -5202,35 +5315,9 @@ function UI.refreshBids()
     UI.previewMarket(
         UI.bidInsight,
         preview and preview.key,
-        preview and bidOf_(preview) / count(preview),
+        preview and figures[preview].cost / figures[preview].qty,
         not selectedBid
     )
-    if UI.bidKpis then
-        UI.bidKpis.place()
-        local tiles, n = UI.bidKpis.tiles, #list
-        -- Checked: an exact read of the auction exists (Bids.offers); ready: that read is still fresh
-        -- enough to bid on (Bids.offer).
-        local checked, ready = 0, 0
-        for _, c in ipairs(list) do
-            checked = checked + (F.Bids.offers[c.key] and 1 or 0)
-            ready = ready + (F.Bids.offer(c.key) and 1 or 0)
-        end
-        local purse = GetMoney and GetMoney() or 0
-        tiles[1]:set(tostring(n), nil, string.format(L("%d checked • %d ready"), checked, ready))
-        tiles[2]:set(
-            U.tileMoney(cost),
-            nil,
-            (cost > 0 and purse > 0) and string.format(L("%d%% of your gold"), math.floor(cost / purse * 100 + 0.5))
-                or "—"
-        )
-        tiles[3]:set(
-            U.tileMoney(profit),
-            nil,
-            cost > 0 and string.format(L("return %d%%"), math.floor(profit / cost * 100 + 0.5)) or "—"
-        )
-        local ev = math.floor(expected + 0.5)
-        tiles[4]:set(U.tileMoney(math.max(0, ev)), nil, L("profit weighted by Sure"))
-    end
     UI.bidIgnore:SetEnabled(UI.bidSelected ~= nil)
     local empty = UI.bidTable.empty
     if #list == 0 then
@@ -5308,10 +5395,14 @@ local MY_BID_ADVICE = {
     hold = { UI.C.white, "keep" },
     let_go = { UI.C.dim, "let it go" },
     no_money = { UI.C.warn, "not enough money" },
+    planned_later = { UI.C.warn, "planned_later" },
 }
 local MY_BID_ROWS = 11 -- the model: 31 + 11 x 35 over the chart and the buttons
 function UI.createMyBids(p)
-    local list = UI.pageList(p, 0, true, UI.PAGE_FOOT)
+    -- Reserve two compact planner rows below the insight card. Search and
+    -- planning stay on this page so bulk buying never requires another tab.
+    local myBidFoot = UI.PAGE_FOOT + 44
+    local list = UI.pageList(p, 0, true, myBidFoot)
     UI.myBidTable = table_(
         list,
         {
@@ -5333,7 +5424,7 @@ function UI.createMyBids(p)
         nil,
         UI.PAGE_SIZE
     )
-    UI.myBidInsight = UI.buildInsight(p, UI.PAGE_FOOT + UI.PAGE_GAP)
+    UI.myBidInsight = UI.buildInsight(p, myBidFoot + UI.PAGE_GAP)
     -- The advice on the selected bid, in its buttons' tooltips (the model shows none on the page).
     UI.myBidText = text(p, "GameFontHighlightSmall")
     UI.myBidText:Hide()
@@ -5371,6 +5462,21 @@ function UI.createMyBids(p)
         end)
     end
     UI.buttonRow(p, { UI.myBidRefresh }, { UI.myBidBuyout, UI.myBidAgain })
+    local searchLabel = text(p, "GameFontHighlightSmall")
+    searchLabel:SetText(L("Search"))
+    searchLabel:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, UI.PAGE_ROW + 8)
+    -- Names are often long in the game's language. Keep the search field
+    -- wide enough to filter them without replacing it with an item ID.
+    UI.myBidSearch = editbox(p, 320)
+    UI.myBidSearch:ClearAllPoints()
+    UI.myBidSearch:SetPoint("LEFT", searchLabel, "RIGHT", 8, 0)
+    UI.myBidSearch:SetHeight(UI.PAGE_ROW)
+    UI.myBidSearch:SetAutoFocus(false)
+    UI.myBidSearch:SetScript("OnTextChanged", function()
+        if UI.section == "mybids" then
+            UI.refresh()
+        end
+    end)
     -- Bid up to: the most the selected auction may cost; Enter keeps it, an empty box removes it.
     UI.myBidCapLabel = text(p, "GameFontHighlightSmall")
     UI.myBidCapLabel:SetText(L("Bid up to"))
@@ -5383,7 +5489,12 @@ function UI.createMyBids(p)
         self:ClearFocus()
         if UI.myBidSelected then
             local text = self:GetText()
-            F.Bids.setCap(UI.myBidSelected, text ~= "" and U.parseMoney(text) or nil)
+            local cap = text ~= "" and U.parseMoney(text) or nil
+            if text ~= "" and (not cap or cap <= 0) then
+                F.Engine.notify("values")
+                return
+            end
+            F.Bids.setCap(UI.myBidSelected, cap)
             F.Engine.notify("saved")
             UI.refresh()
         end
@@ -5394,6 +5505,46 @@ function UI.createMyBids(p)
         "The most you will bid on the selected auction. Press Enter to keep it; empty removes it.",
         "ANCHOR_TOP"
     )
+    -- Optional execution window, spend limit and daily count for answering
+    -- outbids. The cap remains independent, so a planned bid can still have
+    -- a strict maximum price.
+    local planLabel = text(p, "GameFontHighlightSmall")
+    planLabel:SetText(L("Plan"))
+    planLabel:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 300, UI.PAGE_ROW * 2 + 8)
+    UI.myBidFrom = editbox(p, 34)
+    UI.myBidFrom:SetNumeric(true)
+    UI.myBidFrom:SetMaxLetters(2)
+    UI.myBidFrom:SetPoint("LEFT", planLabel, "RIGHT", 8, 0)
+    local fromLabel = text(p, "GameFontHighlightSmall")
+    fromLabel:SetText(L("from"))
+    fromLabel:SetPoint("LEFT", UI.myBidFrom, "RIGHT", 3, 0)
+    UI.myBidTo = editbox(p, 34)
+    UI.myBidTo:SetNumeric(true)
+    UI.myBidTo:SetMaxLetters(2)
+    UI.myBidTo:SetPoint("LEFT", fromLabel, "RIGHT", 3, 0)
+    local toLabel = text(p, "GameFontHighlightSmall")
+    toLabel:SetText(L("to"))
+    toLabel:SetPoint("LEFT", UI.myBidTo, "RIGHT", 3, 0)
+    UI.myBidBudget = editbox(p, 70)
+    UI.myBidBudget:SetPoint("LEFT", toLabel, "RIGHT", 3, 0)
+    local budgetLabel = text(p, "GameFontHighlightSmall")
+    budgetLabel:SetText(L("budget"))
+    budgetLabel:SetPoint("LEFT", UI.myBidBudget, "RIGHT", 3, 0)
+    UI.myBidPerDay = editbox(p, 38)
+    UI.myBidPerDay:SetNumeric(true)
+    UI.myBidPerDay:SetMaxLetters(3)
+    UI.myBidPerDay:SetPoint("LEFT", budgetLabel, "RIGHT", 3, 0)
+    local perDayLabel = text(p, "GameFontHighlightSmall")
+    perDayLabel:SetText(L("/day"))
+    perDayLabel:SetPoint("LEFT", UI.myBidPerDay, "RIGHT", 3, 0)
+    UI.myBidPlanSave = button(p, "Save plan", 94, UI.common.saveBidPlan)
+    UI.myBidPlanSave:SetPoint("LEFT", perDayLabel, "RIGHT", 8, 0)
+    UI.tip(
+        UI.myBidPlanSave,
+        "Plan",
+        "Sets when My bids may answer an outbid, with a total budget and a number of bids a day.",
+        "ANCHOR_TOP"
+    )
     UI.theme.footerButton(UI.myBidRefresh, "first")
     UI.theme.footerButton(UI.myBidBuyout, "secondLast")
     UI.theme.footerButton(UI.myBidAgain, "primary")
@@ -5401,7 +5552,15 @@ end
 
 function UI.refreshMyBids()
     local order = { outbid = 1, leading = 2, ended = 3, won = 4, lost = 5 }
-    local list = UI.myBidTable.sort(F.Bids.mine(), function(b, column)
+    local wanted = U.fold(UI.myBidSearch and UI.myBidSearch:GetText() or "")
+    local mine = {}
+    for _, b in ipairs(F.Bids.mine()) do
+        local name = U.fold(nameOf(b.key or "", nil, b.name))
+        if wanted == "" or name:find(wanted, 1, true) then
+            mine[#mine + 1] = b
+        end
+    end
+    local list = UI.myBidTable.sort(mine, function(b, column)
         return ({
             nameOf(b.key or "", nil, b.name),
             b.qty,
@@ -5423,17 +5582,21 @@ function UI.refreshMyBids()
             r.icon:SetTexture(icon(b.id))
             r.name:SetText(nameOf(b.key or "", nil, b.name))
             r.cols[1]:SetText(b.qty)
-            r.cols[2]:SetText(b.mine and U.money(b.mine) or "-")
-            r.cols[3]:SetText(b.next and U.money(b.next) or "-")
+            r.cols[2]:SetText(b.mine and U.tableMoney(b.mine) or "-")
+            r.cols[3]:SetText(b.next and U.tableMoney(b.next) or "-")
             local over = b.cap and b.next and b.next > b.cap
-            r.cols[4]:SetText(b.cap and ((over and UI.C.bad or "") .. U.money(b.cap) .. (over and "|r" or "")) or "-")
-            r.cols[5]:SetText(b.value and U.money(b.value) or "-")
+            r.cols[4]:SetText(
+                b.cap and ((over and UI.C.bad or "") .. U.tableMoney(b.cap) .. (over and "|r" or "")) or "-"
+            )
+            r.cols[5]:SetText(b.value and U.tableMoney(b.value) or "-")
             local band = b.band and ({ [0] = "Short", "Medium", "Long", "Very long" })[b.band]
             r.cols[6]:SetText(band and L(band) or "-")
             local st = MY_BID_STATUS[b.status] or { "", b.status or "" }
             r.cols[7]:SetText(st[1] .. L(st[2]) .. "|r")
             local ad = b.advice and MY_BID_ADVICE[b.advice]
-            r.cols[8]:SetText(ad and ad[1] .. string.format(L(ad[2]), b.price and U.money(b.price) or "") .. "|r" or "")
+            r.cols[8]:SetText(
+                ad and ad[1] .. string.format(L(ad[2]), b.price and U.tableMoney(b.price) or "") .. "|r" or ""
+            )
             if b.auctionID == UI.myBidSelected and b.live then
                 r.selected:Show()
                 selected = b
@@ -5454,6 +5617,15 @@ function UI.refreshMyBids()
         UI.myBidCap:SetText(selected and selected.cap and U.plainMoney(selected.cap) or "")
     end
     UI.myBidCap:SetEnabled(selected ~= nil)
+    UI.myBidPlanSave:SetEnabled(selected ~= nil)
+    local plan = selected and selected.plan
+    if UI.myBidFrom and UI.myBidPlanFor ~= (selected and selected.auctionID) then
+        UI.myBidPlanFor = selected and selected.auctionID
+        UI.myBidFrom:SetText(plan and plan.from and tostring(plan.from) or "")
+        UI.myBidTo:SetText(plan and plan.to and tostring(plan.to) or "")
+        UI.myBidBudget:SetText(plan and plan.budget and U.plainMoney(plan.budget) or "")
+        UI.myBidPerDay:SetText(plan and plan.perDay and tostring(plan.perDay) or "")
+    end
     local empty = UI.myBidTable.empty
     if #list == 0 then
         UI.myBidTable.emptyHint(
@@ -5482,6 +5654,23 @@ function UI.refreshMyBids()
         end
         if selected.seller == "unknown" or selected.seller == "mixed" then
             lines[#lines + 1] = L("Seller uncertain. The auction house may choose the supplier.")
+        end
+        if selected.waiting then
+            local why, arg = selected.waiting, selected.waitingArg
+            -- Shopping.waiting returns an optional opening hour or day part.
+            -- Keep this text beside the action advice so a disabled button has
+            -- a reason that remains visible without hovering it.
+            lines[#lines + 1] = UI.shopWaitText(why, arg)
+        end
+        if selected.plan then
+            local p = selected.plan
+            if p.budget then
+                lines[#lines + 1] = string.format(L("Spent %s of %s"), U.money(p.spent or 0), U.money(p.budget))
+            end
+            if p.perDay then
+                local today = p.day == math.floor(F.Engine.clock() / 86400) and p.today or 0
+                lines[#lines + 1] = string.format(L("%d of %d buys today"), today, p.perDay)
+            end
         end
         if selected.advice == "ignored" then
             lines[#lines + 1] = L("Seller excluded from purchases.")
@@ -5518,8 +5707,14 @@ function UI.refreshMyBids()
     local open = selected ~= nil
         and selected.seller ~= "blocked"
         and (selected.status == "leading" or selected.status == "outbid")
-    UI.myBidAgain:SetEnabled(open and selected.status == "outbid" and selected.next ~= nil and F.AH.isOpen())
-    UI.myBidBuyout:SetEnabled(open and selected.buyout ~= nil and F.AH.isOpen())
+    UI.myBidAgain:SetEnabled(
+        open
+            and selected.status == "outbid"
+            and selected.next ~= nil
+            and selected.advice ~= "planned_later"
+            and F.AH.isOpen()
+    )
+    UI.myBidBuyout:SetEnabled(open and selected.buyout ~= nil and selected.advice ~= "planned_later" and F.AH.isOpen())
     UI.myBidRefresh:SetEnabled(F.AH.isOpen())
     -- The chart: the selected bid, else the first.
     local b = selected or list[1]
@@ -5550,3 +5745,9 @@ S.gold = gold
 -- Shared with the Classic window (Classic.lua keeps UI.common).
 UI.common.bidOf = bidOf
 UI.common.bidUnitPrice = bidUnitPrice
+UI.common.reviewDetail = UI.dealDetail
+UI.common.unitCost = unitCost
+UI.common.unitExit = unitExit
+UI.common.priceCell = priceCell
+UI.common.averageCell = averageCell
+UI.common.sellsAtCell = sellsAtCell

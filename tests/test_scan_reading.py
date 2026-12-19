@@ -124,6 +124,13 @@ class WaitingTests(unittest.TestCase):
 
 
 class ReadingTests(unittest.TestCase):
+    def test_full_scan_reuses_vendor_lookup_for_multiple_endings_of_one_item(self):
+        run(SETUP + '''fullScan()
+        local stats = ForeverFlip.Scan.last.stats
+        assert(stats.items == 4, 'expected four grouped items')
+        assert(stats.vendorLookups == 3, 'looked up each item ID once: ' .. tostring(stats.vendorLookups))
+        assert(stats.vendorCacheHits >= 1, 'the second gear ending used the cache')''')
+
     def test_rows_read_after_their_item_data_keep_scan_order(self):
         run(BASE + '''enableTimeLeft()
         addItem(10,'Linen Cloth',0,'commodity')

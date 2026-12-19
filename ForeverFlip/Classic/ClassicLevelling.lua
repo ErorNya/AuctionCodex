@@ -107,18 +107,9 @@ ForeverFlip.classicWindow(function()
             UI.refresh()
         end)
         UI.levelView:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 6, 4)
-        UI.levelShop = button(bar, "Shop materials", 150, function()
-            if not state.plan then
-                return
-            end
-            local needs = {}
-            for _, row in ipairs(F.Levelling.shopping(state.plan, F.Levelling.have, F.Levelling.price)) do
-                if row.buy > 0 then
-                    needs[row.item] = row.buy
-                end
-            end
-            UI.openMaterials(F.Crafting.shopNeeds(needs))
-        end)
+        UI.levelShop = button(bar, "Buy materials", 156, UI.common.buyLevelMaterials)
+        UI.levelStop = button(bar, "Stop buying", 110, UI.stopMaterialRun)
+        UI.levelStop:SetPoint("RIGHT", UI.levelShop, "LEFT", -8, 0)
         UI.levelShop:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
     end
 
@@ -136,6 +127,7 @@ ForeverFlip.classicWindow(function()
     end
 
     local function fill(t, list, draw)
+        t.sorted = list
         local shown = t.window(list)
         for i, r in ipairs(t.rows) do
             local e = shown[i]
@@ -158,11 +150,21 @@ ForeverFlip.classicWindow(function()
         UI.levelView:SetText(state.view == "route" and L("Materials") or L("Route"))
         state.routeFrame:SetShown(state.view == "route")
         state.buyFrame:SetShown(state.view == "buy")
-        UI.levelShop:SetEnabled(plan ~= nil)
         local rows, total = {}, 0
         if plan then
             rows, total = F.Levelling.shopping(plan, F.Levelling.have, F.Levelling.price, F.Levelling.listed)
         end
+        local canShop = false
+        for _, row in ipairs(rows) do
+            if row.buy > 0 and row.unit then
+                local kind = F.AH.kindOf(row.item)
+                if kind and kind ~= "gear" then
+                    canShop = true
+                    break
+                end
+            end
+        end
+        UI.common.materialButton("level", UI.levelShop, UI.levelStop, canShop)
         fill(UI.levelTable, plan and plan.steps or {}, function(r, s)
             r.historyID = s.recipe and s.recipe.item
             r.icon:SetTexture(s.recipe and s.recipe.item > 0 and icon(s.recipe.item) or 134400)

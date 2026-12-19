@@ -5,6 +5,88 @@ local button, text, edit = UI.shared.button, UI.shared.text, UI.shared.editbox
 local icon = UI.shared.icon
 local S = F.Shopping
 
+-- A mistyped budget or a single hour must not remove a working limit.
+function UI.common.readPlan(fromBox, toBox, budgetBox, dailyBox)
+    local function number(box, low, high)
+        local value = box:GetText()
+        if value == "" then
+            return nil
+        end
+        local n = tonumber(value)
+        if not U.finite(n) or n < low or high and n > high or n ~= math.floor(n) then
+            return false
+        end
+        return n
+    end
+    local from, to = number(fromBox, 0, 23), number(toBox, 0, 23)
+    local perDay = number(dailyBox, 1)
+    local text = budgetBox:GetText()
+    local budget = U.parseMoney(text, true)
+    if
+        from == false
+        or to == false
+        or perDay == false
+        or from and (not to or from == to)
+        or to and not from
+        or text ~= "" and (not budget or budget <= 0)
+    then
+        F.Engine.notify("values")
+        return nil
+    end
+    return { from = from, to = to, budget = budget, perDay = perDay }
+end
+
+function UI.common.saveBidPlan()
+    if not UI.myBidSelected then
+        F.Engine.notify("select_item")
+        return
+    end
+    local plan = UI.common.readPlan(UI.myBidFrom, UI.myBidTo, UI.myBidBudget, UI.myBidPerDay)
+    if plan and F.Bids.setPlan(UI.myBidSelected, plan) then
+        F.Engine.notify("saved")
+        UI.refresh()
+    end
+end
+
+function UI.common.addShoppingRule()
+    local rawMax, rawQty = UI.shopMax:GetText(), UI.shopQty:GetText()
+    local max, percent = S.parseMax(rawMax == "" and not UI.classic and "1s" or rawMax)
+    local qty = tonumber(rawQty)
+    if not max and not percent or rawQty ~= "" and (not U.finite(qty) or qty < 1 or qty ~= math.floor(qty)) then
+        F.Engine.notify("values")
+        return
+    end
+    if not qty and not UI.classic then
+        qty = 20
+    end
+    local typed, draft = UI.shopItem:GetText(), UI.shopDraft
+    local function addItem(key, name, message)
+        if not key then
+            F.Engine.notify(message)
+            return
+        end
+        if not S.add(key, max, qty, name, nil, percent) then
+            F.Engine.notify(L("Invalid price range. Check the minimum and maximum."))
+            return
+        end
+        if UI.shopItem:GetText() == typed and UI.shopDraft == draft then
+            UI.shopItem:SetText("")
+            UI.shopDraft = nil
+            if UI.section == "shop" and not UI.shopHidden then
+                UI.revealShopping = key
+                UI.selectShopping(key)
+            end
+        end
+        F.Engine.notify("saved")
+    end
+    if draft and typed == draft.name then
+        addItem(draft.key, draft.name)
+    else
+        F.Engine.notify("looking")
+        S.find(typed, addItem)
+    end
+end
+
 -- Selecting a row asks about this exact key, including an equipment suffix. It never submits a
 -- purchase. Clicking the selected row again, or Buy while the server is busy, left a check under
 -- way or a fresh one alone: each click threw the checked lots away and searched again, and the list
@@ -77,102 +159,224 @@ function UI.buyShopping()
     end
 end
 
--- Buying materials where they are planned (Crafting, Levelling): the run puts each material on the
--- shopping list at its price limit, then each click of the page's Buy button does the next step
--- of the current material as the Shopping list's Buy does (check the price, ask the price, confirm
--- it). A material is done once the bags, bank and mail hold what was asked or its entry is gone.
--- Nothing is bought without a click.
-function UI.startMaterialRun(owner, items)
-    local run = { owner = owner, items = {}, i = 1 }
-    for _, it in ipairs(items or {}) do
-        if it.key and it.qty and it.qty > 0 and not S.blocked(it.key) then
-            S.widen(it.key, it.max, it.qty, it.name)
-            if S.saved(it.key) then
-                it.target = F.Crafting.have(it.id) + it.qty
-                run.items[#run.items + 1] = it
+-- Use the same exact listing check and hardware clicks as the Buy page. A saved shopping
+-- rule can have a different quantity, price or schedule and must stay independent of this plan.
+local function releaseMaterial(it)
+    if it.op and it.op == F.Trade.op then
+        F.Trade.cancel()
+    end
+    if it.deal and it.deal == F.Deals.browseOffer then
+        F.Deals.browseOffer = nil
+    end
+    it.op, it.deal = nil, nil
+end
+
+local function clearRun()
+    local run = UI.materialRun
+    if run then
+        local it = run.items[run.i]
+        if it then
+            releaseMaterial(it)
+        end
+        UI.materialRun = nil
+    end
+end
+UI.common.clearMaterialRun = clearRun
+
+local function checkMaterial(run, it, qty)
+    local D = F.Deals
+    local item = U.parseKey(it.key)
+    local request = { key = it.key, scope = run.scope, qty = item.kind == "commodity" and qty or 1, partial = true }
+    it.request, it.deal, it.failed, it.repriced = request, nil, nil, nil
+    local function receive(_, rows, complete)
+        if UI.materialRun ~= run or run.items[run.i] ~= it or it.request ~= request then
+            return
+        end
+        local d, why = D.browsePrice(request, rows, complete)
+        it.request = nil
+        if d then
+            -- The planned price may be gone by the time the run reaches this material. The run still
+            -- buys at the current price on the next click, and says so first; the tables show the
+            -- new price from the listings just read.
+            it.deal = d
+            D.holdUntil = math.max(D.holdUntil or 0, F.Engine.clock() + D.SELECTED_HOLD)
+            if d.maxUnit > it.max or d.cost > it.budget or d.qty < qty then
+                it.repriced = true
+                F.Engine.notify(
+                    string.format(
+                        L("The planned price for %s is gone. Buy %d for %s at the current price (up to %s each)."),
+                        it.name,
+                        d.qty,
+                        U.money(d.cost),
+                        U.money(d.maxUnit)
+                    )
+                )
+            else
+                F.Engine.notify(string.format(L("Buy %d x %s for %s"), d.qty, it.name, U.money(d.cost)))
+            end
+            UI.refresh()
+        else
+            it.failed = true
+            if why == "spend_limit" or why == "no_money" then
+                F.Engine.notify(why)
+            elseif why == "ignored" then
+                F.Engine.notify(L("The item or its seller is on your ignore list."))
+            elseif why == "search_failed" then
+                F.Engine.notify(L("The price check failed. Click to try again."))
+            else
+                F.Engine.notify(string.format(L("No %s at the planned price. Check again or stop buying."), it.name))
             end
         end
     end
+    if not D.enqueue(it.key, receive, request, nil, true, nil, "listings") then
+        receive()
+    end
+end
+
+function UI.startMaterialRun(owner, items)
+    if not F.AH.isOpen() or F.Trade.busy() then
+        return nil
+    end
+    clearRun()
+    local run = { owner = owner, scope = F.Engine.scope(), items = {}, i = 1 }
+    if owner == "craft" then
+        run.recipe, run.count = UI.craftSelected and UI.craftSelected.id, UI.craftCount:GetText()
+    else
+        run.plan = UI.levelling.plan
+    end
+    for _, it in ipairs(items or {}) do
+        if U.parseKey(it.key) and it.qty > 0 and it.max and it.max > 0 then
+            if S.blocked(it.key) then
+                F.Engine.notify(L("The item or its seller is on your ignore list."))
+                return nil
+            end
+            it.target, it.left = F.Crafting.have(it.id) + it.qty, it.qty
+            it.budget = it.total or it.qty * it.max
+            it.name = U.itemInfo(it.id) or it.name or string.format(L("Item %d"), it.id)
+            run.items[#run.items + 1] = it
+        end
+    end
     if not run.items[1] then
-        UI.materialRun = nil
         F.Engine.notify("craft_nothing")
         return nil
     end
     UI.materialRun = run
-    -- The first material's price check clears the status line: the message goes after it.
-    UI.materialRunCurrent()
-    F.Engine.notify("craft_saved")
+    F.Engine.notify("run_checking")
+    UI.materialRunCurrent(owner)
     return run
 end
 
--- The material the run buys now, past those already held or taken off the list; nil once done.
 function UI.materialRunCurrent(owner)
     local run = UI.materialRun
     if not run or owner and run.owner ~= owner then
         return nil
     end
+    if
+        not F.AH.isOpen()
+        or run.scope ~= F.Engine.scope()
+        or run.owner == "level" and run.plan ~= UI.levelling.plan
+        or run.owner == "craft"
+            and (not UI.craftSelected or run.recipe ~= UI.craftSelected.id or run.count ~= UI.craftCount:GetText())
+    then
+        clearRun()
+        return nil
+    end
     while run.items[run.i] do
         local it = run.items[run.i]
-        if S.saved(it.key) and F.Crafting.have(it.id) < it.target then
-            if run.checked ~= it.key then
-                run.checked = it.key
-                F.Trade.checkSelection(it.key)
+        if it.op and it.op ~= F.Trade.op then
+            -- The server confirms a purchase before a mail or bag update reaches the addon.
+            if it.op.result == "bought" then
+                it.left = it.left - it.op.qty
+                it.budget = it.budget - it.op.cost
+            elseif it.op.state == "awaiting" and (not it.op.result or it.op.result == "buy_no_answer") then
+                -- A late reply can still settle this purchase. Keep the Journal warning visible.
+                clearRun()
+                return nil
+            end
+            releaseMaterial(it)
+        end
+        local qty = math.min(it.left, it.target - F.Crafting.have(it.id))
+        if it.op and it.op.state == "awaiting" then
+            return it, run
+        end
+        if it.deal and it.deal.qty > qty then
+            releaseMaterial(it)
+        end
+        if qty > 0 then
+            if not it.request and not it.deal and not it.failed and not F.Trade.busy() then
+                checkMaterial(run, it, qty)
             end
             return it, run
         end
         run.i = run.i + 1
     end
-    UI.materialRun = nil
+    clearRun()
     F.Engine.notify("materials_bought")
     return nil
 end
 
 function UI.stopMaterialRun()
-    UI.materialRun = nil
-    F.Trade.cancel()
+    clearRun()
     UI.refresh()
 end
 
--- One click of the run's Buy button: the next step of the current material's purchase.
 function UI.materialRunStep(owner)
     local it = UI.materialRunCurrent(owner)
-    if not it then
-        UI.refresh()
+    local D, T = F.Deals, F.Trade
+    if not it or it.request then
         return
     end
-    local key, T = it.key, F.Trade
-    local d, op = S.savedDeal(key), T.op
-    if op then
-        if d and op.shoppingRule == S.saved(key) and T.matchesQuote(key, "shop") then
+    if T.op then
+        if it.op == T.op and T.matchesQuote(it.key, "browse") then
             T.confirmClick()
         end
         return
     end
-    if not d or not T.readyToBuy(d) then
-        T.checkSelection(key)
-        UI.refresh()
-        return
-    end
-    local ok, why = T.buy(key, "shop")
-    if ok then
-        T.op.shoppingRule = S.saved(key)
+    local d = it.deal
+    if not d or not T.canBuy(d) or d.kind ~= "commodity" and not F.AH.searchedLast(d.id, d.key) then
+        releaseMaterial(it)
+        it.failed = nil
+        UI.materialRunCurrent(owner)
+    elseif not T.readyToBuy(d) then
+        D.holdUntil = F.Engine.clock() + D.SELECTED_HOLD
+        F.Engine.notify("buy_busy")
     else
-        F.Engine.notify(why)
+        D.browseOffer = d
+        local ok, why = T.buy(it.key, "browse")
+        if ok then
+            it.op = T.op
+        else
+            releaseMaterial(it)
+            F.Engine.notify(why)
+        end
     end
+    UI.refresh()
 end
 
--- The Buy button's label for the run: "Buy Copper Bar (2/5)", "Confirm", or nil when no run.
-function UI.materialRunLabel(owner)
-    local run = UI.materialRun
-    local it = run and run.owner == owner and run.items[run.i]
-    if not it then
-        return nil
+function UI.common.materialButton(owner, button, stop, canStart)
+    local it, run = UI.materialRunCurrent(owner)
+    local label = L("Buy materials")
+    if it then
+        if it.op then
+            label = it.op.state == "quoted" and L("Confirm purchase")
+                or it.op.state == "quote" and L("Asking the price...")
+                or L("Buying…")
+        elseif it.failed then
+            label = L("Check price")
+        else
+            label = string.format(L("Buy %s (%d/%d)"), it.name, run.i, #run.items)
+        end
     end
-    if F.Trade.op and F.Trade.op.key == it.key then
-        return L("Confirm purchase")
+    if button:GetText() ~= label then
+        button:SetText(label)
+        if button.fitLabel then
+            button:fitLabel()
+        end
     end
-    local name = it.name or U.itemInfo(it.id) or it.key
-    return string.format(L("Buy %s (%d/%d)"), name, run.i, #run.items)
+    stop:SetShown(it ~= nil)
+    local ready = it and not it.request and (not F.Trade.busy() or it.op and it.op.state == "quoted")
+    button:SetEnabled(F.AH.isOpen() and (ready or not it and canStart and not F.Trade.busy()) or false)
+    return it ~= nil
 end
 
 -- A separate action row keeps the list controls available on small windows.
@@ -219,7 +423,7 @@ function UI.createShoppingActions(p, list)
         F.Trade.cancel()
         UI.refresh()
     end)
-    UI.shopIngredients = action("Shop materials", 129, UI.shopCheck, function()
+    UI.shopIngredients = action("Buy materials", 129, UI.shopCheck, function()
         local key = S.shopIngredients(UI.shopSelected)
         if key then
             UI.openShopping(key)
@@ -239,7 +443,7 @@ function UI.createShoppingActions(p, list)
     end
     UI.tip(
         UI.shopIngredients,
-        "Shop materials",
+        "Buy materials",
         "Adds missing ingredients for the quantity on your list. Keeps the finished item and your existing limits.",
         "ANCHOR_TOP"
     )
@@ -333,8 +537,10 @@ function UI.refreshShoppingActions(key, history, ctx)
     UI.shopIngredients:SetEnabled(source.craft ~= nil and not T.busy())
     local anchor = quoting and UI.shopCancel or source.recipe and UI.shopIngredients or UI.shopCheck
     local first, total = UI.purchaseSummary(d, op)
+    local waits, opens = S.waiting(key, nil, e)
     local summary = matching and UI.quoteText(op)
         or progress
+        or waits and UI.shopWaitText(waits, opens)
         or first and first .. "  ·  " .. total
         or L("No current offer within your limits.")
     local detail = overview(source)
@@ -351,7 +557,7 @@ function UI.refreshShoppingActions(key, history, ctx)
             bar.paint("scan-search", "info")
         elseif ready then
             bar.paint("check", "green")
-        elseif first then
+        elseif waits or first then
             bar.paint("clock", "amber")
         else
             bar.paint("tag", "muted")

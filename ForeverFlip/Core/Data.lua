@@ -730,12 +730,17 @@ function D.fitSave(db, raw, limit, target)
             end
             for key, h in pairs(m.history) do
                 if type(h) == "table" then
-                    if (h.siteHours or h.sharedDays) and type(m.siteRevision) == "string" then
+                    if
+                        (h.siteHours or h.sharedDays or h.siteSoldDays or h.siteSoldHours)
+                        and type(m.siteRevision) == "string"
+                    then
                         -- Refill trimmed charts on the next login even if Sync still has the same pack.
                         dropChart(m, "siteRevision")
                     end
                     dropChart(h, "siteHours")
                     dropChart(h, "sharedDays")
+                    dropChart(h, "siteSoldHours")
+                    dropChart(h, "siteSoldDays")
                     if n <= limit then
                         return n, 0
                     end

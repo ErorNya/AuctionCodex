@@ -136,6 +136,78 @@ local h=market.history[key]
 
 
 class SiteDemand(unittest.TestCase):
+    def test_forecast_is_price_scope_and_snapshot_specific_and_zero_is_measured(self):
+        run(SITE + '''
+        local function replace(rate, sure, revision)
+            ForeverFlipShared.scans[1]=text.."//fc."..S.enc(rate).."."..S.enc(sure)..".k/sh.0.4/0.2s"
+            ForeverFlipShared.revisions[scope]=revision
+            assert(F.Raw.importCommunity()==1)
+        end
+        replace(32500,825000,'ac.01')
+        assert(D.rateOf(key,h,100,now).perDay==3.25 and D.rateOf(key,h,200,now).perDay==1.625)
+        local demand=D.siteDemand(key,h,100,now)
+        assert(demand and demand.perDay==3.25 and demand.hours==2 and demand.pairs==1)
+        assert(D.sureOf(key,100,15,now)==0.825 and D.sureOf(key,200,1,now)==0.4125)
+        assert(UI.dealSureText({key=key,mode="flip",exit=100},now):find(UI.C.good.."~83%",1,true))
+        assert(not D.rateOf('c:11',h,100,now).known)
+        assert(not D.rateOf(key,h,100,at-601).known and not D.siteSure(key,100,1,at+S.MAX_AGE+1))
+        assert(not D.houseSales('Elsewhere-Neutral',key,100,now))
+        local rate,chance,site=D.houseSales(scope,key,100,now)
+        assert(rate==3.25 and chance==0.825 and site)
+        market.siteAt=at+1
+        assert(not D.rateOf(key,h,100,now).known and not D.siteSure(key,100,1,now))
+        market.siteAt=at
+        replace(0,0,'ad.01')
+        assert(D.rateOf(key,h,100,now).perDay==0 and D.sureOf(key,100,2,now)==0)
+        assert(UI.dealSureText({key=key,mode="flip",exit=100},now):find("~0%",1,true))
+        replace(999990000,990000,'ae.01')
+        for i=1,8 do M.recordSales(h,{},900,now) end
+        assert(M.quality(h,100,now).reliable)
+        assert(D.rateOf(key,h,100,now).perDay==0)
+        ''')
+
+    def test_legacy_month_counts_covered_days_and_never_qualifies_an_unverified_buy(self):
+        run(SITE + '''
+        ForeverFlipShared.scans[1]=text.."0.28.2s.5.0/e.28.2s.5.0/t.28.2s.5.6"
+        ForeverFlipShared.sales[scope]=""
+        ForeverFlipShared.revisions[scope]="bc.02"
+        assert(F.Raw.importCommunity()==1)
+        local e=D.rateOf(key,h,100,now)
+        assert(e.known and e.siteOnly and e.perDay==2,tostring(e.perDay))
+        local sure, approx=D.sureOf(key,100,1,now)
+        assert(sure>0 and approx and not D.siteDemand(key,h,100,now))
+        local points=M.salesPoints(h,now,"month")
+        assert(#points==1 and points[1].v==6 and points[1].site)
+        assert(#M.salesPoints(h,now,"week")==0 and #M.salesPoints(h,now,"hours")==0)
+        ''')
+
+    def test_hourly_sales_come_from_todays_count_when_the_site_sends_no_hourly_records(self):
+        run(SITE + '''
+        ForeverFlipShared.scans[1]=text.."0.28.2s.5.3"
+        ForeverFlipShared.revisions[scope]="bf.02"
+        assert(F.Raw.importCommunity()==1)
+        assert(#M.salesPoints(h,now,"hours")==0, 'one update measures no hour')
+        now=now+3600
+        local later=now-60
+        ForeverFlipShared.scans[1]='FF3|'..scope..'|'..S.enc(later)..'|c:10,2s,28,5,0.28.2s.5.9'
+        ForeverFlipShared.official[scope]=later
+        ForeverFlipShared.revisions[scope]="bg.02"
+        assert(F.Raw.importCommunity()==1)
+        local points=M.salesPoints(h,now,"hours")
+        assert(#points==1 and points[1].v==6 and points[1].d==math.floor(later/3600),
+            tostring(points[1] and points[1].v))
+        ''')
+
+    def test_malformed_optional_records_cannot_supply_a_forecast_or_hourly_sale(self):
+        run(SITE + '''
+        ForeverFlipShared.scans[1]=text.."//fc.2s.zzzz.0/sh.o.1/sh.1.0/0.2s"
+        ForeverFlipShared.sales[scope]=""
+        ForeverFlipShared.revisions[scope]="bd.02"
+        assert(F.Raw.importCommunity()==1)
+        assert(not h.shared.sure and not h.siteSoldHours and not D.rateOf(key,h,100,now).known)
+        assert(M.usual(h)==100)
+        ''')
+
     def test_tooltip_and_sell_use_the_same_source_and_explain_the_uncertainty(self):
         run(SITE + '''
         tooltipLines={}
@@ -229,8 +301,10 @@ class SiteDemand(unittest.TestCase):
     def test_check_history_and_cards_share_the_same_estimate_without_inventing_sales(self):
         run(SITE + '''
         local c=D.checkAt(key,100,2,nil,nil,now)
-        assert(c.sale.perDay==4 and c.thin and not c.sure and not c.quality.reliable)
-        assert(table.concat(UI.checkLines(c),' '):find('Site',1,true))
+        local expected=M.rateConfidence(h,4,24,100,1,now,at,1)
+        assert(c.sale.perDay==4 and c.thin and c.approx and c.sure==expected and not c.quality.reliable)
+        local lines=table.concat(UI.checkLines(c),' ')
+        assert(lines:find('Site',1,true) and lines:find(UI.sureEstimateText(expected),1,true),lines)
         UI.showHistory(key)
         local summary=UI.historyFrame.summary:GetText()
         assert(summary:find('4.0',1,true) and summary:find('Site',1,true),summary)

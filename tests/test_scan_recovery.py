@@ -23,6 +23,18 @@ end
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_recovery_reuses_links_cached_by_the_initial_scan(self):
+        run(BASE + '''local H, old = C_AuctionHouse, C_AuctionHouse.GetReplicateItemLink
+        local links = 0
+        H.GetReplicateItemLink = function(i)
+            if S.job and S.job.state == 'recovering' then links = links + 1 end
+            return old(i)
+        end
+        toRecovery()
+        items[40].cached, items[41].cached = true, true
+        while S.busy() do run(0.05) end
+        assert(links <= 2, 'one link lookup per recovered item: ' .. links)''')
+
     def test_waiting_rows_are_not_read_again_until_their_data_arrives(self):
         run(BASE + '''toRecovery()
         assert(S.job.waitLeft == 3400, tostring(S.job.waitLeft))

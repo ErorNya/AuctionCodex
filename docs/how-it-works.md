@@ -916,14 +916,17 @@ Every merchant price seen is remembered (`F.db.merchantPrices`) as a material pr
      `AuxForeverAPI` if auxForever is installed);
    - the price a merchant asked, or for listed reagents (`Crafting.VENDOR_REAGENTS`) not seen yet
      four times what a merchant pays;
-   - making it with a learned recipe, two steps deep, recipes with a long cooldown left out.
+   - making it with a learned recipe, three steps deep, recipes with a long cooldown left out.
 3. **Product value.** The higher of:
    - `net(usual price, units) − deposit` on the auction house;
    - the vendor price × units.
 4. **Profit** = value − materials, with the product's measured sales per day.
 
-**Shop materials** adds each material to the shopping list at its current price, for one day of
-crafts. A material cheaper to make is replaced by its own materials.
+**Buy materials** on Crafting and Levelling uses a separate order for each material.
+A material cheaper to make is replaced by its own materials. The addon checks live listings
+against the planned quantity, unit price and cost before a click can buy. A commodity also
+needs a click to confirm the quote. Changing pages or closing the auction house ends the run.
+Saved shopping rules keep their prices and quantities.
 
 ## Bids
 

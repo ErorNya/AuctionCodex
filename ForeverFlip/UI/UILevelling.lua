@@ -60,8 +60,35 @@ local function choose(line)
     UI.levelFrom:SetText(tostring(F.Levelling.skillOf(line) or 1))
 end
 
+function UI.common.buyLevelMaterials()
+    if UI.materialRun and UI.materialRun.owner == "level" then
+        UI.materialRunStep("level")
+        return
+    end
+    local plan = UI.levelling.plan
+    if not plan then
+        return
+    end
+    local needs = {}
+    for _, row in ipairs(F.Levelling.shopping(plan, F.Levelling.have, F.Levelling.price)) do
+        if row.buy > 0 then
+            needs[row.item] = row.buy
+        end
+    end
+    UI.startMaterialRun("level", F.Crafting.needOrder(needs))
+    UI.refresh()
+end
+
 function UI.createLevelling(p)
-    state.summary = UI.strategySummary(p, { "Materials", "All: cost", "Training", "Vendor return" })
+    state.summary = UI.strategySummary(p, { "Materials", "All: cost", "Training", "Vendor return" }, {
+        [1] = function(count)
+            return string.format(L("%d materials needed"), count)
+        end,
+        [2] = "purchase cost",
+        [3] = "training costs",
+        [4] = "vendor prices",
+    })
+    UI.levelTotalsBar = state.summary
     state.insight = UI.buildInsight(p, UI.PAGE_FOOT + UI.PAGE_GAP)
     local listTop = UI.KPI_HEIGHT + UI.PAGE_GAP
     local function area()
@@ -178,25 +205,7 @@ function UI.createLevelling(p)
         state.step, state.material = nil, nil
         UI.refresh()
     end)
-    -- Shop materials buys the plan's materials right here (UI.startMaterialRun): the first click
-    -- puts them on the shopping list, each later click is the next step of a purchase.
-    UI.levelShop = UI.strategyAction(bar, "Shop materials", function()
-        if UI.materialRun and UI.materialRun.owner == "level" then
-            UI.materialRunStep("level")
-            return
-        end
-        if not state.plan then
-            return
-        end
-        local needs = {}
-        for _, row in ipairs(F.Levelling.shopping(state.plan, F.Levelling.have, F.Levelling.price)) do
-            if row.buy > 0 then
-                needs[row.item] = row.buy
-            end
-        end
-        UI.startMaterialRun("level", F.Crafting.needOrder(needs))
-        UI.refresh()
-    end)
+    UI.levelShop = UI.strategyAction(bar, "Buy materials", UI.common.buyLevelMaterials)
     -- While a run buys, Stop buying takes the place of Plan.
     UI.levelStop = button(controls, "Stop buying", 110, UI.stopMaterialRun)
     UI.levelStop:SetPoint("RIGHT", UI.levelPlan, "RIGHT", 0, 0)
@@ -348,7 +357,7 @@ local function showMaterial(row)
         lines[#lines + 1] = UI.C.warn .. L("The estimate excludes missing material and training prices.") .. "|r"
     end
     if row.buy > 0 and row.unit then
-        lines[#lines + 1] = UI.C.dim .. L("Shop materials adds the missing supplies for the entire plan.") .. "|r"
+        lines[#lines + 1] = UI.C.dim .. L("Buy materials checks the missing supplies for the entire plan.") .. "|r"
     end
     local sale = UI.saleLine(F.AH.keyFor(row.item), row.item)
     if sale then
@@ -484,17 +493,8 @@ function UI.refreshLevelling()
         end
     end
     UI.levelView:SetEnabled(#rows > 0)
-    local running = UI.materialRunCurrent("level") ~= nil
-    local label = running and UI.materialRunLabel("level") or L("Shop materials")
-    if UI.levelShop:GetText() ~= label then
-        UI.levelShop:SetText(label)
-        if UI.levelShop.fitLabel then
-            UI.levelShop:fitLabel()
-        end
-    end
-    UI.levelStop:SetShown(running)
+    local running = UI.common.materialButton("level", UI.levelShop, UI.levelStop, canShop)
     UI.levelPlan:SetShown(not running)
-    UI.levelShop:SetEnabled(running or canShop)
     state.summary(#rows, plan and total, plan and plan.training, plan and plan.vendorBack)
     local first = rows[1]
     local id = first and first.item
@@ -513,7 +513,8 @@ function UI.refreshLevelling()
     end
     UI.previewMarket(state.insight, id and F.AH.keyFor(id), unit, preview, id)
     if state.view == "route" then
-        fill(UI.levelTable, UI.levelTable.window(plan and plan.steps or {}), function(r, s)
+        UI.levelTable.sorted = plan and plan.steps or {}
+        fill(UI.levelTable, UI.levelTable.window(UI.levelTable.sorted), function(r, s)
             r.step, r.historyID = s, s.recipe and s.recipe.item
             r.selected:SetShown(s == state.step)
             local texture = s.recipe and (s.recipe.item > 0 and icon(s.recipe.item) or F.Compat.spellTexture(s.spell))

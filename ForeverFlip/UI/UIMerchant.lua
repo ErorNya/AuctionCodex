@@ -191,7 +191,7 @@ local function itemTip(row)
     if rawget(row, "goods") and GameTooltip.SetMerchantItem then
         GameTooltip:SetMerchantItem(row.goods)
         GameTooltip:AddLine(
-            L("Click buys one, Shift-click a stack. Right-click an item in the bags to sell it."),
+            L("Click to buy the quantity below. Shift-click buys a stack. Right-click a bag item to sell it."),
             1,
             1,
             1,
@@ -304,8 +304,38 @@ local function th()
     return UI.theme
 end
 
--- The game's frame out of sight, or back as it was. Only the widget API: alpha, scale, mouse.
-local nativeHidden, nativeScale, nativeAlpha, nativeMouse
+-- The game's frame out of sight, or back as it was. Only the widget API: alpha, scale, mouse, anchor.
+local nativeHidden, nativeScale, nativeAlpha, nativeMouse, nativePoints
+-- The game's panel layout anchors its frames with offsets divided by their scale. Laid out again
+-- while the frame was shrunk, its offsets grew a thousandfold and Game window showed it far off
+-- screen. The anchor read before shrinking goes back with the size.
+local function readPoints(m)
+    if not (m.GetNumPoints and m.GetPoint) then
+        return nil
+    end
+    local ok, n = pcall(m.GetNumPoints, m)
+    if not ok or type(n) ~= "number" or n < 1 then
+        return nil
+    end
+    local points = {}
+    for i = 1, n do
+        local point, rel, relPoint, x, y = m:GetPoint(i)
+        if not point then
+            return nil
+        end
+        points[i] = { point, rel, relPoint, x or 0, y or 0 }
+    end
+    return points
+end
+local function restorePoints(m, points)
+    if not points or not m.ClearAllPoints or not m.SetPoint then
+        return
+    end
+    pcall(m.ClearAllPoints, m)
+    for _, p in ipairs(points) do
+        pcall(m.SetPoint, m, p[1], p[2] or UIParent, p[3] or p[1], p[4], p[5])
+    end
+end
 local function hideNative(hide)
     local m = MerchantFrame
     if type(m) ~= "table" then
@@ -319,6 +349,7 @@ local function hideNative(hide)
             if m.IsMouseEnabled then
                 nativeMouse = m:IsMouseEnabled() ~= false
             end
+            nativePoints = readPoints(m)
             nativeHidden = true
         end
         m:SetAlpha(0)
@@ -332,6 +363,8 @@ local function hideNative(hide)
         -- it back invisible: Game window then showed nothing. Only a visible size and alpha return.
         m:SetScale(nativeScale and nativeScale >= 0.3 and nativeScale or 1)
         m:SetAlpha(nativeAlpha and nativeAlpha >= 0.5 and nativeAlpha or 1)
+        restorePoints(m, nativePoints)
+        nativePoints = nil
         if m.EnableMouse then
             pcall(m.EnableMouse, m, nativeMouse)
         end
@@ -383,7 +416,7 @@ local function stockLine(row, font)
 end
 
 -- A row of goods or buyback: icon, name in its quality's colour, price and count; a click buys.
-local function goodsRow(parent)
+local function goodsRow(parent, index)
     local C = th().rgb
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(GOODS_ROW - 6)
@@ -391,6 +424,14 @@ local function goodsRow(parent)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     end
     th().surface(r, C.panel, C.line)
+    -- Alternate rows use the same quiet grey as the rest of the window. It
+    -- keeps a long merchant page readable without adding another border or
+    -- changing the native item's hit target.
+    if index and index % 2 == 0 then
+        local stripe = th().rect(r, "BACKGROUND", -6, C.grayB, 0.18)
+        stripe:SetAllPoints()
+        r.ffStripe = stripe
+    end
     local hover = th().rect(r, "HIGHLIGHT", 0, C.white, 0.05)
     hover:SetAllPoints()
     r.icon = itemIcon(r, GOODS_ICON, GOODS_PAD)
@@ -495,9 +536,9 @@ local function stockText(r, g, buyback)
         if shown then
             fs:ClearAllPoints()
             if right then
-                fs:SetPoint("RIGHT", r, "RIGHT", -GOODS_PAD, fs == r.priceMore and -10 or extra and 10 or 0)
+                fs:SetPoint("RIGHT", r, "RIGHT", -GOODS_PAD, fs == r.priceMore and -7 or extra and 8 or 0)
             else
-                local y = fs == r.nameMore and -10 or more and 10 or 0
+                local y = fs == r.nameMore and -7 or more and 8 or 0
                 fs:SetPoint("LEFT", r.icon, "RIGHT", GOODS_GAP, y)
             end
         end
@@ -544,9 +585,9 @@ local function goodsClick(self)
         local id = tonumber(g.link and g.link:match("item:(%d+)"))
         local most = id and select(8, U.itemInfo(id))
         qty = math.max(1, tonumber(most) or 1)
-        if g.available > 0 then
-            qty = math.min(qty, g.available)
-        end
+    end
+    if g.available > 0 then
+        qty = math.min(qty, g.available)
     end
     F.Compat.merchantBuy(i, qty)
 end
@@ -580,7 +621,7 @@ end
 local function grid(page, count, onClick)
     local list = {}
     for i = 1, count do
-        local r = goodsRow(page)
+        local r = goodsRow(page, i)
         r:SetScript("OnClick", onClick)
         list[i] = r
     end
@@ -601,7 +642,7 @@ local function arrangeStock(page, list, count)
         local r = list[i]
         if rawget(r, "stockTop") ~= top or rawget(r, "stockStep") ~= step then
             r.stockTop, r.stockStep, r.wideStock = top, step, true
-            r:SetHeight(step - 6)
+            r:SetHeight(step - 2)
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", page, "TOPLEFT", INSET, -top)
             r:SetPoint("TOPRIGHT", page, "TOPRIGHT", -INSET, -top)
@@ -1057,6 +1098,9 @@ local function createMerchantTab()
         end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText("Forever Flip", 1, 0.82, 0)
+        if self.fullSale then
+            GameTooltip:AddLine(self.fullSale, 1, 1, 1, true)
+        end
         GameTooltip:AddLine(
             L(
                 "Sells to this merchant the items worth more here than on the auction house. The list is on the Forever Flip tab."
@@ -1110,7 +1154,7 @@ local function refreshGoods()
     end
     arrangeStock(MW.pages.goods, MW.goods, count)
     MW.pageText:ClearAllPoints()
-    MW.pageText:SetPoint("CENTER", MW.pages.goods, "BOTTOM", 0, 24)
+    MW.pageText:SetPoint("CENTER", MW.pages.goods, "BOTTOMLEFT", 128, 24)
     MW.pageText:SetText(string.format(L("Page %d of %d"), MW.goodsPage, pages))
     MW.prev:SetEnabled(MW.goodsPage > 1)
     MW.next:SetEnabled(MW.goodsPage < pages)
@@ -1201,7 +1245,16 @@ function UI.merchant(open)
     local cost = F.Compat.repairCost()
     MW.repair:SetShown(cost ~= nil)
     if cost then
+        if MW.repair.tipCost ~= cost then
+            UI.tip(MW.repair, "Repair all", U.money(cost), "ANCHOR_TOP")
+            MW.repair.tipCost = cost
+        end
         MW.repair:SetText(cost > 0 and (L("Repair all") .. ": " .. U.money(cost)) or L("Nothing to repair"))
+        -- Ukrainian labels and large coin values can need more room than the
+        -- default button. Fit it before placing the sell button beside it.
+        if MW.repair.fitWidth then
+            MW.repair.fitWidth()
+        end
         MW.repair:SetEnabled(cost > 0 and (not GetMoney or GetMoney() >= cost))
     end
     refreshGoods()
@@ -1239,12 +1292,29 @@ function UI.merchant(open)
     local offers = F.Merchant.offers()
     arrangeOffers(view, (th().textDelta or 0) > 0, #list, #offers, refused)
     if #list > 0 and MW.view == "goods" and MW.frame:IsShown() then
-        UI.merchantButton:SetText(string.format(L("Sell (%d): %s"), #list, U.money(total)))
-        if UI.merchantButton.fitWidth then
-            UI.merchantButton.fitWidth()
+        local sell = UI.merchantButton
+        local wallet = MW.money:GetStringWidth() or 0
+        local room = WIN_W - math.max(100, wallet) - 16 - INSET - 12
+        local repairWidth = cost ~= nil and MW.repair:GetSize() + 12 or 0
+        sell.fullSale = string.format(L("Sell (%d): %s"), #list, U.money(total))
+        sell:SetText(sell.fullSale)
+        sell.fitWidth()
+        if sell:GetSize() + repairWidth > room then
+            sell:SetText(string.format(L("Sell (%d)"), #list))
+            sell.fitWidth()
         end
-        UI.merchantButton:SetPoint("LEFT", MW.foot, "LEFT", cost ~= nil and 184 or 14, 0)
-        UI.merchantButton:Show()
+        -- Keep the cost visible on hover when all three amounts won't fit.
+        if repairWidth > 0 and sell:GetSize() + repairWidth > room then
+            MW.repair:SetText(L("Repair all"))
+            MW.repair.fitWidth()
+            MW.repair:SetWidth(math.max(80, math.min(MW.repair:GetSize(), room - sell:GetSize() - 12)))
+            MW.repair:fitLabel()
+            repairWidth = MW.repair:GetSize() + 12
+        end
+        sell:ClearAllPoints()
+        sell:SetPoint("LEFT", MW.foot, "LEFT", INSET + repairWidth, 0)
+        sell:SetEnabled(not selling)
+        sell:Show()
     else
         UI.merchantButton:Hide()
     end

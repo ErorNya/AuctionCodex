@@ -22,44 +22,6 @@ ForeverFlip.classicWindow(function()
     -- Deals page -------------------------------------------------------------------------------------
     local DEAL_ROWS = 13
 
-    -- Its label for the deal `d`, and whether a click goes through.
-    function UI.buyState(d)
-        if d and d.pendingDeposit then
-            return L("Loading item data…"), false
-        end
-        if d and d.review then
-            return L("Review only"), false
-        end
-        local op = F.Trade.op
-        if op and op.state == "quoted" then
-            if not d or not F.Trade.matchesQuote(d.key, F.Deals.routeOf(d)) then
-                return L("Buy"), false
-            end
-            return L("Confirm") .. " " .. U.tradeMoney(op.cost), true
-        elseif op and op.state == "quote" then
-            return L("Asking the price..."), false
-        end
-        local ready = d and F.Trade.readyToBuy(d)
-        -- Why a checked deal cannot be bought yet, for the trace.
-        if d and not ready and F.Trade.canBuy(d) and not F.Deals.pending(d.key) then
-            F.Log.trace(
-                "buy.queued",
-                "%s: searching %s, sniper %s, server ready %s, posting %s, short %s",
-                d.key,
-                tostring(F.Deals.search and F.Deals.search.key),
-                tostring(F.Sniper.inFlight()),
-                tostring(F.AH.available()),
-                tostring(F.Trade.postingNow()),
-                tostring(d.short)
-            )
-        end
-        local caption = d and F.Deals.pending(d.key) and L("checking...")
-            or d and F.Trade.canBuy(d) and not ready and L("queued")
-            or d and d.kind == "commodity" and L("Buy (2 clicks)")
-            or L("Buy")
-        return caption, ready and true or false
-    end
-
     function UI.createDeals(p)
         UI.filter, UI.dealPage = "all", 1
         UI.dealSort, UI.dealDescending = 5, true
@@ -72,7 +34,7 @@ ForeverFlip.classicWindow(function()
         local DEAL_COLUMNS = {
             { "Name" },
             { "Qty", 50 },
-            { "Buy at", 80 },
+            { "Avg each", 80 },
             { "Sells at", 80 },
             { "Profit", 80 },
             { "Est./day", 66 },
@@ -84,10 +46,10 @@ ForeverFlip.classicWindow(function()
         local VENDOR_COLUMNS = {
             { "Name" },
             { "Qty", 50 },
-            { "Buy at", 80 },
+            { "Avg each", 80 },
             { "Sells at", 80 },
             { "Cost", 86 },
-            { "Profit", 86 },
+            { "Profit/unit", 86 },
             { "Status", 92, "LEFT" },
         }
         -- A column click sorts by that column, a second click on the same one reverses it. Names start A
@@ -159,8 +121,8 @@ ForeverFlip.classicWindow(function()
         )
         headerTip(
             UI.dealTable.headers[3],
-            "Buy at",
-            "The price of one unit: what the deal pays on average for each (several lots may have different prices). Qty times this is the whole cost."
+            "Avg each",
+            "Average price per unit across all lots. ~ marks a rounded average. The total uses exact prices. Confirm shows the final auction house quote."
         )
         headerTip(
             UI.dealTable.headers[5],
@@ -181,12 +143,12 @@ ForeverFlip.classicWindow(function()
         headerTip(
             UI.vendorTable.headers[5],
             "Cost",
-            "The money the whole offer asks for: Qty times Buy at, every lot on the shelf below the vendor price added up. A vendor deal is sure money, so an offer is listed even when the purse cannot pay for all of it; the Status column says so, and Buy then takes the part the money covers."
+            "The exact total for the whole offer. Avg each can be rounded. If your wallet only covers part of it, the purchase bar shows how many units you can buy and their total."
         )
         headerTip(
             UI.vendorTable.headers[6],
-            "Profit",
-            "What one unit brings once a merchant has bought it: Sells at less Buy at. No auction house cut and no deposit are counted (a merchant pays at once). The line under the table adds up the whole offers."
+            "Profit/unit",
+            "Vendor payout per unit minus the average cost per unit. There is no auction house fee or deposit."
         )
         -- The deals scroll like every table (the scrollbar on the right); the line below counts them.
         UI.pageText = text(p, "GameFontHighlightSmall")
@@ -224,7 +186,9 @@ ForeverFlip.classicWindow(function()
         -- first click asks the price of the whole quantity, the same button then shows "Confirm" and the
         -- total, and the second click buys). UI.confirmButton stays for older key bindings, hidden.
         local function buyClick()
-            UI.buyDeal(UI.selected)
+            if not UI.common.reviewClick() then
+                UI.buyDeal(UI.selected)
+            end
         end
         UI.confirmButton = button(bar, "Confirm purchase", 150, function()
             if F.Trade.matchesQuote(UI.selected) then
@@ -259,7 +223,7 @@ ForeverFlip.classicWindow(function()
         end)
         UI.checkButton:SetPoint("RIGHT", UI.buyButton, "LEFT", -4, 0)
         UI.ignoreButton = button(bar, "Ignore item", 100, function()
-            local d = UI.selected and F.Deals.get(UI.selected)
+            local d = UI.selected and (F.Deals.forPurchase(UI.selected) or F.Deals.review(UI.selected, UI.filter))
             if d then
                 F.Shopping.block(d.key, U.linkName(d.link) or d.key)
                 dropSelection()
@@ -442,27 +406,10 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    function UI.selectDeal(key, clicked)
-        F.Engine.input()
-        local op = F.Trade.op
-        if op and (op.state == "quote" or op.state == "quoted") and not F.Trade.matchesQuote(key) then
-            F.Trade.cancel() -- Confirm must never buy an item other than the selected one
-        end
-        UI.selected, UI.selectedAt, UI.buyHoverKey = key, F.Engine.clock(), nil
-        -- A checked price belongs to its deal: another deal starts from its own figures.
-        if UI.dealCheck and UI.dealCheck.key ~= key then
-            UI.dealCheck = nil
-        end
-        if key and clicked then
-            F.Trade.checkSelection(key)
-        elseif key then
-            F.Trade.prepareBuy(key)
-        end
-        F.Engine.changed()
-        UI.refresh()
-    end
-
     local function dealStatus(d)
+        if d.review then
+            return UI.C.warn .. L("Review only") .. "|r"
+        end
         local now = F.Engine.clock()
         F.Deals.fitWallet(d)
         -- A vendor deal is listed as the whole offer even when no part of it fits the purse: the status
@@ -530,49 +477,8 @@ ForeverFlip.classicWindow(function()
         return F.Deals.rateOf(d.key, history[d.key], d.exit, now, F.Deals.sellQty(d))
     end
 
-    -- The deal's Sure, or the one of the item's other endings when it has none (approx = true).
-    function UI.dealSure(d, now)
-        local sure = F.Deals.sure(d, now)
-        if U.finite(sure) or not d or (d.mode ~= "flip" and d.mode ~= "median") then
-            return sure, false
-        end
-        return F.Deals.sureOf(d.key, d.exit, F.Deals.sellQty(d), now)
-    end
-
-    -- Sure as the pages show it: an approximation from other endings greyed, with "~".
-    function UI.dealSureText(d, now)
-        local sure, approx = UI.dealSure(d, now)
-        if approx then
-            return UI.C.dim .. "~" .. UI.pct(sure) .. "%|r"
-        end
-        return UI.sureText(sure)
-    end
-
-    -- What the deal sells at, per unit: the vendor price, or the resale price the deal counts on (the
-    -- usual asking price, at most what a quarter of the sales seen reached). A resale price with no
-    -- sales seen yet is only the asking price: marked with "*".
-    -- Buy at and Sells at are prices of ONE unit, as the game's own lists and the tooltips show them
-    -- (in game, totals of several units next to a per-unit "sold at" price read as selling far above
-    -- the market). Profit stays the deal's whole profit.
-    local function unitCost(d)
-        return math.floor((d.cost or 0) / math.max(1, d.qty or 1) + 0.5)
-    end
-
-    -- The price one unit is listed at (a vendor deal: what a merchant pays); "*" when the price is not
-    -- backed by sales seen (a resale) or by a merchant (a vendor deal).
-    local function unitExit(d)
-        if U.finite(d.exit) and d.exit > 0 then
-            return math.floor(d.exit)
-        end
-        return math.floor(((d.cost or 0) + (d.profit or 0)) / math.max(1, d.qty or 1) + 0.5)
-    end
-
-    local function sellsAtText(d, history)
-        local unsure = d.mode == "vendor" and d.vendorHow == "estimate"
-            or d.mode == "flip" and F.Market.saleCap(history[d.key]) == nil
-        -- The mark goes in front: the sums stay aligned on the right edge.
-        return (unsure and UI.C.dim .. "*|r " or "") .. U.money(unitExit(d))
-    end
+    local unitCost, unitExit = UI.common.unitCost, UI.common.unitExit
+    local averageCell, sellsAtCell = UI.common.averageCell, UI.common.sellsAtCell
 
     -- Sure (Deals.sure) as a percentage: green from 70%, yellow from 40%, red below.
     function UI.sureText(sure)
@@ -582,6 +488,15 @@ ForeverFlip.classicWindow(function()
         local pct = UI.pct(sure)
         local color = sure >= 0.7 and UI.C.good or sure >= 0.4 and UI.C.gold or UI.C.bad
         return color .. pct .. "%|r"
+    end
+
+    function UI.sureEstimateText(sure)
+        if not U.finite(sure) then
+            return "-"
+        end
+        local pct = UI.pct(sure)
+        local color = sure >= 0.7 and UI.C.good or sure >= 0.4 and UI.C.gold or UI.C.bad
+        return color .. "~" .. pct .. "%|r"
     end
 
     -- Sample quality (F.Market.quality): what an Est./day or a Sure rests on. Below the
@@ -859,6 +774,9 @@ ForeverFlip.classicWindow(function()
     end
 
     function UI.dealDetail(d, estimate, h, now)
+        if d.review then
+            return UI.common.reviewDetail(d, estimate, h, now)
+        end
         local roi = d.cost > 0 and UI.pct(d.profit / d.cost) or 0
         local each = math.floor(d.cost / math.max(1, d.qty) + 0.5)
         if d.strategy == "median" then
@@ -993,7 +911,7 @@ ForeverFlip.classicWindow(function()
     end
 
     function UI.refreshDeals()
-        local list = F.Deals.visible(UI.filter)
+        local list = UI.dealsForView(UI.filter)
         local now = F.Engine.clock()
         local history = F.Data.market(F.db, F.Engine.scope()).history
         -- The vendor filter has its own columns (Cost instead of Est./day and Sure), so the page uses
@@ -1016,13 +934,14 @@ ForeverFlip.classicWindow(function()
         -- and its fifth is the collection cost, its sixth the profit of one unit (Sells at - Buy at).
         local function sortValue(d)
             local field = UI.dealSort
+            local offer = vendor and d.offer or d
             if field == 1 then
                 local name = nameOf(d.key, d.link)
                 return string.lower(U.linkName(name) or name)
             elseif field == 2 then
-                return d.qty
+                return offer.qty
             elseif field == 3 then
-                return unitCost(d)
+                return unitCost(offer)
             elseif field == 4 then
                 return unitExit(d)
             elseif field == 5 then
@@ -1030,7 +949,7 @@ ForeverFlip.classicWindow(function()
                 -- 271g row above a 580g one, and the column looked unsorted. Sure has its own column.
                 return vendor and (d.offer and d.offer.cost or d.cost) or d.profit
             elseif field == 6 then
-                return vendor and (unitExit(d) - unitCost(d)) or estimates[d.key].perDay
+                return vendor and (unitExit(d) - unitCost(offer)) or estimates[d.key].perDay
             elseif field == 7 and not vendor then
                 return sures[d.key]
             end
@@ -1086,11 +1005,15 @@ ForeverFlip.classicWindow(function()
         -- Check Sure: the selected resale at a price of the player's own. The check is kept by key, so
         -- it stays through a sort and a refresh; it goes with the selection, or when the deal is gone.
         local check
-        local selectedDeal = UI.selected and F.Deals.get(UI.selected)
+        local selectedDeal = UI.selected
+            and (F.Deals.forPurchase(UI.selected) or F.Deals.review(UI.selected, UI.filter))
+        if UI.selected and not selectedDeal then
+            dropSelection()
+        end
         if UI.dealCheck and (not selectedDeal or selectedDeal.key ~= UI.dealCheck.key) then
             UI.dealCheck = nil
         end
-        if UI.dealCheck and not vendor and selectedDeal.mode == "flip" then
+        if UI.dealCheck and not vendor and not selectedDeal.review and selectedDeal.mode == "flip" then
             local result = F.Deals.checkDeal(selectedDeal, UI.dealCheck.price, now)
             if result then
                 check = { key = selectedDeal.key, price = UI.dealCheck.price, result = result }
@@ -1114,17 +1037,17 @@ ForeverFlip.classicWindow(function()
                     -- too dear for the purse is still read here (the money of the click is in Cost).
                     local o = d.offer or d
                     r.cols[1]:SetText(o.qty or 0)
-                    r.cols[2]:SetText(U.money(unitCost(d)))
-                    r.cols[3]:SetText(sellsAtText(d, history))
-                    r.cols[4]:SetText(U.money(o.cost or 0))
+                    averageCell(r.cols[2], o)
+                    sellsAtCell(r.cols[3], d, history)
+                    UI.common.priceCell(r.cols[4], o.cost or 0)
                     -- One unit, the difference of the two price columns; the line under the table adds
                     -- up the whole offers.
-                    r.cols[5]:SetText(U.money(unitExit(d) - unitCost(d)))
+                    r.cols[5]:SetText(U.money(unitExit(d) - unitCost(o)))
                     r.cols[6]:SetText(dealStatus(d))
                 elseif check and check.key == d.key then
                     -- The selected resale at the price checked (blue), its figures from F.Deals.checkDeal.
                     r.cols[1]:SetText(d.qty)
-                    r.cols[2]:SetText(U.money(unitCost(d)))
+                    averageCell(r.cols[2], d)
                     r.cols[3]:SetText(UI.C.info .. U.money(check.price) .. "|r")
                     r.cols[4]:SetText(U.money(math.floor(check.result.profit + 0.5)))
                     r.cols[5]:SetText(estimateText(d, check.result.sale, history[d.key], check.price, now))
@@ -1134,8 +1057,8 @@ ForeverFlip.classicWindow(function()
                     r.cols[7]:SetText(dealStatus(d))
                 else
                     r.cols[1]:SetText(d.qty)
-                    r.cols[2]:SetText(U.money(unitCost(d)))
-                    r.cols[3]:SetText(sellsAtText(d, history))
+                    averageCell(r.cols[2], d)
+                    sellsAtCell(r.cols[3], d, history)
                     r.cols[4]:SetText(U.money(d.profit))
                     r.cols[5]:SetText(estimateText(d, estimates[d.key], history[d.key], d.exit, now))
                     r.cols[6]:SetText(UI.dealSureText(d, now))
@@ -1154,24 +1077,17 @@ ForeverFlip.classicWindow(function()
         end
         -- The totals: the vendor page counts the whole offers on the shelf (what is on offer, not only
         -- what the purse covers), every other page the deals as its rows buy them.
-        local cost, profit, expected = 0, 0, 0
-        for _, d in ipairs(list) do
-            local o = vendor and (d.offer or d) or d
-            cost, profit = cost + (o.cost or 0), profit + (o.profit or 0)
-            expected = expected + (not vendor and U.finite(d.ev) and d.ev or (o.profit or 0))
-        end
+        local summary = UI.dealTotals(list, now, vendor)
+        UI.onlyReviews = summary.qualified == 0 and #list > 0
+        local cost, profit, expected = summary.cost, summary.positiveProfit, summary.positiveExpected
         local totals = ""
-        if #list > 0 then
+        if summary.qualified > 0 then
             totals = L("  •  ") .. string.format(L("all: cost %s, profit %s"), U.money(cost), U.money(profit))
-            if not vendor and math.floor(expected) < profit then
-                totals = totals
-                    .. string.format(
-                        L(", expected %s"),
-                        (expected < 0 and "-" or "") .. U.money(math.abs(math.floor(expected + 0.5)))
-                    )
+            if not vendor and summary.known > 0 and math.floor(expected) < profit then
+                totals = totals .. string.format(L(", expected %s"), U.money(math.floor(expected + 0.5)))
             end
         end
-        UI.pageText:SetText(string.format(L("Deals: %d"), #list) .. totals)
+        UI.pageText:SetText(string.format(L("Deals: %d"), summary.qualified) .. totals)
         local empty = view.empty
         if #list == 0 then
             if UI.filter == "disenchant" and (not F.Scan.busy() or F.Disenchant.status(true)) then
@@ -1201,7 +1117,7 @@ ForeverFlip.classicWindow(function()
         else
             empty:Hide()
         end
-        local d = UI.selected and F.Deals.get(UI.selected)
+        local d = selectedDeal
         local op = F.Trade.op
         if
             op
@@ -1240,7 +1156,7 @@ ForeverFlip.classicWindow(function()
         )
         UI.ignoreButton:SetEnabled(d ~= nil)
         -- The price box starts at the deal's own Sells at; Reset puts it back.
-        local canCheck = not vendor and d ~= nil and d.mode == "flip"
+        local canCheck = not vendor and d ~= nil and not d.review and d.mode == "flip"
         local disenchant = UI.filter == "disenchant"
         -- Market reset checks Sure as Resale does; its money limits are on Settings -> General.
         for _, w in ipairs({ UI.dealCheckLabel, UI.dealCheckPrice, UI.dealCheckButton, UI.dealCheckReset }) do
@@ -1263,7 +1179,7 @@ ForeverFlip.classicWindow(function()
         UI.fitPageText()
         UI.confirmButton:SetEnabled(op ~= nil and op.state == "quoted" and F.Trade.matchesQuote(UI.selected))
         UI.cancelButton:SetEnabled(op ~= nil and (op.state == "quote" or op.state == "quoted"))
-        local caption, ready = UI.buyState(d)
+        local caption, ready = UI.buyState(d, UI.onlyReviews)
         UI.buyButton:SetText(caption)
         UI.buyButton:SetEnabled(ready)
     end
@@ -1273,7 +1189,10 @@ ForeverFlip.classicWindow(function()
     function UI.createShop(p)
         local list = CreateFrame("Frame", nil, p)
         list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 100)
+        -- The planner controls occupy a compact third line below the item
+        -- editor. Keep the table clear of them so long item names never run
+        -- into the controls.
+        list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 130)
         UI.createShoppingActions(p, list)
         UI.shopTable = table_(
             list,
@@ -1298,15 +1217,15 @@ ForeverFlip.classicWindow(function()
         )
         -- Compact. The two-line note on top, the item row right under it, and the price, quantity,
         -- Add and Remove on one row (Remove had a row of its own, with an empty band above the inputs).
-        local bar = footer(p, 96)
+        local bar = footer(p, 126)
         UI.shopText = bar.text
         local itemLabel = text(bar, "GameFontNormal")
-        itemLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 38)
+        itemLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 70)
         itemLabel:SetText(L("Item (Shift-click a link or type a name)"))
-        UI.shopItem = editbox(bar, 220)
+        UI.shopItem = editbox(bar, 300)
         UI.shopItem:SetPoint("LEFT", itemLabel, "RIGHT", 8, 0)
         local maxLabel = text(bar, "GameFontNormal")
-        maxLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 10)
+        maxLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 40)
         maxLabel:SetText(L("Up to, each (or 80%)"))
         UI.shopMax = editbox(bar, 90)
         UI.shopMax:SetPoint("LEFT", maxLabel, "RIGHT", 8, 0)
@@ -1315,28 +1234,10 @@ ForeverFlip.classicWindow(function()
         qtyLabel:SetText(L("Quantity (empty: any)"))
         UI.shopQty = editbox(bar, 50)
         UI.shopQty:SetPoint("LEFT", qtyLabel, "RIGHT", 8, 0)
-        UI.shopAdd = button(bar, "Add", 90, function()
-            local max, percent = F.Shopping.parseMax(UI.shopMax:GetText())
-            if not max and not percent then
-                F.Engine.notify("values")
-                return
-            end
-            local qty = tonumber(UI.shopQty:GetText())
-            F.Engine.notify("looking")
-            F.Shopping.find(UI.shopItem:GetText(), function(key, name, message)
-                if not key then
-                    F.Engine.notify(message)
-                    return
-                end
-                F.Shopping.add(key, max, qty, name, nil, percent)
-                UI.shopItem:SetText("")
-                F.Engine.notify("saved")
-                if UI.section == "shop" then
-                    UI.revealShopping = key
-                    UI.selectShopping(key)
-                end
-            end)
+        UI.shopItem:HookScript("OnTextChanged", function()
+            UI.shopDraft = nil
         end)
+        UI.shopAdd = button(bar, "Add", 90, UI.common.addShoppingRule)
         UI.shopAdd:SetPoint("LEFT", UI.shopQty, "RIGHT", 10, 0)
         -- The item of the box on the ignore list, without waiting for a deal of it (no price needed).
         UI.shopIgnore = button(bar, "Ignore item", 100, function()
@@ -1363,6 +1264,28 @@ ForeverFlip.classicWindow(function()
             end
         end)
         UI.shopRemove:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
+        UI.shopRemoveAll = button(bar, "Remove all", 100, function()
+            local count = #F.Shopping.keys()
+            if count == 0 or not StaticPopupDialogs or not StaticPopup_Show then
+                return
+            end
+            StaticPopupDialogs.FOREVERFLIP_SHOP_CLEAR = {
+                text = string.format(L("Remove all %d items from the shopping list?"), count),
+                button1 = L("Remove all"),
+                button2 = L("Cancel"),
+                OnAccept = function()
+                    F.Shopping.removeAll()
+                    UI.shopSelected = nil
+                    F.Engine.notify("saved")
+                    UI.refresh()
+                end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = true,
+            }
+            StaticPopup_Show("FOREVERFLIP_SHOP_CLEAR")
+        end)
+        UI.shopRemoveAll:SetPoint("RIGHT", UI.shopRemove, "LEFT", -6, 0)
         UI.shopExport = button(bar, "Export", 80, function()
             UI.showText(L("Shopping list as text: press Ctrl+C to copy."), F.Shopping.export())
         end)
@@ -1375,6 +1298,55 @@ ForeverFlip.classicWindow(function()
             end)
         end)
         UI.shopImport:SetPoint("RIGHT", UI.shopExport, "LEFT", -6, 0)
+
+        -- Purchase planner. These are optional bounds for the selected saved
+        -- rule. A blank field removes that bound, while From/To describe an
+        -- hour window and Budget/Day limit spend and purchases respectively.
+        local planLabel = text(bar, "GameFontNormal")
+        planLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 12)
+        planLabel:SetText(L("Plan"))
+        UI.shopFrom = editbox(bar, 34)
+        UI.shopFrom:SetNumeric(true)
+        UI.shopFrom:SetMaxLetters(2)
+        UI.shopFrom:SetPoint("LEFT", planLabel, "RIGHT", 8, 0)
+        UI.shopFromLabel = text(bar, "GameFontNormalSmall")
+        UI.shopFromLabel:SetText(L("from"))
+        UI.shopFromLabel:SetPoint("LEFT", UI.shopFrom, "RIGHT", 3, 0)
+        UI.shopTo = editbox(bar, 34)
+        UI.shopTo:SetNumeric(true)
+        UI.shopTo:SetMaxLetters(2)
+        UI.shopTo:SetPoint("LEFT", UI.shopFromLabel, "RIGHT", 3, 0)
+        UI.shopToLabel = text(bar, "GameFontNormalSmall")
+        UI.shopToLabel:SetText(L("to"))
+        UI.shopToLabel:SetPoint("LEFT", UI.shopTo, "RIGHT", 3, 0)
+        UI.shopBudget = editbox(bar, 72)
+        UI.shopBudget:SetPoint("LEFT", UI.shopToLabel, "RIGHT", 3, 0)
+        UI.shopBudgetLabel = text(bar, "GameFontNormalSmall")
+        UI.shopBudgetLabel:SetText(L("budget"))
+        UI.shopBudgetLabel:SetPoint("LEFT", UI.shopBudget, "RIGHT", 3, 0)
+        UI.shopPerDay = editbox(bar, 42)
+        UI.shopPerDay:SetNumeric(true)
+        UI.shopPerDay:SetMaxLetters(4)
+        UI.shopPerDay:SetPoint("LEFT", UI.shopBudgetLabel, "RIGHT", 3, 0)
+        UI.shopPerDayLabel = text(bar, "GameFontNormalSmall")
+        UI.shopPerDayLabel:SetText(L("/day"))
+        UI.shopPerDayLabel:SetPoint("LEFT", UI.shopPerDay, "RIGHT", 3, 0)
+        UI.shopPlan = button(bar, "Save plan", 94, function()
+            local key = UI.shopSelected
+            if not key or not F.Shopping.saved(key) then
+                F.Engine.notify("select_item")
+                return
+            end
+            local plan = UI.common.readPlan(UI.shopFrom, UI.shopTo, UI.shopBudget, UI.shopPerDay)
+            if not plan then
+                return
+            end
+            plan.best = F.Shopping.saved(key).plan and F.Shopping.saved(key).plan.best
+            F.Shopping.setPlan(key, plan)
+            F.Engine.notify("saved")
+            UI.refresh()
+        end)
+        UI.shopPlan:SetPoint("LEFT", UI.shopPerDayLabel, "RIGHT", 8, 0)
         F.Compat.onInsertLink(function(link)
             if UI.shopItem and UI.shopItem.HasFocus and UI.shopItem:HasFocus() then
                 UI.shopItem:SetText(link)
@@ -1398,6 +1370,16 @@ ForeverFlip.classicWindow(function()
         end
         local context = #rows > 0 and F.Shopping.sourceContext() or nil
         UI.refreshShoppingActions(UI.shopSelected, history, context)
+        local selectedRule = UI.shopSelected and F.Shopping.saved(UI.shopSelected)
+        local plan = selectedRule and selectedRule.plan
+        UI.shopPlan:SetEnabled(selectedRule ~= nil)
+        if UI.shopFrom and UI.shopPlanFor ~= selectedRule then
+            UI.shopPlanFor = selectedRule
+            UI.shopFrom:SetText(plan and plan.from and tostring(plan.from) or "")
+            UI.shopTo:SetText(plan and plan.to and tostring(plan.to) or "")
+            UI.shopBudget:SetText(plan and plan.budget and U.plainMoney(plan.budget) or "")
+            UI.shopPerDay:SetText(plan and plan.perDay and tostring(plan.perDay) or "")
+        end
         for _, e in ipairs(rows) do
             e.cheap = F.Shopping.cheapest(e.key, history, context.now)
             e.state = e.blocked and 3 or F.Shopping.savedDeal(e.key) and 1 or 2
@@ -1421,8 +1403,10 @@ ForeverFlip.classicWindow(function()
                 r.cols[1]:SetText(e.percent and e.percent .. "% " .. max or max)
                 r.cols[2]:SetText(e.qty or (e.blocked and "" or L("any")))
                 r.cols[3]:SetText(e.cheap and U.money(e.cheap) or "-")
+                local waits, opens = F.Shopping.waiting(e.key)
                 r.cols[4]:SetText(
                     e.blocked and UI.C.dim .. L("ignored") .. "|r"
+                        or waits and UI.shopWaitText(waits, opens)
                         or F.Deals.pending(e.key) and L("checking...")
                         or e.state == 1 and UI.C.good .. L("for sale now") .. "|r"
                         or e.cheap and e.max and e.cheap > e.max and L("above your price")
@@ -1461,6 +1445,9 @@ ForeverFlip.classicWindow(function()
             )
         )
         UI.shopRemove:SetEnabled(UI.shopSelected ~= nil)
+        if UI.shopRemoveAll then
+            UI.shopRemoveAll:SetEnabled(#F.Shopping.keys() > 0 or #F.Shopping.blockedKeys() > 0)
+        end
     end
 
     -- Bids page ----------------------------------------------------------------------------------------
@@ -1471,11 +1458,13 @@ ForeverFlip.classicWindow(function()
             96,
             {
                 { "Name" },
-                { "Next bid", 86 },
-                { "Worth", 86 },
-                { "Profit", 86 },
+                { "Qty", 50 },
+                { "Avg each", 80 },
+                { "Sells at", 80 },
+                { "Profit", 80 },
+                { "Est./day", 66 },
                 { "Sure", 60 },
-                { "Status", 110, "LEFT" },
+                { "Status", 92, "LEFT" },
             },
             BID_ROWS,
             function(row)
@@ -1534,48 +1523,7 @@ ForeverFlip.classicWindow(function()
 
     function UI.refreshBids()
         local now = F.Engine.clock()
-        local list = UI.bidTable.sort(F.Bids.current(), function(c, column)
-            local o = F.Bids.offer(c.key)
-            if column == 5 then
-                return F.Bids.sure(c, now) or -1
-            end
-            return ({
-                nameOf(c.key),
-                o and o.bid or c.bid,
-                c.value,
-                o and o.profit or c.profit,
-                nil,
-                o and 1 or F.Deals.pending(c.key) and 2 or 3,
-            })[column]
-        end)
-        for i, r in ipairs(UI.bidTable.rows) do
-            local c = list[i]
-            if c then
-                local o = F.Bids.offer(c.key)
-                r.key = c.key
-                r.icon:SetTexture(icon(c.id))
-                r.name:SetText(nameOf(c.key))
-                r.cols[1]:SetText(U.money(o and o.bid or c.bid))
-                r.cols[2]:SetText(U.money(c.value))
-                r.cols[3]:SetText(U.money(o and o.profit or c.profit))
-                local sure, approx = F.Bids.sure(c, now)
-                r.cols[4]:SetText(approx and (UI.C.dim .. "~" .. UI.pct(sure) .. "%|r") or UI.sureText(sure))
-                r.cols[5]:SetText(
-                    o and UI.C.good .. L("ready") .. "|r"
-                        or F.Deals.pending(c.key) and UI.C.gold .. L("checking...") .. "|r"
-                        or L("from scan")
-                )
-                if c.key == UI.bidSelected then
-                    r.selected:Show()
-                else
-                    r.selected:Hide()
-                end
-                r:Show()
-            else
-                r.key = nil
-                r:Hide()
-            end
-        end
+        local list, figures = UI.common.bidRows(now)
         local empty = UI.bidTable.empty
         if #list == 0 then
             -- Why the page is empty: no scan yet, or the bid auctions of the last one have ended.
@@ -1615,6 +1563,9 @@ ForeverFlip.classicWindow(function()
         end
         -- Check Sure: the selected bid at the player's price, above the explanation it replaces.
         local selectedBid = UI.bidSelected and bidOf(UI.bidSelected)
+        if selectedBid and figures[selectedBid] then
+            lines[1] = UI.quoteText(figures[selectedBid])
+        end
         if UI.bidChecked and (not selectedBid or UI.bidChecked.key ~= selectedBid.key) then
             UI.bidChecked = nil
         end
@@ -1660,12 +1611,13 @@ ForeverFlip.classicWindow(function()
         hold = { UI.C.white, "keep" },
         let_go = { UI.C.dim, "let it go" },
         no_money = { UI.C.warn, "not enough money" },
+        planned_later = { UI.C.warn, "planned_later" },
     }
     local MY_BID_ROWS = 15 -- as the Bids page: 324 of 336 px
     function UI.createMyBids(p)
         local myBidTable, myBidBar = pageTable(
             p,
-            96,
+            136,
             {
                 { "Name" },
                 { "Qty", 50 },
@@ -1684,6 +1636,70 @@ ForeverFlip.classicWindow(function()
         UI.myBidTable = myBidTable
         local bar = myBidBar
         UI.myBidText = bar.text
+        local searchLabel = text(bar, "GameFontNormalSmall")
+        searchLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 48)
+        searchLabel:SetText(L("Search"))
+        UI.myBidSearch = editbox(bar, 260)
+        UI.myBidSearch:SetPoint("LEFT", searchLabel, "RIGHT", 8, 0)
+        UI.myBidSearch:SetAutoFocus(false)
+        UI.myBidSearch:SetScript("OnTextChanged", function()
+            if UI.section == "mybids" then
+                UI.refresh()
+            end
+        end)
+        local capLabel = text(bar, "GameFontNormalSmall")
+        capLabel:SetPoint("LEFT", UI.myBidSearch, "RIGHT", 12, 0)
+        capLabel:SetText(L("Bid up to"))
+        UI.myBidCap = editbox(bar, 74)
+        UI.myBidCap:SetPoint("LEFT", capLabel, "RIGHT", 6, 0)
+        UI.myBidCapSave = button(bar, "Save", 70, function()
+            if not UI.myBidSelected then
+                F.Engine.notify("select_item")
+                return
+            end
+            local raw = UI.myBidCap:GetText()
+            local cap = raw ~= "" and U.parseMoney(raw) or nil
+            if raw ~= "" and (not cap or cap <= 0) then
+                F.Engine.notify("values")
+                return
+            end
+            if F.Bids.setCap(UI.myBidSelected, cap) then
+                F.Engine.notify("saved")
+                UI.refresh()
+            end
+        end)
+        UI.myBidCapSave:SetPoint("LEFT", UI.myBidCap, "RIGHT", 5, 0)
+        local planLabel = text(bar, "GameFontNormalSmall")
+        planLabel:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 8, 12)
+        planLabel:SetText(L("Plan"))
+        UI.myBidFrom = editbox(bar, 32)
+        UI.myBidFrom:SetNumeric(true)
+        UI.myBidFrom:SetMaxLetters(2)
+        UI.myBidFrom:SetPoint("LEFT", planLabel, "RIGHT", 8, 0)
+        local fromLabel = text(bar, "GameFontNormalSmall")
+        fromLabel:SetText(L("from"))
+        fromLabel:SetPoint("LEFT", UI.myBidFrom, "RIGHT", 3, 0)
+        UI.myBidTo = editbox(bar, 32)
+        UI.myBidTo:SetNumeric(true)
+        UI.myBidTo:SetMaxLetters(2)
+        UI.myBidTo:SetPoint("LEFT", fromLabel, "RIGHT", 3, 0)
+        local toLabel = text(bar, "GameFontNormalSmall")
+        toLabel:SetText(L("to"))
+        toLabel:SetPoint("LEFT", UI.myBidTo, "RIGHT", 3, 0)
+        UI.myBidBudget = editbox(bar, 70)
+        UI.myBidBudget:SetPoint("LEFT", toLabel, "RIGHT", 3, 0)
+        local budgetLabel = text(bar, "GameFontNormalSmall")
+        budgetLabel:SetText(L("budget"))
+        budgetLabel:SetPoint("LEFT", UI.myBidBudget, "RIGHT", 3, 0)
+        UI.myBidPerDay = editbox(bar, 38)
+        UI.myBidPerDay:SetNumeric(true)
+        UI.myBidPerDay:SetMaxLetters(4)
+        UI.myBidPerDay:SetPoint("LEFT", budgetLabel, "RIGHT", 3, 0)
+        local perDayLabel = text(bar, "GameFontNormalSmall")
+        perDayLabel:SetText(L("/day"))
+        perDayLabel:SetPoint("LEFT", UI.myBidPerDay, "RIGHT", 3, 0)
+        UI.myBidPlanSave = button(bar, "Save plan", 88, UI.common.saveBidPlan)
+        UI.myBidPlanSave:SetPoint("LEFT", perDayLabel, "RIGHT", 8, 0)
         local function answer(how)
             if UI.myBidSelected then
                 local ok, why = F.Bids.answer(UI.myBidSelected, how)
@@ -1708,7 +1724,15 @@ ForeverFlip.classicWindow(function()
 
     function UI.refreshMyBids()
         local order = { outbid = 1, leading = 2, ended = 3, won = 4, lost = 5 }
-        local list = UI.myBidTable.sort(F.Bids.mine(), function(b, column)
+        local wanted = U.fold(UI.myBidSearch and UI.myBidSearch:GetText() or "")
+        local mine = {}
+        for _, b in ipairs(F.Bids.mine()) do
+            local name = U.fold(b.name or nameOf(b.key or ""))
+            if wanted == "" or name:find(wanted, 1, true) then
+                mine[#mine + 1] = b
+            end
+        end
+        local list = UI.myBidTable.sort(mine, function(b, column)
             return ({ b.name or "", b.qty, b.mine, b.next, b.value, order[b.status] or 9, b.profit })[column]
         end)
         local selected
@@ -1719,14 +1743,14 @@ ForeverFlip.classicWindow(function()
                 r.icon:SetTexture(icon(b.id))
                 r.name:SetText(b.name or nameOf(b.key or ""))
                 r.cols[1]:SetText(b.qty)
-                r.cols[2]:SetText(b.mine and U.money(b.mine) or "-")
-                r.cols[3]:SetText(b.next and U.money(b.next) or "-")
-                r.cols[4]:SetText(b.value and U.money(b.value) or "-")
+                r.cols[2]:SetText(b.mine and U.tableMoney(b.mine) or "-")
+                r.cols[3]:SetText(b.next and U.tableMoney(b.next) or "-")
+                r.cols[4]:SetText(b.value and U.tableMoney(b.value) or "-")
                 local st = MY_BID_STATUS[b.status] or { "", b.status or "" }
                 r.cols[5]:SetText(st[1] .. L(st[2]) .. "|r")
                 local ad = b.advice and MY_BID_ADVICE[b.advice]
                 r.cols[6]:SetText(
-                    ad and ad[1] .. string.format(L(ad[2]), b.price and U.money(b.price) or "") .. "|r" or ""
+                    ad and ad[1] .. string.format(L(ad[2]), b.price and U.tableMoney(b.price) or "") .. "|r" or ""
                 )
                 if b.auctionID == UI.myBidSelected and b.live then
                     r.selected:Show()
@@ -1739,6 +1763,21 @@ ForeverFlip.classicWindow(function()
                 r.auctionID, r.key = nil, nil
                 r:Hide()
             end
+        end
+        local selectedBid = selected
+        local function focused(box)
+            return box and box.HasFocus and box:HasFocus()
+        end
+        if UI.myBidCap and not focused(UI.myBidCap) then
+            UI.myBidCap:SetText(selectedBid and selectedBid.cap and U.plainMoney(selectedBid.cap) or "")
+        end
+        local plan = selectedBid and selectedBid.plan
+        if UI.myBidFrom and UI.myBidPlanFor ~= (selectedBid and selectedBid.auctionID) then
+            UI.myBidPlanFor = selectedBid and selectedBid.auctionID
+            UI.myBidFrom:SetText(plan and plan.from and tostring(plan.from) or "")
+            UI.myBidTo:SetText(plan and plan.to and tostring(plan.to) or "")
+            UI.myBidBudget:SetText(plan and plan.budget and U.plainMoney(plan.budget) or "")
+            UI.myBidPerDay:SetText(plan and plan.perDay and tostring(plan.perDay) or "")
         end
         local empty = UI.myBidTable.empty
         if #list == 0 then
@@ -1765,6 +1804,19 @@ ForeverFlip.classicWindow(function()
                     U.money(F.Market.thresholds(s).minProfit),
                     UI.pct(F.Market.thresholds(s).minROI)
                 )
+            end
+            if selected.waiting then
+                lines[#lines + 1] = UI.shopWaitText(selected.waiting, selected.waitingArg)
+            end
+            if selected.plan then
+                local p = selected.plan
+                if p.budget then
+                    lines[#lines + 1] = string.format(L("Spent %s of %s"), U.money(p.spent or 0), U.money(p.budget))
+                end
+                if p.perDay then
+                    local today = p.day == math.floor(F.Engine.clock() / 86400) and p.today or 0
+                    lines[#lines + 1] = string.format(L("%d of %d buys today"), today, p.perDay)
+                end
             end
             if selected.advice == "rebid" then
                 lines[#lines + 1] = string.format(
@@ -1797,9 +1849,19 @@ ForeverFlip.classicWindow(function()
         -- Only a bid still on the house can be answered: an ended one (gone from the list, its mail not
         -- read yet) has no auction left to bid on or buy out.
         local open = selected ~= nil and (selected.status == "leading" or selected.status == "outbid")
-        UI.myBidAgain:SetEnabled(open and selected.status == "outbid" and selected.next ~= nil and F.AH.isOpen())
-        UI.myBidBuyout:SetEnabled(open and selected.buyout ~= nil and F.AH.isOpen())
+        UI.myBidAgain:SetEnabled(
+            open
+                and selected.status == "outbid"
+                and selected.next ~= nil
+                and selected.advice ~= "planned_later"
+                and F.AH.isOpen()
+        )
+        UI.myBidBuyout:SetEnabled(
+            open and selected.buyout ~= nil and selected.advice ~= "planned_later" and F.AH.isOpen()
+        )
         UI.myBidRefresh:SetEnabled(F.AH.isOpen())
+        UI.myBidCapSave:SetEnabled(selectedBid ~= nil and selectedBid.live)
+        UI.myBidPlanSave:SetEnabled(selectedBid ~= nil and selectedBid.live)
     end
 
     -- Locals later UI files share.

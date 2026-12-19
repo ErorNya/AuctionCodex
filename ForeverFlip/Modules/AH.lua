@@ -635,16 +635,22 @@ function A.replicateCount()
 end
 -- A short mark of the replicated list: its size and a few auctions (first, middle, last). A new
 -- answer of the same size is told apart from the list of the previous scan by it.
-function A.replicateMark()
-    local n = A.replicateCount()
+-- Callers that already read the count pass it in. This avoids a second list-count API call while
+-- a full scan is being polled through many growing server responses.
+local function replicateMarkPart(i)
+    local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = pcall(AH.GetReplicateItemInfo, i)
+    return ok and (tostring(id) .. "x" .. tostring(count) .. "@" .. tostring(buyout)) or "?"
+end
+
+function A.replicateMark(n)
+    n = n == nil and A.replicateCount() or n
     if n <= 0 then
         return "0"
     end
     local parts = { tostring(n) }
-    for _, i in ipairs({ 0, math.floor(n / 2), n - 1 }) do
-        local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = pcall(AH.GetReplicateItemInfo, i)
-        parts[#parts + 1] = ok and (tostring(id) .. "x" .. tostring(count) .. "@" .. tostring(buyout)) or "?"
-    end
+    parts[2] = replicateMarkPart(0)
+    parts[3] = replicateMarkPart(math.floor(n / 2))
+    parts[4] = replicateMarkPart(n - 1)
     return table.concat(parts, ":")
 end
 -- One auction of the full scan: buyout is for the whole stack. With `raw`, also every field as the

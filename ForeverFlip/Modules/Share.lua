@@ -187,6 +187,7 @@ end
 -- place: cutting it into records made about 5 KB of garbage an item, 200 MB at a login.
 local function dayRecords(text, noSales, site, since)
     local days, chart, hours = {}, nil, nil
+    local forecast, soldHours, soldDays
     text = text or ""
     local newDays, newHours = since and since.days, since and since.hours
     local split = site and text:find("//", 1, true)
@@ -196,7 +197,32 @@ local function dayRecords(text, noSales, site, since)
         while pos <= last do
             local after = text:find("/", pos, true) or last + 1
             local o, m, to = text:match("^(%w+)%.(%w+)()", pos)
-            if to == after then
+            if o == "fc" and pos == split + 2 and not noSales then
+                local rate, chance, tenths, finish = text:match("^fc%.(%w+)%.(%w+)%.(%w+)()", pos)
+                if finish == after and #rate <= 9 and #chance <= 4 and #tenths <= 5 then
+                    rate, chance, tenths = S.dec(rate), S.dec(chance), S.dec(tenths)
+                    if
+                        U.finite(rate)
+                        and rate <= 1e13
+                        and U.finite(chance)
+                        and chance <= 1e6
+                        and U.finite(tenths)
+                        and tenths > 0
+                        and tenths <= 1e7
+                    then
+                        forecast = { perDay = rate / 1e4, sure = chance / 1e6, hours = tenths / 10 }
+                    end
+                end
+            elseif o == "sh" and not noSales then
+                local age, qty, finish = text:match("^sh%.(%w+)%.(%w+)()", pos)
+                if finish == after and #age <= 2 and #qty <= 6 then
+                    age, qty = S.dec(age), S.dec(qty)
+                    if U.finite(age) and age < F.Market.HOURS_KEPT and U.finite(qty) and qty > 0 and qty <= 1e9 then
+                        soldHours = soldHours or {}
+                        soldHours[age] = qty
+                    end
+                end
+            elseif to == after then
                 local offset, value = S.dec(o), price(m)
                 if newHours and U.finite(offset) and offset > newHours then
                     break
@@ -230,6 +256,11 @@ local function dayRecords(text, noSales, site, since)
             if site and offset >= F.Scan.DAYS then
                 chart = chart or {}
                 chart[offset] = price(m)
+                local qty = not noSales and S.dec(s)
+                if U.finite(qty) and qty > 0 and qty <= 1e9 then
+                    soldDays = soldDays or {}
+                    soldDays[offset] = qty
+                end
             else
                 days[#days + 1] =
                     { o = offset, min = price(min), m = price(m), n = S.dec(n) or 0, s = not noSales and S.dec(s) or 0 }
@@ -237,7 +268,7 @@ local function dayRecords(text, noSales, site, since)
         end
         pos = after + 1
     end
-    return days, chart, hours
+    return days, chart, hours, forecast, soldHours, soldDays
 end
 
 -- A frame budget: true once `ms` milliseconds (or `count` steps without a timer) are used.
@@ -528,6 +559,17 @@ function S.forgetHeld(now)
     end
 end
 
+-- The site's units sold on `day` as the day record holds them, or nil without a record.
+local function siteSoldOn(h, day)
+    for _, d in ipairs(type(h.days) == "table" and h.days or {}) do
+        if d.d == day then
+            local _, shared = F.Data.daySales(d)
+            return U.finite(shared) and shared or 0
+        end
+    end
+    return nil
+end
+
 function S.mergeSome(ctx, done)
     local snap, history, day, from = ctx.snap, ctx.history, ctx.day, ctx.from
     while ctx.i <= #snap.items do
@@ -562,11 +604,12 @@ function S.mergeSome(ctx, done)
         end
         local current = trusted(it.m) and { m = it.m, min = trusted(it.min) and it.min or nil, n = units(it.n) }
         local records = it.days
-        local chart, hours
+        local chart, hours, forecast, soldHours, soldDays
         if it.siteHistory then
             -- An item the history lacks gets the whole month, not just the new days.
             local since = type(history[it.key]) == "table" and ctx.siteSince or nil
-            records, chart, hours = dayRecords(it.siteHistory, snap.oldSales, true, since)
+            records, chart, hours, forecast, soldHours, soldDays =
+                dayRecords(it.siteHistory, snap.oldSales, true, since)
         end
         local days = {}
         for _, d in ipairs(records or {}) do
@@ -592,6 +635,7 @@ function S.mergeSome(ctx, done)
                 h = {}
                 history[it.key] = h
             end
+            local soldBefore = snap.site and not soldHours and not ctx.refresh and siteSoldOn(h, day)
             if current then
                 if
                     not ctx.own
@@ -611,6 +655,9 @@ function S.mergeSome(ctx, done)
                         h.siteHours = F.Market.ringPut(h.siteHours, ctx.previousSiteHour, q.m, F.Market.HOURS_KEPT)
                     end
                     h.shared = { at = snap.at, m = current.m, min = current.min, n = current.n, from = from }
+                    if forecast then
+                        h.shared.perDay, h.shared.sure, h.shared.hours = forecast.perDay, forecast.sure, forecast.hours
+                    end
                 end
                 S.mergeDay(h, day, current, ctx.own, snap.site)
                 if not ctx.refresh and ((current.n or 0) >= 10 or h.t) then
@@ -620,6 +667,24 @@ function S.mergeSome(ctx, done)
             -- Earlier days of the sender's history: every full scan of theirs is in them.
             for _, d in ipairs(days) do
                 S.mergeDay(h, day - d.o, d, ctx.own, snap.site and (d.o > 0 or not current))
+            end
+            if soldDays then
+                h.siteSoldDays = F.Market.ringMerge(h.siteSoldDays, day, soldDays, F.Market.MONTH_KEPT)
+            end
+            if soldHours then
+                h.siteSoldHours = F.Market.ringMerge(nil, math.floor(snap.at / 3600), soldHours, F.Market.HOURS_KEPT)
+            elseif soldBefore then
+                -- A site without hourly sale records still sends today's units sold with every hourly
+                -- update: the growth since the last update are the sales of this hour.
+                local soldNow = siteSoldOn(h, day)
+                if soldNow and soldNow > soldBefore then
+                    h.siteSoldHours = F.Market.ringAdd(
+                        h.siteSoldHours,
+                        math.floor(snap.at / 3600),
+                        soldNow - soldBefore,
+                        F.Market.HOURS_KEPT
+                    )
+                end
             end
             if chart then
                 h.sharedDays = F.Market.ringMerge(h.sharedDays, day, chart, F.Market.MONTH_KEPT)

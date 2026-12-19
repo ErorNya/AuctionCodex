@@ -528,7 +528,7 @@ ForeverFlip.classicWindow(function()
                 local sure, approx = F.Deals.sureOf(key, at, sellQty, now)
                 local text = L("Sure unknown")
                 if sure then
-                    text = L("Sure") .. " " .. (approx and ("~" .. UI.pct(sure) .. "%") or UI.sureText(sure))
+                    text = L("Sure") .. " " .. (approx and UI.sureEstimateText(sure) or UI.sureText(sure))
                 end
                 line("Sure", string.format(L("Sells at %s - %s"), U.money(at), text))
             end

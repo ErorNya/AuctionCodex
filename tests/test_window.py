@@ -6,7 +6,7 @@ More, in the window's header: other addons' auction-house tabs only, never the g
 
 import unittest
 
-from test_addon import SETUP, run, runtime
+from test_addon import HERE, SETUP, load_lua, lupa, run, runtime, toc_files
 
 
 HOUSE = """
@@ -24,6 +24,137 @@ HOUSE = """
 
 
 class WindowTests(unittest.TestCase):
+    def test_open_draws_the_configured_page_once_even_after_delayed_callbacks(self):
+        for page in ("shop", "deals:vendor"):
+            with self.subTest(page=page):
+                runtime(False).execute(HOUSE + """
+                    local page = ...
+                    local UI, E, W = F.UI, F.Engine, F.UI.win
+                    F.db.settings.openPage = page
+                    -- Finish the separate login work before measuring the opening event.
+                    E.update(.96)
+                    local timers, count = {}, {}
+                    C_Timer = {After = function(delay, fn)
+                        if delay == 0 then timers[#timers+1] = fn end
+                    end}
+                    local function measure(owner, key)
+                        local original = owner[key]
+                        owner[key] = function(...)
+                            count[key] = (count[key] or 0) + 1
+                            return original(...)
+                        end
+                    end
+                    for _,key in ipairs({'attach','layoutMenu','layoutChips','refresh','refreshDeals','refreshShop'}) do
+                        measure(UI, key)
+                    end
+                    for _,key in ipairs({'refreshMore','placeHouse','refreshHouse'}) do measure(W, key) end
+                    for visit=1,2 do
+                        count = {}
+                        F.db.ui = {section = 'sell:sale'}
+                        E.input()
+                        fire('AUCTION_HOUSE_SHOW')
+                        assert(UI.frame:IsVisible() and F.db.ui.section == page and not E.dirty)
+                        for i=1,7 do
+                            local pending = timers
+                            timers = {}
+                            for _,fn in ipairs(pending) do fn() end
+                            E.update(.05)
+                        end
+                        for _,key in ipairs({'attach','layoutMenu','layoutChips','refresh','refreshMore',
+                                'placeHouse','refreshHouse'}) do
+                            assert(count[key] == 1, key .. ' on visit ' .. visit .. ': ' .. tostring(count[key]))
+                        end
+                        assert(count.refreshDeals == (page ~= 'shop' and 1 or nil))
+                        assert(count.refreshShop == (page == 'shop' and 1 or nil))
+                        E.changed()
+                        E.update(.3)
+                        assert(count.refresh == 2, 'new changes must still redraw')
+                        fire('AUCTION_HOUSE_CLOSED')
+                    end
+                """, page)
+
+    def test_buy_and_simple_open_without_drawing_the_previous_expert_page(self):
+        for simple in (False, True):
+            with self.subTest(simple=simple):
+                runtime(False).execute(HOUSE + """
+                    local simple = ...
+                    local UI, s = F.UI, F.db.settings
+                    F.Engine.update(.96)
+                    s.openSimple, s.startTab = simple, 'buy'
+                    F.db.ui = {section='shop'}
+                    local refreshes, layouts, refresh, layout = 0, 0, UI.refresh, UI.layoutMenu
+                    UI.refresh = function(...) refreshes = refreshes + 1; return refresh(...) end
+                    UI.layoutMenu = function(...) layouts = layouts + 1; return layout(...) end
+                    fire('AUCTION_HOUSE_SHOW')
+                    run(.35)
+                    assert(UI.win.view == 'buy' and not UI.frame:IsVisible())
+                    assert(refreshes == 0 and layouts == 0, 'Buy draws the results directly')
+                    if simple then assert(UI.simple:IsVisible()) end
+                    UI.setMode('expert')
+                    assert(UI.section == 'shop' and UI.frame:IsVisible() and layouts == 1)
+                """, simple)
+
+    def test_selection_reaches_both_table_edges_in_each_layout(self):
+        for classic in (False, True):
+            with self.subTest(classic=classic):
+                lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+                load_lua(lua, HERE / 'mock.lua')
+                load_lua(lua, HERE.parent / 'tools' / 'render' / 'render_patch.lua')
+                for path in toc_files():
+                    load_lua(lua, path)
+                lua.execute("""
+                    ForeverFlipData = {settings={classicUI=..., mode='expert', sniper=false}, introSeen=true}
+                    fire('ADDON_LOADED','ForeverFlip')
+                    local F, UI = ForeverFlip, ForeverFlip.UI
+                    F.db.seenVersion = F.version
+                    fire('AUCTION_HOUSE_SHOW')
+                    UI.frame:Show()
+                    assert((UI.classic == true) == (...))
+                    local count = 0
+                    for _,row in ipairs(widgets) do
+                        if rawget(row,'cols') and rawget(row,'selected') and rawget(row,'hl') then
+                            local header = row.points[1].rel
+                            local left,right = header.points[1].x,header.points[2].x
+                            assert(right < -4, 'the button must not cover the scrollbar')
+                            for _,wash in ipairs({row.selected, row.hl}) do
+                                local a,b = wash.points[1], wash.points[2]
+                                assert(a.rel == row and a.point == 'TOPLEFT' and a.relPoint == 'TOPLEFT')
+                                assert(b.rel == row and b.point == 'BOTTOMRIGHT' and b.relPoint == 'BOTTOMRIGHT')
+                                assert(left + a.x == 1 and right + b.x == -1)
+                            end
+                            local color = row.selected.color
+                            assert(color[3] > color[1] and color[4] > 0)
+                            count = count + 1
+                        end
+                    end
+                    assert(count > 200, 'check all the page tables')
+                    if UI.classic then
+                        UI.showSimple()
+                        local row = UI.simple.rows[1]
+                        local mark = row.mark.points
+                        assert(row.points[1].x + mark[1].x == 1)
+                        assert(row.points[1].x + row.width + mark[2].x == UI.simple.width - 12 - 1)
+                    else
+                        addItem(30,'Linen Bag',10,'item')
+                        owned = {{auctionID=710,itemKey={itemID=30},quantity=1,buyoutAmount=220,timeLeftSeconds=3600}}
+                        UI.win.show('mine')
+                        fire('OWNED_AUCTIONS_UPDATED')
+                        UI.refreshHousePage()
+                        local picked
+                        for _, w in ipairs(widgets) do
+                            if rawget(w,'entry') and w.entry.auction and w:IsVisible() then
+                                picked = w
+                                break
+                            end
+                        end
+                        picked:Click()
+                        assert(picked.selectedMark:IsVisible() and picked.bg:IsVisible())
+                        assert(picked.bg.color[3] > picked.bg.color[1])
+                        local a,b = picked.bg.points[1], picked.bg.points[2]
+                        assert(a.x == -1 and a.rel == picked and b.x == -3 and b.rel.points[1].x == 4)
+                    end
+                """, classic)
+
     def test_native_frame_can_arrive_after_auction_show(self):
         for event in ("fire('ADDON_LOADED','Blizzard_AuctionHouseUI')", "F.Engine.update(.1)"):
             with self.subTest(event=event):
@@ -599,6 +730,83 @@ class MoreTests(unittest.TestCase):
             tab:Hide()
             W.more:Click()
             assert(not W.menu:IsShown() and not W.more:IsShown())
+        """)
+
+    def test_late_tab_refresh_does_not_open_more_or_rebuild_a_closed_menu(self):
+        runtime(False).execute(HOUSE + """
+            local UI, W = F.UI, F.UI.win
+            F.db.introSeen = true
+            fire('AUCTION_HOUSE_SHOW')
+            local tab = CreateFrame('Button', 'LateTab', house)
+            tab:SetText('Late')
+            F.UI.tabLib = { internalState = { Tabs = { tab } } }
+            W.refreshMore()
+            assert(W.more:IsShown() and (not W.menu or not W.menu:IsShown()))
+            W.more:Click()
+            assert(W.menu:IsShown() and W.menu.rows[1].label:GetText() == 'Late')
+            W.menu:Hide()
+            local row = W.menu.rows[1]
+            local writes = 0
+            local setText = row.label.SetText
+            row.label.SetText = function(self, value)
+                writes = writes + 1
+                return setText(self, value)
+            end
+            W.refreshMore()
+            assert(writes == 0, 'unchanged tab rows are reused')
+            local second = CreateFrame('Button', 'LateTabTwo', house)
+            second:SetText('Second')
+            table.insert(F.UI.tabLib.internalState.Tabs, second)
+            W.refreshMore()
+            assert(not W.menu:IsShown(), 'a late registration does not pop the menu open')
+            W.more:Click()
+            assert(W.menu.rows[2]:IsVisible() and W.menu.rows[2].label:GetText() == 'Second')
+        """)
+
+    def test_active_hidden_third_party_tab_keeps_more_available_and_hides_native_header(self):
+        runtime(False).execute(HOUSE + """
+            local W = F.UI.win
+            F.db.introSeen = true
+            local timers = {}
+            C_Timer = { After = function(delay, fn)
+                if delay == 0 then timers[#timers+1] = fn end
+            end }
+            local close = CreateFrame('Button', 'NativeClose', house)
+            house.CloseButton = close
+            local alpha, mouse = 0.73, true
+            function close:SetAlpha(v) alpha = v end
+            function close:GetAlpha() return alpha end
+            function close:IsMouseEnabled() return mouse end
+            function close:EnableMouse(v) mouse = v end
+            house.Tabs = { CreateFrame('Button'), CreateFrame('Button'), CreateFrame('Button') }
+            local tab = CreateFrame('Button', 'ThirdPartyTab', house)
+            tab:SetText('Third party')
+            local shown = true
+            function tab:IsShown() return shown end
+            tab:SetScript('OnClick', function()
+                shown = false
+                -- A page handler may restore native controls after our first placement.
+                alpha, mouse = 0.8, true
+            end)
+            F.UI.tabLib = { internalState = { Tabs = { tab } } }
+            fire('AUCTION_HOUSE_SHOW')
+            W.refreshMore()
+            W.more:Click(); W.menu.rows[1]:Click()
+            assert(W.view == 'other' and close:GetAlpha() == 0 and not close:IsMouseEnabled())
+            W.refreshMore()
+            assert(W.more:IsShown() and (W.menu == nil or not W.menu:IsShown()), 'More remains usable')
+            W.more:Click()
+            assert(W.menu:IsShown() and W.menu.rows[1].label:GetText() == 'Third party')
+            close:SetAlpha(0.9); close:EnableMouse(true)
+            assert(#timers == 1)
+            timers[1]()
+            assert(close:GetAlpha() == 0 and not close:IsMouseEnabled(), 'late native header reset is hidden')
+            W.tabs.codex:Click()
+            assert(W.head:IsVisible() and W.more:IsVisible() and house.alpha == 0)
+            W.more:Click()
+            assert(W.menu.rows[1]:IsVisible(), 'can go back to the hidden tab')
+            W.hide()
+            assert(close:GetAlpha() == 0.73 and close:IsMouseEnabled(), 'native header state is restored')
         """)
 
 

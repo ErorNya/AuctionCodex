@@ -1356,7 +1356,7 @@ function UI.tooltipLines(tooltip, data)
             end
         end
         if not view.review and (view.mode == "vendor" or view.mode == "flip") then
-            line("Sure", view.approx and view.sure and ("~" .. UI.pct(view.sure) .. "%") or UI.sureText(view.sure))
+            line("Sure", view.approx and view.sure and UI.sureEstimateText(view.sure) or UI.sureText(view.sure))
             if view.mode == "flip" then
                 local sure, parts = F.Deals.sureAt(key, view.exit, now)
                 local war = UI.warNote(sure, parts)
@@ -1435,7 +1435,7 @@ function UI.tooltipLines(tooltip, data)
             local sure, approx = F.Deals.sureOf(key, at, sellQty, now)
             local text = L("Sure unknown")
             if sure then
-                text = L("Sure") .. " " .. (approx and ("~" .. UI.pct(sure) .. "%") or UI.sureText(sure))
+                text = L("Sure") .. " " .. (approx and UI.sureEstimateText(sure) or UI.sureText(sure))
             end
             line("Sure", string.format(L("Sells at %s - %s"), U.money(at), text))
             local _, parts = F.Deals.sureAt(key, at, now)

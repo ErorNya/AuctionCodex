@@ -154,6 +154,75 @@ class MyBidsTests(unittest.TestCase):
         UI.myBidAgain:Click()
         assert(lastCall('PlaceBid')[3] == 700, 'without a limit Bid again bids')''')
 
+    def test_purchase_plan_caps_rebid_by_remaining_budget(self):
+        run(BIDS + '''
+        c.bids[77].plan = { budget = 650 }
+        live(700, 650, 'Player-2')
+        local r = row()
+        assert(r.waiting == nil and r.maxBid == 650, tostring(r.maxBid))
+        local ok, why = B.answer(77, 'rebid')
+        assert(not ok and why == 'planned_later', tostring(why))
+        assert(not lastCall('PlaceBid'))
+        ''')
+
+    def test_editing_a_bid_plan_keeps_accepted_spend_and_daily_count(self):
+        run(BIDS + '''
+        c.bids[77].plan = {budget=1000,spent=500,perDay=2,day=math.floor(now/86400),today=1}
+        live(700,650,'Player-2')
+        UI.show('mybids')
+        UI.myBidTable.rows[1]:Click()
+        UI.myBidBudget:SetText('oops')
+        UI.myBidPlanSave:Click()
+        assert(c.bids[77].plan.budget==1000)
+        UI.myBidBudget:SetText('15s')
+        UI.myBidPerDay:SetText('1')
+        UI.refresh()
+        UI.myBidPlanSave:Click()
+        local plan=c.bids[77].plan
+        assert(plan.budget==1500 and plan.spent==500 and plan.today==1)
+        assert(row().waiting=='today' and not UI.myBidAgain:IsEnabled())
+        ''')
+
+    def test_purchase_plan_caps_buyout_and_daily_answers(self):
+        run(BIDS + '''
+        c.bids[77].plan = { budget = 700, perDay = 1 }
+        live(700, 650, 'Player-2', 900, 3)
+        local ok, why = B.answer(77, 'buyout')
+        assert(not ok and why == 'planned_later', tostring(why))
+        assert(not lastCall('PlaceBid'))
+        c.bids[77].plan = { budget = 2000, perDay = 1 }
+        assert(B.answer(77, 'buyout'))
+        live(900, 900, 'Player-1', 900, 3)
+        assert(not B.answer(77, 'buyout'), 'the daily answer limit applies after one buyout')
+        ''')
+
+    def test_dropped_rebid_does_not_spend_the_plan_or_consume_the_day(self):
+        run(BIDS + '''
+        c.bids[77].plan = { budget = 700, perDay = 1 }
+        live(700, 650, 'Player-2')
+        assert(B.answer(77, 'rebid'))
+        assert(c.bids[77].plan.spent == nil and c.bids[77].pending.planExtra == 700)
+        live(700, 650, nil)
+        now = now + B.PENDING + 1
+        live(700, 650, nil)
+        assert(c.bids[77].plan.spent == nil and c.bids[77].plan.today == nil)
+        assert(B.answer(77, 'rebid'), 'a dropped retry can use the unchanged plan')
+        ''')
+
+    def test_purchase_plan_blocks_actions_in_a_closed_window(self):
+        run(BIDS + '''
+        local hour = date('*t', now).hour
+        c.bids[77].plan = { from = (hour + 2) % 24, to = (hour + 3) % 24 }
+        live(700, 650, 'Player-2')
+        local r = row()
+        assert(r.waiting == 'hours' and r.advice == 'planned_later', tostring(r.waiting))
+        UI.show('mybids'); UI.refresh()
+        UI.myBidTable.rows[1]:Click(); UI.refresh()
+        assert(not UI.myBidAgain:IsEnabled() and not UI.myBidBuyout:IsEnabled())
+        local ok, why = B.answer(77, 'rebid')
+        assert(not ok and why == 'planned_later', tostring(why))
+        ''')
+
     def test_the_bids_list_is_asked_for_while_a_bid_runs(self):
         run(BIDS + '''calls = {}
         run(1)

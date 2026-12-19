@@ -123,6 +123,27 @@ function P.order(key)
     }
 end
 
+-- What the site's journal says the account still holds at an auction house (the player's when
+-- nil): { item, held, cost, expired } a row, Sync's `sells` in ForeverFlipPlans. Every synced
+-- character's stock, which this character's own records cannot see.
+function P.held(scope)
+    scope = scope or F.Engine.scope()
+    local t, out = source(), {}
+    for _, row in ipairs(t and type(t.sells) == "table" and t.sells or {}) do
+        local item = type(row) == "table" and tonumber(row.item)
+        local held = item and tonumber(row.held)
+        if held and held > 0 and type(row.scope) == "string" and F.Engine.siteScope(row.scope) == scope then
+            out[#out + 1] = {
+                item = item,
+                held = math.floor(held),
+                cost = math.max(0, tonumber(row.cost) or 0),
+                expired = math.max(0, tonumber(row.expired) or 0),
+            }
+        end
+    end
+    return out
+end
+
 -- What a plan says about selling an item: the floor (break-even of its buy price) and the target,
 -- or nil for an item no plan resells.
 function P.sell(key)

@@ -4,7 +4,7 @@
 -- price (remembered from merchant windows, estimated for common reagents) and making them with a
 -- learned recipe; the product at its usual auction price after
 -- the cut and the deposit, or the vendor price. Recipes are listed by profit with the product's
--- measured sales; "Shop materials" puts the materials on the shopping list.
+-- measured sales. Buy materials uses the plan’s quantities and price limits.
 local F = ForeverFlip
 local U = F.Util
 local C = {}
@@ -283,39 +283,44 @@ local function usual(history, id)
     return F.Deals.priceOf(F.AH.keyFor(id), history)
 end
 
--- Keys of every material and product of the saved recipes (what Check all reads on this page).
-function C.hasKeys()
-    for _, r in pairs(recipes()) do
-        if r.out and F.AH.keyFor(r.out) then
-            return true
-        end
-        for _, m in ipairs(r.r or {}) do
-            if m[1] and F.AH.keyFor(m[1]) then
-                return true
+-- Each displayed recipe contributes its product and all options for its material slots, even
+-- when the first unpriced slot stopped the cost calculation. Shared materials are checked once.
+function C.keys(rows, firstOnly)
+    local out, seen, saved = {}, {}, recipes()
+    local function add(id)
+        if id and not seen[id] then
+            seen[id] = true
+            local key = F.AH.keyFor(id)
+            if key then
+                out[#out + 1] = key
             end
         end
+        return firstOnly and #out > 0
     end
-    return false
-end
-
-function C.keys()
-    local out, seen = {}, {}
-    for _, r in pairs(recipes()) do
-        local ids = { r.out }
-        for _, m in ipairs(r.r or {}) do
-            ids[#ids + 1] = m[1]
+    for _, row in ipairs(rows or C.profits()) do
+        if add(row.out) then
+            return out
         end
-        for _, id in ipairs(ids) do
-            if not seen[id] then
-                seen[id] = true
-                local key = F.AH.keyFor(id)
-                if key then
-                    out[#out + 1] = key
+        local r = saved[row.id]
+        if r and type(r.slots) == "table" and #r.slots > 0 then
+            for _, slot in ipairs(r.slots) do
+                for _, option in ipairs(slot.options or {}) do
+                    if add(option[1]) then
+                        return out
+                    end
+                end
+            end
+        else
+            for _, mat in ipairs(r and r.r or row.reagents or {}) do
+                if add(mat[1]) then
+                    return out
                 end
             end
         end
     end
-    table.sort(out)
+    if not rows then
+        table.sort(out)
+    end
     return out
 end
 
@@ -615,13 +620,13 @@ function C.computeProfits(countUnlearned, now, history)
                 local auction, perDay, deposit
                 local key = F.AH.keyFor(r.out)
                 if price then
-                    local s = key and F.Deals.saleability(key, h, price, now, history) or {}
+                    local s = key and F.Deals.rateOf(key, h, price, now, r.n) or {}
                     perDay = s.known and s.perDay or nil
                     local kind = key and U.parseKey(key)
                     local left, _, paid = F.Market.auctionNet(r.out, kind and kind.kind, key, price, r.n)
                     auction, deposit = left, paid
                     -- Sure of selling one craft's products at the usual price (as Selling's).
-                    row.sure = key and F.Deals.sureAt(key, price) or nil
+                    row.sure, row.approx = F.Deals.sureOf(key, price, r.n, now)
                     -- Watched long enough and nobody bought one: its asking price earns nothing.
                     if perDay == 0 and (F.Market.watched(h) or F.Market.watched({ sales = h and h.flow })) then
                         auction, row.sure, row.neverSold = nil, nil, true
@@ -654,9 +659,9 @@ function C.computeProfits(countUnlearned, now, history)
                         row.value = verdict.way == "vendor" and vendorValue or auction
                     end
                 end
-                if row.route and row.route ~= "vendor" and not row.sure and key and price then
-                    local estimate = F.Deals.otherEstimate(key, price, r.n, now)
-                    row.approxSure = estimate and estimate.sure
+                if row.route then
+                    row.exit = row.route == "vendor" and vendor or price
+                    row.risk = row.route == "vendor" and 0 or deposit
                 end
                 row.cost, row.perDay, row.key = math.floor(cost), perDay, key
                 row.profit = row.value and row.value - row.cost or nil
@@ -978,17 +983,18 @@ end
 function C.materialOrder(plan)
     local history = F.Data.market(F.db, F.Engine.scope()).history
     local wanted, order, made = {}, {}, {}
-    local function want(key, id, max, qty, name)
+    local function want(key, id, max, qty, name, total)
         local w = wanted[key]
         if not w then
             w = { key = key, id = id, max = 0, qty = 0 }
             wanted[key], order[#order + 1] = w, w
         end
         w.max, w.qty, w.name = math.max(w.max, max), w.qty + qty, w.name or name
+        w.total = (w.total or 0) + (total or max * qty)
     end
     for _, mat in ipairs(plan and plan.materials or {}) do
         if mat.buy > 0 and mat.key and mat.maxPrice then
-            want(mat.key, mat.id, mat.maxPrice, mat.buy, mat.name)
+            want(mat.key, mat.id, mat.maxPrice, mat.buy, mat.name, mat.spend)
         end
         if mat.make > 0 then
             made[mat.id] = mat.make

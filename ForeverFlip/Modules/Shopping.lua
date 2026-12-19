@@ -386,7 +386,7 @@ function S.bought(key, qty, strategy, op)
         if op and (not item or item.max ~= op.shopMax or item.sell ~= op.resell) then
             return
         end
-        return F.Transfer.bought(key, qty)
+        return F.Transfer.bought(key, qty, op and op.cost)
     end
     if strategy then
         return

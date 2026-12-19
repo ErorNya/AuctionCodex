@@ -129,7 +129,12 @@ ForeverFlip.classicWindow(function()
         "MerchantBuyBackItem",
         "MerchantSellAllJunkButton",
     }
-    local function merchantPages(show, closing)
+    -- Keep the native controls' state from before the ForeverFlip tab covers
+    -- them. The game's update may hide a disabled repair or page button, so
+    -- restoring every control would make the native tab look different after
+    -- a visit.
+    local nativePageState = {}
+    local function merchantPages(show)
         local names = {}
         for i = 1, (MERCHANT_ITEMS_PER_PAGE or 12) do
             names[#names + 1] = "MerchantItem" .. i
@@ -141,16 +146,23 @@ ForeverFlip.classicWindow(function()
             local f = _G[name]
             if f and f.Hide then
                 if show then
-                    f:Show()
-                else
+                    local wasShown = nativePageState[name]
+                    if wasShown ~= nil then
+                        if wasShown then
+                            f:Show()
+                        else
+                            f:Hide()
+                        end
+                        nativePageState[name] = nil
+                    end
+                elseif nativePageState[name] == nil then
+                    nativePageState[name] = not f.IsShown or f:IsShown() ~= false
                     f:Hide()
                 end
             end
         end
-        -- The game decides again what its tab shows; a closing merchant needs nothing decided now.
-        if show and not closing and MerchantFrame_Update then
-            pcall(MerchantFrame_Update)
-        end
+        -- Do not call the game's MerchantFrame_Update or any other client method on its frames.
+        -- The native frame owns its own refresh lifecycle. We only hide and restore its controls.
     end
 
     function UI.merchantSelect(on, closing)
@@ -164,7 +176,7 @@ ForeverFlip.classicWindow(function()
             -- Closing on this tab shows the pages again too: the game's update shows only the item
             -- buttons inside MerchantItem1..10, never those frames, so every later merchant would
             -- open with an empty list.
-            merchantPages(true, closing)
+            merchantPages(true)
         end
         if on then
             view:Show()
@@ -242,9 +254,17 @@ ForeverFlip.classicWindow(function()
         if view.EnableMouse then
             view:EnableMouse(true)
         end
-        local bg = view:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0.06, 0.05, 0.04, 0.97)
+        -- Use the same sliced frame art as the main window so the tab has
+        -- the two cut corners while its native merchant frame remains behind
+        -- it for the game's own buyback, repair and page controls.
+        if UI.theme and UI.theme.box then
+            view.merchantSurface = UI.theme.box(view, "BACKGROUND", -2, "window")
+        else
+            local bg = view:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            bg:SetColorTexture(0.06, 0.05, 0.04, 0.97)
+            view.merchantSurface = { m = bg }
+        end
         view:Hide()
         UI.merchantView = view
 

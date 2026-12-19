@@ -882,79 +882,72 @@ function UI.sellStock(key)
     return false
 end
 
--- Capture every item in the selected category, independently of pagination and later updates.
-function UI.statusTargets(unordered)
-    ---@type boolean|fun(key: string, complete: function, ahead: boolean): boolean
-    local verifyDeals = false
-    local keys, scope = {}, UI.section
-    if UI.section == "deals" then
-        scope, verifyDeals = "deals:" .. UI.filter, true
-        for _, d in ipairs(UI.dealsForView(UI.filter)) do
-            keys[#keys + 1] = d.key
-        end
-    elseif UI.section == "sell" then
-        for _, item in ipairs(sellItems()) do
-            keys[#keys + 1] = item.key
-        end
-    elseif UI.section == "auctions" or UI.section == "undercuts" then
-        keys = F.Trade.ownedKeys()
-    elseif UI.section == "shop" then
-        -- The items on the shopping list are checked as deals: a lot under the list's maximum
-        -- price becomes a shopping deal, one no longer there is dropped.
-        verifyDeals = true
-        for _, key in ipairs(F.Shopping.keys()) do
+-- Snapshot the filtered table before a price reply can change its order. The scroll window
+-- only holds a few rows, but the sorted table includes every row reachable by scrolling.
+function UI.statusTargets(firstOnly)
+    local section = UI.section
+    local rows = UI.common.checkRows(section)
+    if not rows or section == "shop" and UI.shopHidden then
+        return nil, {}, false
+    end
+    if section == "crafting" then
+        return section, F.Crafting.keys(rows, firstOnly), false
+    end
+    local scope = section == "deals" and "deals:" .. UI.filter or section
+    local verify = section == "deals" or section == "shop"
+    if section == "bids" then
+        verify = F.Bids.check
+    end
+    local keys, seen = {}, {}
+    local function add(key)
+        if key and not seen[key] then
             keys[#keys + 1] = key
+            seen[key] = true
         end
-        for _, key in ipairs(F.Transfer.wanted()) do
-            keys[#keys + 1] = key
-        end
-    elseif UI.section == "bids" then
-        verifyDeals = function(key, complete, ahead)
-            return F.Bids.check(key, complete, ahead)
-        end
-        -- The list the page shows: this house's, without auctions that ended.
-        for _, c in ipairs(F.Bids.current()) do
-            keys[#keys + 1] = c.key
-        end
-    elseif UI.section == "crafting" then
-        keys = F.Crafting.keys()
-    elseif UI.section == "journal" then
-        -- The journal lists purchases and what became of them, per item: checking them reads the
-        -- current price of every item the page shows (the cheapest lots), so the figures behind the
-        -- rows are as fresh as the deals'. The view (all, resale, to vendor, bids) chooses which
-        -- items; a check is a price, not a deal, so `verifyDeals` stays false.
-        local seen = {}
-        for _, lot in ipairs(UI.journalLots()) do
-            if lot.key and not seen[lot.key] then
-                seen[lot.key] = true
-                keys[#keys + 1] = lot.key
+    end
+    local now = F.Engine.clock()
+    for _, row in ipairs(rows) do
+        if section == "levelling" then
+            if row.item then
+                add(F.AH.keyFor(row.item))
+            elseif row.recipe then
+                local id = row.recipe.item
+                if id and id > 0 then
+                    add(F.AH.keyFor(id))
+                end
+                for _, mat in ipairs(row.materials or {}) do
+                    add(F.AH.keyFor(mat[1]))
+                end
             end
+        elseif section == "bids" then
+            if (not row.ends or row.ends > now) and F.Sellers.status(row) ~= "blocked" then
+                add(row.key)
+            end
+        elseif section == "auctions" or section == "undercuts" then
+            local auction = row.auction or row
+            if not auction.sold then
+                add(auction.key)
+            end
+        else
+            add(row.key)
         end
-    else
-        return nil, keys, false
+        if firstOnly and keys[1] then
+            break
+        end
     end
-    -- Only a real batch needs to follow the player's sort order.
-    if not unordered then
-        keys = U.inOrder(keys, UI.order(UI.section))
-    end
-    return scope, keys, verifyDeals
+    return scope, keys, verify
 end
 
 function UI.hasStatusTargets()
-    if UI.section == "crafting" then
-        return F.Crafting.hasKeys()
-    elseif UI.section == "deals" then
-        return UI.dealCount(UI.filter, nil, true) > 0 or F.Deals.appendReviews(UI.filter) > 0
-    end
-    local scope, keys = UI.statusTargets(true)
-    return scope ~= nil and #keys > 0
+    local _, keys = UI.statusTargets(true)
+    return keys[1] ~= nil
 end
 
-UI.checkAllHint =
-    "Checks the prices of every offer and the listings of the leading ones. Shift-click checks every listing."
+UI.checkAllHint = "Checks the filtered table from top to bottom. On Deals, Shift-click checks every listing."
 
 function UI.checkBatch(scope, keys, verifyDeals, pricesOnly)
-    local bulk = verifyDeals == true
+    local bulk = not UI.classic
+        and verifyDeals == true
         and F.Deals.canBulk(scope, #keys)
         and (pricesOnly or not (IsShiftKeyDown and IsShiftKeyDown()))
     if pricesOnly and not bulk then
@@ -1030,7 +1023,9 @@ end
 local function priceText(w)
     if w.name == "undecided" then
         local a, v = routePrice(w, "auction"), routePrice(w, "vendor")
-        return (a and U.money(a) or "-") .. " / " .. (v and U.money(v) or "-")
+        -- This is the only Sells at value that prints two prices in one cell. Use the
+        -- compact table coin art so both routes stay inside the fixed column.
+        return (a and U.tableMoney(a) or "-") .. " / " .. (v and U.tableMoney(v) or "-")
     end
     local x = routePrice(w, w.name)
     if not x and w.name == "unknown" and w.quote then
@@ -1895,6 +1890,16 @@ local function percent(p)
     return UI.pctText(p)
 end
 
+-- Where an estimated Est./day of the undercut plan comes from (Trade.estimatedDemand), in words.
+function UI.estimateSource(source)
+    return L(
+        source == "site" and "the site's sales"
+            or source == "listings" and "how its listings fall"
+            or source == "similar" and "similar items"
+            or "the scans"
+    )
+end
+
 local function optionNote(plan, o)
     local a = plan.auction
     if o.blocked == "floor" then
@@ -1983,13 +1988,14 @@ local function fightDetails(plan, measured)
     if measured then
         lines[#lines + 1] = measured
     end
-    local sales = plan.rate
-            and string.format(
-                L("%.1f/day at your price (%d sold in %d h)"),
-                plan.rate,
-                math.floor((plan.sold or 0) + 0.5),
-                math.floor(plan.hours or 0)
-            )
+    local sales = plan.estimated
+            and string.format(L("~%.1f/day at your price, from %s"), plan.rate, UI.estimateSource(plan.estimated))
+        or plan.rate and string.format(
+            L("%.1f/day at your price (%d sold in %d h)"),
+            plan.rate,
+            math.floor((plan.sold or 0) + 0.5),
+            math.floor(plan.hours or 0)
+        )
         or L("none measured yet: two full scans measure them")
     box.summaries = {}
     local function summary(label, body, other, value)
@@ -2009,7 +2015,8 @@ local function fightDetails(plan, measured)
                 L("answer about %.1f times a day  •  an undercut lasts %s"),
                 plan.answers,
                 UI.duration(86400 / plan.answers)
-            )
+            ) .. (plan.answersHourly and ("  •  " .. L("from the hourly prices")) or "")
+        or plan.answersHourly and L("the hourly prices show no cuts")
         or L("no replies measured yet")
     if plan.war then
         rivals = rivals .. "   " .. UI.C.bad .. L("Price war") .. "|r"

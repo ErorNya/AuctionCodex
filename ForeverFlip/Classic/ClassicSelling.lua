@@ -501,72 +501,6 @@ ForeverFlip.classicWindow(function()
 
     local sellItems = UI.common.sellItems
 
-    -- Capture every item in the selected category, independently of pagination and later updates.
-    function UI.statusTargets()
-        ---@type boolean|fun(key: string, complete: function): boolean
-        local verifyDeals = false
-        local keys, scope = {}, UI.section
-        if UI.section == "deals" then
-            scope, verifyDeals = "deals:" .. UI.filter, true
-            for _, d in ipairs(F.Deals.visible(UI.filter)) do
-                keys[#keys + 1] = d.key
-            end
-        elseif UI.section == "sell" then
-            for _, item in ipairs(sellItems()) do
-                keys[#keys + 1] = item.key
-            end
-        elseif UI.section == "auctions" or UI.section == "undercuts" then
-            keys = F.Trade.ownedKeys()
-        elseif UI.section == "shop" then
-            -- The items on the shopping list are checked as deals: a lot under the list's maximum
-            -- price becomes a shopping deal, one no longer there is dropped.
-            verifyDeals = true
-            for _, key in ipairs(F.Shopping.keys()) do
-                keys[#keys + 1] = key
-            end
-            for _, key in ipairs(F.Transfer.wanted()) do
-                keys[#keys + 1] = key
-            end
-        elseif UI.section == "bids" then
-            verifyDeals = function(key, complete)
-                return F.Bids.check(key, complete)
-            end
-            -- The list the page shows: this house's, without auctions that ended.
-            for _, c in ipairs(F.Bids.current()) do
-                keys[#keys + 1] = c.key
-            end
-        elseif UI.section == "crafting" then
-            keys = F.Crafting.keys()
-        elseif UI.section == "journal" then
-            -- The journal lists purchases and what became of them, per item: checking them reads the
-            -- current price of every item the page shows (the cheapest lots), so the figures behind the
-            -- rows are as fresh as the deals'. The view (all, resale, to vendor, bids) chooses which
-            -- items; a check is a price, not a deal, so `verifyDeals` stays false.
-            local seen = {}
-            for _, lot in ipairs(UI.journalLots()) do
-                if lot.key and not seen[lot.key] then
-                    seen[lot.key] = true
-                    keys[#keys + 1] = lot.key
-                end
-            end
-        else
-            return nil, keys, false
-        end
-        -- Top to bottom as the page is sorted now; what the page does not show goes last.
-        local list = UI.section == "deals" and "deals" or UI.section
-        return scope, U.inOrder(keys, UI.order(list)), verifyDeals
-    end
-
-    function UI.checkStatuses()
-        local scope, keys, verifyDeals = UI.statusTargets()
-        if not scope or #keys == 0 then
-            return
-        end
-        F.Deals.startBatch(scope, keys, verifyDeals)
-        F.Engine.changed()
-        UI.refresh()
-    end
-
     local routeText = UI.common.routeText
     local routePrice = UI.common.routePrice
     local priceText = UI.common.priceText
@@ -695,9 +629,7 @@ ForeverFlip.classicWindow(function()
                 local ah = w.name == "auction" or w.name == "undecided"
                 local sure, approx = sureOf(item)
                 r.cols[4]:SetText(
-                    (item.away or not ah) and "-"
-                        or approx and (UI.C.dim .. "~" .. UI.pct(sure) .. "%|r")
-                        or UI.sureText(sure)
+                    (item.away or not ah) and "-" or approx and UI.sureEstimateText(sure) or UI.sureText(sure)
                 )
                 if checked and UI.sellSelected.key == item.key then
                     r.cols[4]:SetText(UI.sureText(checked.sure) .. (checked.thin and UI.C.warn .. "?|r" or ""))
@@ -1246,7 +1178,13 @@ ForeverFlip.classicWindow(function()
                 U.money(plan.cheapest)
             ),
         }
-        if plan.rate then
+        if plan.estimated then
+            lines[#lines + 1] = gold("Sales")
+                .. " "
+                .. string.format(L("~%.1f/day at your price, from %s"), plan.rate, UI.estimateSource(plan.estimated))
+                .. "  •  "
+                .. L("few seen, chances kept wide")
+        elseif plan.rate then
             lines[#lines + 1] = string.format(
                 L("%s about %.1f a day at your price (%.0f seen in %d h of scans)%s"),
                 gold("Sales"),

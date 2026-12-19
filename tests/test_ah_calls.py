@@ -337,6 +337,11 @@ return table.concat(ser({read=last.read,skipped=last.skipped,own=last.own,listed
 
 
 class RawReadTests(unittest.TestCase):
+    def test_raw_hash_keeps_the_wire_compatible_polynomial(self):
+        run('''assert(ForeverFlip.Raw.hash('') == 0)
+        assert(ForeverFlip.Raw.hash('Forever Flip') == 712505617)
+        assert(ForeverFlip.Raw.hash('1,20,30000,0,0,3,0,i,Northern Shortsword of Healing') == 1108679732)''')
+
     def test_each_row_is_read_once_with_raw_scans_on(self):
         run(HOUSE % 'true' + '''assert(#S.last.groups['i:40'].rows>0,'the late item was read again')
         local count={}

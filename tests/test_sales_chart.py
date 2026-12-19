@@ -6,6 +6,23 @@ from test_addon import run
 
 
 class SalesChartTests(unittest.TestCase):
+    def test_mixed_days_and_hourly_sales_never_count_the_same_purchase_twice(self):
+        run("""
+        local F,M=ForeverFlip,ForeverFlip.Market
+        local day=math.floor(now/86400)
+        local h={days={{d=day-18,cm=100,lm=90,s=7,ls=4,cs=7},{d=day,lm=90,cm=100,s=4,ls=4,cs=3}},
+            sales={log={now..':100:4:p','bad', (now+1)..':100:12:l'}},
+            siteSoldHours=M.ringPut(nil,math.floor(now/3600),3,24)}
+        M.trimDays(h,1)
+        local mine=M.dailySales(h,now)
+        local site=M.dailySales(h,now,nil,true)
+        assert(mine.units==8 and site.units==10)
+        local hours=M.salesPoints(h,now,'hours')
+        assert(#hours==1 and hours[1].v==4 and not hours[1].site)
+        local month=M.salesPoints(h,now,'month')
+        assert(#month==2 and month[1].v==7 and month[1].site and month[2].v==4 and not month[2].site)
+        """)
+
     def test_sales_points_group_log_entries_by_selected_time_slot(self):
         run("""
         local F,M=ForeverFlip,ForeverFlip.Market

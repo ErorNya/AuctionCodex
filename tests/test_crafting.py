@@ -57,6 +57,50 @@ class CraftingTests(unittest.TestCase):
         assert(UI.craftTable.rows[1].recipe and UI.craftTable.rows[1].name:GetText()=='Bolt of Linen Cloth')
         UI.craftTable.rows[1]:Click();assert(UI.craftShop:IsEnabled())''')
 
+    def test_crafting_totals_never_turn_negative_from_loss_making_rows(self):
+        run(CRAFT + '''fire('TRADE_SKILL_SHOW')
+        local UI = F.UI
+        UI.show('crafting')
+        local loss = {id=9001, out=51, cost=900, value=800, profit=-100, route='auction'}
+        local gain = {id=9002, out=50, cost=100, value=350, profit=250, route='auction', sure=.25, risk=10}
+        F.Crafting.profits = function() return {loss, gain} end
+        UI.refreshCrafting()
+        local totals, money = UI.craftTotals, F.Util.tileMoney
+        assert(type(totals)=='table' and type(getmetatable(totals).__call)=='function')
+        local tiles = totals.tiles
+        assert(tiles[2].value:GetText()==money(1000))
+        assert(tiles[3].value:GetText()==money(250))
+        assert(tiles[4].value:GetText()==money(55)) -- 250 x 25% less 10 x 75%
+        assert(tiles[1].sub:GetText()=='2 recipes shown')
+        assert(tiles[2].sub:GetText()=='Materials of one craft')
+        assert(tiles[3].sub:GetText()=='after fees')
+        assert(tiles[4].sub:GetText()=='weighted by Sure')
+        assert(UI.craftTable.rows[1].cols[4]:GetText():find('-'..F.Util.money(100),1,true))
+        gain.sure = 0
+        UI.refreshCrafting()
+        assert(tiles[4].value:GetText()==money(0))
+        gain.route, gain.risk = 'vendor', 0
+        UI.refreshCrafting()
+        assert(tiles[4].value:GetText()==money(250))
+        totals(0, nil, nil, nil)
+        for i=2,4 do assert(tiles[i].value:GetText()==money(0)) end
+        ''')
+
+    def test_multi_output_price_is_per_unit_but_product_and_profit_are_per_craft(self):
+        run(CRAFT.replace('quantityMin=1', 'quantityMin=3') + '''
+        fire('TRADE_SKILL_SHOW')
+        local row = F.Crafting.profits()[1]
+        assert(row.route == 'auction' and row.n == 3)
+        assert(row.exit == 900 and row.risk == F.Market.deposit(100, 3))
+        assert(row.value == F.Market.net(900, 3) - row.risk)
+        assert(row.profit == row.value - row.cost)
+        F.Deals.sellPriceOf = function() return nil end
+        F.Crafting.kept = nil
+        row = F.Crafting.profits()[1]
+        assert(row.route == 'vendor' and row.value == 300 and row.exit == 100)
+        assert(row.risk == 0 and row.profit == 300 - row.cost)
+        ''')
+
     def test_selected_recipe_shows_sale_alternatives(self):
         run(CRAFT + '''F.Crafting.rememberMerchantPrice(50,77);fire('TRADE_SKILL_SHOW')
         local UI=F.UI;UI.show('crafting');UI.craftTable.rows[1]:Click()
@@ -451,7 +495,7 @@ class CraftPlanTests(unittest.TestCase):
         assert(shown == 'FOREVERFLIP_CRAFT_MORE' and ask.text:find('Only 0 of these 4 products') and ask.text:find('Materials in all'), ask and ask.text)
         assert(not UI.materialRun, 'nothing starts before the answer')
         ask.OnAccept()
-        assert(UI.materialRun and F.Shopping.saved('c:10').qty == 8, 'the materials of all 4 are on the list')
+        assert(UI.materialRun and UI.materialRun.items[1].qty == 8 and not F.Shopping.saved('c:10'))
         """)
 
     def test_missing_prices_and_unlearned_recipes_never_enable_actions(self):
@@ -482,7 +526,7 @@ class CraftPlanTests(unittest.TestCase):
         assert(t:find('5 crafts', 1, true) and t:find('buy 10', 1, true), t)
         assert(UI.craftCount:GetText() == '5', 'the field counts products: ' .. UI.craftCount:GetText())
         UI.craftShop:Click()
-        assert(F.Engine.message == 'craft_saved', tostring(F.Engine.message))
+        assert(F.Engine.message == 'run_checking', tostring(F.Engine.message))
         assert(UI.section == 'crafting' and UI.materialRun and UI.materialRun.owner == 'craft', 'it stays on Crafting')
         UI.refresh()
         assert(UI.craftShop:GetText():find('Buy') and UI.craftStop:IsShown(), UI.craftShop:GetText())
@@ -499,7 +543,7 @@ class CraftingPageTests(unittest.TestCase):
         UI.craftCount:SetText('1'); UI.refreshCrafting()
         UI.craftShop:Click()
         assert(UI.materialRun, 'a run starts')
-        assert(UI.section == 'crafting' and Sh.saved('c:10'), 'the material is on the list, the page stays')
+        assert(UI.section == 'crafting' and not Sh.saved('c:10'), 'the order stays on Crafting')
         -- The product's own check (the row click) goes first, then the material's.
         while F.Deals.search do answer(); run(1) end
         UI.refresh()

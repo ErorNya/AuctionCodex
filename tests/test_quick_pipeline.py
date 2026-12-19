@@ -13,7 +13,7 @@ F.db.settings.autoVerify=false
 
 class QuickPagingTests(unittest.TestCase):
     def test_partial_round_still_gives_sniper_candidates_time_to_run(self):
-        run(QUICK + """
+        run(SETUP + QUICK + """
         F.db.settings.sniper=true
         S.roundAt=GetTime()-S.BETWEEN-1
         addItem(40,'Wool',100,'commodity')
@@ -172,6 +172,22 @@ class QuickPagingTests(unittest.TestCase):
 
 
 class QuickJudgementTests(unittest.TestCase):
+    def test_backlog_reuses_item_kind_across_time_slices(self):
+        run(SETUP + QUICK + """
+        local old, calls, judge = A.kindOf, 0, S.judge
+        A.kindOf = function(id) calls=calls+1; return old(id) end
+        S.judge = function() end
+        S.backlog, S.backlogAt = {}, 1
+        for i=1,20 do S.backlog[i]={id=10,minPrice=5,qty=1} end
+        local saved, ticks = debugprofilestop, 0
+        debugprofilestop = function() ticks=ticks+1; return ticks end
+        for i=1,30 do S.step() end
+        debugprofilestop = saved
+        S.judge = judge
+        A.kindOf = old
+        assert(calls==1, 'repeated rows asked for kind '..calls..' times')
+        """)
+
     def test_equal_prices_at_two_houses_are_judged_independently(self):
         run(SETUP + QUICK + """
         S.read({{id=10,minPrice=5,qty=1}})

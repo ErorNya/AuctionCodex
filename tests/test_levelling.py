@@ -150,7 +150,7 @@ class LevellingPageTests(unittest.TestCase):
         run(self.PLAN + '''assert(UI.levelShop:IsEnabled())
         UI.levelShop:Click()
         assert(UI.section == 'levelling' and UI.materialRun and UI.materialRun.owner == 'level', 'it stays on Levelling')
-        assert(F.Shopping.saved('c:2589'), 'Linen Cloth is on the list at its usual cost')
+        assert(not F.Shopping.saved('c:2589'), 'the material order stays on Levelling')
         UI.refresh()
         assert(UI.levelShop:GetText():find('Linen Cloth', 1, true) and UI.levelStop:IsShown() and not UI.levelPlan:IsShown())
         UI.levelStop:Click(); UI.refresh()

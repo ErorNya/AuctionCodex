@@ -126,7 +126,7 @@ function UI.setMode(mode)
         -- Away from the auction house the choice is only kept: the window comes with the house.
         if F.AH.isOpen() then
             UI.win.show("buy")
-            UI.showSimple()
+            UI.showSimple(true)
         end
         return
     end
@@ -806,24 +806,6 @@ function UI.showWelcome(mode)
     w:Show()
 end
 
--- Opening the auction house drew the window three times over a few frames: the page it was left
--- on, then the start page, then the page filled once the sizes were known. It now opens see-through
--- and shows itself two frames later, laid out and filled, in one go.
-local function unveil(win)
-    if not (win and C_Timer and C_Timer.After) then
-        return
-    end
-    win:SetAlpha(0)
-    C_Timer.After(0, function()
-        C_Timer.After(0, function()
-            if win:IsShown() and UI.refresh then
-                UI.refresh()
-            end
-            win:SetAlpha(1)
-        end)
-    end)
-end
-
 -- After an update the welcome opens once on what is new (F.db.seenVersion, set when it closes).
 local function newsAfterUpdate()
     if F.db.introSeen and F.db.seenVersion ~= F.version then
@@ -834,8 +816,9 @@ end
 function UI.auctionHouseShown()
     local first = not F.db.introSeen
     local s = F.db.settings
-    if UI.win and UI.win.create and (first or not s.openSimple) then
-        unveil(UI.win.create())
+    if not first and (s.openSimple or s.startTab == "buy") then
+        -- Buy draws its results in housePage as soon as the window opens.
+        F.Engine.urgent, F.Engine.dirty = false, false
     end
     if not first and s.openSimple then
         UI.setMode("simple")
@@ -852,9 +835,15 @@ function UI.auctionHouseShown()
         newsAfterUpdate()
         return
     end
-    UI.win.show("codex")
-    if s.openPage and UI.frame then
-        UI.show(s.openPage)
+    -- Measure the table after both frames are visible. OnShow would otherwise
+    -- draw the old page just before we switch to the one chosen in Settings.
+    UI.win.show("codex", nil, true)
+    if UI.frame then
+        if s.openPage or not UI.section then
+            UI.show(s.openPage or F.db.ui and F.db.ui.section or "deals:all")
+        else
+            UI.refresh()
+        end
     end
     if first then
         -- Until the first setup is done only the setup shows (UI.win.veil); its end opens the window.
@@ -866,6 +855,7 @@ function UI.auctionHouseShown()
 end
 
 function UI.auctionHouseClosed()
+    UI.common.clearMaterialRun()
     UI.awaitingHouse = nil
     UI.win.hide()
     if UI.simple then
@@ -1070,34 +1060,28 @@ local function primary()
     end
 end
 
-local function secondary()
+function UI.common.checkSimple(state)
     if F.Deals.stoppingWork() then
         F.Deals.stopAll()
         UI.refresh()
         return
     end
     local keys = {}
-    if state.tab == "auctions" then
-        keys = F.Trade.ownedKeys()
-    else
-        for _, e in ipairs(state.tab == "sell" and F.Trade.toPostAll(true) or F.Deals.list) do
-            keys[#keys + 1] = e.key
+    for _, row in ipairs(state.visible or {}) do
+        if row.key and not row.sold then
+            keys[#keys + 1] = row.key
         end
     end
     if #keys > 0 then
-        F.Engine.message = nil
         local scope = state.tab == "buy" and "deals:all" or state.tab
-        local visible = state.tab == "auctions" and F.Trade.owned or state.visible
-        local rank = {}
-        for i, e in ipairs(visible or {}) do
-            if e.key and not e.sold and not rank[e.key] then
-                rank[e.key] = i
-            end
-        end
-        UI.checkBatch(scope, U.inOrder(keys, rank), state.tab == "buy")
+        UI.checkBatch(scope, keys, state.tab == "buy")
         F.Engine.changed()
         UI.refresh()
     end
+end
+
+local function secondary()
+    UI.common.checkSimple(state)
 end
 
 -- The two texels on each side carry the filtered edge of each surface.
@@ -1750,7 +1734,7 @@ local function createSimple()
     return w
 end
 
-function UI.showSimple()
+function UI.showSimple(houseDrawn)
     local w = UI.simple or createSimple()
     place(w)
     UI.win.shiftFor(w.dockWidth)
@@ -1759,7 +1743,11 @@ function UI.showSimple()
     if UI.houseBags and UI.win and UI.win.frame:IsShown() then
         UI.houseBags()
     end
-    UI.refresh()
+    if houseDrawn then
+        UI.refreshSimple()
+    else
+        UI.refresh()
+    end
 end
 
 local function advice(rows)

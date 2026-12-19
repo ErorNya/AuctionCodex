@@ -761,6 +761,8 @@ local function addonLoaded(addon)
     end
 end
 
+local paint, marks, tick = 0, 0, 0
+
 local function openHouse()
     -- Each visit spends on its own; a bid counted in an earlier one is not taken off this one's.
     E.spent = 0
@@ -781,8 +783,11 @@ local function openHouse()
     E.openedScope = scope
     F.Scan.restore(scope)
     F.Scan.resume(scope)
+    -- The page draws on open. Mark the visit first so this draw also consumes pending changes.
+    E.changed()
+    paint, tick = 0, 0
     if F.UI then
-        F.UI.attach()
+        F.UI.attach(true)
         F.UI.auctionHouseShown()
     end
     F.Trade.ownedDue = 0
@@ -942,6 +947,7 @@ function E.handle(event, ...)
     end
     if event == "AUCTION_HOUSE_SHOW" then
         openHouse()
+        return
     elseif event == "AUCTION_HOUSE_CLOSED" then
         closeHouse()
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
@@ -1169,7 +1175,6 @@ function E.hookReplicate()
     end)
 end
 
-local paint, marks, tick = 0, 0, 0
 -- Each part of the frame update runs on its own: an error in one (reported once) does not stop the
 -- others, nor the window from being redrawn.
 -- A part slower than F.Log.SLOW_MS is traced (a frame the game waited for): its name and time.

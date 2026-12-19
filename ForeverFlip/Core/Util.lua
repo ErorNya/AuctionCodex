@@ -440,7 +440,7 @@ local function moneyStyle()
     return F.db and F.db.settings and F.db.settings.moneyStyle
 end
 
-local function shortMoney(copper)
+function U.shortMoney(copper)
     local whole = math.floor(math.abs(copper) + 0.5)
     local sign = copper < 0 and "-" or ""
     if whole < 100 then
@@ -457,7 +457,7 @@ local function formatMoney(copper, icons, secondary, exact)
         return "?"
     end
     if moneyStyle() == "short" then
-        return shortMoney(copper)
+        return U.shortMoney(copper)
     end
     local shown = {}
     local all = parts(copper)
@@ -526,7 +526,7 @@ function U.plainMoney(copper)
         return "?"
     end
     if moneyStyle() == "short" then
-        return shortMoney(copper)
+        return U.shortMoney(copper)
     end
     local shown = {}
     for i, p in ipairs(parts(copper)) do

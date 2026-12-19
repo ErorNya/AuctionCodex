@@ -122,10 +122,24 @@ class MergedSettingsTests(unittest.TestCase):
                 b.spendLimit:SetText('1,25')
                 b.undercutPercent:SetText('3')
                 UI.show('settings:presets')
+                local fields = {'minROI','minProfit','vendorMinProfit','vendorMinDeal',
+                    'vendorMinROI','spendShare','itemShare','alertMinProfit'}
+                local independent = {}
+                for k,v in pairs(settings) do independent[k]=v end
+                for _,k in ipairs(fields) do independent[k]=nil end
+                local updates, refresh = 0, F.Scan.onSettings
+                F.Scan.onSettings=function(keepVendor)
+                    updates=updates+1
+                    refresh(keepVendor)
+                end
                 for _, name in ipairs({'careful','balanced','aggressive','hardcore','vendorHunter'}) do
                     local profile, button = F.Data.PRESETS[name], UI.presetButtons[name]
                     assert(button:IsVisible() and button:IsEnabled(), name)
+                    local before=updates
                     button:Click()
+                    assert(updates==before+1, name)
+                    for _,k in ipairs(fields) do assert(profile[k]~=nil,name..' '..k) end
+                    for k,v in pairs(independent) do assert(settings[k]==v,name..' changed '..k) end
                     assert(UI.currentPreset() == name and UI.saveButton:IsVisible())
                     local count = 0
                     for k, v in pairs(profile) do

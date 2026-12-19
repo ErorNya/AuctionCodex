@@ -539,6 +539,9 @@ function refresh.positions(t)
         r.key, r.stockKey = e.key, e.key
         r.icon:SetTexture(item and icon(item.id) or 134400)
         r.name:SetText(nameOf(e.key, nil, e.name))
+        if e.site then
+            r.name:SetText(r.name:GetText() .. "  " .. UI.C.dim .. L("site") .. "|r")
+        end
         r.cols[1]:SetText(e.qty)
         r.cols[2]:SetText(money(e.unit))
         r.cols[3]:SetText(e.floored and UI.C.warn .. money(e.exit) .. "|r" or money(e.exit))

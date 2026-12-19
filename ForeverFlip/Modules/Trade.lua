@@ -2691,13 +2691,23 @@ end
 -- found, and the deposits of posts that came back without one are estimated for the duration set
 -- in the settings. It waits for the items' merchant prices up to T.RECOUNT_WAIT seconds from its
 -- first try (it runs every frame: a count of tries was over long before the item data came back).
-T.RECOUNT, T.RECOUNT_WAIT = 1, 20
+T.RECOUNT, T.RECOUNT_WAIT, T.RECOUNT_INTERVAL = 1, 20, 0.05
 local recountFrom
+local recountDue
 function T.recount()
     local c = F.db and char()
     if not c or c.recount == T.RECOUNT or type(c.journal) ~= "table" then
         return
     end
+    local now = clock()
+    -- GetTime is whole seconds on the test client and on older game builds. Use the
+    -- millisecond profiler clock when it exists so the retry throttle does not add
+    -- a full second to item-cache recovery.
+    local stamp = debugprofilestop and debugprofilestop() / 1000
+    if stamp and recountDue and stamp < recountDue then
+        return
+    end
+    recountDue = stamp and (stamp + T.RECOUNT_INTERVAL) or nil
     if not c.returnsMarked then
         for _, e in ipairs(F.Data.markReturns(c.journal)) do
             local r = rateOf(e.name or "")
@@ -2705,8 +2715,8 @@ function T.recount()
         end
         c.returnsMarked = true
     end
-    recountFrom = recountFrom or clock()
-    local settle = clock() - recountFrom >= T.RECOUNT_WAIT
+    recountFrom = recountFrom or now
+    local settle = now - recountFrom >= T.RECOUNT_WAIT
     local d = tonumber(F.db.settings.duration)
     d = d and d >= 1 and d <= 3 and d or 2
     local done = F.Data.recount(c, function(key, qty)
@@ -2722,6 +2732,7 @@ function T.recount()
     end)
     if done then
         c.recount = T.RECOUNT
+        recountDue = nil
         F.Engine.changed()
     end
 end
@@ -3487,8 +3498,34 @@ T.expectedSold = M.expectedSold
 function T.answerRate(key, h)
     local own = T.rounds(key) / 24
     local seen = M.undercutRate(h)
+    if not seen or (seen.cuts or 0) == 0 then
+        -- No undercut measured by scan pairs: the price falls of the hourly price history.
+        seen = M.hourlyCuts(h, clock()) or seen
+    end
     local scans = seen and seen.perHour or 0
     return math.max(own, scans), seen
+end
+
+-- Demand at `price` when no scan pair measured the item's sales: the Est./day every page shows
+-- (the site's sales, similar items, the falls of its listings; Deals.rateOf), as units sold in
+-- T.ESTIMATE_HOURS, so the chances below stay wide. Nil when nothing at all is known.
+T.ESTIMATE_HOURS = 48
+function T.estimatedDemand(key, h, price, qty)
+    if not (U.finite(price) and price > 0) then
+        return nil
+    end
+    local e = F.Deals.rateOf(key, h, price, clock(), qty)
+    if not e.known or not U.finite(e.perDay) or e.perDay < 0 then
+        return nil
+    end
+    local source = e.siteAt and "site" or e.churn and "listings" or (e.sibling or e.peers) and "similar" or "scans"
+    return {
+        sold = e.perDay * T.ESTIMATE_HOURS / 24,
+        hours = T.ESTIMATE_HOURS,
+        perDay = e.perDay,
+        pairs = 0,
+        estimated = source,
+    }
 end
 
 -- Units of a lot first in line at `price` sold in `t` hours when rivals answer at c per hour:
@@ -3574,6 +3611,19 @@ function T.fightPlan(a)
     h = type(h) == "table" and h or nil
     local d = M.demandAt(h, price)
     local known = (d.pairs or 0) > 0
+    -- Without measured pairs the chances rest on the Est./day of the item, marked as estimated.
+    local estimated = not known and T.estimatedDemand(a.key, h, price, qty)
+    if estimated then
+        d, known = estimated, true
+    end
+    -- Demand at another price: measured there, else estimated there, else the one at our price.
+    local function demandAt(at)
+        local there = M.demandAt(h, at)
+        if (there.pairs or 0) > 0 then
+            return there
+        end
+        return estimated and T.estimatedDemand(a.key, h, at, qty) or nil
+    end
     local c, seen = T.answerRate(a.key, h)
     local left = (a.timeLeft or 0) / 3600
     local plan = {
@@ -3592,8 +3642,10 @@ function T.fightPlan(a)
         rate = known and d.perDay or nil,
         sold = d.sold,
         hours = d.hours,
-        thin = known and ((d.sold or 0) < 10 or (d.hours or 0) < 6),
+        thin = known and (estimated or (d.sold or 0) < 10 or (d.hours or 0) < 6) and true or nil,
+        estimated = estimated and estimated.estimated or nil,
         answers = c * 24,
+        answersHourly = seen and seen.hourly or nil,
         cutsSeen = seen and seen.cuts or nil,
         rounds = T.rounds(a.key),
         options = {},
@@ -3622,8 +3674,7 @@ function T.fightPlan(a)
         local hours = T.DURATION_HOURS[dNew] or 24
         local newDeposit = depositFor(qty, new, dNew)
         if known then
-            local d2 = M.demandAt(h, new)
-            d2 = (d2.pairs or 0) > 0 and d2 or d
+            local d2 = demandAt(new) or d
             local ownNew = ownBelow(new)
             local units = soldUnderFire(d2, ownNew, qty, hours, c, rivalQty)
             local tail = T.saleChances(d2.sold, d2.hours, hours)
@@ -3684,8 +3735,7 @@ function T.fightPlan(a)
                 })
             else
                 local lot = qty + units
-                local d3 = M.demandAt(h, target)
-                d3 = (d3.pairs or 0) > 0 and d3 or { sold = 0, hours = d.hours }
+                local d3 = demandAt(target) or { sold = 0, hours = d.hours }
                 local all = depositFor(lot, target)
                 local ownTarget = ownBelow(target)
                 local sold = soldUnderFire(d3, ownTarget, lot, 24, c, rivalQty)

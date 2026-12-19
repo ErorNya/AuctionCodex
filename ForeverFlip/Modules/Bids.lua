@@ -47,6 +47,21 @@ local function hold(b, amount)
     b.counted, b.countedVisit = amount, F.Engine.visit
 end
 
+-- Commit a planner reservation only after the auction house accepts a pending
+-- rebid or buyout. A dropped retry leaves the budget and daily count unused.
+local function commitPlan(b, extra)
+    local p = b and b.plan
+    if not p or not U.finite(extra) or extra <= 0 then
+        return
+    end
+    p.spent = (p.spent or 0) + math.floor(extra)
+    local today = math.floor(F.Engine.clock() / 86400)
+    if p.day ~= today then
+        p.day, p.today = today, 0
+    end
+    p.today = (p.today or 0) + 1
+end
+
 -- Seconds a rebid or buyout sent from My bids waits for the Bids list to show it (b.pending).
 B.PENDING = 30
 
@@ -82,32 +97,26 @@ function B.sellerFor(auctionID, row)
     return row
 end
 
--- What one unit is worth: the vendor price, or the usual price after the cut when it sells.
+-- Keep the gross selling price separate from what the seller keeps. A bid is for
+-- the whole auction, while Sells at and the sale history both use one unit.
 function B.value(key, id, history)
     local vendor = F.AH.vendorPrice(id)
-    local value = vendor or 0
     local market, h = F.Deals.sellPriceOf(key, history)
     if h and U.finite(market) and market > 0 then
-        local s = F.Market.saleability(h, market, F.Engine.clock())
+        local exit = U.stepDown(market)
+        local s = F.Market.saleability(h, exit, F.Engine.clock())
         if s.known and s.perDay >= 0.5 then
             local item = U.parseKey(key)
-            local net = F.Market.unitNet(id, item and item.kind, key, U.stepDown(market))
-            value = math.max(value, net)
+            local net = F.Market.unitNet(id, item and item.kind, key, exit)
+            if net > (vendor or 0) then
+                return net, exit, "auction", F.Market.net(exit, 1) - net
+            end
         end
     end
-    return value > 0 and value or nil
-end
-
--- How sure a won bid brings its worth back: certain when a merchant pays it; otherwise the
--- resale's Sure at the usual price, or (approx = true) the one of the item's other endings.
-function B.sure(c, now)
-    now = now or F.Engine.clock()
-    local count = math.max(1, c.count or 1)
-    local vendor = F.AH.vendorPrice(c.id)
-    if U.finite(vendor) and vendor > 0 and vendor * count >= (c.value or 0) then
-        return 1, false
+    if vendor and vendor > 0 then
+        return vendor, vendor, "vendor", 0
     end
-    return F.Deals.sureOf(c.key, (F.Deals.sellPriceOf(c.key)), count, now)
+    return nil
 end
 
 -- Full scan row with a bid ending soon: time band 0 = under 30 minutes, 1 = up to 2 hours (only
@@ -200,12 +209,17 @@ function B.rank(j, history, done)
         local c = bids[i]
         local value = worth[c.key]
         if value == nil then
-            value = not F.Shopping.blocked(c.key) and B.value(c.key, c.id, history) or false
+            if not F.Shopping.blocked(c.key) then
+                local unit, exit, route, risk = B.value(c.key, c.id, history)
+                value = unit and { unit = unit, exit = exit, route = route, risk = risk }
+            end
+            value = value or false
             worth[c.key] = value
         end
-        local most = value and B.maxBid(value * c.count)
+        local most = value and B.maxBid(value.unit * c.count)
         if most and c.bid <= most then
-            c.value = value * c.count
+            c.value = value.unit * c.count
+            c.exit, c.route, c.unitRisk = value.exit, value.route, value.risk
             c.profit = c.value - c.bid
             local n = #out
             if (n < B.MAX or ahead(c, out[n])) and F.Sellers.status(c, j.scope) ~= "blocked" then
@@ -344,6 +358,51 @@ function B.offer(key)
     end
 end
 
+-- An exact search can return a different stack from the full scan. Reprice the
+-- whole row together so the table, check and booking all describe that stack.
+function B.figures(c)
+    local o = B.offer(c.key)
+    local count = math.max(1, c.count or 1)
+    local qty = o and o.qty or count
+    local bid = o and o.bid or c.bid or 0
+    local worth = (c.value or 0) / count * qty
+    local exit, route, risk = c.exit, c.route, c.unitRisk
+    if not route then
+        -- Candidates saved before the route was recorded only have a net value.
+        local vendor = F.AH.vendorPrice(c.id)
+        if vendor and vendor > 0 and vendor * count >= (c.value or 0) then
+            exit, route = vendor, "vendor"
+        else
+            local market = F.Deals.sellPriceOf(c.key)
+            exit, route = market and U.stepDown(market), "auction"
+            if exit then
+                risk = F.Market.unitDeposit(c.id, c.kind, nil, c.key, exit)
+            end
+        end
+    end
+    return {
+        offer = o,
+        qty = qty,
+        cost = bid,
+        exit = exit,
+        route = route,
+        worth = worth,
+        profit = worth - bid,
+        risk = (risk or 0) * qty,
+    }
+end
+
+function B.sure(c, now, row)
+    row = row or B.figures(c)
+    if row.route == "vendor" then
+        return 1, false
+    end
+    if row.route == "auction" then
+        return F.Deals.sureOf(c.key, row.exit, row.qty, now or F.Engine.clock())
+    end
+    return nil, false
+end
+
 -- A click places the bid read by the last check.
 local function sendBid(key, o, listing)
     if not o then
@@ -390,7 +449,7 @@ local function sendBid(key, o, listing)
         name = name,
         qty = o.qty,
         amount = o.bid,
-        value = c and c.value or nil,
+        value = c and c.value / math.max(1, c.count or 1) * o.qty or nil,
         at = F.Engine.clock(),
         ends = c and c.ends or nil,
     }
@@ -549,7 +608,9 @@ function B.won(name, fromInvoice, paid)
         return false
     end
     if b.pending then
-        b.amount, b.pending = b.pending.amount, nil
+        local pending = b.pending
+        b.amount, b.pending = pending.amount, nil
+        commitPlan(b, pending.planExtra)
     end
     -- A bid from the game's own window read before its item was loaded has no key yet. Without one
     -- it is not booked here: the buyer invoice of its mail books the item.
@@ -678,6 +739,7 @@ function B.onLive()
             if p then
                 if r.leading == true or U.finite(r.bid) and r.bid >= p.amount then
                     b.amount, b.pending = p.amount, nil
+                    commitPlan(b, p.planExtra)
                     if not b.counted then
                         hold(b, b.amount)
                     end
@@ -732,6 +794,40 @@ function B.maxBid(value)
     return F.Market.maxBuy(value, "auction", F.db.settings)
 end
 
+-- A bid can be left in the purchase planner until its buying window opens.
+-- Plans use the same validated shape as shopping-list plans.
+function B.setPlan(auctionID, plan)
+    local b = char().bids and char().bids[auctionID]
+    if not b then
+        return false
+    end
+    local old = b.plan
+    b.plan = F.Shopping.cleanPlan(plan)
+    if b.plan and old then
+        b.plan.spent, b.plan.day, b.plan.today = old.spent, old.day, old.today
+    end
+    F.Engine.changed()
+    return true
+end
+
+function B.planWaiting(b, now)
+    local p = b and b.plan
+    if type(p) ~= "table" or not F.Shopping or not F.Shopping.waiting then
+        return nil
+    end
+    local why, arg = F.Shopping.waiting(b.key, now, { plan = p })
+    now = now or F.Engine.clock()
+    local today = math.floor(now / 86400)
+    local reserved = b.pending and b.pending.planExtra or 0
+    if p.budget and (p.spent or 0) + reserved >= p.budget then
+        return "budget"
+    end
+    if p.perDay and p.day == today and (p.today or 0) + (reserved > 0 and 1 or 0) >= p.perDay then
+        return "today"
+    end
+    return why, arg
+end
+
 -- Every bid of the player with its state and the advice:
 --   status   leading | outbid | ended (gone from the game's Bids list; the mail tells) | won | lost
 --   advice   rebid    outbid, and the next bid still leaves the minimum profit
@@ -765,12 +861,25 @@ function B.mine()
             value = value,
             at = b.at,
             live = true,
+            plan = b.plan,
+            cap = b.cap,
         }
         row.maxBid = B.maxBid(value)
         -- The player's own limit for this auction (My bids, Bid up to) caps what the advice bids.
         row.cap = b.cap
         if b.cap and (not row.maxBid or b.cap < row.maxBid) then
             row.maxBid = b.cap
+        end
+        -- A bid plan limits only new money. Keep the amount already held on
+        -- the auction available, then cap the next answer by the plan's
+        -- remaining budget. This keeps the advice and the action in sync.
+        local waiting, waitingArg = B.planWaiting(b)
+        row.waiting = waiting
+        row.waitingArg = waitingArg
+        if b.plan and b.plan.budget and row.maxBid then
+            local reserved = b.pending and b.pending.planExtra or 0
+            local remaining = math.max(0, b.plan.budget - (b.plan.spent or 0) - reserved)
+            row.maxBid = math.min(row.maxBid, (b.counted or 0) + remaining)
         end
         if b.outbid then
             row.status = "outbid"
@@ -798,6 +907,9 @@ function B.mine()
         end
         if row.advice == "buyout" and b.buyout > wallet then
             row.advice = "no_money"
+        end
+        if waiting then
+            row.advice, row.price = "planned_later", nil
         end
         row.profit = value and row.price and value - row.price or nil
         if row.profit and row.profit < minProfit and row.advice == "hold" then
@@ -853,12 +965,29 @@ function B.answer(auctionID, how)
     if b.pending and now - (b.pending.at or 0) <= B.PENDING then
         return false, "buy_busy"
     end
+    -- A stale pending request was not accepted. Drop its reservation before
+    -- checking the plan so a retry can use the same budget and daily slot.
+    if b.pending then
+        b.pending = nil
+    end
+    if B.planWaiting(b, now) then
+        return false, "planned_later"
+    end
     local amount = how == "buyout" and b.buyout or b.next
     if not amount then
         return false, "verify_first"
     end
     if b.cap and amount > b.cap then
         return false, "over_cap"
+    end
+    -- Do not let a rebid or buyout spend past the plan's remaining budget.
+    -- `counted` is the amount already held by this bid, so only the extra
+    -- amount is new spending. The same check is made in B.mine's advice.
+    if b.plan and b.plan.budget then
+        local extra = math.max(0, amount - (b.counted or 0))
+        if (b.plan.spent or 0) + extra > b.plan.budget then
+            return false, "planned_later"
+        end
     end
     if amount > F.Engine.wallet() then
         return false, "no_money"
@@ -885,8 +1014,14 @@ function B.answer(auctionID, how)
     end
     -- Sent, not yet taken: the amount waits in b.pending until the Bids list shows it (B.onLive).
     -- Taken at once as the bid's amount, a dropped rebid read as leading against the rival's bid.
+    local planExtra = b.plan and math.max(0, amount - (b.counted or 0)) or nil
     hold(b, amount)
-    b.pending = { amount = amount, at = now, buyout = how == "buyout" or nil }
+    b.pending = {
+        amount = amount,
+        at = now,
+        buyout = how == "buyout" or nil,
+        planExtra = planExtra,
+    }
     b.at, b.outbid, b.seen, b.missed = now, nil, nil, nil
     b.next = nil
     B.liveDue = F.Engine.clock() + 2

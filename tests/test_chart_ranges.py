@@ -333,6 +333,27 @@ class ChartRanges(unittest.TestCase):
         self.assertEqual(out, '2 3600 7 86400 15 777')
 
 
+    def test_sales_chart_uses_30_day_records_when_compact_log_is_missing(self):
+        run('''
+            local F, UI = ForeverFlip, ForeverFlip.UI
+            local today = math.floor(now / 86400)
+            local h = {days = {{d=today-2, ls=4}, {d=today, ls=7}}, sales = {}}
+            local points, unit, first, last = F.Market.salesPoints(h, now, 'month')
+            assert(unit == 86400 and first == today - 29 and last == today)
+            assert(#points == 2 and points[1].v == 4 and points[2].v == 7,
+                #points .. ' ' .. tostring(points[1] and points[1].v))
+            local display = UI.chartHistory('c:10', h, now)
+            assert(display.sales == h.sales, 'display history lost sales data')
+            local v = UI.dealInsight
+            v.spark.GetWidth = function() return 300 end
+            v.spark.GetHeight = function() return 70 end
+            UI.dealChartRange = 'month'
+            UI.dealChartView = 'sales'
+            UI.fillInsight(v, {key='c:10', id=10, source='Market reference', price=500}, h, now)
+            assert(#v.drawn == 2 and v.drawn[1].v == 4 and v.drawn[2].v == 7,
+                #v.drawn)
+        ''')
+
     def test_a_range_gives_its_first_and_last_slot(self):
         out = run('''
             local M = ForeverFlip.Market
@@ -386,7 +407,7 @@ class HourlyPacks(unittest.TestCase):
             assert(dayOf(h, day).cm == 900, dayOf(h, day).cm)
             assert(dayOf(h, day - 3).m == 497, 'an older day is not read again')
             assert(h.siteHours ~= hours and h.shared.m == 900)
-            assert(F.db.markets[scope].siteRevision == '30d:cd')
+            assert(F.db.markets[scope].siteRevision == '30s:cd')
             -- Charts trimmed at logout (Data.fitSave forgets the revision): the whole month again.
             F.db.markets[scope].siteRevision = nil
             pack(t0 + 3600 + 1800, 700, {'c:10'}, 'ef.01')

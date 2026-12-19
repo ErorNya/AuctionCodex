@@ -1287,13 +1287,10 @@ function UI.analyticsTiles(r, portfolio)
         under == 0 and (listed == 0 and L("No active auctions") or L("No cheaper listings"))
             or string.format(L("Listed for %s"), U.noteMoney(waiting))
     )
-    local ev = math.floor(totals.expected + 0.5)
+    -- Match Deals. The tooltip keeps the losing candidates separate.
+    local ev = math.floor(totals.positiveExpected + 0.5)
     tiles[4].note = UI.expectedNote(totals)
-    tiles[4]:set(
-        totals.known > 0 and U.tileMoney(ev) or "-",
-        ev < 0 and rgb.red or nil,
-        UI.expectedCaption(totals, "weighted by Sure")
-    )
+    tiles[4]:set(totals.known > 0 and U.tileMoney(ev) or "-", nil, UI.expectedCaption(totals, "weighted by Sure"))
 end
 
 local function bindMarketItem(row, key)

@@ -235,7 +235,7 @@ function S.start(queued)
         queued = queued or 0,
         scope = F.Engine.scope(),
         base = base,
-        baseMark = F.AH.replicateMark(),
+        baseMark = F.AH.replicateMark(base),
         last = -1,
     }
     local before, pending = F.db.lastScan, F.db.scanPending
@@ -379,7 +379,7 @@ local function polled(j, now)
     end
     j.polled = now
     local n = F.AH.replicateCount()
-    local mark = F.AH.replicateMark()
+    local mark = F.AH.replicateMark(n)
     if mark ~= j.lastMark then
         j.quietSince = now
     end
@@ -517,7 +517,7 @@ function S.onOtherScan()
         at = clock(),
         scope = F.Engine.scope(),
         base = F.AH.replicateCount(),
-        baseMark = F.AH.replicateMark(),
+        baseMark = F.AH.replicateMark(base),
         last = -1,
         other = true,
     }
@@ -837,6 +837,47 @@ local function resaleResult(stats, deal, reason, why)
     end
 end
 
+-- Return a vendor price and whether item data is known for this scan. Gear endings
+-- share item IDs, so cache definitive lookups for the duration of this scan.
+local function scanVendor(j, id)
+    local margin = tonumber(F.db and F.db.settings and F.db.settings.vendorMargin) or 0
+    if j.vendorMargin ~= margin then
+        -- Settings can be changed while a large finish is split over frames. Do not
+        -- reuse a price calculated with a previous vendor margin.
+        j.vendorMargin = margin
+        j.vendorPrices, j.vendorKnown = {}, {}
+    end
+    local prices, known = j.vendorPrices, j.vendorKnown
+    if prices and prices[id] ~= nil then
+        if j.stats then
+            j.stats.vendorCacheHits = (j.stats.vendorCacheHits or 0) + 1
+        end
+        local value = prices[id]
+        return value ~= false and value or nil, true
+    end
+    if j.stats then
+        j.stats.vendorLookups = (j.stats.vendorLookups or 0) + 1
+    end
+    local value = F.AH.vendorPrice(id)
+    if value then
+        if prices then
+            prices[id] = value
+        end
+        if known then
+            known[id] = true
+        end
+        return value, true
+    end
+    local isKnown = F.AH.vendorKnown(id)
+    if known then
+        known[id] = isKnown == true
+    end
+    if isKnown and prices then
+        prices[id] = false
+    end
+    return nil, isKnown == true
+end
+
 local function finish(j, done)
     if j.rawWait and not F.Raw.sealRecovered(j, budget(4, 4, 1)) then
         return false
@@ -933,10 +974,10 @@ local function finish(j, done)
         g.market, g.buckets, g.seq, g.owners = value, nil, nil, nil
         j.listed[key] = g.units or 1
         stats.items = stats.items + 1
-        local vendor = F.AH.vendorPrice(g.id)
+        local vendor, vendorKnown = scanVendor(j, g.id)
         if vendor then
             stats.vendorKnown = stats.vendorKnown + 1
-        elseif g.rows[1] and not F.AH.vendorKnown(g.id) then
+        elseif g.rows[1] and not vendorKnown then
             local waiting = {
                 key = g.key,
                 scope = j.scope,
@@ -1320,10 +1361,18 @@ local function beginFinish(j, now)
         end
     end
     j.deals, j.waitVendor, j.hot, j.listed, j.waitGear = {}, {}, {}, {}, {}
+    -- One full scan can contain many gear endings with the same item ID.  Vendor
+    -- pricing asks the item API and can inspect the merchant tooltip, so doing it
+    -- once per ending needlessly stretches the finishing phase.  The cache is
+    -- scoped to this job and is rebuilt for every scan, keeping settings and item
+    -- data changes from leaking into later scans.
+    j.vendorPrices, j.vendorKnown = {}, {}
     j.reviews = F.Deals.reviewIndex()
     j.stats = {
         items = 0,
         vendorKnown = 0,
+        vendorLookups = 0,
+        vendorCacheHits = 0,
         belowVendor = 0,
         collecting = 0,
         salesReady = 0,
@@ -1505,19 +1554,32 @@ end
 -- order, under the frame's budget. Returns true once no row waits. Each item that gets all its
 -- rows read moves the end of the wait on (S.RECOVER after it, at most S.RECOVER_MAX in all).
 local function recover(j, now)
-    if not j.waitIds then
-        -- A job that kept only the list of rows (made before the rows were kept per item): they
-        -- are grouped once.
-        local rows = j.deferred
+    if not j.waitIds and not j.recoverRows then
+        -- A job that kept only the list of rows (made before the rows were kept per item): group
+        -- it once, in the same bounded slices as the normal recovery.  Older saved jobs can hold
+        -- hundreds of thousands of row indexes, so doing this conversion in one frame would undo
+        -- the recovery budget before it even starts.
+        j.recoverRows, j.recoverRowAt = j.deferred or {}, 1
         j.deferred, j.waitLeft = {}, 0
-        for _, i in ipairs(rows) do
+    end
+    -- `defer` creates waitIds as soon as the first incomplete row is seen. Keep converting the
+    -- legacy list until its cursor reaches the end even in that case.
+    if j.recoverRows then
+        local rows, done = j.recoverRows, budget(4, 200)
+        while j.recoverRowAt <= #rows do
+            local i = rows[j.recoverRowAt]
+            j.recoverRowAt = j.recoverRowAt + 1
             local r = readRow(i, j.row)
             if r and r.id then
                 defer(j, i, r.id)
             else
                 j.skipped = j.skipped + 1
             end
+            if done() then
+                return false
+            end
         end
+        j.recoverRows, j.recoverRowAt = nil, nil
         j.waitIds = j.waitIds or {}
     end
     local ids = j.waitIds
@@ -1542,7 +1604,7 @@ local function recover(j, now)
                 local index = list[list.pos]
                 local row, mine, name
                 if j.rawWait then
-                    local ok, fields, recovered = pcall(F.AH.replicateRaw, index, j.row)
+                    local ok, fields, recovered = pcall(F.AH.replicateRaw, index, j.row, j.links)
                     if ok and fields then
                         row = recovered
                         if row and row.id == id and row.complete then
@@ -1550,7 +1612,7 @@ local function recover(j, now)
                         end
                     end
                 else
-                    row = readRow(index, j.row)
+                    row = readRow(index, j.row, j.links)
                 end
                 if not row or row.id ~= id then
                     giveUp(j, id, 1)

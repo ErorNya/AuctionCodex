@@ -145,6 +145,25 @@ class AntiUndercutTests(unittest.TestCase):
     h['i:30'].flow = { hours = 24, sold = {6, 6, 6, 6, 6, 6, 6, 6, 6, 6}, pairs = 4, at = now, market = 25000 }
     '''
 
+    def test_without_scan_pairs_the_plan_prices_its_chances_on_the_site_sales_and_hourly_cuts(self):
+        run(QUIET_SETUP + '''local T, M = F.Trade, F.Market
+        fullScan(); F.Scan.last.groups = nil
+        owned = {{auctionID = 6, itemKey = {itemID = 30}, quantity = 1, buyoutAmount = 25000, status = 0, timeLeftSeconds = 43200}}
+        fire('OWNED_AUCTIONS_UPDATED')
+        T.prices['i:30'] = { rows = {{unit = 20000, qty = 2}}, at = now }
+        local h = F.Data.market(F.db, F.Engine.scope()).history['i:30']
+        h.flow, h.sales = nil, nil
+        local hour = math.floor(now / 3600)
+        for i = 0, 11 do
+            h.siteHours = M.ringPut(h.siteHours, hour - 11 + i, i % 3 == 2 and 20000 or 21000, M.HOURS_KEPT)
+        end
+        F.Deals.rateOf = function() return { known = true, perDay = 4, siteAt = now } end
+        local plan = T.fightPlans()[1]
+        assert(plan.estimated == 'site' and plan.rate == 4 and plan.thin, tostring(plan.estimated))
+        assert(not plan.wait.unknown and plan.wait.p and plan.wait.p > 0, 'waiting has a chance')
+        assert(not plan.undercut.guess and plan.undercut.p, 'so has an undercut')
+        assert(plan.answersHourly and plan.answers > 0, 'rivals from the hourly prices')''')
+
     def test_undercut_warning_rules_follow_the_live_card_and_scale(self):
         run(self.PLAN + """UI.show('undercuts')
         local bar, width, height = UI.warBar, 909.72, 48

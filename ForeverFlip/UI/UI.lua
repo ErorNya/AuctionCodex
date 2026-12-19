@@ -150,6 +150,8 @@ local ORDER_TABLES = {
     undercuts = "undercutTable",
     shop = "shopTable",
     bids = "bidTable",
+    mybids = "myBidTable",
+    levelling = "levelBuyTable",
     crafting = "craftTable",
     journal = "lotTable",
 }
@@ -171,7 +173,10 @@ local ORDER_KEYS = {
 }
 local orderCache = {}
 local function rowID(scope, e)
-    if scope == "auctions" then
+    if scope == "levelling" then
+        return e.item
+    end
+    if scope == "auctions" or scope == "mybids" then
         return e.auctionID or e.key
     end
     if scope == "undercuts" then
@@ -187,12 +192,29 @@ local function rowID(scope, e)
     return e.key
 end
 
+local function orderTable(scope)
+    if scope == "transfer" then
+        return UI.transferState and UI.transferState.table
+    elseif scope == "levelling" and UI.levelling.view ~= "buy" then
+        return UI.levelTable
+    end
+    return ORDER_TABLES[scope] and UI[ORDER_TABLES[scope]]
+end
+
+function UI.common.checkRows(scope)
+    if scope == "deals" then
+        return UI.dealSorted
+    end
+    local t = orderTable(scope)
+    return t and t.sorted
+end
+
 function UI.captureOrder(batch)
     if not batch or not batch.active then
         return
     end
     local scope = batch.scope
-    local t = ORDER_TABLES[scope] and UI[ORDER_TABLES[scope]]
+    local t = orderTable(scope)
     if not (t and t.sorted) then
         return
     end
@@ -235,13 +257,7 @@ end
 -- { [key] = row } of the list `name` (deals, sell, auctions, undercuts, shop, bids, crafting,
 -- journal) as last drawn; nil before the page was drawn.
 function UI.order(name)
-    local list
-    if name == "deals" then
-        list = UI.dealSorted
-    else
-        local t = ORDER_TABLES[name] and UI[ORDER_TABLES[name]]
-        list = t and t.sorted
-    end
+    local list = UI.common.checkRows(name)
     if type(list) ~= "table" then
         return nil
     end
@@ -345,11 +361,10 @@ local MESSAGES = {
     bag_changed = "The selected bag slot changed. Select the item again before posting.",
     restricted = "The game does not let addons post, buy or cancel right now (combat, a boss, a keystone or a PvP match). Try again once it ends.",
     post_restricted = 'The auction house reported "That action is currently restricted" while posting. Check your auctions before retrying. Type /ff diag for details.',
-    craft_saved = "The materials are on the shopping list at their price limits. Buy them here with the Buy button.",
     craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
     open_merchant = "Open a merchant: Forever Flip's button there sells the junk.",
     not_in_bags = "That item is not in your bags (on auction, in the bank or hidden).",
-    materials_bought = "Every material of the plan is in your bags, bank or mail.",
+    materials_bought = "You bought all the missing materials.",
     over_cap = "That is more than the limit you set for this auction on My bids.",
     post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
     sold = "Sale recorded.",
@@ -1467,7 +1482,7 @@ function UI.common.tableScroll(t, parent, header, rows, height)
     function t.sort(list, value)
         local index = t.sortIndex
         t.setSort(index, t.descending)
-        local batch = not UI.classic and F.Deals.batch
+        local batch = F.Deals.batch
         local order = batch and batch.active and batch.tableOrder
         if order and order.view == t and index == order.index and t.descending == order.descending then
             t.sorted = UI.batchRows(list, order.rank, batch.scope)
@@ -1550,6 +1565,13 @@ function UI.common.tableVisibility(t, header)
     end
 end
 
+-- The button stops before the scrollbar. Its artwork reaches the one-pixel
+-- table border on both sides without taking clicks from the scrollbar.
+function UI.common.rowWash(texture, row, gutter)
+    texture:SetPoint("TOPLEFT", row, "TOPLEFT", -3, 0)
+    texture:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", gutter + 3, 0)
+end
+
 local function tableRows(t, parent, header, columns, rows, onClick, size, cells, alignName, alignCell, cellRight)
     local metrics = size and UI.theme and UI.theme.metrics.table
     local ROW = t.rowHeight
@@ -1561,12 +1583,7 @@ local function tableRows(t, parent, header, columns, rows, onClick, size, cells,
         if i % 2 == 0 then
             r.stripe = r:CreateTexture(nil, "BACKGROUND")
             UI.atlasTexture(r.stripe, "auctionhouse-rowstripe-1")
-            if metrics then
-                r.stripe:SetPoint("TOPLEFT", r, "TOPLEFT", -3, 0)
-                r.stripe:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", SCROLL_WIDTH + 3, 0)
-            else
-                r.stripe:SetAllPoints()
-            end
+            UI.common.rowWash(r.stripe, r, SCROLL_WIDTH)
         end
         if metrics then
             local rule = UI.theme.rect(r, "BACKGROUND", 2, UI.theme.rgb.line, 0.55)
@@ -1584,16 +1601,8 @@ local function tableRows(t, parent, header, columns, rows, onClick, size, cells,
         r.hl = hl
         r.selected = r:CreateTexture(nil, "ARTWORK")
         UI.atlasTexture(r.selected, "auctionhouse-ui-row-select")
-        -- The hover and the selection reach the table's right edge, as the stripes and rules do
-        -- (the row stops short of it by the scrollbar's width).
-        for _, texture in ipairs({ hl, r.selected }) do
-            if metrics then
-                texture:SetPoint("TOPLEFT", r, "TOPLEFT", -3, 0)
-                texture:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", SCROLL_WIDTH + 3, 0)
-            else
-                texture:SetAllPoints()
-            end
-        end
+        UI.common.rowWash(hl, r, SCROLL_WIDTH)
+        UI.common.rowWash(r.selected, r, SCROLL_WIDTH)
         r.selected:SetBlendMode("ADD")
         r.selected:Hide()
         r.icon = r:CreateTexture(nil, "ARTWORK")
@@ -2189,7 +2198,7 @@ local function table_(parent, columns, rows, onClick, onSort, size)
 end
 
 -- Main frame
-function UI.create()
+function UI.create(deferPage)
     -- Our pages live in the body of Forever Flip's own window (UIWindow.lua).
     local f = CreateFrame("Frame", "ForeverFlipFrame", UI.win.create() and UI.win.body or UIParent)
     UI.frame = f
@@ -2226,12 +2235,19 @@ function UI.create()
     UI.chipBar = chips
     f:Hide()
     f:SetScript("OnShow", function()
+        if UI.openingHouse then
+            return
+        end
         -- Expert mode is on screen, however it was opened: the simple window leaves.
         if UI.simple then
             UI.simple:Hide()
         end
         F.Engine.changed()
-        UI.refresh()
+        if not UI.section then
+            UI.show(F.db.ui and F.db.ui.section or "deals:all")
+        else
+            UI.refresh()
+        end
     end)
 
     -- Top bar: scan, sniper and bulk check buttons, status text.
@@ -2511,7 +2527,9 @@ function UI.create()
     UI.createJournal(UI.pages.journal)
     UI.createAdvisor(UI.pages.advisor)
     UI.createSettings(UI.pages.settings)
-    UI.show(F.db.ui and F.db.ui.section or "deals:all")
+    if not deferPage then
+        UI.show(F.db.ui and F.db.ui.section or "deals:all")
+    end
 end
 
 -- Six entries on the left, in the order of the work: buy, plan what to buy, craft, sell, look at the
@@ -3214,6 +3232,9 @@ function UI.show(id)
     local page, filter = id:match("^(%a+):?(%a*)$")
     if not page or not UI.pages[page] then
         page, filter, id = "deals", "all", "deals:all"
+    end
+    if page ~= UI.section and UI.materialRun then
+        UI.common.clearMaterialRun()
     end
     if F.Trade.op and ((page == "shop") ~= (UI.section == "shop") or page == "shop" and filter == "hidden") then
         F.Trade.cancel()

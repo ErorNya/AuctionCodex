@@ -71,9 +71,11 @@ ForeverFlip.classicWindow(function()
         screen.shown = f and f.IsShown and f:IsShown() and true or false
         -- `covers`: our tab stands over the game's pages; the simple window beside them does not.
         screen.covers, screen.simple = screen.shown, false
+        screen.allRoute = nil
         if not screen.covers and UI.simpleScreen and UI.simpleScreen(screen) then
             return screen
         end
+        screen.allRoute = UI.allRoute
         screen.section, screen.filter, screen.selected = UI.section, UI.filter, UI.selected
         screen.selectedAt, screen.buyHoverKey, screen.vendorOrder = UI.selectedAt, UI.buyHoverKey, UI.vendorOrder
         if UI.section == "shop" then
@@ -183,11 +185,10 @@ ForeverFlip.classicWindow(function()
         post_unconfirmed = "The auction house did not confirm the post: check My auctions, then press again.",
         restricted = "The game does not let addons post, buy or cancel right now (combat, a boss, a keystone or a PvP match). Try again once it ends.",
         post_restricted = 'The auction house answered "That action is currently restricted" and did not post. The game reports no combat or other addon restriction: try the same item from the game\'s Sell tab.',
-        craft_saved = "The materials of the plan are on the shopping list, each at its price limit.",
         craft_nothing = "Nothing to buy: the plan holds no craft, or the bags already hold its materials.",
         open_merchant = "Open a merchant: ForeverFlip's button there sells the junk.",
         not_in_bags = "That item is not in your bags (on auction, in the bank or hidden).",
-        materials_bought = "Every material of the plan is in your bags, bank or mail.",
+        materials_bought = "You bought all the missing materials.",
         post_refused = "The auction house refused the post (the game said why). The item is skipped until the auction house is opened again.",
         sold = "Sale recorded.",
         verify_first = "Checking the current price first...",
@@ -201,6 +202,8 @@ ForeverFlip.classicWindow(function()
         throttled = "The auction house is busy. Try again in a moment.",
         error = "The game refused the action.",
         values = "Check the quantity and the price.",
+        select_item = "Select an item first.",
+        planned_later = "This purchase is outside its plan and will wait.",
         not_number = "A box did not hold a number and kept its old value; the others were saved.",
         confirm = "The game asks for a confirmation: press Post again.",
         cancelled = "Auction cancelled. The item comes back by mail; the deposit is lost.",
@@ -963,8 +966,14 @@ ForeverFlip.classicWindow(function()
         return box
     end
 
-    -- A results table: header buttons and rows. `columns` = { {label, width, align}, ... }; the first
-    -- column is the item (icon and name) and takes the remaining width.
+    -- The native selection atlas fades out before the last column.
+    function UI.common.classicSelection(texture, row, gutter)
+        texture:SetColorTexture(0.15, 0.43, 0.78, 0.42)
+        UI.common.rowWash(texture, row, gutter)
+        texture:SetBlendMode("ADD")
+    end
+
+    -- The first column holds the icon and name and takes the space left by the others.
     UI.tables = {}
     local function table_(parent, columns, rows, onClick, onSort)
         local t = { rows = {}, headers = {} }
@@ -995,22 +1004,20 @@ ForeverFlip.classicWindow(function()
             r:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -(i - 1) * ROW)
             r:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -(i - 1) * ROW)
             r.back = r:CreateTexture(nil, "BACKGROUND", nil, -1)
-            r.back:SetAllPoints()
+            UI.common.rowWash(r.back, r, SCROLL_WIDTH)
             r.back:Hide()
             if i % 2 == 0 then
                 r.stripe = r:CreateTexture(nil, "BACKGROUND")
                 r.stripe:SetAtlas("auctionhouse-rowstripe-1")
-                r.stripe:SetAllPoints()
+                UI.common.rowWash(r.stripe, r, SCROLL_WIDTH)
             end
             local hl = r:CreateTexture(nil, "HIGHLIGHT")
             hl:SetAtlas("auctionhouse-ui-row-highlight")
-            hl:SetAllPoints()
+            UI.common.rowWash(hl, r, SCROLL_WIDTH)
             hl:SetBlendMode("ADD")
             r.hl = hl
             r.selected = r:CreateTexture(nil, "ARTWORK")
-            r.selected:SetAtlas("auctionhouse-ui-row-select")
-            r.selected:SetAllPoints()
-            r.selected:SetBlendMode("ADD")
+            UI.common.classicSelection(r.selected, r, SCROLL_WIDTH)
             r.selected:Hide()
             r.icon = r:CreateTexture(nil, "ARTWORK")
             r.icon:SetSize(ROW - 4, ROW - 4)
@@ -1529,8 +1536,14 @@ ForeverFlip.classicWindow(function()
         if not page or not UI.pages[page] then
             page, filter, id = "deals", "all", "deals:all"
         end
+        if page ~= UI.section and UI.materialRun then
+            UI.common.clearMaterialRun()
+        end
         if F.Trade.op and (page == "shop") ~= (UI.section == "shop") then
             F.Trade.cancel()
+        end
+        if UI.selected and (page ~= "deals" or filter ~= UI.filter) and F.Deals.review(UI.selected, UI.filter) then
+            dropSelection()
         end
         UI.section = page
         if page ~= "deals" then

@@ -23,16 +23,16 @@ local gold = S.gold
 
 -- Crafting page
 local CRAFT_ROWS = 14
-function UI.openMaterials(count, first)
-    if count > 0 then
-        UI.openShopping(first)
-    end
-    F.Engine.notify(count > 0 and "craft_saved" or "craft_nothing")
-end
-
 function UI.createCrafting(p)
     local list = CreateFrame("Frame", nil, p)
-    UI.craftTotals = UI.strategySummary(p, { "Deals", "All: cost", "Profit", "Expected" })
+    UI.craftTotals = UI.strategySummary(p, { "Deals", "All: cost", "Profit", "Expected" }, {
+        [1] = function(count)
+            return string.format(L("%d recipes shown"), count)
+        end,
+        [2] = "Materials of one craft",
+        [3] = "after fees",
+        [4] = "weighted by Sure",
+    })
     UI.craftInsight = UI.buildInsight(p, UI.PAGE_FOOT + UI.PAGE_GAP)
     list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -UI.KPI_HEIGHT - 10)
     list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 130 + UI.DEAL_DETAIL)
@@ -136,16 +136,7 @@ function UI.createCrafting(p)
         F.Engine.changed()
         UI.refresh()
     end)
-    -- Shop materials buys the materials of the products asked for right here (UI.startMaterialRun):
-    -- the first click puts them on the shopping list, each later click is the next step of a
-    -- purchase. More products than pay are asked about first, with what all the materials cost.
-    UI.craftShop = UI.strategyAction(bar, "Shop materials", function()
-        if UI.materialRun and UI.materialRun.owner == "craft" then
-            UI.materialRunStep("craft")
-            return
-        end
-        UI.craftStartRun()
-    end)
+    UI.craftShop = UI.strategyAction(bar, "Buy materials", UI.craftStartRun)
     UI.craftStop = button(bar, "Stop buying", 110, UI.stopMaterialRun)
     UI.craftCount = editbox(bar, 54)
     UI.craftCount:SetNumeric(true)
@@ -155,12 +146,7 @@ function UI.createCrafting(p)
     UI.craftCountLabel = text(bar, "GameFontDisableSmall")
     UI.craftCountLabel:SetText(UI.theme.caps(L("Products")))
     UI.craftCountLabel:SetPoint("BOTTOMLEFT", UI.craftCount, "TOPLEFT", 0, 5)
-    UI.tip(
-        UI.craftCount,
-        "Products",
-        "How many products to make. Shop materials buys the materials for them.",
-        "ANCHOR_TOP"
-    )
+    UI.tip(UI.craftCount, "Products", "Buy materials uses this number of products.", "ANCHOR_TOP")
     UI.craftCountRecipe = nil
     UI.craftCount:SetScript("OnTextChanged", function(_, userInput)
         if userInput then
@@ -169,9 +155,9 @@ function UI.createCrafting(p)
         end
     end)
     -- The model's page row: what the list shows at the left, what to do with the selected recipe at
-    -- the right, Shop materials the primary.
+    -- the right, Buy materials the primary.
     UI.buttonRow(bar, { UI.craftHelp, UI.craftHideButton }, { UI.craftStop, UI.craftShop })
-    -- The products field stands between Stop buying and Shop materials, so it reads as their count.
+    -- The products field stands between Stop buying and Buy materials, so it reads as their count.
     UI.craftStop:ClearAllPoints()
     UI.craftStop:SetPoint("BOTTOMRIGHT", UI.craftCount, "BOTTOMLEFT", -8, 0)
     UI.craftHelp:SetWidth(UI.PAGE_ROW)
@@ -186,21 +172,74 @@ local function requestedCrafts(s)
     return math.ceil(products / math.max(1, s.n or 1)), products
 end
 
+function UI.common.craftSelection(s)
+    local plan
+    if s and not s.missing then
+        if UI.craftCountRecipe ~= s.id then
+            local default = F.Crafting.plan(s.id, s)
+            UI.craftCountRecipe = s.id
+            UI.craftCount:SetText(default and tostring(default.output or 0) or "")
+        end
+        local crafts = requestedCrafts(s)
+        plan = crafts and F.Crafting.plan(s.id, s, crafts, { anySales = true }) or F.Crafting.plan(s.id, s)
+    elseif UI.craftCountRecipe then
+        UI.craftCountRecipe = nil
+        UI.craftCount:SetText("")
+    end
+    local products = tonumber(UI.craftCount:GetText()) or 0
+    local canCraft = products > 0 and s and s.learned ~= false and plan and plan.crafts > 0
+    local needsItems = false
+    if canCraft then
+        for _, mat in ipairs(plan.materials) do
+            if (mat.buy > 0 and mat.key and mat.maxPrice) or mat.make > 0 then
+                needsItems = true
+                break
+            end
+        end
+    end
+    return plan, needsItems or s and s.learned ~= false and not s.missing and products > (F.Crafting.canMake(s) or 0)
+end
+
 function UI.craftStartRun()
+    if UI.materialRun and UI.materialRun.owner == "craft" then
+        UI.materialRunStep("craft")
+        return
+    end
     local s = UI.craftSelected
     if not s or s.learned == false or s.missing then
         return
     end
     local crafts, products = requestedCrafts(s)
+    if not crafts then
+        return
+    end
+    local scope = F.Engine.scope()
     local canMake = F.Crafting.canMake(s) or 0
     local function start(plan)
-        UI.startMaterialRun("craft", F.Crafting.materialOrder(plan))
+        if
+            UI.section ~= "crafting"
+            or not UI.craftSelected
+            or UI.craftSelected.id ~= s.id
+            or tonumber(UI.craftCount:GetText()) ~= products
+            or F.Engine.scope() ~= scope
+        then
+            return
+        end
+        local current = plan
+        if products > canMake then
+            current = F.Crafting.plan(s.id, UI.craftSelected, crafts, { force = true })
+        end
+        if not current or current.crafts ~= crafts or current.spend > plan.spend then
+            F.Engine.notify(L("The materials changed. Check the plan again."))
+            return
+        end
+        UI.startMaterialRun("craft", F.Crafting.materialOrder(current))
         UI.refresh()
     end
-    if crafts and products > canMake then
+    if products > canMake then
         local plan = F.Crafting.plan(s.id, s, crafts, { force = true })
-        if not plan or plan.crafts == 0 then
-            F.Engine.notify("craft_nothing")
+        if not plan or plan.crafts ~= crafts then
+            F.Engine.notify(L("There are too few materials for that many products."))
             return
         end
         if not StaticPopupDialogs or not StaticPopup_Show then
@@ -225,10 +264,14 @@ function UI.craftStartRun()
             whileDead = true,
             hideOnEscape = true,
         }
-        UI.popup("FOREVERFLIP_CRAFT_MORE", true)
+        if UI.popup then
+            UI.popup("FOREVERFLIP_CRAFT_MORE", true)
+        else
+            StaticPopup_Show("FOREVERFLIP_CRAFT_MORE")
+        end
         return
     end
-    start(UI.craftPlanCurrent or F.Crafting.plan(s.id, s, crafts))
+    start(F.Crafting.plan(s.id, s, crafts, { anySales = true }))
 end
 
 local function craftSure(e)
@@ -236,9 +279,10 @@ local function craftSure(e)
         return 1, false
     end
     if e.route then
-        return e.sure or e.approxSure, not e.sure and e.approxSure ~= nil
+        return e.sure or e.approxSure, e.approx or not e.sure and e.approxSure ~= nil
     end
 end
+UI.common.craftSure = craftSure
 
 function UI.refreshCrafting()
     local recipes = F.Crafting.profits()
@@ -288,7 +332,7 @@ function UI.refreshCrafting()
             r.cols[2]:SetText(upTo and U.tableMoney(upTo) or "-")
             r.cols[3]:SetText(e.value and U.tableMoney(e.value) or "?")
             if e.profit then
-                r.cols[4]:SetText((e.profit < 0 and UI.C.bad or UI.C.good) .. U.money(e.profit) .. "|r")
+                r.cols[4]:SetText((e.profit < 0 and UI.C.bad or UI.C.good) .. U.tableMoney(e.profit) .. "|r")
             else
                 r.cols[4]:SetText("-")
             end
@@ -310,17 +354,18 @@ function UI.refreshCrafting()
             cost = (cost or 0) + e.cost
         end
         if e.profit then
-            profit = (profit or 0) + e.profit
-            local sure = e.route == "vendor" and 1 or e.sure
-            if U.finite(sure) then
-                expected = (expected or 0) + e.profit * sure
+            profit = (profit or 0) + math.max(0, e.profit)
+            local sure = craftSure(e)
+            if U.finite(sure) and e.profit > 0 then
+                local gain = F.Market.expectedProfit(e.profit, e.risk, sure)
+                expected = (expected or 0) + math.max(0, gain)
             end
         end
     end
-    UI.craftTotals(#UI.craftTable.sorted, cost, profit, expected)
+    UI.craftTotals(#UI.craftTable.sorted, cost, profit, expected and math.floor(expected + 0.5))
     local shown = UI.craftSelected or rows[1]
     local id = shown and shown.out
-    UI.previewMarket(UI.craftInsight, id and F.AH.keyFor(id), shown and shown.value, not UI.craftSelected, id)
+    UI.previewMarket(UI.craftInsight, id and F.AH.keyFor(id), shown and shown.exit, not UI.craftSelected, id)
     local empty = UI.craftTable.empty
     if #rows == 0 then
         -- Every recipe is unlearned (not merely "some recipes exist"): a learned recipe with no
@@ -344,27 +389,7 @@ function UI.refreshCrafting()
     )
     UI.craftHideButton.fitWidth() -- the count and the Ukrainian label must stay inside the button
     local s = UI.craftSelected
-    local plan
-    if s and not s.missing then
-        local default = F.Crafting.plan(s.id, s)
-        if UI.craftCountRecipe ~= s.id then
-            UI.craftCountRecipe = s.id
-            UI.craftCount:SetText(default and tostring(default.output or 0) or "")
-        end
-        local crafts = requestedCrafts(s)
-        plan = crafts and F.Crafting.plan(s.id, s, crafts) or default
-    end
-    UI.craftPlanCurrent = plan
-    local canCraft = s and s.learned ~= false and plan and plan.crafts > 0 or false
-    local needsItems = false
-    if canCraft then
-        for _, mat in ipairs(plan.materials) do
-            if (mat.buy > 0 and mat.key and mat.maxPrice) or mat.make > 0 then
-                needsItems = true
-                break
-            end
-        end
-    end
+    local plan, needsItems = UI.common.craftSelection(s)
     UI.craftPlanText.set(s and UI.craftPlanLines(s, plan) or {}, s and ("plan" .. s.id) or "")
     if s then
         UI.craftDetail.setIcon(s.out)
@@ -389,21 +414,7 @@ function UI.refreshCrafting()
                 .. (plan and plan.output and string.format(L("  ·  Output %d"), plan.output) or "")
         )
     end
-    local running = UI.materialRunCurrent("craft") ~= nil
-    local label = running and UI.materialRunLabel("craft") or L("Shop materials")
-    if UI.craftShop:GetText() ~= label then
-        UI.craftShop:SetText(label)
-        if UI.craftShop.fitLabel then
-            UI.craftShop:fitLabel()
-        end
-    end
-    UI.craftStop:SetShown(running)
-    -- More products than pay still need their materials bought: Shop materials asks first.
-    local wantsMore = s
-        and s.learned ~= false
-        and not s.missing
-        and (tonumber(UI.craftCount:GetText()) or 0) > (F.Crafting.canMake(s) or 0)
-    UI.craftShop:SetEnabled(running or needsItems or wantsMore and F.AH.isOpen() or false)
+    UI.common.materialButton("craft", UI.craftShop, UI.craftStop, needsItems)
 end
 
 -- A recipe row's hover, in the look of Forever Flip's item tooltips: the recipe, the Forever Flip

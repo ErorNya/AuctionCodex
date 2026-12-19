@@ -198,12 +198,20 @@ function S.gearFor(id, ctx)
     local index = ctx.gear
     local keys = index.keys[id]
     if keys and not index.checked[id] then
-        for i = #keys, 1, -1 do
-            if U.otherLanguage(keys[i]) then
-                table.remove(keys, i)
+        -- Filter in place. `table.remove` shifts every following ending and becomes quadratic
+        -- for an item with many learned variants, which is common after a long-lived scan cache.
+        local kept = 0
+        for i = 1, #keys do
+            local key = keys[i]
+            if not U.otherLanguage(key) then
+                kept = kept + 1
+                keys[kept] = key
             end
         end
-        if #keys == 0 then
+        for i = kept + 1, #keys do
+            keys[i] = nil
+        end
+        if kept == 0 then
             index.keys[id] = nil
             return nil
         end
@@ -493,7 +501,7 @@ local function readRow(r, ctx, kind)
     lows[r.id] = { price = r.minPrice, qty = r.qty, at = t, own = r.containsOwnerItem or nil }
     ctx.kind, ctx.at, ctx.limit = kind, t, nil
     if kind == "commodity" and F.Market.learnLow then
-        F.Market.learnLow(history, r, t)
+        F.Market.learnLow(history, r, t, kind)
     end
     if kind == "gear" then
         ctx.shopping = ctx.shopping or shoppingGear(ctx)
@@ -509,8 +517,16 @@ end
 -- Lowest prices of browse or key queries: { id, minPrice, qty }.
 function S.read(rows)
     local ctx = readContext()
+    local kinds = {}
     for _, r in ipairs(rows) do
-        readRow(r, ctx, F.AH.kindOf(r.id))
+        local kind = kinds[r.id]
+        if kind == nil then
+            kind = F.AH.kindOf(r.id)
+            if kind then
+                kinds[r.id] = kind
+            end
+        end
+        readRow(r, ctx, kind)
     end
 end
 
@@ -692,13 +708,31 @@ end
 
 -- The rows of the backlog that S.BUDGET milliseconds allow (S.PER_FRAME without the profiler).
 function S.readBacklog()
-    local backlog, ctx = S.backlog, readContext()
+    local backlog = S.backlog
+    -- Keep the per-backlog context across frames. Browse pages frequently repeat an item ID and
+    -- rebuilding the gear index and shopping map on every slice made large replies do the same
+    -- work once per frame. The context is discarded when the backlog is replaced or completed.
+    local ctx = S.backlogContext
+    if not ctx or ctx.backlog ~= backlog then
+        ctx = readContext()
+        ctx.backlog = backlog
+        ctx.kindByID = {}
+        S.backlogContext = ctx
+    end
     local ms = F.Engine.workSlice(S.BUDGET)
     local deadline = debugprofilestop and debugprofilestop() + ms
     local n = 0
     while S.backlogAt <= #backlog do
         local r = backlog[S.backlogAt]
-        local kind = F.AH.kindOf(r.id)
+        local kind = ctx.kindByID[r.id]
+        if kind == nil then
+            kind = F.AH.kindOf(r.id)
+            -- An uncached item may acquire its kind between frames. Keep nil out of
+            -- the cache so a later slice can try again instead of losing the row.
+            if kind then
+                ctx.kindByID[r.id] = kind
+            end
+        end
         if kind == "gear" and not ctx.gear and not indexGear(ctx, deadline) then
             return
         end
@@ -707,6 +741,7 @@ function S.readBacklog()
         n = n + 1
         readRow(r, ctx, kind)
         if S.backlog ~= backlog then
+            S.backlogContext = nil
             return -- reset meanwhile (S.reset): a new backlog starts at its own row 1
         end
         if deadline and debugprofilestop() >= deadline or not deadline and n >= S.PER_FRAME then
@@ -715,6 +750,7 @@ function S.readBacklog()
     end
     if S.backlogAt > #backlog then
         S.backlog, S.backlogAt = {}, 1
+        S.backlogContext = nil
     end
 end
 
@@ -905,4 +941,5 @@ function S.reset()
     S.quick = nil
     S.query, S.candidates, S.nextRound, S.roundAt = nil, {}, nil, nil
     S.backlog, S.backlogAt, S.outsideRead = {}, 1, 0
+    S.backlogContext = nil
 end

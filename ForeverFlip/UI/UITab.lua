@@ -181,7 +181,9 @@ local function refreshTabs()
     else
         UI.tabFirst()
     end
-    UI.win.refreshMore()
+    if UI.win.frame and UI.win.frame:IsShown() then
+        UI.win.refreshMore()
+    end
 end
 
 function UI.tabShown()
@@ -218,7 +220,7 @@ local function openWindow()
     end
 end
 
-function UI.attach()
+function UI.attach(opening)
     UI.awaitingHouse = not AuctionHouseFrame or nil
     UI.win.hook()
     if UI.tab then
@@ -226,7 +228,7 @@ function UI.attach()
         return
     end
     if not UI.frame then
-        UI.create()
+        UI.create(opening)
     end
     if not AuctionHouseFrame then
         return

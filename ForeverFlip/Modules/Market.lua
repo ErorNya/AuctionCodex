@@ -627,6 +627,65 @@ end
 -- `quiet`: the hours watched, not decayed, since the last sale counted at the price (nil in saves
 -- from before that count); `hours` decays with the sales.
 local quietHours -- with M.recordSales, below
+
+-- A listed day with no sales counts towards the average. A gap in the
+-- scans does not. Keep local observations separate from the site's sample.
+function M.dailySales(h, now, span, site)
+    if type(h) ~= "table" or type(h.days) ~= "table" then
+        return nil
+    end
+    local today = math.floor((now or M.env.clock()) / 86400)
+    span = span or M.MONTH_KEPT
+    local first = today - span + 1
+    local units, covered, last = 0, 0, nil
+    for _, day in ipairs(h.days) do
+        if type(day) == "table" and U.finite(day.d) and day.d >= first and day.d <= today then
+            local shared = U.dayShared(day)
+            local sold
+            if site and shared then
+                sold = day.ls and (day.cs or 0) or day.s or 0
+            elseif not site then
+                sold = day.ls or not shared and day.s or U.dayLm(day) and 0
+            end
+            if U.finite(sold) and sold >= 0 then
+                units, covered = units + sold, covered + 1
+                last = day.d
+            end
+        end
+    end
+    local retained = site and h.siteSoldDays or not site and h.localSoldDays
+    if retained or units > 0 then
+        local before = h.days[1] and h.days[1].d or today + 1
+        local prices = site and h.sharedDays or not site and h.mo
+        local older, counted = 0, 0
+        for _, point in ipairs(M.ringPoints(retained, today, span)) do
+            if point.d < before then
+                units, older = units + point.v, older + 1
+                last = math.max(last or point.d, point.d)
+            end
+        end
+        if units > 0 and prices then
+            for _, point in ipairs(M.ringPoints(prices, today, span)) do
+                if point.d < before then
+                    counted = counted + 1
+                end
+            end
+        end
+        covered = covered + math.max(older, counted)
+    end
+    -- A single price observation with no sales is not a measured zero.
+    if covered == 0 or units <= 0 then
+        return nil
+    end
+    return {
+        units = units,
+        days = covered,
+        hours = covered * 24,
+        perDay = units / covered,
+        at = not site and h.scan and h.scan.at or last * 86400,
+    }
+end
+
 function M.saleability(h, price, now)
     local out = { known = false, pairs = 0, stale = false }
     local s = type(h) == "table" and h.sales
@@ -640,11 +699,20 @@ function M.saleability(h, price, now)
         end
         if d then
             out.known, out.perDay, out.lots = true, d.perDay, true
+            local daily = (out.pairs < M.RELIABLE_PAIRS or out.stale) and M.dailySales(h, now)
+            if daily then
+                out.perDay = M.withPrior(out.perDay, out.hours, daily.perDay)
+                out.daily = daily
+            end
         end
         return out
     end
+    local daily = M.dailySales(h, now)
     local f = type(h) == "table" and h.flow
     if type(f) ~= "table" then
+        if daily and U.finite(price) and price > 0 then
+            out.known, out.perDay, out.hours, out.at, out.daily = true, daily.perDay, daily.hours, daily.at, daily
+        end
         return out
     end
     out.pairs = U.finite(f.pairs) and math.max(0, f.pairs) or 0
@@ -677,6 +745,10 @@ function M.saleability(h, price, now)
     local demand = M.demandAt(h, price)
     if U.finite(demand.perDay) and demand.perDay >= 0 then
         out.known, out.perDay = true, demand.perDay
+    end
+    if daily and out.known and (out.pairs < M.RELIABLE_PAIRS or out.stale) then
+        out.perDay = M.withPrior(out.perDay, out.hours, daily.perDay)
+        out.daily = daily
     end
     return out
 end
@@ -1775,6 +1847,33 @@ end
 -- Undercuts of an item per hour: new lots posted below the cheapest lot, over the hours its lots
 -- were watched (with the same prior hours as the sales, so one scan pair does not decide it).
 -- { perHour, cuts, hours }; nil before the first scan pair.
+-- Price cuts a hour seen in the hourly price rings (the site's, else the player's own): a fall
+-- of the price from one known hour to the next, at most three hours apart. What the rivals' answer
+-- rate falls back to before the scan pairs measured any undercut. Nil under 6 hours watched.
+function M.hourlyCuts(h, now)
+    if type(h) ~= "table" then
+        return nil
+    end
+    local hour = math.floor((now or 0) / 3600)
+    for _, ring in ipairs({ h.siteHours, h.hr }) do
+        local cuts, watched, prev = 0, 0, nil
+        for _, point in ipairs(M.ringPoints(ring, hour, M.HOURS_KEPT)) do
+            local gap = prev and point.d - prev.d
+            if gap and gap <= 3 then
+                watched = watched + gap
+                if point.v < prev.v * 0.999 then
+                    cuts = cuts + 1
+                end
+            end
+            prev = point
+        end
+        if watched >= 6 then
+            return { perHour = cuts / watched, cuts = cuts, hours = watched, hourly = true }
+        end
+    end
+    return nil
+end
+
 function M.undercutRate(h)
     local s = type(h) == "table" and h.sales
     if type(s) ~= "table" or (s.pairs or 0) < 1 or not U.finite(s.hours) then
@@ -1957,8 +2056,10 @@ end
 -- lowest price is a buyout (of other items it may be a bid), and a row with the player's own
 -- units may show their price: full scans leave both out of the cheapest, and the player's own 40c
 -- cloth read as a bargain below the usual 1 silver (Analytics, shared scans).
-function M.learnLow(history, r, now)
-    local kind = M.env.kindOf(r.id)
+function M.learnLow(history, r, now, kind)
+    -- Browse readers already resolved the item kind. Reusing it avoids another AH key-info call
+    -- for every repeated row in a large backlog. Keep the lookup for older callers.
+    kind = kind or M.env.kindOf(r.id)
     if kind ~= "commodity" or r.containsOwnerItem then
         return
     end
@@ -2626,6 +2727,37 @@ function M.peerCell(h, usual)
     return math.floor(math.log(usual) / log2 + 0.5), math.floor(math.log(listed + 1) / log2 + 0.5)
 end
 
+-- Units a day that left the listings over the last `span` days before `now`: the falls of the
+-- listed count between day records at most two days apart, over the days they cover. A sale and an
+-- expiry both lower the count, so this is an upper bound of the sales; nil, watched below 2 days.
+-- Also the units sold a day the same records hold (the site's or the player's), nil without any.
+function M.listingFalls(h, now, span)
+    local days = type(h) == "table" and type(h.days) == "table" and h.days or nil
+    if not days then
+        return nil, 0
+    end
+    local today = math.floor((now or 0) / 86400)
+    local falls, watched, sold, soldDays, prev = 0, 0, 0, 0, nil
+    for _, d in ipairs(days) do
+        if type(d) == "table" and U.finite(d.d) and d.d <= today and d.d > today - (span or 14) then
+            if U.finite(d.s) and d.s > 0 then
+                sold, soldDays = sold + d.s, soldDays + 1
+            end
+            if U.finite(d.n) and d.n >= 0 then
+                local gap = prev and d.d - prev.d
+                if gap and gap >= 1 and gap <= 2 then
+                    falls, watched = falls + math.max(0, prev.n - d.n), watched + gap
+                end
+                prev = d
+            end
+        end
+    end
+    if watched < 2 then
+        return nil, watched
+    end
+    return falls / watched, watched, soldDays > 0 and sold / soldDays or nil
+end
+
 -- The value an item adds to its cell, and the similar items' rate from a cell sum of `n` values;
 -- nil below M.PEER_MIN items.
 function M.peerValue(perDay)
@@ -2963,6 +3095,18 @@ function M.ringMerge(text, slot, offsets, size)
     return top .. ":" .. table.concat(parts, ",")
 end
 
+-- Adds `value` to the ring's slot (a count, where ringPut keeps the last price).
+function M.ringAdd(text, slot, value, size)
+    if not (U.finite(slot) and U.finite(value) and value > 0) then
+        return text
+    end
+    slot = math.floor(slot)
+    for _, point in ipairs(M.ringPoints(text, slot, 1)) do
+        value = value + point.v
+    end
+    return M.ringPut(text, slot, value, size)
+end
+
 -- The ring's prices in the `size` slots up to `now` (a slot number), oldest first: { { d = slot, v } }.
 function M.ringPoints(text, now, size)
     if not text then
@@ -3014,6 +3158,15 @@ function M.trimDays(h, limit)
     local days = h.days
     while #days > limit do
         local old = table.remove(days, 1)
+        local shared = U.dayShared(old)
+        local mine = old.ls or not shared and old.s
+        local site = shared and (old.ls and (old.cs or 0) or old.s)
+        if U.finite(mine) and mine > 0 then
+            h.localSoldDays = M.ringPut(h.localSoldDays, old.d, mine, M.MONTH_KEPT)
+        end
+        if U.finite(site) and site > 0 then
+            h.siteSoldDays = M.ringPut(h.siteSoldDays, old.d, site, M.MONTH_KEPT)
+        end
         if U.dayCm(old) and not U.dayLm(old) and days[#days] and old.d > days[#days].d - M.MONTH_KEPT then
             h.sharedDays = M.ringPut(h.sharedDays, old.d, old.m, M.MONTH_KEPT)
         end
@@ -3075,35 +3228,57 @@ function M.rangePrices(h, now, range, site)
     return out, unit, top - size + 1, top
 end
 
--- Confirmed and lot-tracked sales for the quantity chart opened from the
--- Sells in metric.  The compact sale log intentionally keeps only the last
--- few observations, so an empty slot means that no sale was retained for it,
--- rather than that the market had no buyers.  Whole lots and partial sales
--- are both useful here and are counted in units.
+-- A scan pair may appear in the log, the daily count and the website's scans.
+-- Keep the larger count per slot. Never spread a daily total across invented hours.
 function M.salesPoints(h, now, range)
-    local unit = range == "hours" and 3600 or 86400
-    local size = range == "hours" and M.HOURS_KEPT or range == "month" and M.MONTH_KEPT or 7
+    local hourly = range == "hours"
+    local unit = hourly and 3600 or 86400
+    local size = hourly and M.HOURS_KEPT or range == "month" and M.MONTH_KEPT or 7
     local top = math.floor((now or 0) / unit)
     local first, out, slots = top - size + 1, {}, {}
-    local sales = type(h) == "table" and h.sales
-    local log = type(sales) == "table" and sales.log
-    if type(log) ~= "table" then
+    if type(h) ~= "table" then
         return out, unit, first, top
     end
-    for _, entry in ipairs(log) do
-        local at, _, qty = entry:match("^(%d+):([%d%.]+):(%d+):%a$")
-        at, qty = tonumber(at), tonumber(qty)
-        if at and qty and qty > 0 then
-            local slot = math.floor(at / unit)
-            if slot >= first and slot <= top then
-                slots[slot] = (slots[slot] or 0) + qty
+    local function put(slot, qty, site)
+        if U.finite(slot) and slot >= first and slot <= top and U.finite(qty) and qty > 0 then
+            local old = slots[slot]
+            if not old or qty > old.v or qty == old.v and not site then
+                slots[slot] = { d = slot, v = qty, sales = true, site = site }
             end
         end
     end
-    for slot = first, top do
-        if slots[slot] then
-            out[#out + 1] = { d = slot, v = slots[slot], sales = true }
+    for _, point in ipairs(M.ringPoints(hourly and h.siteSoldHours or not hourly and h.siteSoldDays, top, size)) do
+        put(point.d, point.v, true)
+    end
+    if not hourly then
+        for _, point in ipairs(M.ringPoints(h.localSoldDays, top, size)) do
+            put(point.d, point.v)
         end
+        for _, day in ipairs(type(h.days) == "table" and h.days or {}) do
+            if type(day) == "table" then
+                put(day.d, day.s, U.dayShared(day))
+                put(day.d, day.cs, true)
+                put(day.d, day.ls)
+            end
+        end
+    end
+    local log = type(h.sales) == "table" and h.sales.log
+    local logged = {}
+    for _, entry in ipairs(type(log) == "table" and log or {}) do
+        if type(entry) == "string" then
+            local at, qty = entry:match("^(%d+):[%d%.]+:(%d+):[lp]$")
+            at, qty = tonumber(at), tonumber(qty)
+            if U.finite(at) and at <= now and U.finite(qty) and qty > 0 then
+                local slot = math.floor(at / unit)
+                logged[slot] = (logged[slot] or 0) + qty
+            end
+        end
+    end
+    for slot, qty in pairs(logged) do
+        put(slot, qty)
+    end
+    for slot = first, top do
+        out[#out + 1] = slots[slot]
     end
     return out, unit, first, top
 end

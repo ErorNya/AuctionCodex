@@ -32,6 +32,8 @@ ForeverFlip.classicWindow(function()
         undercuts = "Undercuts",
         shop = "Shopping list",
         bids = "Bids",
+        mybids = "My bids",
+        journal = "Journal",
         crafting = "Crafting",
         levelling = "Levelling",
         transfer = "Between houses",
@@ -251,7 +253,6 @@ ForeverFlip.classicWindow(function()
         UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
         UI.sniperBox:SetChecked(F.db.settings.sniper)
         UI.scanButton:SetEnabled(UI.scanReady())
-        local scope, keys = UI.statusTargets()
         local batchDone, batchTotal, batchActive, batchFailed = F.Deals.batchProgress()
         if F.Deals.stoppingWork() then
             UI.bulkButton:SetText(L("Stop"))
@@ -261,7 +262,7 @@ ForeverFlip.classicWindow(function()
             -- Stop would end the scan the player is waiting for.
             UI.bulkButton:SetText(L("Check all"))
             UI.bulkButton:SetEnabled(
-                scope ~= nil and #keys > 0 and F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking()
+                F.AH.isOpen() and not F.Trade.busy() and not F.Scan.blocking() and UI.hasStatusTargets()
             )
         end
         refreshWorkStatus(batchDone, batchTotal, batchActive, batchFailed)
@@ -414,7 +415,6 @@ ForeverFlip.classicWindow(function()
         if not UI.nativeRows then
             F.Engine.try("UI.copyNativeRows", UI.copyNativeRows)
         end
-        UI.refreshStatus()
         UI.refreshSummary()
         if UI.section == "transfer" then
             UI.refreshTransfer()
@@ -453,6 +453,7 @@ ForeverFlip.classicWindow(function()
                 UI.refreshMessages()
             end
         end
+        UI.refreshStatus()
     end
 
     -- Price history window -------------------------------------------------------------------------------

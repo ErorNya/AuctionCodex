@@ -61,6 +61,13 @@ ForeverFlip.classicWindow(function()
             },
             { "Sells there", 90, nil, "The usual price at the house you sell in." },
             { "Profit", 90 },
+            {
+                "Est./day",
+                66,
+                nil,
+                "Units a day sold at the house you sell in, at its price there; from the site while that house has no sales of its own.",
+            },
+            { "Sure", 90, nil, "The chance a lot sells at that price at the house you sell in." },
         }, ROWS, function() end)
 
         local bar = footer(p, 80, "GameFontHighlightSmall")
@@ -107,9 +114,9 @@ ForeverFlip.classicWindow(function()
         return out, trip
     end
 
-    local function age(scope)
+    local function ageOnly(scope)
         local at = F.Transfer.scannedAt(scope)
-        return houseOf(scope) .. ": " .. (at and UI.age(at) or L("never scanned"))
+        return at and UI.age(at) or L("never scanned")
     end
 
     function UI.refreshTransfer()
@@ -117,7 +124,8 @@ ForeverFlip.classicWindow(function()
         local trip = F.Transfer.trip()
         local t = state.table
         local shown = t.sort(list, function(e, column)
-            return ({ e.name, e.qty, e.max, e.sell, e.profit })[column]
+            local perDay, sure = F.Deals.houseSales(plan and plan.to, e.key, e.sell, F.Engine.clock())
+            return ({ e.name, e.qty, e.max, e.sell, e.profit, perDay or -1, sure or -1 })[column]
         end)
         for i, r in ipairs(t.rows) do
             local e = shown[i]
@@ -126,9 +134,17 @@ ForeverFlip.classicWindow(function()
                 r.icon:SetTexture(icon(item.id))
                 r.name:SetText(e.name)
                 r.cols[1]:SetText(trip and e.bought .. " / " .. e.qty or tostring(e.qty))
-                r.cols[2]:SetText(U.money(e.max))
-                r.cols[3]:SetText(U.money(e.sell))
-                r.cols[4]:SetText(UI.C.good .. U.money(e.profit) .. "|r")
+                r.cols[2]:SetText(U.tableMoney(e.max))
+                r.cols[3]:SetText(U.tableMoney(e.sell))
+                local gainColor = e.profit < 0 and UI.C.bad or UI.C.good
+                r.cols[4]:SetText(gainColor .. U.tableMoney(e.profit) .. "|r")
+                local perDay, sure, site = F.Deals.houseSales(plan and plan.to, e.key, e.sell, F.Engine.clock())
+                r.cols[5]:SetText(
+                    site and perDay and UI.C.gold .. "~" .. string.format("%.1f", perDay) .. "|r"
+                        or perDay and string.format("%.1f", perDay)
+                        or "-"
+                )
+                r.cols[6]:SetText(site and UI.sureEstimateText(sure) or UI.sureText(sure))
                 r:Show()
             else
                 r:Hide()
@@ -145,17 +161,16 @@ ForeverFlip.classicWindow(function()
             state.totals:SetText("")
             state.help:SetText("")
         else
-            state.route:SetText(houseOf(plan.from) .. "  >  " .. houseOf(plan.to))
-            state.totals:SetText(
-                trip and L("Trip under way.")
-                    or string.format(
-                        L("Spend %s, expect %s, %d bag slots."),
-                        U.money(plan.cost),
-                        UI.C.good .. U.money(plan.profit) .. "|r",
-                        plan.slots
-                    )
-            )
+            state.route:SetText(houseOf(plan.from) .. "  →  " .. houseOf(plan.to))
+            state.totals:SetText(ageOnly(plan.from) .. "  •  " .. ageOnly(plan.to))
             local here = F.Engine.scope()
+            local summary = trip and L("Trip under way.")
+                or string.format(
+                    L("Spend %s, expect %s, %d bag slots."),
+                    U.tableMoney(plan.cost),
+                    UI.C.good .. U.tableMoney(plan.profit) .. "|r",
+                    plan.slots
+                )
             local help
             if not trip then
                 help = L("Take this trip: its items become shopping deals at the house you buy in.")
@@ -167,7 +182,7 @@ ForeverFlip.classicWindow(function()
             else
                 help = L("Go to the house you buy in.")
             end
-            state.help:SetText(help .. "\n" .. age(plan.from) .. "     " .. age(plan.to))
+            state.help:SetText(summary .. "\n" .. help)
         end
         local empty = t.empty
         if #list == 0 then

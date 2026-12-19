@@ -30,6 +30,8 @@ local BATCH_SCOPES = {
     undercuts = "Undercuts",
     shop = "Shopping list",
     bids = "Bids",
+    mybids = "My bids",
+    journal = "Journal",
     crafting = "Crafting",
     levelling = "Levelling",
     transfer = "Between houses",
@@ -477,10 +479,6 @@ function UI.refresh()
     end
     F.Engine.urgent, F.Engine.dirty = false, false
     phase = phase and F.Log.ms()
-    UI.refreshStatus()
-    UI.refreshSummary()
-    F.Log.uiTime("toolbar", phase, UI.section)
-    phase = phase and F.Log.ms()
     if UI.section == "transfer" then
         UI.refreshTransfer()
     elseif UI.section == "deals" then
@@ -523,6 +521,11 @@ function UI.refresh()
         end
     end
     F.Log.uiTime("page", phase, UI.section)
+    -- Check all needs the current filter and sort, including the first time this page opens.
+    phase = phase and F.Log.ms()
+    UI.refreshStatus()
+    UI.refreshSummary()
+    F.Log.uiTime("toolbar", phase, UI.section)
 end
 
 -- Deals in the game's Buy tab
@@ -971,6 +974,9 @@ function UI.localHistory(key, h, now)
             mo = h.mo,
             siteHours = h.siteHours,
             sharedDays = h.sharedDays,
+            siteSoldDays = h.siteSoldDays,
+            siteSoldHours = h.siteSoldHours,
+            localSoldDays = h.localSoldDays,
             t = h.t,
         }
     end
@@ -1019,6 +1025,17 @@ function UI.chartHistory(key, h, now)
         mo = h.mo,
         siteHours = h.siteHours,
         sharedDays = h.sharedDays,
+        siteSoldDays = h.siteSoldDays,
+        siteSoldHours = h.siteSoldHours,
+        localSoldDays = h.localSoldDays,
+        -- Preserve demand data when the display-only history is expanded with
+        -- external lows. The Sales chart reads these fields as well as days.
+        sales = h.sales,
+        flow = h.flow,
+        scan = h.scan,
+        shared = h.shared,
+        lots = h.lots,
+        lotsAt = h.lotsAt,
         t = h.t,
         externalDays = {},
     }

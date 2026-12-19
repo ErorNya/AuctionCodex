@@ -205,6 +205,27 @@ class ConfirmedSaleabilityTests(unittest.TestCase):
         end
         """)
 
+    def test_positive_daily_history_fills_an_item_without_recent_sales(self):
+        self.lua.execute("""
+        local M=ForeverFlip.Market
+        local day=math.floor(1000/86400)
+        local h={days={{d=day,ls=6}}}
+        local daily=M.dailySales(h,1000)
+        assert(daily and daily.units==6 and daily.days==1 and daily.perDay==6)
+        local rate=M.saleability(h,100,1000)
+        assert(rate.known and rate.perDay==6 and rate.daily and rate.daily.units==6)
+        """)
+
+    def test_zero_only_daily_history_stays_unmeasured(self):
+        self.lua.execute("""
+        local M=ForeverFlip.Market
+        local day=math.floor(1000/86400)
+        local h={days={{d=day,s=0}}}
+        assert(M.dailySales(h,1000)==nil)
+        local rate=M.saleability(h,100,1000)
+        assert(not rate.known and rate.perDay==nil)
+        """)
+
 
 if __name__ == '__main__':
     unittest.main()

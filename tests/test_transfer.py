@@ -14,11 +14,39 @@ F.Advisor.houses = function()
         buy = 100, profit = 200, sell = 320, carry = 10, carryMost = 20, perDay = 20, listed = 0 } }, 2
 end
 F.AH.freeBagSlots = function() return 16 end
+F.Market.postDeposit = function(_, _, qty) return qty * 4.2 end
 F.db.settings.minProfit = 0
 """
 
 
 class TransferTests(unittest.TestCase):
+    def test_stack_uses_destination_cut_and_actual_minimum_deposit(self):
+        run(SETUP + """
+        local F = ForeverFlip
+        local home, neutral = F.Transfer.houses('out')
+        F.db.settings.minProfit = 0
+        F.Market.postDeposit = function(id, kind, qty)
+            assert(id == 100 and kind == 'commodity')
+            return math.max(100, qty * 5)
+        end
+        F.Advisor.houses = function()
+            return {{from=home,to=neutral,key='c:100',name='Cloth',fresh=true,gain=1,
+                buy=100,profit=100,sell=260,carry=10,carryMost=20,stack=20}}
+        end
+        -- 10 x 260 less the neutral house's 15% cut and 5 x 100 deposit.
+        local plan=F.Transfer.plan('out',100000,16)
+        assert(plan.cost==1000 and plan.profit==710 and plan.lines[1].max==136)
+        -- A smaller stack cannot earn 25% after the same minimum deposit.
+        assert(#F.Transfer.plan('out',1000,16).lines==0)
+        F.AH.freeBagSlots = function() return 16 end
+        assert(F.Transfer.start('out'))
+        local e=F.Transfer.trip().items['c:100']
+        F.Shopping.bought('c:100',4,'transfer',{cost=480, shopMax=e.max, resell=e.sell})
+        assert(e.cost==1080 and e.profit==630 and e.bought==4)
+        F.Shopping.bought('c:100',6,'transfer',{cost=690, shopMax=e.max, resell=e.sell})
+        assert(e.cost==1170 and e.profit==540 and e.bought==10)
+        """)
+
     def test_a_trip_fits_the_money_and_keeps_a_return(self):
         run(SETUP + TWO_HOUSES + """local plan = F.Transfer.plan('out', 100000, 16)
         assert(#plan.lines == 1 and plan.lines[1].qty == 10, #plan.lines)
@@ -53,7 +81,7 @@ class TransferTests(unittest.TestCase):
         local t=UI.transferState
         local r=t.table.rows[1]
         assert(t.route.parent==t.take.parent and t.totals.parent==t.swap.parent and t.route.parent==t.swap.parent)
-        assert(t.route:GetText():find('Alliance AH.*Neutral AH') and t.totals:GetText()=='', 'no second line of house names')
+        assert(t.route:GetText():find('Alliance AH.*Neutral AH') and not t.totals:GetText():find('Alliance AH') and not t.totals:GetText():find('Neutral AH'), 'compact scan ages under route')
         tooltipLines={};t.route.scripts.OnEnter(t.route)
         assert(table.concat(tooltipLines,'|'):find('never scanned'), 'the scan ages show on the route hover')
         assert(t.take:IsEnabled() and t.swap:IsShown() and UI.transferCount()==1)
@@ -105,6 +133,15 @@ class TransferTests(unittest.TestCase):
         UI.refresh()
         assert(F.Transfer.start('out'))
         UI.refresh()""")
+
+    def test_strategy_tiles_name_their_amounts(self):
+        run(SETUP + TWO_HOUSES + """UI.show('transfer'); UI.refresh()
+        local tiles=F.UI.transferState.summary.tiles
+        assert(tiles[1].sub:GetText()=='1 routes shown',tiles[1].sub:GetText())
+        assert(tiles[2].sub:GetText()=='purchase cost',tiles[2].sub:GetText())
+        assert(tiles[3].sub:GetText()=='after fees',tiles[3].sub:GetText())
+        assert(tiles[4].sub:GetText()=='at the selling house',tiles[4].sub:GetText())
+        """)
 
 
 

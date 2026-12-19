@@ -136,6 +136,23 @@ class MerchantWindowTests(unittest.TestCase):
         MW.game:Click()
         assert(MerchantFrame:IsShown() and alpha == 1 and scale == 1, 'the game window is back: ' .. alpha .. ' ' .. scale)''')
 
+    def test_game_window_puts_the_frame_back_where_the_panel_layout_had_it(self):
+        run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
+        local scale, points = 1, { { 'TOPLEFT', UIParent, 'TOPLEFT', 16, -116 } }
+        function MerchantFrame:SetScale(s) scale = s end
+        function MerchantFrame:GetScale() return scale end
+        function MerchantFrame:GetNumPoints() return #points end
+        function MerchantFrame:GetPoint(i) return unpack(points[i]) end
+        function MerchantFrame:ClearAllPoints() points = {} end
+        function MerchantFrame:SetPoint(p, rel, rp, x, y) points[#points + 1] = { p, rel, rp, x, y } end
+        addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        -- the game's panel layout runs while the frame is shrunk: offsets divided by its scale
+        points = { { 'TOPLEFT', UIParent, 'TOPLEFT', 16 / scale, -116 / scale } }
+        UI.merchantWin.game:Click()
+        assert(scale == 1 and #points == 1 and points[1][4] == 16 and points[1][5] == -116,
+            'back on screen: ' .. tostring(points[1] and points[1][4]))''')
+
     def test_a_click_buys_the_amount_set_and_rows_say_what_you_hold(self):
         run(SETUP + r'''local F, UI = ForeverFlip, ForeverFlip.UI
         addItem(72, 'Linen Cloth', 10); merchantItems[1] = { id = 72, price = 40 }
@@ -148,7 +165,28 @@ class MerchantWindowTests(unittest.TestCase):
         assert(row.price:GetText():find('you have 7', 1, true), row.price:GetText())
         MW.amount:SetText('5')
         row:Click()
-        assert(bought and bought[1] == 1 and bought[2] == 5, 'five bought with one click')''')
+        assert(bought and bought[1] == 1 and bought[2] == 5, 'five bought with one click')
+        merchantItems[1].available=2
+        row:Click()
+        assert(bought[2]==2,'use current stock when a merchant sells out')''')
+
+    def test_long_totals_share_the_footer_with_the_wallet_and_repair_cost(self):
+        run(SETUP + r'''
+        local F, UI=ForeverFlip, ForeverFlip.UI
+        F.Compat.repairCost=function() return 12345678 end
+        F.Trade.vendorSellList=function()
+            return {{bag=0,slot=1,id=10,key='c:10',price=12345678,count=1}}
+        end
+        MerchantFrame:Show(); fire('MERCHANT_SHOW')
+        local win, sell=UI.merchantWin, UI.merchantButton
+        win.money.GetStringWidth=function() return 140 end
+        UI.merchant(true)
+        assert(sell:IsShown() and sell:GetText()=='Sell (1)', sell:GetText())
+        assert(win.repair:GetSize()+sell:GetSize()+140+52<=win.frame:GetSize())
+        tooltipLines={}
+        sell.scripts.OnEnter(sell)
+        assert(table.concat(tooltipLines):find(sell.fullSale,1,true))
+        ''')
 
 
 if __name__ == "__main__":

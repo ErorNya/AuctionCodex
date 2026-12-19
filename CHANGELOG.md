@@ -47,6 +47,20 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
+- **Game window on the merchant shows the merchant's own window again.** It used to hide ours and show
+  nothing, because the game had moved its window far off screen while ours covered it.
+- **Buy materials no longer stops when the planned price is gone.** It says the current price and buys at
+  it on your next click; when fewer units are listed than planned, it buys what is there.
+- **Est./day and Sure show for gear and rarely sold items.** Without any sales seen, they come from how
+  fast the item's listings disappear day to day, marked with ~.
+- **The 24 H sales chart fills in between site updates.** The growth of today's units sold from one site
+  update to the next counts as that hour's sales, until the site sends its own hourly records.
+- **Undercuts give chances instead of "chance unknown".** Without your own scans of the item, they use its
+  Est./day and how often its hourly price drops; the line says where the figure comes from.
+- **Advisor → Stock review lists the stock the site counts for your account**, all characters together,
+  once Sync and the site are updated.
+- **Classic Settings → Display puts Window size, Language and Interface on their own rows**, so the rules
+  no longer cross the buttons.
 - **The Classic window keeps the same answers as Modern.** Shared page helpers now use one implementation,
   so Sure, demand, key capture and item tooltips do not drift between the two layouts. The Classic key
   catcher also releases the keyboard when its page closes.

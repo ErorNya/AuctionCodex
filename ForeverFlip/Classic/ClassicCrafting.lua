@@ -68,23 +68,17 @@ ForeverFlip.classicWindow(function()
             UI.refresh()
         end)
         UI.craftHideButton:SetPoint("LEFT", UI.craftProfButton, "RIGHT", 4, 0)
-        -- The plan under the table (F.Crafting.plan) goes on the shopping list: the units to buy of
-        -- each material, at the dearest price that keeps the crafts paying.
-        UI.craftShop = button(bar, "Shop materials", 150, function()
-            local r = UI.craftSelected
-            if r then
-                local n, _, _, first = F.Crafting.shopMaterials(r.id)
-                UI.openMaterials(n, first)
-            end
-        end)
+        UI.craftShop = button(bar, "Buy materials", 156, UI.craftStartRun)
         UI.craftShop:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
         UI.craftCount = editbox(bar, 54)
         UI.craftCount:SetNumeric(true)
-        UI.craftCount:SetMaxLetters(3)
+        UI.craftCount:SetMaxLetters(4)
         UI.craftCount:SetJustifyH("RIGHT")
         UI.craftCount:SetPoint("BOTTOMRIGHT", UI.craftShop, "BOTTOMLEFT", -8, 0)
         UI.craftCountLabel = text(bar, "GameFontDisableSmall")
-        UI.craftCountLabel:SetText(L("Crafts"))
+        UI.craftCountLabel:SetText(L("Products"))
+        UI.craftStop = button(bar, "Stop buying", 110, UI.stopMaterialRun)
+        UI.craftStop:SetPoint("RIGHT", UI.craftCount, "LEFT", -8, 0)
         UI.craftCountLabel:SetPoint("BOTTOMLEFT", UI.craftCount, "TOPLEFT", 0, 5)
         UI.craftCountRecipe = nil
         UI.craftCount:SetScript("OnTextChanged", function(_, userInput)
@@ -107,15 +101,16 @@ ForeverFlip.classicWindow(function()
                 r.name:SetText(
                     e.learned == false and (UI.C.dim .. name .. "|r " .. UI.C.dim .. L("(not learned)") .. "|r") or name
                 )
-                r.cols[1]:SetText(e.cost and U.money(e.cost) or "?")
-                r.cols[2]:SetText(e.value and U.money(e.value) or "?")
+                r.cols[1]:SetText(e.cost and U.tableMoney(e.cost) or "?")
+                r.cols[2]:SetText(e.value and U.tableMoney(e.value) or "?")
                 if e.profit then
-                    r.cols[3]:SetText((e.profit < 0 and UI.C.bad or UI.C.good) .. U.money(e.profit) .. "|r")
+                    r.cols[3]:SetText((e.profit < 0 and UI.C.bad or UI.C.good) .. U.tableMoney(e.profit) .. "|r")
                 else
                     r.cols[3]:SetText("-")
                 end
                 r.cols[4]:SetText(e.perDay and string.format("~%.1f", e.perDay) or "-")
-                r.cols[5]:SetText(e.route and e.route ~= "vendor" and UI.sureText(e.sure) or "-")
+                local sure, approx = UI.common.craftSure(e)
+                r.cols[5]:SetText(approx and UI.sureEstimateText(sure) or UI.sureText(sure))
                 r.cols[6]:SetText(UI.routeLabel(e.route) or "")
                 if UI.craftSelected and UI.craftSelected.id == e.id then
                     r.selected:Show()
@@ -150,14 +145,7 @@ ForeverFlip.classicWindow(function()
     end
 
     local function refreshCraftSelection(s)
-        if UI.craftCount and s and UI.craftCountRecipe ~= s.id then
-            UI.craftCountRecipe = s.id
-            local default = F.Crafting.plan(s.id, s)
-            UI.craftCount:SetText(default and default.crafts > 0 and tostring(default.crafts) or "")
-        elseif UI.craftCount and not s then
-            UI.craftCountRecipe = nil
-            UI.craftCount:SetText("")
-        end
+        local plan, canStart = UI.common.craftSelection(s)
         if UI.craftProfOpen then
             local professions = F.Crafting.professions()
             local lines = { L("Learned professions") }
@@ -177,7 +165,7 @@ ForeverFlip.classicWindow(function()
             UI.craftProfText.set(lines, "professions")
         else
             UI.craftProfText.moveTop(20)
-            local planLines = s and not s.missing and UI.craftPlanLines(s) or {}
+            local planLines = s and not s.missing and UI.craftPlanLines(s, plan) or {}
             local sale = s and UI.saleLine(s.key or F.AH.keyFor(s.out), s.out)
             if sale then
                 planLines[#planLines + 1] = sale
@@ -204,15 +192,26 @@ ForeverFlip.classicWindow(function()
                 L("Material prices: the cheapest of the auction house, a merchant and your own recipes.")
             )
         end
-        UI.craftShop:SetEnabled(s ~= nil and not s.missing)
+        UI.common.materialButton("craft", UI.craftShop, UI.craftStop, canStart)
     end
 
     function UI.refreshCrafting()
-        local rows = UI.craftTable.sort(F.Crafting.profits(), function(e, column)
-            return ({ e.name, e.cost, e.value, e.profit, e.perDay, e.route ~= "vendor" and e.sure or -1, e.route })[column]
+        local recipes = F.Crafting.profits()
+        if UI.craftSelected then
+            local id = UI.craftSelected.id
+            UI.craftSelected = nil
+            for _, recipe in ipairs(recipes) do
+                if recipe.id == id then
+                    UI.craftSelected = recipe
+                    break
+                end
+            end
+        end
+        local rows = UI.craftTable.sort(recipes, function(e, column)
+            return ({ e.name, e.cost, e.value, e.profit, e.perDay, UI.common.craftSure(e) or -1, e.route })[column]
         end)
         refreshCraftRows(rows)
-        local unlearned = F.Crafting.unlearnedCount()
+        local unlearned = F.Crafting.unlearnedCount(recipes)
         UI.craftHideButton:SetText(
             (F.db.settings.hideUnlearned and L("Learned recipes only") or L("All recipes"))
                 .. (unlearned > 0 and string.format(" (%d)", unlearned) or "")
@@ -233,9 +232,10 @@ ForeverFlip.classicWindow(function()
         supply = "no more material is listed",
         money = "the money on hand",
         max = "the most one plan makes",
+        selected = "selected number of crafts",
     }
-    function UI.craftPlanLines(s)
-        local plan = F.Crafting.plan(s.id, s, tonumber(UI.craftCount and UI.craftCount:GetText() or ""))
+    function UI.craftPlanLines(s, plan)
+        plan = plan or F.Crafting.plan(s.id, s)
         if not plan then
             return {}
         end

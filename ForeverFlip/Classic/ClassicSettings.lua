@@ -138,9 +138,7 @@ ForeverFlip.classicWindow(function()
         about:SetPoint("TOPLEFT", p, "TOPLEFT", 14, -30)
         about:SetPoint("TOPRIGHT", p, "TOPRIGHT", -14, -30)
         about:SetJustifyH("LEFT")
-        about:SetText(
-            L("Choose a starting risk profile. You can fine-tune every value on Deals and Limits afterwards.")
-        )
+        about:SetText(L("Choose a preset, then adjust the limits below."))
         local last
         for _, name in ipairs(UI.PRESET_ORDER or { "careful", "balanced", "aggressive", "hardcore", "vendorHunter" }) do
             local b = button(p, UI.PRESET_LABELS[name] or name, 110, function()
@@ -1048,19 +1046,6 @@ ForeverFlip.classicWindow(function()
     }
     -- The values live in Data (D.PRESETS): a new profile starts on Careful.
     UI.PRESETS = F.Data.PRESETS
-    -- A preset writes its eight thresholds and reloads only their boxes: what is typed in the others
-    -- stays as a draft for Save.
-    function UI.applyPreset(name)
-        local preset = UI.PRESETS[name]
-        if not preset then
-            return
-        end
-        for key, value in pairs(preset) do
-            F.db.settings[key] = value
-        end
-        UI.loadSettings(preset)
-        F.Engine.notify("saved")
-    end
 
     function UI.loadSettings(only)
         for _, e in ipairs(UI.settingBoxes) do
@@ -1191,7 +1176,8 @@ ForeverFlip.classicWindow(function()
     end
 
     -- Builds a page of options from the top; returns the y under the last row.
-    local function optionPage(p, list)
+    local function optionPage(p, list, step)
+        step = step or OPTION_STEP
         local y = -6
         p.optionBoxes = {}
         for _, o in ipairs(list) do
@@ -1208,7 +1194,7 @@ ForeverFlip.classicWindow(function()
                 if o[1] == "sniper" then
                     UI.sniperBox = box
                 end
-                y = y - OPTION_STEP
+                y = y - step
             end
         end
         p:SetScript("OnShow", function(self)
@@ -1232,7 +1218,10 @@ ForeverFlip.classicWindow(function()
     end
 
     function UI.createDisplaySettings(p)
-        local y = optionPage(p, DISPLAY_OPTIONS)
+        -- Display has six explanatory rows plus the language and interface
+        -- controls. Use the compact row pitch here so the complete page stays
+        -- inside the fixed Classic window at 90% scale.
+        local y = optionPage(p, DISPLAY_OPTIONS, 32)
         heading(p, "Character tooltip mode", 12, y)
         local modeAbout = text(p, "GameFontHighlightSmall")
         modeAbout:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 22)
@@ -1257,23 +1246,28 @@ ForeverFlip.classicWindow(function()
             if previous then
                 b:SetPoint("LEFT", previous, "RIGHT", 4, 0)
             else
-                b:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 48)
+                b:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 40)
             end
             modeButtons[pair[1]] = b
             previous = b
         end
         UI.tooltipModeButtons = modeButtons
-        y = y - 92
-        heading(p, "Window size", 12, y)
-        local sizeAbout = text(p, "GameFontHighlightSmall")
-        sizeAbout:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 22)
-        sizeAbout:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-        sizeAbout:SetJustifyH("LEFT")
-        sizeAbout:SetText(
-            UI.C.soft
-                .. L("How large ForeverFlip draws its window inside the auction house; smaller fits more in the lists.")
-                .. "|r"
-        )
+        -- Window size, language and interface: a label and its buttons a row each, under one rule.
+        -- Headings with their own rules ran through the buttons of the row above.
+        y = y - 70
+        local rule = p:CreateTexture(nil, "ARTWORK")
+        rule:SetColorTexture(1, 0.82, 0, 0.25)
+        rule:SetHeight(1)
+        rule:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y)
+        rule:SetPoint("TOPRIGHT", p, "TOPRIGHT", -12, y)
+        y = y - 8
+        local function rowLabel(label, rowY)
+            local t = text(p, "GameFontNormal")
+            t:SetPoint("TOPLEFT", p, "TOPLEFT", 14, rowY - 5)
+            t:SetText(L(label))
+            return t
+        end
+        rowLabel("Window size", y)
         UI.scaleButtons = {}
         local function syncScale()
             local now = UI.windowScale()
@@ -1289,7 +1283,7 @@ ForeverFlip.classicWindow(function()
                 UI.refresh()
             end)
             b.scale = scale
-            b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 64, y - 44)
+            b:SetPoint("TOPLEFT", p, "TOPLEFT", 150 + (i - 1) * 64, y)
             UI.scaleButtons[i] = b
         end
         syncScale()
@@ -1300,34 +1294,25 @@ ForeverFlip.classicWindow(function()
             end
             syncScale()
         end)
-        y = y - 80
-        heading(p, "Language", 12, y)
-        local about = text(p, "GameFontHighlightSmall")
-        about:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y - 22)
-        about:SetPoint("RIGHT", p, "RIGHT", -14, 0)
-        about:SetJustifyH("LEFT")
-        about:SetText(
-            UI.C.soft
-                .. L(
-                    "ForeverFlip's own language. The interface reloads to apply it; the game's language does not change."
-                )
-                .. "|r"
-        )
+        y = y - 28
+        rowLabel("Language", y)
         local en = button(p, "English", 90, function()
             F.db.settings.language = "en"
             F.Engine.notify("reload")
         end)
-        en:SetPoint("TOPLEFT", p, "TOPLEFT", 12, y - 44)
+        en:SetPoint("TOPLEFT", p, "TOPLEFT", 150, y)
         local uk = button(p, "Українська", 90, function()
             F.db.settings.language = "uk"
             F.Engine.notify("reload")
         end)
         uk:SetPoint("LEFT", en, "RIGHT", 4, 0)
         local syncStyle = F.interfaceOptions(p, button)
-        UI.classicButton:SetPoint("RIGHT", p, "TOPRIGHT", -14, y - 55)
-        local style = text(p, "GameFontHighlightSmall")
-        style:SetPoint("RIGHT", UI.modernButton, "LEFT", -8, 0)
-        style:SetText(L("Interface"))
+        y = y - 28
+        rowLabel("Interface", y)
+        UI.modernButton:ClearAllPoints()
+        UI.classicButton:ClearAllPoints()
+        UI.modernButton:SetPoint("TOPLEFT", p, "TOPLEFT", 150, y)
+        UI.classicButton:SetPoint("LEFT", UI.modernButton, "RIGHT", 4, 0)
         local onShow = p:GetScript("OnShow")
         p:SetScript("OnShow", function(self)
             onShow(self)

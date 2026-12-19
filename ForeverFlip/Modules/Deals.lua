@@ -752,6 +752,7 @@ function D.sureAt(key, price, now)
     local h = F.Data.market(F.db, scope).history[key]
     local sales = h and h.sales
     local data = sales and (sales.pairs or 0) > 0 and sales or h and h.flow
+    local daily = h and F.Market.dailySales(h, now)
     local at = data and data.at
     local watched = data and (data.watched or data.hours)
     local last = data and data.log and data.log[#data.log]
@@ -765,6 +766,7 @@ function D.sureAt(key, price, now)
         not slots
         or slots.scope ~= scope
         or slots.site ~= site
+        or slots.quote ~= (h and h.shared)
         or slots.data ~= data
         or slots.at ~= at
         or slots.watched ~= watched
@@ -773,6 +775,9 @@ function D.sureAt(key, price, now)
         or slots.war ~= war
         or slots.lots ~= lots
         or slots.lotsAt ~= lotsAt
+        or slots.dailyAt ~= (daily and daily.at)
+        or slots.dailyUnits ~= (daily and daily.units)
+        or slots.dailyDays ~= (daily and daily.days)
     then
         slots = {
             scope = scope,
@@ -785,6 +790,10 @@ function D.sureAt(key, price, now)
             lots = lots,
             lotsAt = lotsAt,
             site = site,
+            quote = h and h.shared,
+            dailyAt = daily and daily.at,
+            dailyUnits = daily and daily.units,
+            dailyDays = daily and daily.days,
             prices = {},
         }
         D.sureCache[key] = slots
@@ -794,8 +803,26 @@ function D.sureAt(key, price, now)
         return c.sure, c.parts
     end
     -- The site's rate, when there is one, is the prior of the item's own sales (Market.confidence).
-    local prior = site and importedRate(key, h, price, now)
+    local siteRate, siteAt, siteHours = importedRate(key, h, price, now)
+    local prior = siteRate
+    if siteAt and now - siteAt > 3 * 3600 and U.finite(at) and now - at <= 3 * 3600 then
+        prior = nil
+    end
+    if daily and U.finite(daily.perDay) and daily.perDay > 0 then
+        if U.finite(prior) and prior > 0 and U.finite(siteHours) and siteHours > 0 then
+            prior = (prior * siteHours + daily.perDay * daily.hours) / (siteHours + daily.hours)
+        else
+            prior = daily.perDay
+        end
+    end
     local sure, parts = F.Market.confidence(h, price, 1, now, D.trust(key, now), nil, rounds, prior)
+    if not U.finite(sure) and daily and daily.perDay > 0 then
+        sure, parts = F.Market.rateConfidence(h, daily.perDay, daily.hours, price, 1, now, daily.at, D.trust(key, now))
+        if parts then
+            parts.daily = true
+            parts.site = U.finite(siteRate) and siteAt or nil
+        end
+    end
     for old, entry in pairs(slots.prices) do
         if now < entry.at or now - entry.at >= D.SURE_KEEP then
             slots.prices[old] = nil
@@ -1032,35 +1059,69 @@ end
 -- A site estimate belongs to one exact item in one auction house. A stale
 -- view can still hold the previous house's history while the UI switches.
 -- Cross-house comparisons explicitly supply their destination history.
-function importedRate(key, h, price, now, history)
-    local c = type(h) == "table" and h.community
+function importedRate(key, h, price, now, history, scope)
+    if type(h) ~= "table" then
+        return nil
+    end
+    scope = scope or F.Engine.scope()
+    local market = F.db and F.db.markets[scope]
+    history = history or market and market.history
+    local q = market and market.history == history and F.Raw.siteQuote(scope, key, h, now)
+    if q then
+        local factor = U.finite(price) and price > q.m and q.m / price or 1
+        if
+            U.finite(q.perDay)
+            and q.perDay >= 0
+            and U.finite(q.sure)
+            and q.sure >= 0
+            and q.sure <= 1
+            and U.finite(q.hours)
+            and q.hours > 0
+        then
+            return q.perDay * factor, q.at, q.hours, q.sure * factor, q
+        end
+        -- A legacy pack can have a month of sales but too few recent hours.
+        if not D.communityRate(h, price, now) then
+            local daily = F.Market.dailySales(h, now, nil, true)
+            if daily then
+                return daily.perDay * factor, q.at, daily.hours, nil, q
+            end
+        end
+    end
+    local c = h.community
     if type(c) ~= "table" then
         return nil
     end
-    if c.at ~= nil then
-        local market = F.db and F.db.markets[F.Engine.scope()]
-        history = history or market and market.history
-        if not history or history[key] ~= h or not U.finite(c.at) then
-            return nil
-        end
-        if market and history == market.history and market.siteAt ~= c.at then
-            return nil
-        end
-    end
-    return D.communityRate(h, price, now), c.at
-end
-
--- The site's sales of an item at `price` in the shape of Market.demandAt, for an item no scan pair of
--- the player's has measured: units a day from the community's hours (importedRate), the units it saw
--- leave the listings as `sold`. A day of watching counts as two pairs, less as one, so a thin site
--- sample still buys at most 2 units (Market.evaluate). Nil without a current site rate.
-function D.siteDemand(key, h, price, now)
-    local rate = importedRate(key, h, price, now or clock())
-    local c = rate and h.community
-    if not c then
+    if
+        c.at ~= nil
+        and (not history or history[key] ~= h or not market or history ~= market.history or market.siteAt ~= c.at)
+    then
         return nil
     end
-    return { pairs = c.h >= 24 and 2 or 1, perDay = rate, sold = c.s * D.COMMUNITY_SHARE, hours = c.h, site = true }
+    return D.communityRate(h, price, now), c.at, c.h, nil, c
+end
+
+-- Keep the volume cap tied to measured listings. A display estimate alone cannot qualify a buy.
+function D.siteDemand(key, h, price, now)
+    now = now or clock()
+    local rate, at, hours, _, source = importedRate(key, h, price, now)
+    if not rate or not U.finite(hours) or hours <= 0 or not source then
+        return nil
+    end
+    -- A month of daily records is useful for a displayed estimate and Sure,
+    -- but it is not a recent listing-pair check that can qualify a purchase.
+    if not U.finite(source.perDay) and not U.finite(source.s) then
+        return nil
+    end
+    local sold = U.finite(source.s) and source.s * D.COMMUNITY_SHARE or rate * hours / 24
+    return {
+        pairs = hours >= 24 and 2 or 1,
+        perDay = rate,
+        sold = math.max(0, sold),
+        hours = hours,
+        at = at,
+        site = true,
+    }
 end
 
 -- Est./day of an item at `price` (Market.saleability), the one figure the Deals column, the deal
@@ -1166,20 +1227,85 @@ local function itemPeerEstimate(key, price, qty, now)
     return value or nil
 end
 
+-- The last resort when no sale of the item or of similar items was measured: the falls of its
+-- listed count (Market.listingFalls), the part of them that were sales taken from the commodities
+-- of few listings whose units sold are known. Falls count expiries too, so the share stays at most
+-- 1; with too few such commodities it is D.CHURN_SHARE. Built once a scan.
+D.CHURN_SHARE, D.CHURN_SAMPLE, D.CHURN_LISTED = 0.5, 400, 50
+D.churnCache = {}
+local churnShare
+function D.churnShare(history, now)
+    local stamp = F.Scan.last and F.Scan.last.at or 0
+    if churnShare and churnShare.history == history and churnShare.stamp == stamp then
+        return churnShare.value
+    end
+    local sold, falls, n = 0, 0, 0
+    for key, h in pairs(history) do
+        if type(key) == "string" and key:sub(1, 2) == "c:" and type(h) == "table" then
+            local scan = type(h.scan) == "table" and h.scan
+            local listed = scan and type(scan.above) == "table" and scan.above[1]
+            if U.finite(listed) and listed <= D.CHURN_LISTED then
+                local fell, _, perDay = F.Market.listingFalls(h, now, 14)
+                if fell and fell > 0 and perDay then
+                    sold, falls, n = sold + perDay, falls + fell, n + 1
+                    if n >= D.CHURN_SAMPLE then
+                        break
+                    end
+                end
+            end
+        end
+    end
+    local value = n >= 20 and math.max(0.1, math.min(1, sold / falls)) or D.CHURN_SHARE
+    churnShare = { history = history, stamp = stamp, value = value }
+    D.churnCache = {}
+    return value
+end
+
+function D.churnEstimate(key, price, qty, now)
+    if not F.db or not U.finite(price) or price <= 0 then
+        return nil
+    end
+    local history = F.Data.market(F.db, F.Engine.scope()).history
+    local share = D.churnShare(history, now)
+    local slots = D.churnCache[key]
+    local hit = slots and slots[price]
+    if hit and now >= hit.at and now - hit.at < D.SURE_KEEP then
+        return hit.value or nil
+    end
+    local h = history[key]
+    local fell, watched = F.Market.listingFalls(h, now, 14)
+    local value = false
+    if fell and fell > 0 then
+        local rate = fell * share
+        local usual = F.Market.usual(h)
+        if U.finite(usual) and usual > 0 and price > usual then
+            rate = rate * usual / price
+        end
+        local sure = F.Market.rateConfidence(h, rate, watched * 24, price, qty, now, nil, D.trust(key, now))
+        value = { perDay = rate, sure = sure, n = watched, peers = true, churn = true }
+    end
+    slots = slots or {}
+    slots[price] = { at = now, value = value }
+    D.churnCache[key] = slots
+    return value or nil
+end
+
 -- No sales figure of its own: gear reads the item's other endings, else gear of about `price`;
--- a plain item or commodity reads similar items (itemPeerEstimate).
+-- a plain item or commodity reads similar items (itemPeerEstimate). Without any of these, the
+-- falls of its own listed count (D.churnEstimate).
 function D.otherEstimate(key, price, qty, now)
     local other = D.siblingEstimate(key, now)
     local item = not other and U.parseKey(key)
     if not item or not U.finite(price) or price <= 0 then
         return other
     end
+    now = now or clock()
     if item.kind == "gear" then
         other = D.peerEstimate(price, now)
     elseif F.db then
-        other = itemPeerEstimate(key, price, math.max(1, qty or 1), now or clock())
+        other = itemPeerEstimate(key, price, math.max(1, qty or 1), now)
     end
-    return other
+    return other or D.churnEstimate(key, price, math.max(1, qty or 1), now)
 end
 
 -- Sure of `qty` units at `price` as every page shows it: the item's own (D.sureAt), else the
@@ -1189,7 +1315,7 @@ function D.sureOf(key, price, qty, now)
     if U.finite(sure) then
         return sure, false
     end
-    local site = D.siteSure(key, price, qty, now)
+    local site = D.siteSure(key, price, 1, now)
     if U.finite(site) then
         return site, true
     end
@@ -1211,22 +1337,39 @@ function D.siteSure(key, price, qty, now)
     end
     now = now or clock()
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
-    local c = type(h) == "table" and h.community
-    if type(c) ~= "table" then
+    local rate, siteAt, hours, forecast, source = importedRate(key, h, price, now)
+    if not rate then
         return nil
     end
-    local slots = D.siteSureCache[c]
+    local trust = D.trust(key, now)
+    if forecast then
+        forecast = forecast * F.Market.freshness(now - siteAt) * math.min(1, trust or 1)
+        if (qty or 1) <= 1 then
+            return forecast
+        end
+    end
+    local slots = D.siteSureCache[source]
     if not slots then
         slots = {}
-        D.siteSureCache[c] = slots
+        D.siteSureCache[source] = slots
     end
     local hit = slots[price]
-    if hit and now >= hit.at and now - hit.at < D.SURE_KEEP then
-        return hit.sure or nil
+    if
+        hit
+        and hit.qty == qty
+        and hit.rate == rate
+        and hit.lots == h.lots
+        and hit.trust == trust
+        and now >= hit.at
+        and now - hit.at < D.SURE_KEEP
+    then
+        return hit.sure
     end
-    local rate, siteAt = importedRate(key, h, price, now)
-    local sure = rate and F.Market.rateConfidence(h, rate, c.h, price, qty, now, siteAt, D.trust(key, now))
-    slots[price] = { at = now, sure = sure or false }
+    local sure = F.Market.rateConfidence(h, rate, hours, price, qty, now, siteAt, trust)
+    if forecast then
+        sure = math.min(sure or 0, forecast)
+    end
+    slots[price] = { at = now, qty = qty, rate = rate, lots = h.lots, trust = trust, sure = sure }
     return sure
 end
 
@@ -1244,15 +1387,17 @@ function D.houseSales(scope, key, price, now)
         return nil
     end
     local sale = F.Market.saleability(h, price, now)
-    local community = D.communityRate(h, price, now)
+    local community, at, hours, forecast = importedRate(key, h, price, now, market.history, scope)
     local perDay = sale.known and U.finite(sale.perDay) and sale.perDay or nil
-    local site = false
-    if not perDay and community then
-        perDay, site = community, true
-    end
+    local site = not perDay and community ~= nil
+    perDay = perDay or community
     local sure = F.Market.confidence(h, price, 1, now, nil, nil, nil, community)
+    if not U.finite(sure) and sale.daily then
+        sure = F.Market.rateConfidence(h, perDay, sale.hours, price, 1, now, sale.at)
+    end
     if not U.finite(sure) and community then
-        sure = F.Market.rateConfidence(h, community, h.community.h, price, 1, now, h.community.at)
+        sure = forecast and forecast * F.Market.freshness(now - at)
+            or F.Market.rateConfidence(h, community, hours, price, 1, now, at)
         site = site or U.finite(sure)
     end
     return perDay, U.finite(sure) and sure or nil, site
@@ -1275,6 +1420,7 @@ function D.rateOf(key, h, price, now, qty)
         local other = D.otherEstimate(key, price, qty or 1, now)
         if other then
             e.known, e.perDay, e.sibling, e.peers = true, other.perDay, other.n, other.peers
+            e.churn = other.churn
         end
     end
     return e
@@ -1327,7 +1473,11 @@ function D.checkAt(key, price, qty, cost, risk, now)
     local h = F.Data.market(F.db, F.Engine.scope()).history[key]
     local sure, parts = D.sureAt(key, price, now)
     local sale = D.rateOf(key, h, price, now, qty)
-    local out = { key = key, price = price, qty = qty, sure = sure, parts = parts, sale = sale }
+    local approx
+    if not U.finite(sure) then
+        sure, approx = D.sureOf(key, price, qty, now)
+    end
+    local out = { key = key, price = price, qty = qty, sure = sure, approx = approx, parts = parts, sale = sale }
     out.net = F.Market.net(price, qty)
     if U.finite(cost) then
         out.cost = cost
@@ -1633,6 +1783,22 @@ function D.forPurchase(key, mode)
 end
 
 function D.review(key, mode)
+    if mode == "all" then
+        -- All has no reviews of its own. Match the first visible strategy,
+        -- in the same order used to build the table.
+        if D.forPurchase(key, "all") then
+            return nil
+        end
+        local filter = F.Engine.screen().allRoute
+        for _, route in ipairs(D.REVIEW_MODES) do
+            local rows = reviewRows(route)
+            local lead = rows and rows[key]
+            if reviewAllowed(lead) and (not filter or filter(lead, clock(), nil, true)) then
+                return lead
+            end
+        end
+        return nil
+    end
     local rows = reviewRows(mode)
     local d = rows and rows[key]
     if reviewAllowed(d) and not D.forPurchase(key, mode) then
@@ -2132,6 +2298,11 @@ local function completeRequest(r, rows, complete)
     r.completed = true
     if selection == r then
         selection = nil
+        -- A failed check and a review row need to leave "checking..." as promptly
+        -- as a verified deal, even during a background batch.
+        if not D.clearing then
+            F.Engine.urgent = true
+        end
     end
     if not D.clearing then
         traceEnd(r, rows, complete)
@@ -2483,6 +2654,9 @@ local function startRequest(r, index)
     r.waitPage, r.pruned, r.limited, r.ownSkipped, r.resent = nil, nil, nil, nil, nil
     r.sharedIDs, r.hasBids, r.reused, r.readAt = nil, nil, nil, nil
     D.search, D.lastRequest = r, now
+    if r == selection and not r.sentAt then
+        F.Engine.urgent = true
+    end
     D.sent[#D.sent + 1] = now
     r.attempts = (r.attempts or 0) + 1
     r.sentAt = r.sentAt or now
@@ -3729,7 +3903,7 @@ function D.startBatch(scope, keys, mode, bulk, liveLimit)
     local batch = {
         scope = scope,
         screenPrices = mode == false
-            and (scope == "crafting" or scope == "journal")
+            and (scope == "crafting" or scope == "levelling" or scope == "journal")
             and #snapshot >= D.BULK_MIN
             and not current
             and F.AH.canSearchKeys(),
@@ -4770,6 +4944,10 @@ function D.browsePrice(request, rows, complete)
         if remaining == 0 then
             break
         end
+    end
+    -- A material run buys what is on sale when fewer units are listed than planned.
+    if remaining > 0 and request.partial and remaining < request.qty then
+        request.qty, remaining = request.qty - remaining, 0
     end
     if remaining > 0 then
         return nil, excluded and "ignored" or "unavailable"

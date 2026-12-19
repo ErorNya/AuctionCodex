@@ -33,6 +33,50 @@ def clean(lua):
 
 
 class ClassicUI(unittest.TestCase):
+    def test_classic_merchant_restores_only_native_controls_that_were_visible(self):
+        lua = classic()
+        lua.execute(r'''
+            MerchantItem1 = CreateFrame('Frame'); MerchantItem1:Show()
+            MerchantItem2 = CreateFrame('Frame'); MerchantItem2:Hide()
+            MerchantRepairAllButton = CreateFrame('Frame'); MerchantRepairAllButton:Hide()
+            fire('MERCHANT_SHOW')
+            UI.merchantTab:Click()
+            assert(not MerchantItem1:IsShown() and not MerchantItem2:IsShown())
+            UI.merchantSelect(false)
+            assert(MerchantItem1:IsShown() and not MerchantItem2:IsShown() and not MerchantRepairAllButton:IsShown())
+        ''')
+        clean(lua)
+
+    def test_classic_approximate_sure_keeps_status_colour(self):
+        lua = classic()
+        lua.execute(r'''
+            F.Deals.sure = function() return nil end
+            F.Deals.sureOf = function() return 0.5, true end
+            local text = UI.dealSureText({key='g:500:sword of the eagle', mode='flip', exit=25000}, now)
+            assert(text:find('~50%', 1, true) and text:find(UI.C.gold, 1, true), text)
+        ''')
+        clean(lua)
+
+    def test_classic_transfer_shows_selling_house_demand_and_scan_ages(self):
+        lua = classic()
+        lua.execute(r'''
+            local now = F.Engine.clock()
+            F.Transfer.trip = function() return nil end
+            F.Transfer.plan = function()
+                return {from='Me-Realm-Alliance', to='Me-Realm-Neutral', cost=100, profit=50, slots=1,
+                    lines={{key='c:10', name='Linen Cloth', qty=2, max=40, sell=100, profit=20}}}
+            end
+            F.Transfer.scannedAt = function(scope) return scope == 'Me-Realm-Alliance' and now - 60 or now - 120 end
+            F.Deals.houseSales = function() return 3.5, 0.5, true end
+            UI.show('transfer'); UI.refresh()
+            local row = UI.transferState.table.rows[1]
+            assert(row.cols[5]:GetText():find('~3.5', 1, true), row.cols[5]:GetText())
+            assert(row.cols[6]:GetText():find('~50%', 1, true), row.cols[6]:GetText())
+            assert(not UI.transferState.totals:GetText():find('Alliance AH', 1, true))
+            assert(UI.transferState.totals:GetText():find('min ago', 1, true))
+        ''')
+        clean(lua)
+
     def test_advisor_formatting_is_shared_with_the_modern_window(self):
         lua = classic()
         lua.execute(r'''
@@ -84,6 +128,77 @@ class ClassicUI(unittest.TestCase):
             assert(UI.bidButton:IsShown() and UI.bidCheckButton:IsShown())
             UI.show('mybids')
             assert(UI.myBidBuyout:IsShown() and UI.myBidAgain:IsShown())
+        ''')
+        clean(lua)
+
+    def test_classic_item_action_opens_the_shopping_list_with_quantity(self):
+        lua = classic()
+        lua.execute(r'''
+            F.Shopping.add('c:10', 500, 20, 'Linen Cloth')
+            UI.shopLink('c:10', link(10), 7)
+            assert(UI.section == 'shop' and UI.shopSelected == 'c:10')
+            assert(UI.shopTable and UI.shopTable.rows[1].key == 'c:10')
+            assert(UI.shopBar:IsShown(), 'the selected rule keeps its purchase controls')
+        ''')
+        clean(lua)
+
+    def test_classic_item_action_can_start_a_new_shopping_rule(self):
+        lua = classic()
+        lua.execute(r'''
+            UI.shopLink('c:10', link(10), 7)
+            assert(UI.section == 'shop' and UI.shopItem:GetText() == 'Linen Cloth')
+            assert(UI.shopQty:GetText() == '7' and UI.shopMax ~= nil)
+            assert(F.Deals.search and F.Deals.search.key == 'c:10')
+        ''')
+        clean(lua)
+
+    def test_classic_shopping_add_accepts_a_link_and_keeps_vendor_recipe_columns(self):
+        lua = classic()
+        lua.execute(r'''
+            UI.show('shop')
+            UI.shopItem:SetText(link(30)); UI.shopMax:SetText('3g'); UI.shopQty:SetText('2')
+            UI.shopAdd:Click()
+            assert(F.Shopping.saved('i:30') and F.Shopping.saved('i:30').max == 30000)
+            UI.refresh()
+            local row = UI.shopTable.rows[1]
+            assert(row.cols[5]:GetText() ~= nil and row.cols[6]:GetText() ~= nil,
+                'vendor and recipe estimates remain visible')
+        ''')
+        clean(lua)
+
+    def test_classic_draft_uses_exact_key_and_edits_survive_refresh(self):
+        lua = classic()
+        lua.execute(r'''
+            UI.shopLink('c:10', link(10), 7)
+            F.Shopping.find = function() error('a draft already has its exact item key') end
+            UI.shopMax:SetText('5s')
+            UI.shopQty:SetText('0')
+            UI.shopAdd:Click()
+            assert(not F.Shopping.saved('c:10'))
+            UI.shopQty:SetText('7')
+            UI.shopAdd:Click()
+            assert(F.Shopping.saved('c:10').qty==7)
+            UI.shopBudget:SetText('1g')
+            UI.refresh()
+            assert(UI.shopBudget:GetText()=='1g')
+            UI.shopPlan:Click()
+            assert(F.Shopping.saved('c:10').plan.budget==10000)
+        ''')
+        clean(lua)
+
+    def test_classic_my_bids_disables_a_planned_answer_and_shows_the_reason(self):
+        lua = classic()
+        lua.execute(r'''
+            F.Bids.mine = function()
+                return {{ auctionID = 77, key = 'i:30', id = 30, name = 'Linen Bag', qty = 1,
+                    mine = 500, next = 700, buyout = 900, value = 2000, status = 'outbid',
+                    advice = 'planned_later', waiting = 'hours', waitingArg = 23, live = true,
+                    plan = { budget = 1000, spent = 0, perDay = 1 } }}
+            end
+            UI.show('mybids'); UI.refresh()
+            UI.myBidTable.rows[1]:Click(); UI.refresh()
+            assert(not UI.myBidAgain:IsEnabled() and not UI.myBidBuyout:IsEnabled())
+            assert(UI.myBidText:GetText():find('waits until', 1, true))
         ''')
         clean(lua)
 
@@ -500,5 +615,17 @@ class ClassicUI(unittest.TestCase):
             M.recordSales(h,{},900,now)
             UI.showHistory(key,link(10))
             assert(w.summary:GetText():find('(FF + Site)',1,true),w.summary:GetText())
+        """)
+        clean(lua)
+
+    def test_classic_advisor_plan_has_no_sniper_learning_or_reset_controls(self):
+        lua = classic()
+        lua.execute("""
+            UI.show('advisor:plan')
+            UI.refresh()
+            assert(not UI.advisorButtons.sniper)
+            assert(not UI.advisorButtons.adaptive)
+            assert(not UI.advisorReset)
+            assert((UI.advisorText:GetText() or '') == '')
         """)
         clean(lua)

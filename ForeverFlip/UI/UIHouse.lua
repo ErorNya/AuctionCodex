@@ -175,7 +175,7 @@ local function list(p, x, w, cols, click)
             r.cells[j]:SetWordWrap(false)
         end
         local bg = UI.theme.rect(r, "BACKGROUND", 0, UI.theme.rgb.panel2)
-        r.bg = bg
+        r.bg, r.wasSelected = bg, false
         r.selectedMark = at(theme.rect(r, "ARTWORK", 0, colors.blue), 1, 2)
         r.selectedMark:SetSize(3, rowHeight - 4)
         local hover = theme.rect(r, "HIGHLIGHT", 0, colors.accentSoft, 0.3)
@@ -284,10 +284,15 @@ local function list(p, x, w, cols, click)
                 if rawget(r, "itemIcon") then
                     r.itemIcon:SetTexture(S.icon(v.id))
                 end
-                local selected = v == chosen or v.selected
+                local selected = v == chosen or v.selected or false
                 r.bg:SetShown(i % 2 == 0 or selected)
+                if selected ~= r.wasSelected then
+                    r.wasSelected = selected
+                    local tint = selected and colors.accentSoft or colors.panel2
+                    r.bg:SetColorTexture(tint[1], tint[2], tint[3], 1)
+                end
                 r.bg:SetAlpha(selected and 1 or 0.4)
-                r.selectedMark:SetShown(selected and true or false)
+                r.selectedMark:SetShown(selected)
                 for j, cell in ipairs(r.cells) do
                     cell:SetText(v[j])
                 end

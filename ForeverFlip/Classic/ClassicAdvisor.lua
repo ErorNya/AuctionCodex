@@ -268,26 +268,6 @@ ForeverFlip.classicWindow(function()
         end
         -- Plan
         -- At the right end of the button row.
-        UI.advisorReset = button(bar, "Reset figures", 100, function()
-            F.Advisor.resetSniper()
-            UI.refresh()
-        end)
-        UI.advisorReset:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -6, 4)
-        UI.tip(
-            UI.advisorReset,
-            nil,
-            "Forgets what the sniper found and what you bought of it, and starts measuring again.",
-            "ANCHOR_TOP"
-        )
-        add("sniper", "Sniper: OFF", 96, function()
-            F.Deals.setSniper(not F.db.settings.sniper)
-            F.Advisor.cache.plan = nil
-            UI.refresh()
-        end)
-        add("adaptive", "Learning prices: OFF", 150, function()
-            F.db.settings.adaptivePrice = not F.db.settings.adaptivePrice
-            UI.refresh()
-        end)
         add("hardcore", "Hardcore limits", 110, function()
             UI.applyPreset("hardcore")
             F.Engine.notify("saved")
@@ -386,58 +366,13 @@ ForeverFlip.classicWindow(function()
         end)
         t.empty:SetText(L("Nothing to do right now: scan the auction house or check your items."))
         t.empty:SetShown(#rows == 0)
-        local cap = A.capital()
-        local lines = {
-            string.format(
-                L("Money: %s on hand, %s in stock (%d%% of all)."),
-                money(cap.cash),
-                money(cap.stock),
-                UI.pct(cap.stockShare)
-            ),
-            UI.C.soft .. L(MODE[A.mode(cap.total)]) .. "|r",
-        }
-        local found, stats, bought, share = A.sniperRate()
-        if found then
-            lines[#lines + 1] = string.format(
-                L("Sniper: found %s an hour; you bought %d of %d (%s an hour)."),
-                money(found),
-                stats.bought,
-                stats.found,
-                money(bought)
-            )
-        else
-            lines[#lines + 1] = L("Sniper: no measurement yet (it counts after 10 minutes of running).")
-        end
-        local hourly = A.goldPerHour(7)
-        local tail = hourly and string.format(L("At the auction house: %s an hour (7 days)."), signed(hourly)) or ""
-        local holidays = A.holidays()
-        local holiday = holidays[1]
-        if holiday then
-            tail = tail
-                .. " "
-                .. (
-                    holiday.day == 0 and string.format(L("Holiday today: %s."), holiday.title)
-                    or string.format(L("Holiday soon: %s (in %d days)."), holiday.title, holiday.day)
-                )
-        end
-        lines[#lines + 1] = tail
-        for i, line in ipairs(lines) do
-            if i ~= 2 then
-                lines[i] = line:gsub("^([^:|]+:)", UI.C.gold .. "%1|r")
-            end
-        end
-        UI.advisorText:SetText(table.concat(lines, "\n"))
-        local ids = { "sniper", "adaptive" }
-        UI.advisorButtons.sniper:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
-        UI.advisorButtons.adaptive:SetText(
-            L(F.db.settings.adaptivePrice and "Learning prices: ON" or "Learning prices: OFF")
-        )
+        UI.advisorText:SetText("")
+        local ids = {}
         if A.hardcore() then
             ids[#ids + 1] = "hardcore"
         end
         showButtons(ids)
-        UI.advisorReset:Show()
-        return share
+        return nil
     end
 
     function refresh.positions(t)
@@ -457,6 +392,9 @@ ForeverFlip.classicWindow(function()
             r.key, r.stockKey = e.key, e.key
             r.icon:SetTexture(item and icon(item.id) or 134400)
             r.name:SetText(e.name)
+            if e.site then
+                r.name:SetText(r.name:GetText() .. "  " .. UI.C.dim .. L("site") .. "|r")
+            end
             r.cols[1]:SetText(e.qty)
             r.cols[2]:SetText(money(e.unit))
             r.cols[3]:SetText(e.floored and UI.C.warn .. money(e.exit) .. "|r" or money(e.exit))
@@ -663,9 +601,6 @@ ForeverFlip.classicWindow(function()
             return
         end
         local view = UI.advisorView or "plan"
-        if view ~= "plan" then
-            UI.advisorReset:Hide()
-        end
         local name = view
         if view == "stock" then
             name = UI.advisorStock

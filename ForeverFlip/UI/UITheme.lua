@@ -1553,7 +1553,7 @@ local ATLAS = {
     ["auctionhouse-rowstripe-1"] = { C.rowTint, T.rowAlpha },
     ["auctionhouse-rowstripe-2"] = { C.rowTint, T.rowAlpha },
     ["auctionhouse-ui-row-highlight"] = { C.goldLine, 0.10 },
-    ["auctionhouse-ui-row-select"] = { C.goldFill, 0.85 },
+    ["auctionhouse-ui-row-select"] = { C.blue, 0.22 },
 }
 -- The scrollbar keeps the game's shapes (a thin track, a thumb, small arrows), drained of colour.
 local SCROLL = {

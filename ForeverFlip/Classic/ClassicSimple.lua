@@ -19,6 +19,7 @@ ForeverFlip.classicWindow(function()
 
     -- As tall as the auction house (800 x 538), so the two stand as one pair of windows.
     local WIDTH, HEIGHT, ROWS, ROW = 400, 538, 9, 36
+    local GUTTER = 26 -- the scrollbar and its gap
     local LOGO = "Interface\\AddOns\\ForeverFlip\\Media\\Logo"
 
     -- A button of the game's, that redraws the window after its click.
@@ -200,6 +201,7 @@ ForeverFlip.classicWindow(function()
     end
 
     function UI.auctionHouseClosed()
+        UI.common.clearMaterialRun()
         if UI.simple then
             UI.simple:Hide()
         end
@@ -252,6 +254,7 @@ ForeverFlip.classicWindow(function()
             local status = F.Trade.ownedStatus(a)
             out[#out + 1] = {
                 key = a.key or ("i:" .. a.id),
+                sold = a.sold,
                 link = a.link,
                 detail = string.format(L("%d at %s each"), a.qty, U.money(a.price or 0)),
                 value = L(STATUS[status] or "not checked"),
@@ -306,29 +309,8 @@ ForeverFlip.classicWindow(function()
         end
     end
 
-    -- Check all, as on the tab: every entry of the open list is searched again, one after another; Stop
-    -- while that (or anything else queued) runs.
     local function secondary()
-        if F.Deals.stoppingWork() then
-            F.Deals.stopAll()
-            UI.refresh()
-            return
-        end
-        local keys = {}
-        if state.tab == "auctions" then
-            keys = F.Trade.ownedKeys()
-        else
-            for _, e in ipairs(state.tab == "sell" and F.Trade.toPostAll(true) or F.Deals.list) do
-                keys[#keys + 1] = e.key
-            end
-        end
-        if #keys > 0 then
-            F.Engine.message = nil
-            local scope = state.tab == "buy" and "deals:all" or state.tab
-            F.Deals.startBatch(scope, keys, state.tab == "buy")
-            F.Engine.changed()
-            UI.refresh()
-        end
+        UI.common.checkSimple(state)
     end
 
     -- A tab with the art of the tab's menu entries, laid out as the game's category buttons: the button
@@ -385,21 +367,20 @@ ForeverFlip.classicWindow(function()
 
     local function createRow(page, i)
         local r = CreateFrame("Button", nil, page)
-        r:SetSize(WIDTH - 46, ROW) -- room on the right for the scrollbar
+        r:SetSize(WIDTH - 20 - GUTTER, ROW)
         r:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -50 - (i - 1) * ROW)
         local function art(layer, atlas)
             local t = r:CreateTexture(nil, layer)
             t:SetAtlas(atlas)
-            t:SetAllPoints()
+            UI.common.rowWash(t, r, GUTTER)
             return t
         end
         if i % 2 == 0 then
             art("BACKGROUND", "auctionhouse-rowstripe-1")
         end
         art("HIGHLIGHT", "auctionhouse-ui-row-highlight"):SetBlendMode("ADD")
-        r.mark = art("ARTWORK", "auctionhouse-ui-row-select")
-        r.mark:SetBlendMode("ADD")
-        r.mark:SetAlpha(0.55)
+        r.mark = r:CreateTexture(nil, "ARTWORK")
+        UI.common.classicSelection(r.mark, r, GUTTER)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(28, 28)
         r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
@@ -539,7 +520,7 @@ ForeverFlip.classicWindow(function()
             w.tabs[t.id] = b
         end
         local header = CreateFrame("Frame", nil, page)
-        header:SetSize(WIDTH - 46, 16)
+        header:SetSize(WIDTH - 20 - GUTTER, 16)
         header:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -34)
         w.column = text(header, "GameFontNormalSmall")
         w.column:SetPoint("LEFT", header, "LEFT", 6, 0)
@@ -698,6 +679,7 @@ ForeverFlip.classicWindow(function()
         readSellPrices(list)
         local tab = tabOf(state.tab)
         local rows = list and sellRows(list) or tab.rows()
+        state.visible = rows
         w.say:SetText(advice(#rows))
         w.sub:SetText(UI.houseName())
         refreshProgress(w)

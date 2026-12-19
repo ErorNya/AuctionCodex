@@ -51,6 +51,25 @@ class BidTests(unittest.TestCase):
         UI.bidButton:Click()
         local call=lastCall('PlaceBid');assert(call and call[2]==a.id and call[3]==500)''')
 
+    def test_my_bid_plan_keeps_a_cap_and_is_reported_on_the_row(self):
+        run(BIDS + '''B.check('i:30');run(0.1);answer();assert(B.place('i:30'))
+        local _, bid = next(F.Engine.char().bids)
+        local hour = date('*t', now).hour
+        assert(B.setCap(a.id, 700) and B.setPlan(a.id, { from=(hour+2)%24, to=(hour+3)%24, perDay=1 }))
+        local row
+        for _, b in ipairs(B.mine()) do if b.auctionID == a.id then row=b end end
+        assert(row and row.cap == 700 and row.plan and row.plan.perDay == 1)
+        assert(B.planWaiting(bid) ~= nil)
+        local ok, why = B.answer(a.id, 'rebid')
+        assert(not ok and why == 'planned_later', tostring(why))''')
+
+    def test_my_bids_search_filters_the_visible_rows(self):
+        run(BIDS + '''B.check('i:30');run(0.1);answer();assert(B.place('i:30'))
+        local UI=F.UI;UI.show('mybids');UI.refresh()
+        assert(UI.myBidTable.rows[1]:IsShown())
+        UI.myBidSearch:SetText('no such item');UI.refresh()
+        assert(not UI.myBidTable.rows[1]:IsShown() and UI.myBidTable.empty:IsShown())''')
+
 
 if __name__ == '__main__':
     unittest.main()

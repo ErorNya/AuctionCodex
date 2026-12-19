@@ -119,24 +119,42 @@ local function houseHeader(house, shown)
             end
         end
         W.headerStates = nil
+        W.headerFrame = nil
         return
+    end
+    if W.headerFrame and W.headerFrame ~= house then
+        houseHeader(W.headerFrame, true)
     end
     W.headerStates = W.headerStates or {}
     local list = houseTabs(house)
-    list[#list + 1] = rawget(house, "CloseButton")
+    -- More embeds the page below our own title bar. Native controls vary by client.
+    for _, key in ipairs({
+        "CloseButton",
+        "TitleContainer",
+        "TitleText",
+        "PortraitContainer",
+    }) do
+        local widget = rawget(house, key)
+        if widget then
+            list[#list + 1] = widget
+        end
+    end
     for _, widget in ipairs(list) do
-        if type(widget) == "table" and widget.SetAlpha and not W.headerStates[widget] then
-            local mouse
-            if widget.IsMouseEnabled then
-                mouse = widget:IsMouseEnabled()
+        if type(widget) == "table" and widget.SetAlpha then
+            if not W.headerStates[widget] then
+                local state = { alpha = widget.GetAlpha and widget:GetAlpha() or 1 }
+                if widget.IsMouseEnabled then
+                    state.mouse = widget:IsMouseEnabled()
+                end
+                W.headerStates[widget] = state
             end
-            W.headerStates[widget] = { alpha = widget.GetAlpha and widget:GetAlpha() or 1, mouse = mouse }
             widget:SetAlpha(0)
-            if mouse and widget.EnableMouse then
+            if W.headerStates[widget].mouse ~= nil and widget.EnableMouse then
                 pcall(widget.EnableMouse, widget, false)
             end
         end
     end
+    W.headerFrame = house
 end
 
 -- The game's tab that shows `key` (buy, sell, mine), or another addon's tab by its index in More.
@@ -417,6 +435,15 @@ end
 -- The merchant window (UIMerchant) has the same header pieces.
 W.headerTab, W.squareButton = headerTab, squareButton
 
+local function tabLabel(tab)
+    local fs = tab.GetFontString and tab:GetFontString()
+    local name = fs and fs:GetText()
+    if type(name) ~= "string" or name == "" then
+        name = tab.GetText and tab:GetText()
+    end
+    return type(name) == "string" and name ~= "" and name ~= "Forever Flip" and name or nil
+end
+
 -- Other addons' tabs on the game's frame, behind More: the tabs of LibAHTab (Auctionator, TSM and
 -- the like use it) but ours, and a tab another addon put in the frame's own list. The game's own
 -- tabs (named AuctionHouseFrame...) never are: More shows only when such an addon is running.
@@ -437,17 +464,13 @@ local function otherTabs()
         if tab.IsShown and not tab:IsShown() then
             return
         end
-        seen[tab] = true
         local own = tab.GetName and tab:GetName()
         if type(own) == "string" and own:find("^AuctionHouseFrame") then
             return
         end
-        local fs = tab.GetFontString and tab:GetFontString()
-        local name = fs and fs:GetText()
-        if type(name) ~= "string" or name == "" then
-            name = tab.GetText and tab:GetText()
-        end
-        if type(name) == "string" and name ~= "" and name ~= "Forever Flip" then
+        local name = tabLabel(tab)
+        if name then
+            seen[tab] = true
             list[#list + 1] = { name = name, tab = tab }
         end
     end
@@ -464,9 +487,33 @@ local function otherTabs()
             add(tab)
         end
     end
+    -- Some pages hide or detach their tab on activation. Keep that page reachable
+    -- on the way back to Forever Flip, until the tab reappears or the visit ends.
+    if W.otherTab and not seen[W.otherTab] then
+        local name = tabLabel(W.otherTab) or W.otherTabName
+        if name and W.otherTab.Click then
+            list[#list + 1] = { name = name, tab = W.otherTab }
+        end
+    end
     return list
 end
 W.otherTabs = otherTabs
+
+local function sameTabs(left, right)
+    if left == right then
+        return true
+    end
+    if type(left) ~= "table" or type(right) ~= "table" or #left ~= #right then
+        return false
+    end
+    for i, item in ipairs(left) do
+        local old = right[i]
+        if not old or old.tab ~= item.tab or old.name ~= item.name then
+            return false
+        end
+    end
+    return true
+end
 
 local function showMoreMenu(list)
     local menu = W.menu
@@ -542,16 +589,25 @@ function W.refreshMore(open)
     if not W.more or not W.frame:IsShown() then
         return
     end
-    local list = otherTabs()
-    W.more:SetShown(#list > 0)
+    local list = W.otherTabs()
+    local changed = not sameTabs(list, W.moreList)
+    if changed then
+        W.moreList = list
+    else
+        list = W.moreList or list
+    end
+    local hasOther = #list > 0
+    W.more:SetShown(hasOther)
     if #list == 0 then
         if W.menu then
             W.menu:Hide()
         end
-    elseif open or (W.menu and W.menu:IsShown()) then
+    elseif open or (changed and W.menu and W.menu:IsShown()) then
+        -- Rebuild an open menu only when its tab set changed. This preserves the open state and
+        -- avoids resetting row anchors and labels during repeated auction-house redraws.
         showMoreMenu(list)
     end
-    if W.view == "other" and W.headerStates then
+    if W.view == "other" and AuctionHouseFrame then
         houseHeader(AuctionHouseFrame, false)
     end
 end
@@ -1046,18 +1102,49 @@ function W.create()
     return win
 end
 
+-- Tab handlers can restore title controls even without raising the native frame.
+local function restoreOtherHeader()
+    if W.view == "other" and AuctionHouseFrame then
+        if AuctionHouseFrame:GetFrameStrata() ~= "HIGH" then
+            W.placeHouse()
+        else
+            houseHeader(AuctionHouseFrame, false)
+        end
+    end
+end
+
 -- Which page the window shows: "codex" (ours), "buy", "sell", "mine" (the game's), or "other" with
 -- another addon's tab to click.
 W.view = "codex"
-function W.show(view, tab)
+function W.show(view, tab, opening)
     W.veiled = nil
     local win = W.create()
-    W.view = view or W.view or "codex"
+    local target = view or W.view or "codex"
+    if target == "other" and type(tab) == "table" and tab.Click then
+        W.otherTabName = tabLabel(tab) or (tab == W.otherTab and W.otherTabName)
+        W.otherTab = tab
+    elseif W.otherTab and (not W.otherTab.IsShown or W.otherTab:IsShown()) then
+        W.otherTab, W.otherTabName = nil, nil
+    end
+    W.view = target
+    if W.view ~= "codex" and UI.materialRun then
+        UI.common.clearMaterialRun()
+    end
     if W.view ~= "codex" and F.Trade.op and (F.Trade.op.state == "quote" or F.Trade.op.state == "quoted") then
         F.Trade.cancel()
     end
     fitWindow(win)
+    -- Showing a parent can fire OnShow on its children. Hide the previous
+    -- expert page before bringing Buy or Simple mode back on screen.
+    if UI.frame and W.view ~= "codex" then
+        UI.frame:Hide()
+    end
+    UI.openingHouse = opening
     win:Show()
+    if UI.frame and W.view == "codex" then
+        UI.frame:Show()
+    end
+    UI.openingHouse = nil
     for key, b in pairs(W.tabs) do
         b:select(key == W.view)
     end
@@ -1072,28 +1159,26 @@ function W.show(view, tab)
     if UI.houseBags then
         UI.houseBags()
     end
-    if UI.frame then
-        UI.frame:SetShown(W.view == "codex")
-    end
     -- Addons measure their page and position attached windows in their click handlers.
     W.placeHouse()
     if W.view == "other" and type(tab) == "table" and tab.Click then
         -- Another addon's tab runs that addon's code on click: its error must not stop our switch.
         pcall(tab.Click, tab)
-        -- Some tab handlers raise the native frame while activating their page.
-        if W.view == "other" and AuctionHouseFrame and AuctionHouseFrame:GetFrameStrata() ~= "HIGH" then
-            W.placeHouse()
-        end
+        restoreOtherHeader()
     end
-    W.refreshHouse()
+    if not opening or not UI.frame then
+        W.refreshHouse()
+    end
     W.raiseHeader()
     -- Some addons raise their page a moment after its tab is clicked; check once more on the next frame.
-    if C_Timer and C_Timer.After then
+    if W.view == "other" and C_Timer and C_Timer.After and not W.deferredPlace then
+        -- Several tab handlers can call W.show in one frame. One deferred pass is enough and
+        -- reads the latest view, while avoiding a burst of place/raise work.
+        W.deferredPlace = true
         C_Timer.After(0, function()
+            W.deferredPlace = nil
             if W.frame and W.frame:IsShown() then
-                if W.view == "other" and AuctionHouseFrame and AuctionHouseFrame:GetFrameStrata() ~= "HIGH" then
-                    W.placeHouse()
-                end
+                restoreOtherHeader()
                 W.raiseHeader()
             end
         end)
@@ -1135,6 +1220,9 @@ function W.hide()
     if W.view == "standard" then
         W.view = "codex"
     end
+    W.otherTab = nil
+    W.otherTabName = nil
+    W.moreList = nil
     if UI.housePage then
         UI.housePage(nil)
     end

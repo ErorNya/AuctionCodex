@@ -136,10 +136,15 @@ the next scan, but every deal has to be checked again before you can buy it.
 
 ### Check all
 
+**Check all** follows the current table from top to bottom, including rows below the scroll area.
+It takes the filter and order at the click, so changing the filter later leaves the running check alone.
+On Crafting, **Learned recipes only** limits the check to those recipes, their products and ingredients.
+On Levelling, **Route** checks products and ingredients for the plan. **Materials** checks just its
+materials. A material that appears several times gets one price check.
+
 With **40 or more distinct offers** on a Deals list, supported clients check prices in groups
 of up to 100 auction keys. The addon then checks the actual listings for up to 10 leading
-offers and for items whose price it could not establish. Positive expected returns take
-priority over uncertain or loss-making estimates. A failed group can trigger one broader
+offers and for items whose price it could not establish. A failed group can trigger one broader
 browse to recover missing prices.
 
 **Verified** means the live listings still support an offer. **Price only** means the quantity
@@ -228,8 +233,8 @@ the expected materials. [Between houses](#between-houses) has its own planning p
 deals. **No sales** indicates a possible resale based on competing listings while sales data
 is still missing. **Below limits** indicates a positive vendor margin that passes the per-unit
 minimum but misses your total profit or return. Review rows contribute to the strategy's tab
-count. Buy, Check all, All and the profit totals exclude them. Use **Check price** to refresh
-a listing or **Vendor limits** to inspect your thresholds.
+count. Check all includes the review rows you see. They stay out of profit totals and need
+a live check before you can buy. Use **Vendor limits** to inspect your thresholds.
 
 **Settings → Developer** shows the last scan's rejection counts. When no rows are available,
 the strategy page explains common exclusions.
@@ -656,16 +661,19 @@ the last day.
 If a material has no price yet, the row shows `?`: it needs a full scan or a merchant that sells it.
 If auxForever is installed, its prices fill in materials Forever Flip has not seen.
 
-**Shop materials** puts the materials for one day of crafts (the product's sales per day, at least
-one craft) on the shopping list, each at its current price.
+Select a learned recipe and enter the number of **Products**. **Buy materials** checks the
+missing supplies at the auction house. Click **Buy** for each material. For commodities, check the
+quoted total and click **Confirm purchase**. If the quantity exceeds **Can make**, the addon shows
+the material cost and asks before starting. The shopping list and its spending rules stay unchanged.
 
 ## Levelling a profession
 
 In **Deals → Levelling**, choose the profession, a route (cheapest, balanced or fastest) and a
 target skill, then **Plan**. It lists what to craft for each stretch of skill, what to learn on the
-way and what the materials cost at today's prices; **Materials** shows what to buy and **Shop
-materials** puts it on the shopping list. Crafts are averages; the number in brackets is enough 49
-times in 50. Scan the auction house first.
+way and what the materials cost at today's prices. **Materials** shows what you need.
+**Buy materials** checks the missing supplies for the whole plan and lets you buy each one
+on this page. Crafts are averages. The number in brackets is enough 49 times in 50.
+Scan the auction house first.
 
 ## Journal and profit
 
@@ -725,18 +733,16 @@ The Advisor says what to do next with your money, your stock and your time. It b
 cancels nothing: it shows where to do it.
 
 - **Plan.** What to do now, the most gold a minute first: buy the deals found, post your items, sell
-  junk to a merchant, repost undercut auctions, sell stock that loses value, craft the queue. **Gold**
+  junk to a merchant, repost undercut auctions, sell stock that loses value and craft profitable
+  products. **Gold**
   is what doing it gains: the profit of a purchase; for posting and losing stock, what the auction
   house pays above a merchant; for junk, what the merchant pays less what it cost. Hover a line to
   see its largest items, click it to go there. **Good day to sell** names items that usually sell dearer at this time of the week. Under them,
   **Best buys for your gold**: the deals with the most expected money per day that your gold covers,
-  leaving out items that have lost you money before. The footer shows your money
-  on hand and in stock, what your money size is best spent on (under 50 gold, 50 to 250, more), what
-  the sniper finds an hour and how much of it you bought, your gold an hour at the auction house over
-  7 days, a holiday coming, and the craft queue. Buttons: the sniper, **Learning prices** (posts of
-  an item that nearly always sells go up to 10% above the cheapest seller, never above the usual
-  price), the Hardcore limits on a hardcore realm, buying the queue's materials, and **Reset
-  figures** to start that measurement again.
+  leaving out items that have lost you money before. The plan opens the relevant page for each action.
+  Sniper and price-learning controls are in Settings, where their current values and explanations are
+  kept with the other scan and posting rules. On a hardcore realm, the plan also offers the Hardcore
+  limits preset.
 - **Stock review.** Every unit you bought and still hold, against the market now: where it sells
   (the price My items would post; orange when
   the market is below your minimum), what that brings or loses, the days the market needs to take it,
@@ -761,8 +767,9 @@ cancels nothing: it shows where to do it.
 After a login, the first mailbox visit ends with a line on the Forever Flip chat tab: what sold and
 came back while you were away.
 
-Crafting has a **Queue** button: the plan's crafts go to the Advisor's queue, and each craft takes
-one off. Selling settings apply globally to all items.
+Crafting no longer uses a separate Advisor queue. Enter the number of **Products** on Crafting and
+press **Buy materials** there. Levelling has the same in-place action for the whole plan. Selling
+settings apply globally to all items.
 
 ## Settings
 

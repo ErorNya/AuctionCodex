@@ -31,7 +31,14 @@ local state = { direction = "out" }
 UI.transferState = state
 
 function UI.createTransfer(p)
-    state.summary = UI.strategySummary(p, { "Deals", "All: cost", "Profit", "Sells there" })
+    state.summary = UI.strategySummary(p, { "Deals", "All: cost", "Profit", "Sells there" }, {
+        [1] = function(count)
+            return string.format(L("%d routes shown"), count)
+        end,
+        [2] = "purchase cost",
+        [3] = "after fees",
+        [4] = "at the selling house",
+    })
     state.insight = UI.buildInsight(p, UI.DEAL_ACTIONS + 9)
     state.help = UI.strategyHint(p, state.insight)
     local area = CreateFrame("Frame", nil, p)
@@ -152,6 +159,13 @@ local function age(scope)
     return houseOf(scope) .. ": " .. (at and UI.age(at) or L("never scanned"))
 end
 
+-- The route already names both houses. Keep the line below it compact and avoid
+-- repeating those names while still showing when each source was scanned.
+local function ageOnly(scope)
+    local at = F.Transfer.scannedAt(scope)
+    return at and UI.age(at) or L("never scanned")
+end
+
 -- Count the same transfer lines the visible page will display.
 function UI.transferOffers()
     if not F.Transfer.trip() and UI.section ~= "transfer" then
@@ -196,16 +210,19 @@ function UI.refreshTransfer()
         local there = sells[e]
         return ({ S.nameOf(e.key, nil, stored), e.qty, e.max, e.sell, e.profit, there.perDay or -1, there.sure or -1 })[column]
     end)
-    local preview, cost, profit, sale = shown[1], 0, 0, 0
+    local preview, cost, positiveProfit, sale = shown[1], 0, 0, 0
     for _, e in ipairs(list) do
         if e.key == state.selected then
             preview = e
         end
         cost = cost + (e.cost or e.max * e.qty)
-        profit = profit + e.profit
+        local rowProfit = e.profit or 0
+        positiveProfit = positiveProfit + math.max(0, rowProfit)
         sale = sale + e.sell * e.qty
     end
-    state.summary(#list, cost, profit, sale)
+    -- A route that turned stale can carry a loss. Keep it in the table and route details, but do
+    -- not let it cancel a profitable route in the opportunity headline.
+    state.summary(#list, cost, positiveProfit, sale)
     UI.previewMarket(
         state.insight,
         preview and preview.key,
@@ -225,7 +242,8 @@ function UI.refreshTransfer()
             r.cols[1]:SetText(trip and e.bought .. " / " .. e.qty or tostring(e.qty))
             r.cols[2]:SetText(U.tableMoney(e.max))
             r.cols[3]:SetText(U.tableMoney(e.sell))
-            r.cols[4]:SetText(UI.C.good .. U.tableMoney(e.profit) .. "|r")
+            local gainColor = (e.profit or 0) < 0 and UI.C.bad or UI.C.good
+            r.cols[4]:SetText(gainColor .. U.tableMoney(e.profit or 0) .. "|r")
             local there = sells[e]
             local day = there.perDay and string.format("%.1f", there.perDay) or "-"
             r.cols[5]:SetText(there.site and there.perDay and UI.C.warn .. "~" .. day .. "|r" or day)
@@ -252,8 +270,7 @@ function UI.refreshTransfer()
             or plan.slots == 1 and L("1 bag slot")
             or string.format(L("%d bag slots"), plan.slots)
         state.route:SetText(route .. "    " .. UI.C.dim .. extra .. "|r")
-        -- The scan ages repeated both house names under the route, so they show on its hover only.
-        state.totals:SetText("")
+        state.totals:SetText(ageOnly(plan.from) .. "  •  " .. ageOnly(plan.to))
         UI.hoverOnly(state.route)
         UI.tip(state.route, route, age(plan.from) .. "\n" .. age(plan.to), "ANCHOR_TOP")
         local here = F.Engine.scope()
