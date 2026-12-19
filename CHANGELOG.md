@@ -7,6 +7,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [3.6.0-beta.3] - 2026-12-19
+
 ### Added
 
 - **Sync: Get 7 day prices [Beta].** The released Sync has a button under Auction prices that installs
@@ -2604,7 +2606,8 @@ First public release.
 - English and Ukrainian interface.
 - Slash commands `/ff`, `/ff diag`, `/ff rescan`, `/ff lang`.
 
-[Unreleased]: ../../compare/v3.6.0-beta.2...HEAD
+[Unreleased]: ../../compare/v3.6.0-beta.3...HEAD
+[3.6.0-beta.3]: ../../compare/v3.6.0-beta.2...v3.6.0-beta.3
 [3.6.0-beta.2]: ../../compare/v3.6.0-beta.1...v3.6.0-beta.2
 [3.6.0-beta.1]: ../../compare/v3.5.0-beta.1...v3.6.0-beta.1
 [3.5.0-beta.1]: ../../compare/v3.4.0...v3.5.0-beta.1

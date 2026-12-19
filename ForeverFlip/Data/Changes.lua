@@ -6,6 +6,17 @@ local F = ForeverFlip
 
 F.CHANGES = {
     {
+        version = "3.6.0-beta.3",
+        lines = {
+            "Journal and Analytics history saved by 3.4 comes back after the update.",
+            "A preset changes the deals listed, even on an older scan.",
+            "Est./day and Sure show for gear and rarely sold items, marked with ~.",
+            "Buy materials buys at the current price when the planned one is gone, and says so first.",
+            "Game window on the merchant shows the merchant's own window again.",
+            "Sync can install 7 days of prices without an account: Get 7 day prices [Beta].",
+        },
+    },
+    {
         version = "3.6.0-beta.2",
         lines = {
             "Sure uses the site's sales when your own scans have not measured an item yet, marked with ~.",
