@@ -540,6 +540,12 @@ local function paintMaterialPopup(owner, items, options, onConfirm)
             w.quantity:SetEnabled(true)
             w.confirm:SetText(L("Buy materials"))
             w.confirm:SetEnabled(false)
+        else
+            -- A popup can be opened again after Stop or after a completed run. Re-enable its
+            -- initial action instead of leaving the disabled state from the previous run behind.
+            w.quantity:SetEnabled(true)
+            w.confirm:SetText(L("Buy materials"))
+            w.confirm:SetEnabled(F.AH.isOpen() and not F.Trade.busy())
         end
     end
     w:Show()

@@ -2767,14 +2767,13 @@ end
 
 -- The client's font can be wider than the one the table was laid out with.
 -- Decimal gold keeps every copper when the three coins do not fit.
-local function priceCell(cell, price, prefix)
+local function priceCell(cell, price, prefix, compactFormat)
     prefix = prefix or ""
     cell:SetText(prefix .. U.exactMoney(price, true))
     if U.finite(price) and cell.IsTruncated and cell:IsTruncated() then
-        -- Keep the table's coin/letter preference when the exact three-part value is too wide.
-        -- `shortMoney` is deliberately text-only, which made only AVG each lose its currency
-        -- icons while the neighbouring price cells still showed them.
-        cell:SetText(prefix .. U.tableMoney(price))
+        -- AVG each keeps the table's coin/letter preference. Other price cells retain the
+        -- decimal-gold fallback, which preserves every copper in a long sell price.
+        cell:SetText(prefix .. (compactFormat or U.shortMoney)(price))
         if cell:IsTruncated() then
             -- The last resort remains compact, but keeps the approximation marker supplied by
             -- the caller instead of replacing it with a second marker.
@@ -2788,7 +2787,7 @@ local function averageCell(cell, offer)
         cell:SetText("?")
         return
     end
-    priceCell(cell, unitCost(offer), offer.cost % offer.qty ~= 0 and "~" or "")
+    priceCell(cell, unitCost(offer), offer.cost % offer.qty ~= 0 and "~" or "", U.tableMoney)
 end
 
 local function sellsAtCell(cell, d, history)

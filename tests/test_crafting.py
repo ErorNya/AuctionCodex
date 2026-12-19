@@ -485,16 +485,11 @@ class CraftPlanTests(unittest.TestCase):
         local summary=UI.craftPlanText.full()
         assert(summary:find('0 crafts') and summary:find('Linen Cloth') and summary:find('cheapest materials'),summary)
         assert(not UI.craftShop:IsEnabled(), 'nothing pays and no products were asked for')
-        StaticPopupDialogs = {}
-        local shown
-        StaticPopup_Show = function(which) shown = which end
         UI.craftCount:SetText('4'); UI.refreshCrafting()
         assert(UI.craftShop:IsEnabled(), 'more products than pay can still be bought, after a question')
         UI.craftShop:Click()
-        local ask = StaticPopupDialogs.FOREVERFLIP_CRAFT_MORE
-        assert(shown == 'FOREVERFLIP_CRAFT_MORE' and ask.text:find('Only 0 of these 4 products') and ask.text:find('Materials in all'), ask and ask.text)
-        assert(not UI.materialRun, 'nothing starts before the answer')
-        ask.OnAccept()
+        assert(UI.materialPopup and UI.materialPopup:IsShown() and not UI.materialRun, 'review opens first')
+        UI.materialPopup.confirm:Click()
         assert(UI.materialRun and UI.materialRun.items[1].qty == 8 and not F.Shopping.saved('c:10'))
         """)
 
@@ -526,6 +521,8 @@ class CraftPlanTests(unittest.TestCase):
         assert(t:find('5 crafts', 1, true) and t:find('buy 10', 1, true), t)
         assert(UI.craftCount:GetText() == '5', 'the field counts products: ' .. UI.craftCount:GetText())
         UI.craftShop:Click()
+        assert(UI.materialPopup and UI.materialPopup:IsShown() and not UI.materialRun, 'review opens first')
+        UI.materialPopup.confirm:Click()
         assert(F.Engine.message == 'run_checking', tostring(F.Engine.message))
         assert(UI.section == 'crafting' and UI.materialRun and UI.materialRun.owner == 'craft', 'it stays on Crafting')
         UI.refresh()
@@ -542,16 +539,19 @@ class CraftingPageTests(unittest.TestCase):
         UI.show('crafting'); UI.craftTable.rows[1]:Click(); UI.refresh()
         UI.craftCount:SetText('1'); UI.refreshCrafting()
         UI.craftShop:Click()
-        assert(UI.materialRun, 'a run starts')
+        assert(UI.materialPopup and UI.materialPopup:IsShown() and not UI.materialRun, 'review opens first')
+        local popup = UI.materialPopup
+        popup.confirm:Click()
+        assert(UI.materialRun, 'a run starts after confirmation')
         assert(UI.section == 'crafting' and not Sh.saved('c:10'), 'the order stays on Crafting')
         -- The product's own check (the row click) goes first, then the material's.
         while F.Deals.search do answer(); run(1) end
         UI.refresh()
-        UI.craftShop:Click()
+        popup.confirm:Click()
         assert(T.op and T.op.key == 'c:10' and T.op.route == 'shop', 'the second click asks the price')
         fire('COMMODITY_PRICE_UPDATED', 2, T.op.cost); UI.refresh()
-        assert(UI.craftShop:GetText() == F.Locale.text('Confirm purchase'), UI.craftShop:GetText())
-        now = now + 1; UI.craftShop:Click()
+        assert(popup.confirm:GetText() == F.Locale.text('Confirm purchase'), popup.confirm:GetText())
+        now = now + 1; popup.confirm:Click()
         assert(lastCall('ConfirmCommoditiesPurchase'), 'the third click confirms')''')
 
     def test_a_material_made_of_a_made_material_is_costed_three_steps_down(self):

@@ -448,7 +448,11 @@ class ClassicUI(unittest.TestCase):
             UI.showHistory('c:10',link(10))
             local w=UI.historyFrame
             local forecast=w.reference:GetText()
-            assert(forecast:find('Site estimate') and forecast:find('Monday'))
+            assert(
+                forecast:find('Site estimate')
+                    and (forecast:find('AM') or forecast:find('PM') or forecast:find('Any time')),
+                forecast
+            )
             local function observed(unit,low,lowPrice,high,highPrice)
                 local fmt=unit==3600 and '%d.%m %H:%M' or '!%d.%m'
                 local buy,sell=w.timing:GetText():match('([^\n]+)\n([^\n]+)')
@@ -494,13 +498,14 @@ class ClassicUI(unittest.TestCase):
                 UI.showHistory('c:10',link(10))
                 local t=w.timing:GetText()
                 assert(t:find('Only one price') and not t:find('Best time'))
-                assert(w.reference:GetText():find(axis=='p' and 'morning' or 'Monday'))
+                local expected = axis == 'p' and '6 AM - 12 PM' or 'Any time'
+                assert(w.reference:GetText():find(expected, 1, true), w.reference:GetText())
                 assert(w.reference:GetText():find('Site estimate'))
                 UI.tipCache=nil
                 tooltipLines={}
                 GameTooltip.itemLink=link(10)
                 tooltipCalls[1](GameTooltip)
-                assert(table.concat(tooltipLines,' '):find(axis=='p' and '~morning' or '~Mon',1,true))
+                assert(table.concat(tooltipLines,' '):find(axis=='p' and '~6 AM - 12 PM' or '~Any time',1,true))
                 h.t[axis][2]=1
             end
         """)

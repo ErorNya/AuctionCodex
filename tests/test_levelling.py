@@ -149,8 +149,11 @@ class LevellingPageTests(unittest.TestCase):
     def test_shop_materials_buys_on_the_levelling_page(self):
         run(self.PLAN + '''assert(UI.levelShop:IsEnabled())
         UI.levelShop:Click()
-        assert(UI.section == 'levelling' and UI.materialRun and UI.materialRun.owner == 'level', 'it stays on Levelling')
+        assert(UI.section == 'levelling' and UI.materialPopup and UI.materialPopup:IsShown() and not UI.materialRun,
+            'the material review opens on Levelling')
         assert(not F.Shopping.saved('c:2589'), 'the material order stays on Levelling')
+        UI.materialPopup.confirm:Click()
+        assert(UI.materialRun and UI.materialRun.owner == 'level', 'it starts after confirmation')
         UI.refresh()
         assert(UI.levelShop:GetText():find('Linen Cloth', 1, true) and UI.levelStop:IsShown() and not UI.levelPlan:IsShown())
         UI.levelStop:Click(); UI.refresh()

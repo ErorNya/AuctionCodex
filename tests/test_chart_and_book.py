@@ -28,7 +28,7 @@ class ChartAndBookTests(unittest.TestCase):
         local best = M.postTime(h, base)
         assert(best.part == 4 and best.price > 1.1 and best.listed < 1, best.part)
         assert(M.postTime({}, base) == nil)
-        assert(ForeverFlip.UI.postTimeText(h, base):find('(18-24)', 1, true))""")
+        assert(ForeverFlip.UI.postTimeText(h, base):find('6 PM - 12 AM', 1, true))""")
 
     def test_the_window_lists_levels_and_a_click_shops(self):
         run(SETUP + """local F, UI = ForeverFlip, ForeverFlip.UI

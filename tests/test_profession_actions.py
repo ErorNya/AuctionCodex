@@ -80,18 +80,21 @@ class ProfessionActions(unittest.TestCase):
         UI.refresh()
         assert(UI.craftShop:GetText()==F.Locale.text('Buy materials') and UI.craftShop:IsEnabled())
         UI.craftShop:Click()
+        local popup=assert(UI.materialPopup)
+        assert(popup:IsShown() and not UI.materialRun)
+        popup.confirm:Click()
         assert(UI.section=='crafting' and UI.materialRun.items[1].qty==6)
         for i=1,5 do if F.Deals.search then answer() end run(0.5) end
         assert(not T.op and not lastCall('ConfirmCommoditiesPurchase'))
-        UI.craftShop:Click()
+        popup.confirm:Click()
         assert(T.op and T.op.qty==6 and T.op.cost==360 and T.op.browseOrder)
         fire('COMMODITY_PRICE_UPDATED',60,360)
         UI.refresh()
-        assert(UI.craftShop:GetText()==F.Locale.text('Confirm purchase'))
-        UI.craftShop:Click()
+        assert(popup.confirm:GetText()==F.Locale.text('Confirm purchase'))
+        popup.confirm:Click()
         assert(not lastCall('ConfirmCommoditiesPurchase'))
         now=now+1
-        UI.craftShop:Click()
+        popup.confirm:Click()
         assert(lastCall('ConfirmCommoditiesPurchase'))
         fire('COMMODITY_PURCHASE_SUCCEEDED')
         UI.refresh()
@@ -103,10 +106,13 @@ class ProfessionActions(unittest.TestCase):
         self.both(LEVEL + """
         assert(UI.levelShop:GetText()==F.Locale.text('Buy materials'))
         UI.levelShop:Click()
+        local popup=assert(UI.materialPopup)
+        assert(popup:IsShown() and not UI.materialRun)
+        popup.confirm:Click()
         local count=UI.materialRun.items[1].qty
         assert(UI.section=='levelling' and not F.Shopping.saved('c:2589'))
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
-        UI.levelShop:Click()
+        popup.confirm:Click()
         local op=F.Trade.op
         assert(op and op.qty==count and op.cost==count*120)
         fire('COMMODITY_PRICE_UPDATED',120,op.cost)
@@ -114,12 +120,13 @@ class ProfessionActions(unittest.TestCase):
         UI.levelStop:Click()
         assert(not F.Trade.op and not UI.materialRun and not lastCall('ConfirmCommoditiesPurchase'))
         UI.levelShop:Click()
+        popup.confirm:Click()
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
-        UI.levelShop:Click()
+        popup.confirm:Click()
         fire('COMMODITY_PRICE_UPDATED',120,count*120)
         now=now+1
         UI.refresh()
-        UI.levelShop:Click()
+        popup.confirm:Click()
         assert(lastCall('ConfirmCommoditiesPurchase') and UI.section=='levelling')
         fire('COMMODITY_PURCHASE_SUCCEEDED')
         UI.refresh()
@@ -132,6 +139,8 @@ class ProfessionActions(unittest.TestCase):
         local notify=F.Engine.notify
         F.Engine.notify=function(m,...) said[#said+1]=tostring(m) return notify(m,...) end
         UI.levelShop:Click()
+        local popup=assert(UI.materialPopup)
+        popup.confirm:Click()
         local count=UI.materialRun.items[1].qty
         for _,a in ipairs(auctions) do
             if a.item==2589 then a.buyout=121*a.count end
@@ -139,12 +148,13 @@ class ProfessionActions(unittest.TestCase):
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
         assert(said[#said]:find('planned price for Linen Cloth is gone',1,true), said[#said])
         assert(UI.levelShop:GetText():find('Linen Cloth',1,true), UI.levelShop:GetText())
-        UI.levelShop:Click()
+        popup.confirm:Click()
         local op=F.Trade.op
         assert(op and op.qty==count and op.cost==count*121, 'bought at the current price')
         UI.levelStop:Click()
         assert(not F.Trade.op and not UI.materialRun)
         UI.levelShop:Click()
+        popup.confirm:Click()
         UI.show('shop')
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
         assert(not UI.materialRun and not F.Trade.op and not F.Deals.browseOffer)
@@ -156,21 +166,23 @@ class ProfessionActions(unittest.TestCase):
         state.plan.materials[10]=3
         UI.refresh()
         UI.levelShop:Click()
+        local popup=assert(UI.materialPopup)
+        popup.confirm:Click()
         local order=UI.materialRun
         local first,second=order.items[1],order.items[2]
         assert(first.id==10 and first.qty==3 and second.id==2589)
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
-        UI.levelShop:Click()
+        popup.confirm:Click()
         fire('COMMODITY_PRICE_UPDATED',60,F.Trade.op.cost)
         now=now+1
         UI.refresh()
-        UI.levelShop:Click()
+        popup.confirm:Click()
         putBag(0,1,2589,2)
         fire('COMMODITY_PURCHASE_SUCCEEDED')
         UI.refresh()
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
         assert(order.i==2 and not F.Trade.op and second.deal.qty==second.qty-2)
-        UI.levelShop:Click()
+        popup.confirm:Click()
         local op = F.Trade.op
         assert(op and op.qty==second.qty-2 and op.key=='c:2589')
         fire('COMMODITY_PRICE_UPDATED',120,op.cost)
@@ -182,12 +194,14 @@ class ProfessionActions(unittest.TestCase):
     def test_missing_purchase_reply_ends_the_run_until_the_player_checks_the_journal(self):
         self.both(LEVEL + """
         UI.levelShop:Click()
+        local popup=assert(UI.materialPopup)
+        popup.confirm:Click()
         for i=1,4 do if F.Deals.search then answer() end run(0.5) end
-        UI.levelShop:Click()
+        popup.confirm:Click()
         fire('COMMODITY_PRICE_UPDATED',120,F.Trade.op.cost)
         now=now+1
         UI.refresh()
-        UI.levelShop:Click()
+        popup.confirm:Click()
         assert(F.Trade.op.state=='awaiting')
         now=now+31
         F.Trade.step()

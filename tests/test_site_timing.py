@@ -85,12 +85,12 @@ class SiteTiming(unittest.TestCase):
         assert(UI.dealInsight.metrics[1]:GetText()=='No clear pattern')
         h=pack(sameDay,nil,'b.1')
         local r=M.timing(h,now)
-        assert(r.ready and not r.low.w and r.low.p==1 and UI.slotName(r.low)=='~night')
-        assert(UI.postTimeText(h,now):find('12-18',1,true))
+        assert(r.ready and not r.low.w and r.low.p==1 and UI.slotName(r.low)=='~12 AM - 6 AM')
+        assert(UI.postTimeText(h,now):find('12 PM - 6 PM',1,true))
         h=pack(nil,sameHour,'c.1')
         r=M.timing(h,now)
-        assert(r.ready and not r.low.p and r.low.w==2 and UI.slotName(r.low)=='~Mon')
-        assert(UI.postTimeText(h,now):find('Tuesday'))
+        assert(r.ready and not r.low.p and r.low.w==2 and UI.slotName(r.low)=='~Any time')
+        assert(UI.postTimeText(h,now):find('Any time',1,true))
         UI.dealChartView='sell'
         UI.dealInsight.spark.GetWidth=function() return 300 end
         UI.dealInsight.spark.GetHeight=function() return 70 end
@@ -108,8 +108,8 @@ class SiteTiming(unittest.TestCase):
             for _,mode in ipairs({'buy','sell'}) do
                 UI.dealChartView=mode
                 v.paintView()
-                assert(v.metrics[1]:GetText()=='~Mon night',v.metrics[1]:GetText())
-                assert(v.metrics[2]:GetText()=='~Tue day',v.metrics[2]:GetText())
+                assert(v.metrics[1]:GetText()=='~12 AM - 6 AM',v.metrics[1]:GetText())
+                assert(v.metrics[2]:GetText()=='~12 PM - 6 PM',v.metrics[2]:GetText())
                 assert(v.source:GetText():find('7/7 days',1,true) and not v.empty:IsShown())
             end
             UI.previewMarket(v,nil)

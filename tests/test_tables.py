@@ -245,7 +245,9 @@ class TableTests(unittest.TestCase):
         for i=1,3 do
             UI.show("deals:flip")
             assert(UI.dealView()==t and keys()=="c:20")
-            assert(t.headers[3].columnWidth~=width and price.ffRight~=edge)
+            -- Resale and All use the same seven-column table, so switching strategies must not
+            -- move the money columns or the Sure bar.
+            assert(t.headers[3].columnWidth==width and price.ffRight==edge)
             assert(sure:GetSize()==sure.ffWidth-UI.SURE_BAR-7)
             assert(first.sureBar.track==meter)
             UI.show("deals:vendor")
