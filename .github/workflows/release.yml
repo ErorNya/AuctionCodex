@@ -16,6 +16,7 @@ jobs:
     outputs:
       sync_commit: ${{ steps.sync.outputs.commit }}
       mode: ${{ steps.policy.outputs.mode }}
+      artifact: ${{ steps.policy.outputs.artifact }}
       artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
       unsigned_sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
@@ -185,7 +186,7 @@ jobs:
       !cancelled() && needs.helper.result == 'success' &&
       ((needs.helper.outputs.mode == 'azure' && needs.sign.result == 'success' && needs.signpath.result == 'skipped') ||
        (needs.helper.outputs.mode == 'signpath' && needs.signpath.result == 'success' && needs.sign.result == 'skipped') ||
-       (needs.helper.outputs.mode == 'unsigned-beta' && needs.sign.result == 'skipped' && needs.signpath.result == 'skipped'))
+       (needs.helper.outputs.artifact == 'helper-build' && needs.sign.result == 'skipped' && needs.signpath.result == 'skipped'))
     runs-on: windows-latest
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -203,15 +204,15 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ${{ needs.helper.outputs.mode == 'unsigned-beta' && 'helper-build' || 'helper-signed' }}
+          name: ${{ needs.helper.outputs.artifact }}
           path: dist
 
       - name: Check Authenticode, timestamp and frozen runtime
-        if: needs.helper.outputs.mode != 'unsigned-beta'
+        if: needs.helper.outputs.artifact != 'helper-build'
         run: python sync/tools/sign_sync_helper.py --exe dist/ForeverFlipSync.exe --verify-only
 
-      - name: Recheck the unsigned beta against the tested EXE
-        if: needs.helper.outputs.mode == 'unsigned-beta'
+      - name: Recheck the unsigned EXE against the tested build
+        if: needs.helper.outputs.artifact == 'helper-build'
         env:
           EXPECTED: ${{ needs.helper.outputs.unsigned_sha256 }}
         run: |
@@ -271,7 +272,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ${{ needs.helper.outputs.mode == 'unsigned-beta' && 'helper-build' || 'helper-signed' }}
+          name: ${{ needs.helper.outputs.artifact }}
           path: dist
 
       - name: Compare with the verified Windows file
@@ -282,6 +283,8 @@ jobs:
           printf '%s  dist/ForeverFlipSync.exe\n' "$EXPECTED" | sha256sum --check --strict
           if [ "$MODE" = unsigned-beta ]; then
             printf '\n**Unsigned Windows beta.** Windows cannot verify the Sync publisher.\n' >> release-notes.md
+          elif [ "$MODE" = unsigned-v3.6.0 ]; then
+            printf '\n**Sync 0xAD is unsigned.** Windows cannot verify the publisher. Compare the SHA-256 of ForeverFlipSync.exe with the digest on this release page.\n' >> release-notes.md
           fi
 
       # Players get the zip and the executable. The sources stay on GitHub: the tag's own "Source

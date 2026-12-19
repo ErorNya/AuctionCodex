@@ -37,6 +37,9 @@
 > Download Forever Flip only from the [Releases](https://github.com/ErorNya/ForeverFlip/releases) page
 > of this repository. GitHub shows the SHA-256 of every file on the release page; compare it with
 > `certutil -hashfile ForeverFlip-<version>.zip SHA256` (Windows) or `sha256sum` (Linux, macOS).
+> **Sync 0xAD for 3.6.0 is unsigned.** Windows cannot verify its publisher. Before you run it,
+> compare `Get-FileHash .\ForeverFlipSync.exe -Algorithm SHA256` in PowerShell with the
+> SHA-256 shown beside the EXE on GitHub.
 
 ## Why Forever Flip
 

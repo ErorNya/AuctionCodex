@@ -146,8 +146,9 @@ Neither command installs, commits, tags, pushes or sends a message.
 ### Publish an approved version
 
 1. Complete the [in-game checks](docs/testing.md#in-game-checklist). Check
-   [Windows signing](#windows-signing) **before** tagging. A stable tag requires
-   `SYNC_SIGNING=signpath` or `azure` with that provider configured.
+   [Windows signing](#windows-signing) **before** tagging. Stable tags require
+   `SYNC_SIGNING=signpath` or `azure` with that provider configured, with one
+   [approved exception for v3.6.0](#unsigned-sync-0xad).
 2. Commit the matching Sync changes first. Push the tested branch and verify CI for both
    repositories. The release command requires a clean Sync checkout.
 3. From the addon repository, run the release command with the approved version:
@@ -256,6 +257,17 @@ and the packaged runtime using the same Sync commit as the build. The Linux publ
 verified SHA-256 and makes an identical copy for older clients. Any failed signing or verification
 step stops publication. For a local certificate or manual verification, see the
 [Sync signing guide](https://github.com/ErorNya/ForeverFlipSync#Windows-signing).
+
+#### Unsigned Sync 0xAD
+
+The maintainer approved an unsigned public Sync for **v3.6.0 only**. Set the addon
+repository variable `SYNC_SIGNING=unsigned-v3.6.0` for this release. The policy checks both
+the exact value and the exact tag. It rejects every other tag in this mode.
+After the release, remove the override or select a configured signing provider.
+
+The workflow compares the executable with the build it tested, repeats the public edition
+and runtime checks, then compares the SHA-256 again before upload. The release page warns
+that Windows cannot verify the publisher. A failed signing job still stops publication.
 
 #### Unsigned beta
 

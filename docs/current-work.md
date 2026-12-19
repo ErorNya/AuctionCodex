@@ -20,7 +20,9 @@ uses the same names as the welcome page and the Windows app.
   The private account, journal, listings, plans and hourly packs require the maintainer build.
 - The [release procedure](../CONTRIBUTING.md#releasing) keeps the public release links on
   the published version while the local package is being tested. Verify both repositories'
-  CI and Windows signing before tagging. Stable builds require SignPath or Azure.
+  CI and the Windows signing policy before tagging. The maintainer approved
+  [unsigned Sync 0xAD](../CONTRIBUTING.md#unsigned-sync-0xad) for `v3.6.0` only. Other
+  stable releases require SignPath or Azure.
 - [In-game checks](testing.md#in-game-checklist) remain open until tested on the live client.
   Record the build, language, layout, test IDs and any skipped steps with each run.
 
