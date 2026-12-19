@@ -3646,7 +3646,9 @@ function UI.inputRow(p, hintText)
         ghost:SetFontObject(UI.theme.face("ForeverFlipFieldHint", 12, UI.theme.rgb.dim))
     end
     local function paint()
-        ghost:SetShown((e:GetText() or "") == "" and not e.ffField.typing)
+        -- ElvUI or EllesmereUI styles the field instead of us: there is no ffField then.
+        local field = rawget(e, "ffField")
+        ghost:SetShown((e:GetText() or "") == "" and not (field and field.typing))
     end
     local function changed()
         paint()

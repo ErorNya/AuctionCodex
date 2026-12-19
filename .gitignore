@@ -33,3 +33,5 @@ node_modules/
 
 # The code graph lives in ..\graphify-out for the whole project; a copy here is a stray tool output
 graphify-out/
+
+tmp/

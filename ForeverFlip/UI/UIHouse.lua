@@ -1386,7 +1386,8 @@ local function buy()
     ghost:SetFontObject(theme.text("ForeverFlipSearchHint", 12, colors.dim))
     q.ghost = ghost
     q:SetScript("OnTextChanged", function(self)
-        ghost:SetShown((self:GetText() or "") == "" and not self.ffField.typing)
+        local field = rawget(self, "ffField") -- none under ElvUI or EllesmereUI
+        ghost:SetShown((self:GetText() or "") == "" and not (field and field.typing))
         p.request = nil
     end)
     local linking = IsShiftKeyDown and (ChatFrameUtil and ChatFrameUtil.InsertLink or ChatEdit_InsertLink)

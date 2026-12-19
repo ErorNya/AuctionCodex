@@ -2,7 +2,7 @@
 ElvUI / EllesmereUI styling of our own widgets."""
 import unittest
 
-from test_addon import SETUP, run
+from test_addon import QUIET_SETUP, SETUP, run, runtime
 
 PAD = """local UI = ForeverFlip.UI
 local P = UI.pad
@@ -75,6 +75,24 @@ class GamepadAndSkinTests(unittest.TestCase):
         UI.skin('window', plain, bg)
         assert(done.window == plain and not bg:IsShown())
         assert(UI.skin('button', plain) == plain)""")
+
+
+    def test_the_window_builds_whole_when_elvui_styles_its_fields(self):
+        # Before: ElvUI's field had no ffField, the hint's paint failed while the auction house window
+        # was built, and the Sniper switch, the pages and Settings were never made.
+        runtime(open_ah=False).execute(QUIET_SETUP + """
+        local skins = { HandleFrame = function() end, HandleButton = function() end,
+            HandleEditBox = function() end, HandleCheckBox = function() end, HandleScrollBar = function() end }
+        ElvUI = { { private = { skins = { blizzard = { enable = true } } },
+            GetModule = function() return skins end } }
+        local errors = {}
+        local add = F.Log.add
+        F.Log.add = function(kind, text, ...) if kind == 'error' then errors[#errors + 1] = text end return add(kind, text, ...) end
+        fire('AUCTION_HOUSE_SHOW')
+        UI.show('settings'); UI.show('analytics'); UI.show('shop')
+        UI.refresh()
+        assert(#errors == 0, tostring(errors[1]))
+        assert(UI.sniperBox, 'the Sniper switch was made')""")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The window builds whole under ElvUI or EllesmereUI.** With either styling the text fields, opening
+  the auction house stopped with an error, and the pages, the Sniper switch and Settings stayed blank.
+
+
 ## [3.6.0-beta.3] - 2026-12-19
 
 ### Added

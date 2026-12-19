@@ -256,7 +256,7 @@ AUTO_KEEP = 5
 
 def backups_folder() -> pathlib.Path:
     given = setting("FF_BACKUPS", "ff.backups")
-    return pathlib.Path(given) if given else ROOT.parent / "backups"
+    return pathlib.Path(given) if given else ROOT.parent.parent / "ForeverFlip Back"
 
 
 def backup_before_install(game: pathlib.Path, target: pathlib.Path, root: pathlib.Path | None = None,
@@ -614,7 +614,7 @@ def release(version: str, note: str = "", yes: bool = False, ci: bool = True) ->
             problems.append(f"the Sync repository is not on {BRANCH}: the release pushes its HEAD as {BRANCH}")
     # The UI Studio's sync lists addon files that came from the VPS (studio/addon/sync.py FROM_VPS), because
     # the VPS and its MCP token can write them and a release sends them to every player.
-    from_vps = ROOT.parent / "backups" / "studio-sync" / "from-vps.tsv"
+    from_vps = backups_folder() / "studio-sync" / "from-vps.tsv"
     came = from_vps.read_text(encoding="utf-8").splitlines() if from_vps.is_file() else []
     if any(line.strip() for line in came):
         problems.append(f"{len(came)} addon file change(s) came from the VPS studio: read them in git diff, "

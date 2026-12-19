@@ -251,7 +251,9 @@ ForeverFlip.classicWindow(function()
     function UI.refreshStatus()
         UI.refreshHouse()
         UI.sniperButton:SetText(L(F.db.settings.sniper and "Sniper: ON" or "Sniper: OFF"))
-        UI.sniperBox:SetChecked(F.db.settings.sniper)
+        if UI.sniperBox then
+            UI.sniperBox:SetChecked(F.db.settings.sniper)
+        end
         UI.scanButton:SetEnabled(UI.scanReady())
         local batchDone, batchTotal, batchActive, batchFailed = F.Deals.batchProgress()
         if F.Deals.stoppingWork() then
