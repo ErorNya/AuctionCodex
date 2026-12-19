@@ -32,19 +32,20 @@ push). For each site:
    | Wago        | `WAGO_API_TOKEN`  | `WAGO_PROJECT_ID`     | addons.wago.io → account → API keys; the project URL |
    | WoWInterface| `WOWI_API_TOKEN`  | `WOWI_PROJECT_ID`     | wowinterface.com → Author Portal → API tokens; the addon ID |
 
-Where it stands (8 December 2026): all three projects exist:
+Where it stands (19 December 2026): all three projects exist and accepted the stable 3.6.0 upload:
 CurseForge [1814511](https://authors.curseforge.com/#/projects/1814511) (`CF_PROJECT_ID`),
-WoWInterface 27314 (`WOWI_PROJECT_ID`) and Wago `qGYBxzNg` (`WAGO_PROJECT_ID`). 3.4.0 was uploaded
-to all three with new tokens. A refused token shows as `Error fetching game version info`
+WoWInterface 27314 (`WOWI_PROJECT_ID`) and Wago `qGYBxzNg` (`WAGO_PROJECT_ID`). The 3.6.0
+workflow uploaded the `Forever Flip 0x36` package to CurseForge, Wago and WoWInterface. WoWInterface
+has no Forever game type, so its successful upload is listed under Retail 12.1.5. A refused token shows as `Error fetching game version info`
 (CurseForge), `Incorrect api key` (WoWInterface) or `401` (Wago); one refused site stops the
 others, so upload them one at a time through the workflow below.
 
-A release reads the project IDs when its tag is pushed. A site set up later gets that version
+A release reads the project IDs when its tag is pushed. A site set up later gets a future released version
 through **Actions → Upload to the addon sites → Run workflow** (`.github/workflows/catalogs.yml`),
 which sends the zip from the GitHub release:
 
 ```powershell
-gh workflow run catalogs.yml -f version=3.4.0 -f sites="wago"
+gh workflow run catalogs.yml -f version=X.Y.Z -f sites="wago"
 ```
 
 A site without its token or ID is skipped, not failed. The packager maps `## Interface: 16001` to
@@ -53,15 +54,15 @@ the Retail one only.
 
 ## With every release
 
-Use **Forever Flip 0x36 + Sync 0xAD** as the title for `v3.6.0`. Before the tag,
-`python tools/preview_release.py --version 3.6.0` previews the GitHub notes and bilingual Discord
-card. The release workflow posts that card once. Use the commands below for other channels
-after the dated section is in the changelog.
+The stable `v3.6.0` release used **Forever Flip 0x36 + Sync 0xAD**. Its GitHub release notes,
+bilingual Discord card and download links are already published. The release workflow sent the
+Discord card once with HTTP 204. For a future release, preview the card before tagging and use the
+commands below only after the new dated changelog section is ready.
 
 ```powershell
-python tools\promo.py post --version 3.6.0 --channel reddit
-python tools\promo.py post --version 3.6.0 --channel discord
-python tools\promo.py post --version 3.6.0 --channel telegram
+python tools\promo.py post --version X.Y.Z --channel reddit
+python tools\promo.py post --version X.Y.Z --channel discord
+python tools\promo.py post --version X.Y.Z --channel telegram
 ```
 
 The drafts come from the changelog's bold headlines; read and edit before posting by hand. The
@@ -92,7 +93,7 @@ Send it personally, one creator at a time, and only to those who cover WoW Forev
 ## Shot list (recorded in game)
 
 Short, without other addons' frames, UI scale 1. In `.github/assets/screenshots/` and the README,
-drawn from the 0x36b simulator (`tools/render/render.py`) on 17 December 2026:
+drawn from the 0x36 simulator (`tools/render/render.py`) on 17 December 2026:
 
 - [x] Deals (`deals.png`), Crafting (`professions.png`), Selling → For sale (`selling.png`),
       Settings → Deals (`settings.png`), the Shopping list and the Journal in English and Ukrainian,

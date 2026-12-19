@@ -14,6 +14,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="GNU GPL version 3 only" /></a>
 </p>
 
+The current stable release is [Forever Flip 0x36 + Sync 0xAD](https://github.com/ErorNya/ForeverFlip/releases/tag/v3.6.0).
+See the [release verification record](docs/release-3.6.0.md) for checksums, CI, public Sync limits,
+catalog uploads and the live-client checks that remain open.
+
 <p align="center">
   <a href="https://discord.gg/4GCQkCXE2S"><img src=".github/assets/discord.svg" alt="Join the Forever Flip Discord (EN / UA)" width="900" /></a>
 </p>
@@ -61,7 +65,7 @@
 
 ## Screenshots
 
-The addon windows below show the 0x36b simulator with sample data.
+The addon windows below show the 0x36 simulator with sample data.
 
 <p align="center">
   <img src=".github/assets/screenshots/deals.png" width="800"

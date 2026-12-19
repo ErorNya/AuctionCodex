@@ -22,13 +22,32 @@ uses the same names as the welcome page and the Windows app.
   the published version while the local package is being tested. Verify both repositories'
   CI and the Windows signing policy before tagging. The maintainer approved
   [unsigned Sync 0xAD](../CONTRIBUTING.md#unsigned-sync-0xad) for `v3.6.0` only. Other
-  stable releases require SignPath or Azure.
-- [In-game checks](testing.md#in-game-checklist) remain open until tested on the live client.
-  Record the build, language, layout, test IDs and any skipped steps with each run.
+  stable releases require SignPath or Azure. The one-time exception was removed after publication.
+- [In-game checks](testing.md#in-game-checklist) were deliberately left open for this release.
+  The addon was installed and the saved-data backup was verified, but no live auction-house
+  actions were performed. Record the build, language, layout, test IDs and any skipped steps
+  when the client checks are eventually run.
 
-## December plan and integration checks
+## Published release record
 
-The working copies implement A1–A7 and C1–C4. The live client checks in item 0 are still open.
+The [release workflow](https://github.com/ErorNya/ForeverFlip/actions/runs/50532536185) completed
+successfully. It built the public Sync helper, verified its frozen runtime and published the
+release with two assets. The [addon CI run](https://github.com/ErorNya/ForeverFlip/actions/runs/50532528700)
+passed on Windows and Linux. The [matching Sync CI run](https://github.com/ErorNya/ForeverFlipSync/actions/runs/50532350049)
+also passed on both systems.
+
+The published ZIP has SHA-256 `168d3c005cb89c143cc9a751336db3211e3b26a43bc8f9e91e33c57a7132b634`.
+The public Sync EXE has SHA-256 `18069ee39cf1c94455bd510cca21ac53b452fa9ef64c909f2e1d23580378ab07`.
+The EXE is unsigned by the approved one-time exception. Its packaged self-test reports
+`edition=public`, `site_history_days=7` and `site_account=false`.
+
+The [release verification record](release-3.6.0.md) contains the catalog results, Discord result,
+backup location and the remaining live-client checks.
+
+## Post-release integration checks
+
+The working copies implement A1–A7 and C1–C4. The live client checks remain the only release
+verification area that was not run on the real auction house.
 Use the [in-game checklist](testing.md) with a fresh start of the updated Forever client.
 
 | Area | Evidence and remaining checks |
@@ -137,7 +156,7 @@ a bid, a post and the protected actions in the game's merchant and auction frame
 ## Facts to keep in mind
 
 - Gear keys hold the ending's number. Sync and the aggregator send names; the addon maps them on import.
-- The game client is 1.60.1.71542 (verified on 18 December 2026); the Blizzard UI mirror in
+- The game client is 1.60.1.71542 (verified on 19 December 2026); the Blizzard UI mirror in
   `references/wow-ui-source` in the workspace is 1.60.1.70938.
 - The CAMWOW beta records stay apart from the "EU Normal" history.
 - `python tools/check_savedata.py` holds the real saved data to rules and time budgets: run it after
