@@ -100,7 +100,7 @@ the checks still open on the current client.
   Latin clients.
 - Every page follows the model: the side menu lists groups with counts, a group's pages are chips, tiles
   sit on top, Sure has a bar, the chart has History 24 H / 7 D / 30 D and the best times to buy and sell.
-  Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has eight pages,
+  Sell has the Quick / Patient switch and gold, silver and copper boxes. Settings has nine pages,
   including Developer for scan timing, deal diagnostics and trace controls.
 - Simple mode is the model's small window. The merchant has a window of our own (`UI/UIMerchant.lua`);
   the game's merchant frame waits off screen at its normal size.

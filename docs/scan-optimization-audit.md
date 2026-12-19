@@ -83,12 +83,18 @@ The full regression command remains `python tools/devflow.py test` from the addo
 The live client checklist is still required for final confirmation of server response timing,
 replicate completeness, and the actual WoW frame budget.
 
-## Latest verification
+## Verification at audit time
 
-The current addon suite passes 2,440 tests in 207 modules. The synthetic Check All benchmark
+At the time of this audit, the addon suite passed 2,440 tests in 207 modules. The synthetic Check All benchmark
 continues to finish the bulk path in about 0.03–0.04 seconds and the exact path in about
 0.8–0.95 seconds on this PC. The read-only saved-data audit passes with a 1,005 ms file read,
 151 ms login and an 18 ms slowest shared-import frame.
+
+## Stable release verification
+
+The published `v3.6.0` release record reports 2,476 addon tests in 211 modules. The audit
+measurements above remain the optimization-specific evidence, while the complete release
+evidence is in [release-3.6.0.md](release-3.6.0.md).
 
 The remaining evidence is live-client evidence. The harness does not reproduce the server's
 replicate timing, browse throttle, protected-action rules or third-party tab headers.
