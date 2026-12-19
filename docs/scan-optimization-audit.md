@@ -6,7 +6,7 @@ The audit covers the three user-facing scan paths in `ForeverFlip`.
 
 ## Backup
 
-The pre-audit source snapshot is [capital-audit-20261219-005639](../../backups/capital-audit-20261219-005639).
+The pre-audit source snapshot is `backups/capital-audit-20261219-005639` in the workspace (not in this repository).
 Its `backup-manifest.json` records the source revisions, modified files, and file counts for the
 addon, Sync, site, and Studio repositories. The backup was taken before the audit. The later
 user-requested local addon installation is recorded separately in the work log and did not alter
